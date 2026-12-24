@@ -1,425 +1,303 @@
+/**
+ * World 7 - Menagerie
+ *
+ * gga.Menagerie: [0] what it has and the side jellies' numbers, [1][n] how often mission n was done, [2][n] unlock n, [3][n]
+ * boost n, [4][c] what was deposited in cave c for the Red Jellyfish. The lists grow with the game: missions
+ * Research[52][n], unlocks Research[56][n], boosts Research[57][n] and what a level of each gives Research[58][n].
+ *
+ * Pictures (the game's "Mena" files): mission n is IconY<n>, unlock n IconO<n>, boost n IconP<n>, and the side jellies
+ * Jelly1 to Jelly6 in their order here. A cave's deposits have its way in (cave "Door<c>").
+ */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { formatNumber, formattedStep, parseNumber } from "../../../utils/numberFormat.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import {
-    bonusText,
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-    largeFormatter,
-    largeParser,
-    oneAtATime,
-    useWriteStatus,
-    writeManyVerified,
-    writeVerified,
-} from "../../../components/views/account/accountShared.js";
-import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { bonusText, cleanName, largeFormatter } from "../../../components/views/account/accountShared.js";
+import { BOOSTS, MISSIONS, shortName, UNLOCKS } from "../../../components/views/account/menagerieWords.js";
 
-const { div, span } = van.tags;
+const { span } = van.tags;
 
-// The game's own pictures ("Mena" files): mission n is IconY<n>, unlock n IconO<n>, boost n IconP<n>, and the side
-// jellies Jelly1 to Jelly6 in the order of their sections here. A cave's deposits have the cave's way in (cave "Door<c>").
-const CAVES = 14;
-const JELLIES = Array.from({ length: 6 }, (_, i) => `Jelly${i + 1}`);
-const CAVE_DOORS = Array.from({ length: CAVES }, (_, i) => `Door${i}`);
-const PANES = [
+const TABS = [
     { id: "overview", label: "Overview", keywords: ["Lumi balance", "Shell EXP", "Shell rank"] },
     { id: "unlocks", label: "Unlocks", keywords: ["Menagerie Unlocks"] },
     { id: "upgrades", label: "Boosts", keywords: ["Menagerie Boosts"] },
     { id: "missions", label: "Missions", keywords: ["Menagerie Missions"] },
     { id: "jellies", label: "Side jellies", keywords: ["Side Jellies", "Jellyfish"] },
 ];
-const YELLOW_NAMES = [
-    "Build rate bonus level",
-    "Construction EXP bonus level",
-    "Flaggy rate bonus level",
-    "Lumi bonus level",
-];
+// How many the game had of each at version 145: a shorter list has moved or gone.
+const LEAST = { missions: 34, unlocks: 25, boosts: 25 };
+// The slots the page writes to, by group: a save without them hasn't started its Menagerie.
+const SLOTS = { 0: 16, 4: 14, 5: 9, 6: 17, 7: 17 };
+// These two missions count in powers of ten.
+const IN_POWERS = [20, 24];
+// The wizard's boost gives seconds by a rule of its own.
+const OWN_RULE = "Slow Roast Wiz";
 
-const description = (raw) =>
+const textOf = (raw) =>
     cleanName(raw)
         .replace(/\u819b/g, "")
         .replace(/@/g, " ")
+        .replace(/\s+/g, " ")
         .trim();
-// An unlock's words, without a chance the game works out ("Mobs drop Omega Arcade Balls, 1 in $ chance").
-const unlockText = (raw) => description(raw).replace(/,[^,]*\$[^,]*/, "");
-const numericInput = (raw, integer) => {
-    const value = parseNumber(raw);
-    return Number.isFinite(value) && value >= 0 && (!integer || Number.isSafeInteger(value)) ? value : null;
-};
+/** An unlock's words, without a chance the game works out ("Mobs drop Omega Arcade Balls, 1 in $ chance"). */
+const unlockText = (raw) => textOf(raw).replace(/,[^,]*\$[^,]*/, "");
+const short = (n) => (n < 1e5 ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : largeFormatter(n));
+const listOf = async (asked) => toIndexedArray((await asked) ?? []);
 
-const MenagerieTab = () => {
-    // A write asked for while another runs waits its turn, then reads the game again. A reload waits for them.
-    const inTurn = oneAtATime();
-    const { loading, error, run } = useAccountLoad({ label: "Menagerie", busy: inTurn.busy });
-    const saving = van.state(false);
-    const lumiRate = van.state(0);
-    const states = new Map();
-    const missionProgress = new Map();
-    const missionTargets = new Map();
-    const lists = Object.fromEntries(PANES.map(({ id }) => [id, div()]));
-    const reconcilers = Object.fromEntries(PANES.map(({ id }) => [id, createStaticRowReconciler(lists[id])]));
-    const state = (path) => getOrCreateState(states, path);
-    // Fields always stay usable, so a Refresh moves nothing; switches stay usable while a save runs (and while it reads
-    // the game again after), and only a load of the page itself, or a failed one, holds them.
-    const disabled = () => loading.val && !saving.val;
-    const unlockCount = van.state(0);
-    const openTab = van.state(PANES[0].id);
-    const picturesOf = tabPictures(openTab);
-    const ICON = { kind: "menagerie", size: 38 };
-    const unlockPictures = picturesOf("unlocks", ICON);
-    const boosts = picturesOf("upgrades", ICON);
-    const missionPictures = picturesOf("missions", ICON);
-    const jellies = picturesOf("jellies", ICON);
-    const doors = picturesOf("jellies", { kind: "cave" });
+const MenageriePage = () => {
+    // Lumi per hour: undefined until the game said, null when it couldn't.
+    const lumiRate = van.state(undefined);
+    // By mission: [how far it is, its goal], null where the game didn't say.
+    const progress = van.state([]);
+    let missionTexts = [];
 
-    const load = async () =>
-        run(async () => {
-            const [rawMenagerie, green, rawMissions, rawUnlocks, rawUpgrades, rawCaves, rate] = await Promise.all([
-                gga("Menagerie"),
-                gga("Spelunk[17][28]"),
-                readCList("Research[52]"),
-                readCList("Research[56]"),
-                readCList("Research[57]"),
-                readCList("Spelunky[6]"),
-                // Only shown beside the title, so the page opens without it: the game can't always work it out.
-                readComputed("menagerie", "LumiGainRate", [0, 0]).catch(() => null),
-            ]);
-            const menagerie = toIndexedArray(rawMenagerie).map(toIndexedArray);
-            const missions = toIndexedArray(rawMissions);
-            const unlocks = toIndexedArray(rawUnlocks);
-            const upgrades = toIndexedArray(rawUpgrades);
-            const caves = toIndexedArray(rawCaves);
-            // The lists come from the game and grow with it (v145 added a 34th mission). Row i of a list saves to
-            // Menagerie[group][i], as the game reads it, so the page refuses a save without a slot for every row, or
-            // without the fixed slots the other rows write to; an uninitialized save fails here too. A list shorter
-            // than v145's (34 missions, 25 unlocks, 25 boosts) has moved or gone, so the page refuses it too.
-            if (
-                missions.length < 34 ||
-                unlocks.length < 25 ||
-                upgrades.length < 25 ||
-                menagerie.length < 8 ||
-                menagerie[0].length < 16 ||
-                menagerie[1].length < missions.length ||
-                menagerie[2].length < unlocks.length ||
-                menagerie[3].length < upgrades.length ||
-                menagerie[4].length < 14 ||
-                menagerie[5].length < 9 ||
-                menagerie[6].length < 17 ||
-                menagerie[7].length < 17
-            ) {
-                throw new Error("The game's Menagerie isn't what the injector knows.");
-            }
-            const [progress, targets] = await Promise.all([
-                readComputedMany(
-                    "menagerie",
-                    "MissionProg",
-                    missions.map((_, i) => [i, 0])
-                ),
-                readComputedMany(
-                    "menagerie",
-                    "Cost",
-                    missions.map((_, i) => [0, i])
-                ),
-            ]);
-            unlockCount.val = unlocks.length;
-            for (let group = 0; group < 8; group++) {
-                menagerie[group].forEach((value, index) => {
-                    state(`Menagerie[${group}][${index}]`).val = Number(value);
-                });
-            }
-            state("Spelunk[17][28]").val = Number(green);
-            lumiRate.val = rate;
-            for (let i = 0; i < missions.length; i++) {
-                getOrCreateState(missionProgress, i, "Unavailable").val = progress[i]?.ok
-                    ? progress[i].value
-                    : "Unavailable";
-                getOrCreateState(missionTargets, i, "Unavailable").val = targets[i]?.ok
-                    ? targets[i].value
-                    : "Unavailable";
-            }
-
-            const icons = (letter, list) => list.map((_, i) => `Icon${letter}${i}`);
-            await Promise.all([
-                unlockPictures.load(icons("O", unlocks)),
-                boosts.load(icons("P", upgrades)),
-                missionPictures.load(icons("Y", missions)),
-                jellies.load(JELLIES),
-                doors.load(CAVE_DOORS),
-            ]);
-            reconcilers.overview("overview", () => [
-                numberRow("Lumi balance", "Menagerie[0][0]", { integer: false, formatted: true }),
-                numberRow("Unspent Shell EXP", "Menagerie[0][1]", { integer: false, formatted: true }),
-                numberRow("Shell rank", "Menagerie[0][2]", { formatted: true }),
-            ]);
-            reconcilers.unlocks(JSON.stringify(unlocks), () =>
-                unlocks.map((text, i) =>
-                    toggleRow(unlockText(text), `Menagerie[2][${i}]`, unlockPictures.of(`IconO${i}`))
-                )
-            );
-            reconcilers.upgrades(JSON.stringify(upgrades), () =>
-                upgrades.map((text, i) =>
-                    numberRow(bonusText(description(text)), `Menagerie[3][${i}]`, { picture: boosts.of(`IconP${i}`) })
-                )
-            );
-            reconcilers.missions(JSON.stringify(missions), () => missions.map((text, i) => missionRow(text, i)));
-            reconcilers.jellies(JSON.stringify(caves), () => [
-                AccountSection({
-                    title: "Purple / Pink Jellyfish",
-                    body: [
-                        numberRow("Shell purchase count", "Menagerie[0][3]", { picture: jellies.of("Jelly1") }),
-                        numberRow("Lumi bonus level", "Menagerie[0][4]", { picture: jellies.of("Jelly1") }),
-                    ],
-                }),
-                AccountSection({
-                    title: "Blue Jellyfish",
-                    body: numberRow("Deposited ladles", "Menagerie[0][5]", {
-                        integer: false,
-                        picture: jellies.of("Jelly2"),
-                    }),
-                }),
-                AccountSection({
-                    title: "Red Jellyfish",
-                    note: "A reading uses up all rest days; deposits stay",
-                    body: [
-                        numberRow("Accumulated rest days", "Menagerie[0][6]", { picture: jellies.of("Jelly3") }),
-                        ...Array.from({ length: CAVES }, (_, i) =>
-                            numberRow(
-                                `${/^Name\d*$/i.test(String(caves[i])) ? `Cave ${i + 1}` : cleanName(caves[i], `Cave ${i + 1}`)} deposited materials`,
-                                `Menagerie[4][${i}]`,
-                                { integer: false, picture: doors.of(CAVE_DOORS[i]) }
-                            )
-                        ),
-                    ],
-                }),
-                AccountSection({
-                    title: "Silver Jellyfish",
-                    body: [
-                        numberRow("Miscellaneous Obol multiplier level", "Menagerie[0][9]", {
-                            note: "Normal cap: 100",
-                            picture: jellies.of("Jelly4"),
-                        }),
-                        numberRow("Obol auto-trash rate level", "Menagerie[0][10]", {
-                            note: "Normal cap: 190",
-                            picture: jellies.of("Jelly4"),
-                        }),
-                    ],
-                }),
-                AccountSection({
-                    title: "Yellow Jellyfish",
-                    body: [
-                        ...YELLOW_NAMES.map((name, i) =>
-                            numberRow(name, `Menagerie[0][${11 + i}]`, { picture: jellies.of("Jelly5") })
-                        ),
-                        numberRow("Accumulated build progress", "Menagerie[0][15]", {
-                            integer: false,
-                            picture: jellies.of("Jelly5"),
-                        }),
-                    ],
-                }),
-                AccountSection({
-                    title: "Green Jellyfish",
-                    note: "Collect the nametag in the game at 12",
-                    body: numberRow("Spelunking progress", "Spelunk[17][28]", { picture: jellies.of("Jelly6") }),
-                }),
-            ]);
-        });
-
-    const save = (task) =>
-        inTurn(async () => {
-            saving.val = true;
-            try {
-                return await task();
-            } finally {
-                await load();
-                saving.val = false;
-            }
-        });
-
-    const numberRow = (name, path, { integer = true, note = null, formatted = false, picture = null } = {}) =>
-        EditableNumberRow({
-            valueState: state(path),
-            normalize: (raw) => numericInput(raw, integer),
-            write: (next) => save(() => writeVerified(path, next)),
-            renderInfo: () => [
-                picture,
-                note ? RowTitles({ bonus: name, name: note }) : span({ class: "account-row__name" }, name),
-            ],
-            rowClass: () => (picture ? jellies.rowClass() : ""),
-            adjustInput: (raw, delta, current) => {
-                const value = numericInput(raw, integer) ?? current;
-                return Math.max(0, value + delta * (formatted ? formattedStep(value) : 1));
-            },
-            controlsClass: "account-row__controls--xl",
-            inputMode: integer ? "int" : "float",
-            inputProps: {
-                "aria-label": name,
-                ...(formatted ? { formatter: largeFormatter, parser: largeParser } : {}),
-            },
-            // A line of its tab's Set all, written where it lives.
-            setAll: {
-                path,
-                refuse: (value) => (integer && !Number.isSafeInteger(value) ? "whole numbers only" : null),
-            },
-        });
-
-    // Saves on flip, then reads the game again; a failed save says why on the switch.
-    const toggleRow = (name, path, picture) => {
-        const { status, run: write } = useWriteStatus();
-        return AccountRow({
-            status,
-            info: [picture, span({ class: "account-row__name" }, name)],
-            controls: StateSwitch({
-                checked: () => state(path).val >= 1,
-                words: ["Unlocked", ""],
-                name,
-                disabled,
-                status, // nothing else on the row reads out saving and saved
-                onFlip: (on) => {
-                    // "All N unlocks saved." no longer holds once one changes.
-                    bulkMessage.val = "";
-                    return write(() => save(() => writeVerified(path, on ? 1 : 0)));
-                },
-            }),
-        });
+    const goalOf = (index) => {
+        const goal = progress.val[index]?.[1];
+        return goal === undefined ? null : `${IN_POWERS.includes(index) ? "10^" : ""}${short(goal)}`;
+    };
+    const missionWords = (index) => {
+        const goal = goalOf(index);
+        const text = textOf(missionTexts[index]);
+        return goal === null ? bonusText(text) : text.replace(/[{$]/g, goal);
+    };
+    const missionAt = (index) => {
+        const now = progress.val[index]?.[0];
+        if (!progress.val.length) return "";
+        if (now === undefined) return "The game didn't say how far it is.";
+        return `Now at ${IN_POWERS.includes(index) ? "10^" : ""}${short(now)}`;
     };
 
-    const missionRow = (text, index) =>
-        EditableNumberRow({
-            valueState: state(`Menagerie[1][${index}]`),
-            normalize: (raw) => numericInput(raw, true),
-            write: (next) => save(() => writeVerified(`Menagerie[1][${index}]`, next)),
-            // The mission, then how far it is: a count toward its goal, not a cap, so "of", never a slash.
-            renderInfo: () => [
-                missionPictures.of(`IconY${index}`),
-                RowTitles({
-                    bonus: span(() =>
-                        description(text).replace(
-                            /[{$]/g,
-                            `${index === 20 || index === 24 ? "10^" : ""}${formatNumber(missionTargets.get(index).val)}`
-                        )
-                    ),
-                    name: span(
-                        () =>
-                            `${formatNumber(missionProgress.get(index).val)} of ${formatNumber(missionTargets.get(index).val)}${index === 20 || index === 24 ? " (log10)" : ""}`
-                    ),
-                }),
-            ],
-            rowClass: missionPictures.rowClass,
-            adjustInput: (raw, delta, current) => Math.max(0, (numericInput(raw, true) ?? current) + delta),
-            controlsClass: "account-row__controls--xl",
-            inputProps: { "aria-label": `Mission ${index + 1} completions` },
-            setAll: {
-                path: `Menagerie[1][${index}]`,
-                refuse: (value) => (Number.isSafeInteger(value) ? null : "whole numbers only"),
-            },
-        });
+    const read = async () => {
+        const [rawMenagerie, green, missions, unlocks, boosts, gifts, caves] = await Promise.all([
+            gga("Menagerie"),
+            gga("Spelunk[17][28]"),
+            listOf(readCList("Research[52]")),
+            listOf(readCList("Research[56]")),
+            listOf(readCList("Research[57]")),
+            listOf(readCList("Research[58]")),
+            listOf(readCList("Spelunky[6]")),
+        ]);
+        const menagerie = toIndexedArray(rawMenagerie ?? []).map(toIndexedArray);
+        // Row i of a list saves to Menagerie[group][i], as the game reads it, so every one needs its slot.
+        const slots = { ...SLOTS, 1: missions.length, 2: unlocks.length, 3: boosts.length };
+        if (
+            missions.length < LEAST.missions ||
+            unlocks.length < LEAST.unlocks ||
+            boosts.length < LEAST.boosts ||
+            Object.entries(slots).some(([group, least]) => (menagerie[group]?.length ?? 0) < least)
+        )
+            throw new Error("The game's Menagerie isn't what the injector knows.");
+        missionTexts = missions;
 
-    const bulk = useWriteStatus();
-    const bulkMessage = van.state("");
-    const allSaved = () => `All ${unlockCount.val} unlocks saved.`;
-    const unlockAll = ActionButton({
-        label: () => (bulk.status.val === "loading" ? "Unlocking…" : "Unlock all"),
-        status: bulk.status,
-        disabled,
-        onClick: () => {
-            bulkMessage.val = "Saving…";
-            void bulk.run(
-                () =>
-                    save(() =>
-                        writeManyVerified(
-                            Array.from({ length: unlockCount.val }, (_, i) => ({
-                                path: `Menagerie[2][${i}]`,
-                                value: 1,
-                            }))
-                        )
+        const field = (group, index, more = {}) => ({
+            path: `Menagerie[${group}][${index}]`,
+            value: Math.max(0, Number(menagerie[group][index]) || 0),
+            ...more,
+        });
+        const amount = (group, index, more) => field(group, index, { label: "Amount", running: true, ...more });
+        const has = (id, name, picture, own, lines = []) => ({ id, name, picture, lines, fields: [own] });
+        const jelly = (n, name, fields, lines = []) => ({
+            id: `jelly-${n}`,
+            name: `${name} Jellyfish`,
+            picture: `menagerie:Jelly${n}`,
+            lines,
+            note: () => "",
+            bare: () => false,
+            search: fields.map(({ label }) => label).join(" "),
+            fields: fields.map((each) => ({ key: each.path, ...each })),
+        });
+        const isCave = (cave) => Boolean(caves[cave]) && !/^Name\d*$/i.test(String(caves[cave]));
+        const word = (one, many) => (n) => (n === 1 ? one : many);
+        return [
+            {
+                id: "overview",
+                tab: "overview",
+                large: true,
+                sets: [],
+                things: [
+                    has("lumi", "Lumi", "page:LumiJel", amount(0, 0), [
+                        () => (typeof lumiRate.val !== "number" ? "" : `${short(lumiRate.val)} per hour`),
+                    ]),
+                    has("shell-exp", "Unspent Shell EXP", "reef:A1", amount(0, 1)),
+                    has("shell-rank", "Shell Rank", "menagerie:IconP1", field(0, 2, { label: "Rank" })),
+                ],
+            },
+            {
+                id: "unlocks",
+                tab: "unlocks",
+                word: word("unlock", "unlocks"),
+                flip: { on: "Unlock all", did: "unlocked" },
+                things: unlocks.map((raw, i) => ({
+                    id: `unlock-${i}`,
+                    name: shortName(UNLOCKS, unlockText(raw)),
+                    picture: `menagerie:IconO${i}`,
+                    lines: [unlockText(raw)],
+                    search: unlockText(raw),
+                    on: {
+                        label: "Unlocked",
+                        off: "Locked",
+                        path: `Menagerie[2][${i}]`,
+                        value: Number(menagerie[2][i]) >= 1,
+                    },
+                })),
+            },
+            {
+                id: "boosts",
+                tab: "upgrades",
+                word: word("boost", "boosts"),
+                things: boosts.map((raw, i) => ({
+                    id: `boost-${i}`,
+                    name: shortName(BOOSTS, textOf(raw)),
+                    picture: `menagerie:IconP${i}`,
+                    words: upgradeWords(
+                        textOf(raw),
+                        textOf(raw).includes(OWN_RULE) ? undefined : (level) => level * Number(gifts[i])
                     ),
-                {
-                    onSuccess: () => {
-                        bulkMessage.val = allSaved();
-                    },
-                    onError: (error) => {
-                        bulkMessage.val = error.message;
-                    },
-                }
+                    fields: [field(3, i)],
+                })),
+            },
+            {
+                id: "missions",
+                tab: "missions",
+                word: word("mission", "missions"),
+                things: missions.map((raw, i) => ({
+                    id: `mission-${i}`,
+                    name: shortName(MISSIONS, textOf(raw)),
+                    picture: `menagerie:IconY${i}`,
+                    lines: [() => missionWords(i), () => missionAt(i)],
+                    search: textOf(raw),
+                    note: (done) => `Done ${done.toLocaleString("en-US")}×`,
+                    fields: [field(1, i, { label: "Done" })],
+                })),
+            },
+            {
+                id: "jellies",
+                tab: "jellies",
+                sets: [],
+                large: true,
+                columns: [6, 3],
+                things: [
+                    jelly(1, "Pink", [field(0, 3, { label: "Shells bought" }), field(0, 4, { label: "Lumi bonus" })]),
+                    jelly(2, "Blue", [amount(0, 5, { label: "Ladles in" })]),
+                    jelly(
+                        3,
+                        "Red",
+                        [field(0, 6, { label: "Rest days" })],
+                        ["A reading uses up all rest days; what the caves got stays."]
+                    ),
+                    jelly(4, "Silver", [
+                        field(0, 9, {
+                            label: "Obol multi",
+                            about: "Miscellaneous Obol multiplier, normally up to 100",
+                        }),
+                        field(0, 10, { label: "Auto-trash", about: "Obol auto-trash rate, normally up to 190" }),
+                    ]),
+                    jelly(5, "Yellow", [
+                        field(0, 11, { label: "Build rate" }),
+                        field(0, 12, { label: "Construct EXP" }),
+                        field(0, 13, { label: "Flaggy rate" }),
+                        field(0, 14, { label: "Lumi bonus" }),
+                        amount(0, 15, { label: "Progress" }),
+                    ]),
+                    jelly(
+                        6,
+                        "Green",
+                        [{ label: "Progress", path: "Spelunk[17][28]", value: Math.max(0, Number(green) || 0) }],
+                        ["Spelunking progress. At 12, collect the nametag in the game."]
+                    ),
+                ],
+            },
+            {
+                id: "deposits",
+                tab: "jellies",
+                label: "The Red Jellyfish's caves",
+                word: word("cave's deposit", "caves' deposits"),
+                things: menagerie[4]
+                    .slice(0, SLOTS[4])
+                    .map((held, cave) => ({ cave, held: Number(held) || 0 }))
+                    // One the game keeps for later has no name.
+                    .filter(({ cave, held }) => isCave(cave) || held > 0)
+                    .map(({ cave }) => ({
+                        id: `deposit-${cave}`,
+                        name: isCave(cave) ? cleanName(caves[cave]) : `Cave ${cave + 1}`,
+                        picture: `cave:Door${cave}`,
+                        lines: ["Materials deposited there"],
+                        fields: [amount(4, cave, { label: "Materials" })],
+                    })),
+            },
+        ];
+    };
+
+    // What the game makes of it, asked again after every save: a boost moves the rate and the missions' goals.
+    const gives = async () => {
+        const every = missionTexts.map((_, i) => i);
+        const [rate, reached, goals] = await Promise.all([
+            readComputed("menagerie", "LumiGainRate", [0, 0]).catch(() => null),
+            readComputedMany(
+                "menagerie",
+                "MissionProg",
+                every.map((i) => [i, 0])
+            ).catch(() => []),
+            readComputedMany(
+                "menagerie",
+                "Cost",
+                every.map((i) => [0, i])
+            ).catch(() => []),
+        ]);
+        lumiRate.val = rate;
+        progress.val = every.map((i) =>
+            reached[i]?.ok && goals[i]?.ok ? [Number(reached[i].value), Number(goals[i].value)] : null
+        );
+        return [];
+    };
+
+    return UpgradesPage({
+        title: "Menagerie",
+        description: "Unlocks, boosts, missions and side jellies.",
+        page: "w7.menagerie",
+        tabs: TABS,
+        total: () => {
+            if (lumiRate.val === undefined) return "";
+            if (lumiRate.val === null) return span({ class: "amount-left" }, "Couldn't read Lumi per hour");
+            return span(
+                { class: "amount-left" },
+                span({ class: "amount-left__value" }, short(lumiRate.val)),
+                " Lumi per hour"
             );
         },
+        word: (n) => (n === 1 ? "line" : "lines"),
+        read,
+        gives,
+        opens: "lumi",
     });
+};
 
-    // Unlock all only raises, so it runs on one press; its result is read out (the switches show it).
-    const unlockTools = () =>
-        div(
-            { class: "tabbed-list__tool-group" },
-            unlockAll,
-            span({ class: "account-write-feedback", role: "status" }, () =>
-                bulkMessage.val === allSaved() &&
-                Array.from({ length: unlockCount.val }, (_, i) => state(`Menagerie[2][${i}]`).val).some(
-                    (value) => !(value >= 1)
-                )
-                    ? ""
-                    : bulkMessage.val
-            )
-        );
-
-    load();
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Menagerie",
-        description: "Unlocks, boosts, missions and side jellies. The game's normal caps don't apply here.",
-        // What the game makes of it, read only, beside the title.
-        total: () =>
-            lumiRate.val === null
-                ? span({ class: "amount-left" }, "Couldn't read Lumi per hour")
-                : span(
-                      { class: "amount-left" },
-                      span({ class: "amount-left__value" }, formatNumber(lumiRate.val)),
-                      " Lumi per hour"
-                  ),
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || saving.val || inTurn.busy() }),
-        state: { loading, error },
-        loadingText: "Reading the menagerie",
-        errorTitle: "Couldn't read the menagerie",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Menagerie",
-                page: "w7.menagerie",
-                activeId: openTab,
-                wrap: true,
-                tabs: PANES.map(({ id, label }) => ({ id, label, content: lists[id] })),
-                tools: toolsPerTab({ unlocks: unlockTools }),
-                toolsOn: (id) => id === "unlocks",
-                toolsLabel: (activeId) => (activeId.val === "unlocks" ? `All ${unlockCount.val} unlocks` : ""),
-                setAll: {
-                    word: (n) => (n === 1 ? "line" : "lines"),
-                    placeholder: "Value",
-                    // Its one write skips save(), so the page reads the game after it, worked or not: the Lumi
-                    // rate and the missions' targets and progress follow what it wrote (#321).
-                    onDone: () => void save(() => null),
-                },
-            })
-        ),
-    });
+// What each side jelly has, for the menu's search.
+const JELLY_NUMBERS = {
+    Pink: "Shells bought, Lumi bonus",
+    Blue: "Ladles in",
+    Red: "Rest days",
+    Silver: "Obol multi, Auto-trash",
+    Yellow: "Build rate, Construct EXP, Flaggy rate, Lumi bonus, Progress",
+    Green: "Progress",
 };
 
 // Its lines, for the menu's search.
 const lines = async () => {
-    const [unlocks, boosts] = await Promise.all([readCList("Research[56]"), readCList("Research[57]")]);
+    const [unlocks, boosts, missions] = await Promise.all([
+        listOf(readCList("Research[56]")),
+        listOf(readCList("Research[57]")),
+        listOf(readCList("Research[52]")),
+    ]);
     return [
-        ...toIndexedArray(unlocks ?? []).map((text) => [unlockText(text)]),
-        ...toIndexedArray(boosts ?? []).map((text) => [bonusText(description(text))]),
+        ["Lumi", "Lumi balance", "overview"],
+        ["Unspent Shell EXP", "", "overview"],
+        ["Shell Rank", "", "overview"],
+        ...unlocks.map((raw) => [shortName(UNLOCKS, unlockText(raw)), unlockText(raw), "unlocks"]),
+        ...boosts.map((raw) => [shortName(BOOSTS, textOf(raw)), bonusText(textOf(raw)), "upgrades"]),
+        ...missions.map((raw) => [shortName(MISSIONS, textOf(raw)), bonusText(textOf(raw)), "missions"]),
+        ...Object.entries(JELLY_NUMBERS).map(([colour, numbers]) => [`${colour} Jellyfish`, numbers, "jellies"]),
     ];
 };
 
@@ -429,7 +307,7 @@ export default definePage({
     system: "Menagerie",
     description: "Menagerie progress: unlocks, boosts, missions and side jellies.",
     keywords: ["Luminous Menagerie"],
-    tabs: PANES,
+    tabs: TABS,
     lines,
-    component: MenagerieTab,
+    component: MenageriePage,
 });

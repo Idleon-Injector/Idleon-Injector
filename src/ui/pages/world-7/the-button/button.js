@@ -1,76 +1,43 @@
-import van from "../../../vendor/van-1.6.0.js";
-import { gga, readComputed, readGgaEntries } from "../../../services/api.js";
+/**
+ * World 7 - The Button
+ *
+ * OptionsListAccount[594]: how often it was pressed (each press goes one further in the order of its bonuses), [595]: the
+ * insta skips left. The game works its bonuses out again only when asked (Button_Bonuses with -1).
+ */
 import { definePage } from "../../../menu/menuModel.js";
-import { ClickerRow } from "../../../components/views/account/ClickerRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { getOrCreateState, writeVerified } from "../../../components/views/account/accountShared.js";
+import { readComputed, readGgaEntries } from "../../../services/api.js";
+import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
+import { writeVerified } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
-
-const BUTTON_FIELDS = [
-    { index: 594, label: "Presses done", formatted: true },
-    { index: 595, label: "Insta skips", formatted: true },
+const VALUES = [
+    { option: 594, name: "Presses done", picture: "town:ButtonG" },
+    { option: 595, name: "Insta skips", picture: "town:ButtonG" },
 ];
 
-const ButtonRow = ({ field, fieldState, onWrite }) =>
-    ClickerRow({
-        field,
-        fieldState,
-        onWrite,
-        controlsClass: "account-row__controls--xl",
-    });
-
-const ButtonPage = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Button" });
-    const fieldStates = new Map();
-
-    const load = async () =>
-        run(async () => {
-            const results = await readGgaEntries(
-                "OptionsListAccount",
-                BUTTON_FIELDS.map((field) => String(field.index))
-            );
-            for (const field of BUTTON_FIELDS) {
-                getOrCreateState(fieldStates, field.index).val = results[String(field.index)] ?? 0;
-            }
-        });
-
-    const onWrite = async (index, value) => {
-        await writeVerified(`OptionsListAccount[${index}]`, value, { write: gga });
-        await readComputed("minehead", "Button_Bonuses", [0, -1]);
-        return true;
-    };
-
-    // Two unrelated numbers, not a list, so no Set all (checks.mjs' NOT_LISTS).
-    const body = div(
-        { class: "account-list account-list--tabbed" },
-        ListPanel({
-            short: true,
-            // Wrapped, so the list's first-row spacing lands on the wrapper and the first row stays centred.
-            body: div(
-                ...BUTTON_FIELDS.map((field) =>
-                    ButtonRow({ field, fieldState: getOrCreateState(fieldStates, field.index), onWrite })
-                )
-            ),
-        })
+const read = async () => {
+    const options = await readGgaEntries(
+        "OptionsListAccount",
+        VALUES.map(({ option }) => String(option))
     );
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "The Button",
-        description: "Presses done and insta skips of World 7's Button.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the Button",
-        errorTitle: "Couldn't read the Button",
-        initialWrapperClass: "account-list",
-        body,
-    });
+    const things = VALUES.map(({ option, name, picture }) => ({
+        id: String(option),
+        name,
+        picture,
+        fields: [
+            {
+                label: "Amount",
+                path: `OptionsListAccount[${option}]`,
+                value: Math.max(0, Number(options[option]) || 0),
+                write: async (next) => {
+                    await writeVerified(`OptionsListAccount[${option}]`, next);
+                    await readComputed("minehead", "Button_Bonuses", [0, -1]);
+                    return next;
+                },
+            },
+        ],
+    }));
+    // Two numbers that have nothing in common, so nothing changes them at once.
+    return [{ id: "button", large: true, sets: [], things }];
 };
 
 export default definePage({
@@ -79,5 +46,14 @@ export default definePage({
     system: "The Button",
     description: "Presses done and remaining charges of World 7's Button.",
     keywords: ["Button", "Presses", "Charges"],
-    component: ButtonPage,
+    lines: () => VALUES.map(({ name }) => [name]),
+    component: () =>
+        UpgradesPage({
+            title: "The Button",
+            description: "Presses done and insta skips of World 7's Button.",
+            what: "Button value",
+            word: () => "values",
+            read,
+            opens: String(VALUES[0].option),
+        }),
 });
