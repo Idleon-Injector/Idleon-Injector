@@ -227,6 +227,12 @@ const PICTURE_KINDS = [
     "cog",
     "summon-unit",
     "bribe",
+    "vial",
+    "cauldron",
+    "brew",
+    "island-sign",
+    "skin",
+    "trophy",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);

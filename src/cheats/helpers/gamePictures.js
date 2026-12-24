@@ -110,11 +110,21 @@ const FILES = {
     // World 1's: a bribe letter by its kind ("Oafk", "Opigbank": BribeDescriptions[n][3]) and "W", the Bribes' own mark
     // (game 146, checked 2026-12-24).
     bribe: "Bribe",
+    // World 2's: a vial by its level ("6": the bottle, "Overlay6": what stands before its item, CauldronInfo[4][n]), a
+    // cauldron ("Cauldron" for brewing, golden "CauldronB" by OptionsListAccount[32]; liquid cauldron n "CauldronB0",
+    // golden "CauldronB0b", draconic "CauldronB0c" by OptionsListAccount[123]), what boils in brewing cauldron n (brew
+    // "05": the cauldron, then the frame), and an island by its sign (0 Trash Island to 5 Fractal Isle, 6 the lock of one
+    // that isn't open: OptionsListAccount[169]). Checked in the code and files of game 146, 2026-12-24.
+    vial: "aVials",
+    cauldron: "aEmpty",
+    brew: "aBubbles",
+    "island-sign": "IslandSail",
 };
 // The kinds that are a piece of a bigger file: the file, the piece's place in it, its width and its height (a square
-// without one). The arcade's rarer balls
-// stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
-// clear of its lines (UImain_a is WeeklySHOP[0][0]). Checked 2026-12-22 (game 146).
+// without one). The arcade's rarer balls stand only beside their counts in its shop. A main bar's skin is a piece of the
+// bar, right of its health and mana, clear of its lines (UImain_a is WeeklySHOP[0][0]); skin is the same bar between two
+// of its lines, wide enough to know it by (plain is the bar without one). trophy is the cup at the top of the weekly boss'
+// shop, whose ground goes (clearAround). Checked 2026-12-22 and 2026-12-24 (game 146).
 const BALLS = new Map([
     ["normal", ["PachiBall0", 0, 0, 22]],
     ["gold", ["PachiShopBG", 80, 60, 16]],
@@ -138,6 +148,8 @@ const PARTS = {
     "arcade-ball": (name) => BALLS.get(name),
     "main-bar": (letter) => [`UImain_${letter}`, 600, 4, 58],
     garden: (name) => GARDEN.get(name),
+    skin: (name) => [name === "plain" ? "UImain" : `UImain_${name}`, 550, 4, 262, 58],
+    trophy: () => ["WeekShop", 13, 10, 26, 20],
     "rank-star": (tier) => (/^[0-6]$/.test(tier) ? [`RankStar${tier}`, 0, 0, STAR_SIZE] : null),
 };
 // The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
@@ -220,7 +232,7 @@ const PAGE_FILES = (
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
     "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a " +
-    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43 GemP53"
+    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43 GemP53 aSigLOCK KillsSkullB"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
@@ -248,7 +260,7 @@ const filePicture = (path) => {
     return image ? { source: sourceOf(image), x: 0, y: 0, width: image.width, height: image.height } : null;
 };
 
-/** A piece of a bigger file (PARTS). */
+/** A piece of a bigger file (PARTS), a square where it says one size. */
 const partPicture = (kind, name) => {
     const [file, x, y, width, height = width] = PARTS[kind](name) ?? [];
     const whole = file && filePicture(`assets/data/${file}.png`);
@@ -483,6 +495,19 @@ const clearBar = (pen, { x, width, height }) => {
     pen.putImageData(pixels, x, 0);
 };
 
+/** Takes the ground off a picture with a black line all around it: each row from both ends up to its first black pixel. */
+const clearAround = (pen, { x, width, height }) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const { data } = pixels;
+    const isBlack = (at) => data[at] + data[at + 1] + data[at + 2] < 24;
+    for (let row = 0; row < height; row++) {
+        const [from, to] = [row * width * 4, (row + 1) * width * 4 - 4];
+        for (let at = from; at <= to && !isBlack(at); at += 4) data[at + 3] = 0;
+        for (let at = to; at >= from && !isBlack(at); at -= 4) data[at + 3] = 0;
+    }
+    pen.putImageData(pixels, x, 0);
+};
+
 // The kinds that aren't just a file of theirs or a piece of one. A new one needs its line here and in routes/game.js.
 const DRAWN = new Map([
     ["mob", getMonsterStill],
@@ -559,6 +584,7 @@ export function drawGamePictures(kind, names) {
                 if (names[i] === "evolve") pen.clearRect(place.x, 0, 3, 11);
             });
         if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
+        if (kind === "trophy") pictures.forEach((place) => place && clearAround(pen, place));
         return { strip, pictures };
     } catch {
         // A disposed image, or a font not loaded the way it was: no pictures.
