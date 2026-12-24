@@ -7,7 +7,8 @@
  *     load reads the game, then: await levels.show([{ things }])
  *     return levels.page({ title, description, reads: "the atom collider" })
  *
- * A thing: `{ index, name, picture: "atom:0", level, max, lines, search }`. One whose level has no max (`max: null`) has
+ * A thing: `{ index, name, picture: "atom:0", level, max, lines, search }`, `picture` a function where it follows the
+ * level (an egg's rarity; then the page loads them itself). One whose level has no max (`max: null`) has
  * Set all in Max all's place (`setAll`), and a thing with more than its level brings its own right side (`detail`).
  */
 import van from "../../../../vendor/van-1.6.0.js";
@@ -33,6 +34,8 @@ import {
 } from "./PressParts.js";
 
 const { div, p, span } = van.tags;
+
+const pictureNow = ({ picture }) => (typeof picture === "function" ? picture() : picture);
 
 /** The narrowest a tile gets before the next smaller number of columns: "Supercharger" fits in it. */
 const TILE_FROM = 108;
@@ -143,6 +146,8 @@ export const loadPictures = (keys) => {
  * @param {(things: Array, targetOf: Function) => Promise} [opts.save] in their place where a level is more than one write
  * @param {number[]} opts.across
  * @param {number} [opts.from] the narrowest a tile gets, for longer words than most (TILE_FROM)
+ * @param {(side: number) => number} [opts.scale] how many times the game's size a tile's picture is in a box that big, for
+ *   ones with much air around them; the biggest whole step that fits when not given
  * @param {{ loading: *, error: * }} opts.state
  * @param {() => Promise} opts.reload the page's load, after a bulk that failed
  * @param {boolean} [opts.reset] whether there is a Reset all
@@ -174,6 +179,7 @@ export const usePressLevels = ({
     save = null,
     across,
     from,
+    scale = null,
     state,
     reload,
     reset = true,
@@ -210,7 +216,10 @@ export const usePressLevels = ({
             id: String(thing.index),
             name: thing.name,
             note: () => note(thing, levelOf(thing)),
-            art: () => pictureIn(thing.picture, roomOf(press, across, from).box),
+            art: () => {
+                const { box } = roomOf(press, across, from);
+                return pictureIn(pictureNow(thing), box, scale?.(box[0]) ?? null);
+            },
             search: thing.search ?? (thing.lines ?? []).join(" "),
             failed: () => failures.on(thing.index),
             bare: () => bare(thing, levelOf(thing)),
@@ -330,7 +339,7 @@ export const usePressLevels = ({
         press,
         things: acts,
         word,
-        picture: ({ picture }) => picture,
+        picture: pictureNow,
         where: () => {
             if (!things.val.length) return "";
             if (where) return where();
@@ -348,7 +357,7 @@ export const usePressLevels = ({
     // Without a picture (none in the game, or not here yet) no room is kept for it.
     const bareOf = (own) => () => {
         void artReady.val;
-        return own.some(({ picture }) => art.get(picture)) ? "" : "no-pictures";
+        return own.some((thing) => art.get(pictureNow(thing))) ? "" : "no-pictures";
     };
     const detailOf = (id) => {
         const thing = things.val.find(({ index }) => String(index) === id);
@@ -397,8 +406,8 @@ export const usePressLevels = ({
     const show = async (parts) => {
         const all = parts.flatMap((part) => part.things);
         // Asked before the grid shows, so no tile gains its picture's room later and moves.
-        await loadPictures(all.map(({ picture }) => picture));
-        pictures.val = all.some(({ picture }) => art.get(picture));
+        await loadPictures(all.map(pictureNow));
+        pictures.val = all.some((thing) => art.get(pictureNow(thing)));
         for (const { index, level } of all) levels(index).val = level;
         for (const { id, things: own } of parts) for (const { index } of own) partOf.set(index, id);
         const made = tiles({

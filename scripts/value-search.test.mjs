@@ -242,3 +242,12 @@ test("New scan asks Click again before it drops the results", async () => {
     await until(() => resultRows().length === 0, "the results to go");
     assert.equal(text(scanButton()).trim(), "First scan");
 });
+
+test("a filter that matches no key says so", async () => {
+    const list = () => text(byClass(page, "keys-expand-content")[0]);
+    const filter = byClass(page, "keys-filter-input").find((n) => n.listeners.input);
+    filter.listeners.input({ target: { value: "no such key" } });
+    await until(() => list().includes("Nothing matches."), "the empty list to say so");
+    filter.listeners.input({ target: { value: "" } });
+    await until(() => byClass(page, "key-checkbox").length && !list().includes("Nothing matches."), "the keys back");
+});

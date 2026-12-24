@@ -305,7 +305,7 @@ test("Rat King: a plant's own switch reclaims its ten crowns, and says so on eve
     await until(() => said() === "Saved", "Saved");
     assert.equal(gga.Research[11].length, 11, "the other plant's crown stays");
     assert.match(text(all), /10 of 10 reclaimed/);
-    assert.match(text(crownTile(pane, 3, 9)), /Crown reclaimed/);
+    assert.match(text(crownTile(pane, 3, 9)), /Reclaimed/);
 });
 
 test("Garden: two plants' Log Book counts saved together both land (one string)", async (t) => {

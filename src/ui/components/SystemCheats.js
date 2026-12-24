@@ -230,7 +230,7 @@ export const CheatRow = (
         const asked = command();
         if (!asked.action) return refuse(asked);
         // One that wipes or changes the save for good asks on its own button first.
-        if (cheat.dangerous && !clickAgain(runButton, `run ${asked.action}`)) return;
+        if (cheat.dangerous && !clickAgain(runButton, `run ${asked.action}`, { event: e })) return;
         running = true;
         try {
             const result = await store.executeCheat(asked.action);

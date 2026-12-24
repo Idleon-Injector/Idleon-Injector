@@ -141,7 +141,7 @@ const readGarden = async ({ held }) => {
                 fields: [
                     {
                         key: "found",
-                        label: "Forms found",
+                        label: "Found",
                         path: "Gaming[11]",
                         value: Math.max(0, LETTERS.indexOf(book[plant] ?? "_")),
                         max: LETTERS.length - 1,
@@ -302,7 +302,7 @@ const readRatKing = async ({ held, flip }) => {
                 picture: plantPicture(plant, form),
                 search: `${plantName(plant)} ${plantNumber(plant)} crown`,
                 on: {
-                    label: "Crown reclaimed",
+                    label: "Reclaimed",
                     off: "Not reclaimed",
                     path: CROWNS_PATH,
                     value: crowns.has(crown),

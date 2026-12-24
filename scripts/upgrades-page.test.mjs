@@ -10,7 +10,11 @@ const { router, game } = await createFakeApi();
 await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
 Object.getPrototypeOf(globalThis.document.createElement("i")).closest ??= () => null;
-const { UpgradesPage, upgradeWords } = await importRepo("src/ui/components/views/account/components/UpgradesPage.js");
+const { openedBy, UpgradesPage, upgradeWords } = await importRepo(
+    "src/ui/components/views/account/components/UpgradesPage.js"
+);
+
+const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
 
 const text = (node) =>
     typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
@@ -312,6 +316,20 @@ test("Max all takes back Not saved where it saved, not on the group picked meanw
     assert.equal(held[LEVELS][1], 4);
 });
 
+test("Set all's question calls a number a level only where it is one", async () => {
+    held[LEVELS] = [7, 9];
+    const amount = (i) => ({ ...upgrade(i, null), fields: [{ ...upgrade(i, null).fields[0], label: "Amount" }] });
+    const { rest } = await open(() => [{ id: "a", things: [amount(0), amount(1)] }]);
+    const field = input(rest);
+    field.value = "1";
+    field.listeners.input({ target: field });
+    click(button(rest, "Set all"));
+    await until(
+        () => /Lower 2 upgrades to 1\?/.test(text(rest)),
+        () => `the question (${text(rest)})`
+    );
+});
+
 test("a Set all question goes with a Refresh: its levels may be others by then", async () => {
     held[LEVELS] = [30, 5];
     const { root, rest } = await open(() => [{ id: "a", things: [upgrade(0, null), upgrade(1, null)] }]);
@@ -551,32 +569,280 @@ test("a page's own nodes stand under a thing's fields, and a picture may follow 
     assert.ok(input(one), "with its level");
 });
 
-test("a page's own switch for some of a group turns those on and leaves the others", async () => {
-    held[OWNED] = [0, 0, 0];
-    const names = ["One", "Two", "Three"];
-    let flips = null;
-    const { root } = await open(null, {
-        read: async ({ held: holds, flip }) => {
-            flips = () => flip(["o0", "o1"], true);
+test("a tab's \"All\" is its first pick and changes every group of that tab, no other tab's", async () => {
+    held[LEVELS] = [1, 2, 3];
+    const { root, rest } = await open(
+        () => [
+            { id: "a", tab: "one", label: "First", things: [upgrade(0, 10)] },
+            { id: "b", tab: "one", label: "Second", things: [upgrade(1, 20)] },
+            { id: "c", tab: "two", label: "Third", things: [upgrade(2, 30)] },
+        ],
+        {
+            title: "Test Tabs", // the tab a page was left on is kept by its title
+            tabs: [
+                { id: "one", label: "One", all: "All" },
+                { id: "two", label: "Two", all: "All" },
+            ],
+        }
+    );
+    const picks = () => byClass(root, "press-choice").map((node) => text(node).trim());
+    await until(
+        () => picks().join() === "All,First,Second",
+        () => `the picks (${picks()})`
+    );
+    assert.match(text(rest), /2 upgrades/);
+    click(button(rest, "Max all"));
+    await until(() => held[LEVELS][1] === 20, "both groups");
+    await settle();
+    assert.deepEqual(held[LEVELS], [10, 20, 3]);
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Two")
+        .listeners.click({});
+    await until(() => !picks().length, "a tab of one group has nothing to pick");
+    assert.match(text(rest), /All 1 upgrade/);
+});
+
+test("a tab that is a page of its own loads with the page, and Refresh reads it again", async () => {
+    held[LEVELS] = [1];
+    let loads = 0;
+    const content = globalThis.document.createElement("hr");
+    const { root } = await open(() => [{ id: "a", tab: "things", things: [upgrade(0, 10)] }], {
+        title: "Test Part",
+        tabs: [
+            { id: "own", label: "Own", part: { content, load: async () => loads++ } },
+            { id: "things", label: "Things" },
+        ],
+    });
+    assert.ok(elements(root).includes(content));
+    assert.equal(loads, 1);
+    const refresh = button(root, "Refresh");
+    await until(() => !refresh.attributes.disabled, "the first read");
+    click(refresh);
+    await until(() => loads === 2, "its second read");
+    assert.equal(byClass(root, "press-tile").length, 1, "the other tab's things are there");
+});
+
+test("a tab of its own that can't be read says so there, and the other tabs work on", async () => {
+    held[LEVELS] = [1];
+    let broken = true;
+    const content = globalThis.document.createElement("hr");
+    const load = async () => {
+        if (broken) throw new Error("The field is gone");
+    };
+    let all = null; // what its rest is made with
+    const rest = (opts) => {
+        all = opts;
+        return Object.assign(globalThis.document.createElement("hr"), { drop() {}, clear() {} });
+    };
+    const { root } = await open(() => [{ id: "a", tab: "things", things: [upgrade(0, 10)] }], {
+        title: "Test Broken Part",
+        tabs: [
+            { id: "own", label: "Own", part: { content, load, rest } },
+            { id: "things", label: "Things" },
+        ],
+    });
+    const refresh = button(root, "Refresh");
+    const read = () => until(() => !refresh.attributes.disabled, "the read");
+    await read();
+    assert.match(text(root), /Couldn't read OwnThe field is gone/);
+    assert.equal(content.hidden, true);
+    assert.equal(all.hidden(), true, "what changes all of it goes too");
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Things")
+        .listeners.click({});
+    const things = byClass(root, "press-values--all")[0];
+    await until(() => button(things, "Max all") && !button(things, "Max all").attributes.disabled, "Max all to be on");
+    click(button(things, "Max all"));
+    await until(() => held[LEVELS][0] === 10, "the other tab to save");
+    await read();
+
+    broken = false;
+    click(refresh);
+    await until(() => !/Couldn't read Own/.test(text(root)), "the next read to clear it");
+    assert.equal(content.hidden, false);
+    assert.equal(all.hidden(), true, "another tab is open");
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Own")
+        .listeners.click({});
+    assert.equal(all.hidden(), false);
+});
+
+// Three doors that open as Spelunk[72][0] goes up: at 1, 5 and 9.
+const doors = async () => {
+    held[BESIDE] = [0];
+    const path = `Spelunk[${BESIDE}][0]`;
+    return open(null, {
+        read: async (ctx) => {
+            const opened = openedBy(ctx, { id: "count", path, needOf: ({ need }) => need });
             return [
                 {
-                    id: "all",
-                    flip: { on: "Own all", did: "owned" },
-                    things: names.map((name, i) => ({
-                        id: `o${i}`,
-                        name,
+                    id: "stats",
+                    small: true,
+                    things: [{ id: "count", name: "Count", picture: "", fields: [{ path, value: held[BESIDE][0] }] }],
+                },
+                {
+                    id: "doors",
+                    label: "Doors",
+                    flip: {
+                        on: "Unlock all",
+                        did: "unlocked",
+                        off: { label: "Lock all", verb: "Lock" },
+                        ...opened.flip,
+                    },
+                    things: [1, 5, 9].map((need) => ({
+                        id: `door${need}`,
+                        name: `Door ${need}`,
                         picture: "",
-                        note: () => (holds(`o${i}`, "on") ? "owned" : "not owned"),
-                        on: { label: "Owned", off: "Not owned", path: `Spelunk[${OWNED}][${i}]`, value: false },
+                        need,
+                        on: opened.on(need),
                     })),
                 },
             ];
         },
     });
-    assert.deepEqual((await flips()).ok, true);
-    assert.deepEqual(held[OWNED], [1, 1, 0]);
-    await until(() => /^Two\s*owned/.test(text(byClass(root, "press-tile")[1])), "the tiles to follow");
-    assert.match(text(byClass(root, "press-tile")[2]), /not owned/);
+};
+const openDoors = (root) =>
+    byClass(root, "press-tile")
+        .slice(1)
+        .filter((node) => !String(node.attributes.class).includes("is-bare")).length;
+
+test("things that open as a number goes up: a switch moves the number, and the count's own tile follows", async () => {
+    const { root } = await doors();
+    const turn = async (name, on) =>
+        (await pressOne(root, name)).switches.Unlocked.box.listeners.change({ target: { checked: on } });
+    assert.equal(openDoors(root), 0);
+    await turn("Door 5", true);
+    await until(() => openDoors(root) === 2, "the one before it to open too");
+    assert.equal(held[BESIDE][0], 5);
+    assert.match(text(tileOf(root, "Count")), /5/);
+    await turn("Door 1", false);
+    await until(() => openDoors(root) === 0, "the one after it to close too");
+    assert.equal(held[BESIDE][0], 0);
+});
+
+test("Unlock all goes up to the last one's need, and Lock all asks before it goes under the first one's", async () => {
+    const { root, rest } = await doors();
+    click(button(rest, "Unlock all"));
+    await until(() => openDoors(root) === 3, "all to open");
+    assert.equal(held[BESIDE][0], 9);
+    click(button(rest, "Lock all"));
+    await until(() => /Lock 3 upgrades\?/.test(text(rest)), "the question");
+    assert.equal(held[BESIDE][0], 9, "nothing written yet");
+    click(yesOf(rest));
+    await until(() => openDoors(root) === 0, "all to close");
+    assert.equal(held[BESIDE][0], 0);
+});
+
+const turnDoor = async (root, name, on) =>
+    (await pressOne(root, name)).switches.Unlocked.box.listeners.change({ target: { checked: on } });
+
+test("two doors turned one right after the other never undo each other", async () => {
+    const { root } = await doors();
+    await turnDoor(root, "Door 9", true);
+    await turnDoor(root, "Door 5", true);
+    await settle();
+    await until(() => openDoors(root) === 3, "all three to open");
+    assert.equal(held[BESIDE][0], 9);
+    await turnDoor(root, "Door 1", false);
+    await turnDoor(root, "Door 9", false);
+    await settle();
+    await until(() => openDoors(root) === 0, "all three to close");
+    assert.equal(held[BESIDE][0], 0);
+});
+
+test("a door turned on, or all of them, never lowers a number the game raised meanwhile", async () => {
+    const { root, rest } = await doors();
+    held[BESIDE][0] = 60;
+    await turnDoor(root, "Door 5", true);
+    await until(() => openDoors(root) === 3, "what the game holds to show");
+    assert.equal(held[BESIDE][0], 60);
+    await turnDoor(root, "Door 5", false);
+    await until(() => openDoors(root) === 1, "it and the one after it to close");
+    held[BESIDE][0] = 60;
+    click(button(rest, "Unlock all"));
+    await until(() => openDoors(root) === 3, "all to open");
+    assert.equal(held[BESIDE][0], 60);
+});
+
+test("Lock all counts the later ones that go too, also when a search shows only the first", async (t) => {
+    t.after(() => (searchHits.val = null));
+    const { root, rest } = await doors();
+    held[BESIDE][0] = 9;
+    await turnDoor(root, "Door 9", true);
+    await until(() => openDoors(root) === 3, "all three open");
+    searchHits.val = new Set([tileOf(root, "Door 5")]);
+    await settle();
+    click(button(rest, "Lock all"));
+    await until(() => /Lock 2 upgrades\?/.test(text(rest)), "the question with both");
+    click(yesOf(rest));
+    await until(() => openDoors(root) === 1, "the two to close");
+    assert.equal(held[BESIDE][0], 4);
+});
+
+test("a least number that changes is asked for again, and a line that says the state says it once", async () => {
+    [held[LEVELS], held[OWNED]] = [[7], [1]];
+    let least = 5;
+    const { root } = await open(() => [
+        {
+            id: "all",
+            things: [
+                upgrade(0, 10, { fields: [{ path: `Spelunk[${LEVELS}][0]`, value: 7, max: 10, min: () => least }] }),
+                {
+                    id: "kid",
+                    name: "Kid",
+                    picture: "",
+                    note: (on) => (on ? "Unlocked" : "Locked"),
+                    on: { label: "Unlocked", off: "Locked", path: `Spelunk[${OWNED}][0]`, value: true },
+                },
+            ],
+        },
+    ]);
+    assert.equal(text(tileOf(root, "Kid")).match(/Unlocked/g).length, 1);
+    const { rows } = await pressOne(root, "Upgrade 0");
+    least = 6;
+    type(rows[0], "5");
+    enter(rows[0]);
+    await settle();
+    assert.equal(held[LEVELS][0], 7);
+    assert.match(text(rows[0]), /min 6/);
+});
+
+test("a field with a least number refuses less", async () => {
+    held[LEVELS] = [7];
+    const least = () => 5;
+    const { root } = await open(() => [
+        {
+            id: "all",
+            label: "Upgrades",
+            things: [upgrade(0, 10, { fields: [{ path: `Spelunk[${LEVELS}][0]`, value: 7, max: 10, min: least }] })],
+        },
+    ]);
+    const { rows } = await pressOne(root, "Upgrade 0");
+    type(rows[0], "3");
+    enter(rows[0]);
+    await settle();
+    assert.equal(held[LEVELS][0], 7);
+    assert.match(text(rows[0]), /min 5/);
+});
+
+test("a pick with its own picture has it asked for with the first ones, however far down its group stands", async (t) => {
+    const helper = game.page.getGamePictures;
+    t.after(() => (game.page.getGamePictures = helper));
+    const asked = [];
+    game.page.getGamePictures = (kind, names) => (asked.push(...names.map((name) => `${kind}:${name}`)), null);
+    held[LEVELS] = [1, 2];
+    const field = (i) => ({ key: `f${i}`, label: `F${i}`, path: `Spelunk[${LEVELS}][${i}]`, value: 1 });
+    await open(() => [
+        {
+            id: "all",
+            sets: [
+                { field: "f0", label: "F0", picture: "spice:7" },
+                { field: "f1", label: "F1", picture: "spice:8" },
+            ],
+            things: [upgrade(0, null, { fields: [field(0), field(1)] })],
+        },
+    ]);
+    assert.deepEqual(asked.filter((name) => /^spice:/.test(name)).sort(), ["spice:7", "spice:8"]);
 });
 
 const at = (i) => `Spelunk[${LEVELS}][${i}]`;
@@ -767,4 +1033,111 @@ test("on a page of names a screen reader still hears the level", async () => {
     const rules = css.match(/[^{}]*press-grid--words[^{}]*press-tile__note[^{}]*\{[^}]*\}/g) ?? [];
     assert.ok(rules.length);
     for (const rule of rules) assert.doesNotMatch(rule, /display:\s*none/);
+});
+
+test("a number whose save failed takes what a switch saved after it, and its Not saved goes", async (t) => {
+    const { root, rest } = await doors();
+    const count = await pressOne(root, "Count");
+    const field = count.rows?.[0] ?? count.one;
+    const real = globalThis.fetch;
+    failWrites(t);
+    type(field, "3");
+    enter(field);
+    await until(() => /Not saved/.test(text(tileOf(root, "Count"))), "the number not saved");
+    globalThis.fetch = real;
+    await turnDoor(root, "Door 5", true);
+    await until(() => openDoors(root) === 2, "the doors to open");
+    assert.doesNotMatch(text(tileOf(root, "Count")), /Not saved/);
+    const again = await pressOne(root, "Count");
+    assert.equal(String(input(again.rows?.[0] ?? again.one).value), "5");
+    assert.equal(held[BESIDE][0], 5);
+    assert.ok(rest);
+});
+
+test("a page's own switch for some of a group turns those on and leaves the others", async (t) => {
+    held[OWNED] = [0, 0, 0];
+    const names = ["One", "Two", "Three"];
+    let flips = null;
+    const { root } = await open(null, {
+        read: async ({ held: holds, flip }) => {
+            flips = (on = true) => flip(["o0", "o1"], on);
+            return [
+                {
+                    id: "all",
+                    flip: { on: "Own all", did: "owned" },
+                    things: names.map((name, i) => ({
+                        id: `o${i}`,
+                        name,
+                        picture: "",
+                        note: () => (holds(`o${i}`, "on") ? "owned" : "not owned"),
+                        on: { label: "Owned", off: "Not owned", path: `Spelunk[${OWNED}][${i}]`, value: false },
+                    })),
+                },
+            ];
+        },
+    });
+    assert.deepEqual((await flips()).ok, true);
+    assert.deepEqual(held[OWNED], [1, 1, 0]);
+    await until(() => /^Two\s*owned/.test(text(byClass(root, "press-tile")[1])), "the tiles to follow");
+    assert.match(text(byClass(root, "press-tile")[2]), /not owned/);
+
+    // Refused, the page reads again; flipped once more meanwhile, it still saves.
+    let isRefused = true;
+    failWrites(t, () => !isRefused);
+    assert.equal((await flips(false)).ok, false);
+    isRefused = false;
+    assert.equal((await flips(false)).ok, true);
+    assert.deepEqual(held[OWNED], [0, 0, 0]);
+});
+
+test("with Missing only, one turned on stays where it is until the next read or change for all", async () => {
+    held[OWNED] = [0, 0, 1, 0];
+    const { root, rest } = await open(() => [
+        {
+            id: "all",
+            missing: "Missing only",
+            flip: { on: "Own all", did: "owned" },
+            things: ["One", "Two", "Three", "Four"].map((name, i) => ({
+                id: `m${i}`,
+                name,
+                picture: "",
+                on: {
+                    label: "Owned",
+                    off: "Not owned",
+                    path: `Spelunk[${OWNED}][${i}]`,
+                    held: [0, 1],
+                    value: held[OWNED][i] === 1,
+                },
+            })),
+        },
+    ]);
+    const shown = () =>
+        byClass(root, "press-tile")
+            .filter((tile) => !tile.hidden && !tile.attributes.hidden)
+            .map((tile) => text(byClass(tile, "press-tile__name")[0]));
+    const only = elements(root).find((node) => node.attributes.type === "checkbox" && !node.attributes.role);
+    only.checked = true;
+    only.listeners.change({ target: only });
+    await until(
+        () => shown().join() === "One,Two,Four",
+        () => `only the missing ones (${shown()})`
+    );
+
+    const { one, switches } = await pressOne(root, "One");
+    switches.Owned.box.listeners.change({ target: { checked: true } });
+    await until(() => held[OWNED][0] === 1, "it to save");
+    await settle();
+    assert.equal(shown().join(), "One,Two,Four", "it stays while its page is open");
+    assert.ok(one);
+    await pressOne(root, "Two");
+    assert.equal(shown().join(), "One,Two,Four", "and after it");
+    click(button(rest, "Own all"));
+    await until(() => held[OWNED].join() === "1,1,1,1", "the others");
+    await until(
+        () => !shown().length,
+        () => `none missing (${shown()})`
+    );
+    click(button(root, "Refresh"));
+    await settle();
+    assert.equal(shown().length, 0);
 });

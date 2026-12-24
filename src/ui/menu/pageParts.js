@@ -8,8 +8,6 @@ export const PAGE_PARTS = {
         ["Happiness", ""],
         ["Pats this hour", ""],
         ["Spare Coins", ""],
-        ["Levelling now", "One at a time."],
-        ["Emulsified", "One at a time. Needs 6 Megaflesh."],
         ["Smoker", ""],
         ["No gift", ""],
     ],
@@ -133,6 +131,7 @@ export const PAGE_PARTS = {
     ],
     "classes.tesseract": [
         ["Drop Rate", ""],
+        ["EXP", ""],
         ["AFK", ""],
     ],
     "w1.anvil": [
@@ -268,12 +267,14 @@ export const PAGE_PARTS = {
     ],
     "w3.traps": [
         ["Qty", ""],
+        ["EXP", ""],
         ["Rare", ""],
         ["Finish all", ""],
     ],
     "w4.breeding.arena": [
         ["Best round", ""],
         ["Best Crucible round", ""],
+        ["Reached", ""],
     ],
     "w4.breeding.pets": [
         ["DNA", ""],
@@ -282,11 +283,12 @@ export const PAGE_PARTS = {
     ],
     "w4.breeding.territory": [
         ["Territories unlocked", ""],
-        ["Spice claims used today", ""],
+        ["Spice claims today", ""],
+        ["Territories", ""],
     ],
     "w4.breeding.upgrades": [["Dead cells", ""]],
     "w4.capevine": [
-        ["Vine", ""],
+        ["Golden Vines", ""],
         ["Capes", ""],
     ],
     "w4.cooking.mastery": [
@@ -294,19 +296,17 @@ export const PAGE_PARTS = {
         ["Mastery EXP", ""],
         ["Lifetime ladles used", ""],
     ],
-    "w4.cooking.meals": [
-        ["Ribbon", ""],
-        ["Mastery", ""],
-    ],
     "w4.cooking.tables": [
         ["Speed", ""],
         ["Fire", ""],
         ["Luck", ""],
     ],
-    "w4.rift": [["Rift levels completed", ""]],
+    "w4.rift": [
+        ["Levels completed", ""],
+        ["Unlocks", ""],
+    ],
     "w5.divinity": [
         ["Gods unlocked", ""],
-        ["Gods", ""],
         ["Blessings", ""],
     ],
     "w5.gaming": [
@@ -315,7 +315,6 @@ export const PAGE_PARTS = {
         ["Mutations unlocked", ""],
         ["Evolve", ""],
         ["Log Book", ""],
-        ["Forms found", ""],
         ["Highest gold nugget", ""],
         ["Acorns", ""],
         ["Snail Mail", ""],
@@ -324,41 +323,30 @@ export const PAGE_PARTS = {
         ["Crown Chance", ""],
         ["King Tokens", ""],
         ["King Rat", ""],
-        ["Crown reclaimed", ""],
-        ["Black Stars", ""],
+        ["Unlocked", ""],
     ],
     "w5.hole.caverns": [
         ["AFK hours", ""],
         ["Bonuses", ""],
-        ["Bars filled", ""],
         ["Improvement methods", ""],
         ["Random bonuses", ""],
         ["Notes", ""],
         ["Strings", ""],
+        ["Unlocked", ""],
         ["Wishes", ""],
         ["Rupies", ""],
         ["Collectibles", ""],
         ["Jars broken", ""],
         ["Rupie Slugs", "Jar Rupie value"],
         ["Coins", ""],
-        ["Lucky coin", ""],
         ["Water", ""],
         ["The Fountain", ""],
         ["Water in use", ""],
         ["Rubber duckies", ""],
-        ["Marbles", ""],
-        ["Shape", ""],
         ["Upgrades bought today", ""],
         ["Crystal Glunko kills", ""],
     ],
-    "w5.sailing": [
-        ["Davey Jones Training", ""],
-        ["Bought", ""],
-        ["Loot Value", ""],
-        ["Speed", ""],
-        ["Rarity", ""],
-        ["Tier", ""],
-    ],
+    "w5.sailing": [["Davey Jones Training", ""]],
     "w6.emperor": [
         ["Max", ""],
         ["Gem shop", ""],
@@ -381,10 +369,6 @@ export const PAGE_PARTS = {
     "w7.menagerie": [
         ["Progress", ""],
         ["The Red Jellyfish's caves", ""],
-    ],
-    "w7.research.observations": [
-        ["Insight Lv", ""],
-        ["Insight EXP", ""],
     ],
     "w7.spelunking.caves": [
         ["Deepest", ""],
