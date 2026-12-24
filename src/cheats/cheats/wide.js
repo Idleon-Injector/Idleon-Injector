@@ -78,8 +78,9 @@ defineCheat({
             name: "perfectobols",
             category: "Items & drops",
             message: "Roll all obols perfectly for class. Family and inventory obols update on character change",
-            fn: function () {
-                cheatState.wide.perfectobols = !cheatState.wide.perfectobols;
+            toggle: true,
+            fn: function (params, on = !cheatState.wide.perfectobols) {
+                cheatState.wide.perfectobols = on;
                 if (cheatState.wide.perfectobols) rollAllObols();
                 return `${
                     cheatState.wide.perfectobols ? "Activated" : "Deactivated"

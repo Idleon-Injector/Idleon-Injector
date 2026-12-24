@@ -45,6 +45,7 @@ const element = (name) => ({
 
 const html = element("html");
 globalThis.document = {
+    querySelector: () => null,
     documentElement: html,
     head: element("head"),
     body: element("body"),
@@ -110,4 +111,41 @@ test("a message from another window doesn't hide the stand-in Close", () => {
     menu(false);
     onMenuMessage({ source: {}, data: READY });
     assert.equal(ready(), false);
+});
+
+const CLOSED = "idleon-injector:closed";
+
+test("a menu closed on the game's side is told so, however it was closed, and one opened again isn't", () => {
+    const button = find(container, (node) => node.id === "cheat-ui-toggle" && node.className === "cheat-plain");
+    const closed = (close) => {
+        button.onclick();
+        frame.contentWindow.posted.length = 0;
+        close();
+        assert.equal(container.classes.has("is-open"), false);
+        return frame.contentWindow.posted.filter((data) => data === CLOSED).length;
+    };
+    assert.equal(closed(find(container, (node) => node.id === "cheat-ui-close").onclick), 1);
+    assert.equal(
+        closed(() => onMenuMessage({ source: frame.contentWindow, data: "idleon-injector:close" })),
+        1
+    );
+
+    // Closed while it was still starting: it hears it once it has.
+    frame.contentWindow.posted.length = 0;
+    onMenuMessage({ source: frame.contentWindow, data: READY });
+    assert.ok(frame.contentWindow.posted.includes(CLOSED));
+    button.onclick();
+    frame.contentWindow.posted.length = 0;
+    onMenuMessage({ source: frame.contentWindow, data: READY });
+    assert.ok(!frame.contentWindow.posted.includes(CLOSED), "open: nothing to say");
+});
+
+test("closing gives the keyboard back to the Steam game's own frame", () => {
+    let focused = 0;
+    globalThis.document.querySelector = (path) => (path === "#app iframe" ? { focus: () => focused++ } : null);
+    const button = find(container, (node) => node.id === "cheat-ui-toggle" && node.className === "cheat-plain");
+    button.onclick();
+    assert.equal(focused, 0);
+    find(container, (node) => node.id === "cheat-ui-close").onclick();
+    assert.equal(focused, 1);
 });

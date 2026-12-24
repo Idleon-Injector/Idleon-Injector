@@ -814,3 +814,15 @@ test("a broken config.js names its full path and says to put the download's back
             ) && error.message.includes("Put back config.js from the download")
     );
 });
+
+test("the number of pins in the game's bar is still there after a restart", async (t) => {
+    useInstall(t);
+    assert.equal(start().config.getCheatConfig().barPins, null, "automatic by default");
+    for (const barPins of [5, 0, 999, null]) {
+        const { config } = start();
+        await config.saveConfiguration({ cheatConfig: { ...config.getCheatConfig(), barPins } });
+        const again = start();
+        assert.equal(again.config.getCheatConfig().barPins, barPins);
+        assert.ok(!again.lines.some((line) => /barPins/.test(line)), "nothing about it in the log");
+    }
+});
