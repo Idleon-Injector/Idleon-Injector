@@ -4,8 +4,11 @@
  */
 export const PAGE_PARTS = {
     "account.bubba": [
-        ["Levelling now", "One at a time."],
-        ["Emulsified", "One at a time. Needs 6 Megaflesh."],
+        ["Meat Slices", ""],
+        ["Happiness", ""],
+        ["Pats this hour", ""],
+        ["Spare Coins", ""],
+        ["Smoker", ""],
         ["No gift", ""],
     ],
     "account.cards": [["Other cards", ""]],
@@ -198,26 +201,9 @@ export const PAGE_PARTS = {
         ["AFK hours", ""],
     ],
     "w2.killroy": [
-        ["Killroy skulls", ""],
-        ["Timer", ""],
-        ["Talent drops", ""],
-        ["Bonus skulls", ""],
-        ["Respawn", ""],
-        ["Dungeon drops", ""],
-        ["Pearl drops", ""],
-        ["Airhorn reset", ""],
-        ["Artifact find", ""],
-        ["Crop evolution", ""],
-        ["Jade gain", ""],
-        ["Gallery items", ""],
-        ["Masterclass bonus", ""],
-        ["W7 skill EXP", ""],
-        ["W7 daily coral", ""],
-        ["3rd weekly fight", ""],
-        ["Finished runs", ""],
-        ["Best on a warrior", ""],
-        ["Best on an archer", ""],
-        ["Best on a mage", ""],
+        ["Shop", "skulls"],
+        ["Skull Shop", "bought"],
+        ["Records", "runs"],
     ],
     "w2.postoffice": [
         ["Delivery complete", ""],
@@ -252,6 +238,7 @@ export const PAGE_PARTS = {
     "w4.breeding.arena": [
         ["Best round", ""],
         ["Best Crucible round", ""],
+        ["Reached", ""],
     ],
     "w4.breeding.pets": [
         ["DNA", ""],
@@ -260,28 +247,21 @@ export const PAGE_PARTS = {
     ],
     "w4.breeding.territory": [
         ["Territories unlocked", ""],
-        ["Spice claims used today", ""],
+        ["Spice claims today", ""],
     ],
     "w4.breeding.upgrades": [["Dead cells", ""]],
-    "w4.capevine": [
-        ["Vine", ""],
-        ["Capes", ""],
-    ],
+    "w4.capevine": [["Golden Vines", ""]],
     "w4.cooking.mastery": [
         ["Mastery rank", ""],
         ["Mastery EXP", ""],
         ["Lifetime ladles used", ""],
-    ],
-    "w4.cooking.meals": [
-        ["Ribbon", ""],
-        ["Mastery", ""],
     ],
     "w4.cooking.tables": [
         ["Speed", ""],
         ["Fire", ""],
         ["Luck", ""],
     ],
-    "w4.rift": [["Rift levels completed", ""]],
+    "w4.rift": [["Levels completed", ""]],
     "w5.divinity": [
         ["Gods unlocked", ""],
         ["Gods", ""],
@@ -340,15 +320,12 @@ export const PAGE_PARTS = {
         ["Omni Jade", ""],
     ],
     "w6.summoning": [["Endless wins", ""]],
-    "w7.menagerie": [
-        ["Unlocked", ""],
-        ["Progress", ""],
+    "w7.clamwork": [
+        ["Pearls", ""],
+        ["Worker Class", ""],
+        ["Scurge", ""],
     ],
-    "w7.research.observations": [
-        ["Unlocked", ""],
-        ["Insight Lv", ""],
-        ["Insight EXP", ""],
-    ],
+    "w7.menagerie": [["Progress", ""]],
     "w7.spelunking.caves": [
         ["Deepest", ""],
         ["Manic deepest", ""],
@@ -362,5 +339,8 @@ export const PAGE_PARTS = {
         ["Saffron", ""],
         ["Fuel", ""],
     ],
-    "w7.zenithmarket": [["Clusters", ""]],
+    "w7.zenithmarket": [
+        ["Clusters", ""],
+        ["Zenith Clusters", ""],
+    ],
 };

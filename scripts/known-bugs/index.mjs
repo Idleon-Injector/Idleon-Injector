@@ -178,6 +178,17 @@ export function pressedRow(root, name) {
     );
 }
 
+/** An Account Options slot, picked: its line, with its note and its field open under it. */
+export async function pickedOption(root, index) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const row = () => nodes(root).find((node) => node.attributes["data-index"] === index);
+    const part = (name) => nodes(row()).find((node) => String(node.attributes.class).split(" ").includes(name));
+    await until(row, `slot ${index} to be listed`);
+    part("option-row__head").listeners.click({});
+    await until(() => part("save-state"), `slot ${index} to open`);
+    return row();
+}
+
 /**
  * Presses the picture called `name` on such a page and hands back what stands on the right for it: `tile`, its `rows`
  * (a number each: `rows.Level`, or `rows[0]`) and its switches by their words (`switches.Unlocked`, each { box, note }).
@@ -560,6 +571,9 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
         }
         style = { setProperty() {} };
         // No layout in Node: every box is empty, at the top.
+        getClientRects() {
+            return [];
+        }
         getBoundingClientRect() {
             return { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 };
         }
@@ -756,4 +770,24 @@ export const pressField = async (root, name, word = "", at = 0) => {
         String(node.attributes.class).split(" ").includes("press-values")
     );
     return rows.find((row) => !word || row.attributes["data-change-label"] === `${name} · ${word}`);
+};
+
+/** A kitchen's three levels as one row of fields (ValueTableRow), as the pages whose row holds several numbers have it. */
+export const kitchenRow = async (kitchen, k) => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { ValueTableRow } = await importRepo("src/ui/components/views/account/EditableFieldsRow.js");
+    const { gga } = await importRepo("src/ui/services/api.js");
+    const name = `Kitchen ${k + 1}`;
+    const fields = ["Speed", "Fire", "Luck"].map((label, i) => ({
+        key: label,
+        label,
+        valueState: van.state(kitchen[6 + i]),
+        paths: [`Cooking[${k}][${6 + i}]`],
+    }));
+    const read = async () => {
+        const now = await gga(`Cooking[${k}]`);
+        return Object.fromEntries(fields.map(({ key }, i) => [key, now[6 + i]]));
+    };
+    const info = [van.tags.span({ class: "account-row__name" }, name)];
+    return van.tags.div(ValueTableRow({ name, info, fields, read }));
 };

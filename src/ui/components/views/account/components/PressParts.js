@@ -1,7 +1,7 @@
 /**
  * What the pages of levels and switches put on a press page (PressPage.js), each the one way every page does it: the page
  * around it (PressFrame), a list without tabs (PressList), a grid whose pictures all have one box (BoxGrid), a pressed
- * thing that is one level (PressLevel), one number of several (PressField, PressAmount), a pick (PressPick), and with nothing pressed everything at once
+ * thing that is one level (PressLevel), one number of several (PressField, PressAmount), a pick (PressPick, PressSteps), and with nothing pressed everything at once
  * (PressRest, SetAllLevels). `useFailures` keeps why each save failed until something else saved it or the player reads
  * again; `useTiles` makes the tiles again only when the page's things are others.
  */
@@ -12,6 +12,7 @@ import { isSearching } from "../../../../menu/pageSearch.js";
 import {
     getOrCreateState,
     joinClasses,
+    oneAtATime,
     largeFormatter,
     largeParser,
     resolveNumberInput,
@@ -21,6 +22,7 @@ import { isMaybeSaved, saveFailureReason } from "../autoSave.js";
 import { SetAllTool, trayLabel } from "../BulkActionBar.js";
 import { ClampedLevelRow } from "../ClampedLevelRow.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
+import { StepPicker } from "./StepPicker.js";
 import { ToolsTray } from "../tabShared.js";
 import { RefreshButton } from "./AccountPageChrome.js";
 import { PersistentAccountListPage } from "./PersistentAccountListPage.js";
@@ -168,8 +170,11 @@ export const PressField = ({ thing, label, ...row }) => {
 };
 
 const FULL_BELOW = 1e15;
-/** A big count in full up to a length one can read, then short (3.48Qa). */
-export const fullText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
+/** A big count in full up to a length one can read, then short (3.48Qa); from a million on without what follows the point. */
+export const fullText = (raw) =>
+    Number(raw) < FULL_BELOW
+        ? Number(raw).toLocaleString("en-US", { maximumFractionDigits: Number(raw) < 1e6 ? 3 : 0 })
+        : largeFormatter(raw);
 /** One number of several that can be huge (a deposit, coins): typed with commas or as "1.2M", shown in full. */
 export const PressAmount = ({ thing, label, max = Infinity, float = false, ...row }) => {
     const read = (raw, strict) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, max, strict });
@@ -197,9 +202,9 @@ export const PressAmount = ({ thing, label, max = Infinity, float = false, ...ro
 
 /**
  * A pick out of pictures that belongs to a pressed thing (a statue's tier): PressChoices, and under it a line for why the
- * last pick failed, whose room is always kept. A press while another saves waits for its turn. `box` is the pictures' size,
- * `save(id)` writes the pick; `failure` as in useFailures, or what gives an option's own where each is a save by itself
- * (PressFaces), with `said` for the line.
+ * last pick failed, whose room is always kept. A pick shows at once; one while another saves waits for its turn. `box` is
+ * the pictures' size, `save(id)` writes the pick; `failure` as in useFailures, or what gives an option's own where each is
+ * a save by itself (PressFaces), with `said` for the line.
  */
 export const PressPick = ({
     thing,
@@ -207,17 +212,28 @@ export const PressPick = ({
     box,
     failure,
     save,
+    picked,
     said = () => failure.val,
     className = "",
     ...choices
 }) => {
     const { run } = useWriteStatus();
+    const inTurn = oneAtATime();
+    const newest = van.state(null);
     const pick = async (id) => {
-        const own = typeof failure === "function" ? failure(id) : failure;
+        const alone = typeof failure === "function";
+        const own = alone ? failure(id) : failure;
+        const mine = { id };
         own.val = "";
-        const { ok, cancelled, error } = await run(() => save(id));
+        newest.val = mine;
+        const { ok, cancelled, error } = await run(() => inTurn(() => save(id)));
         // Nothing left to change (a second press, or the game did it meanwhile) is no failure.
-        own.val = ok || cancelled ? "" : saveFailureReason(error);
+        const reason = ok || cancelled ? "" : saveFailureReason(error);
+        if (alone) own.val = reason;
+        // One picked meanwhile says how it went by itself.
+        if (newest.rawVal !== mine) return;
+        newest.val = null;
+        own.val = reason;
     };
     return div(
         {
@@ -225,8 +241,49 @@ export const PressPick = ({
             style: `--art-w: ${box[0]}; --art-h: ${box[1]}`,
             "data-change-label": `${thing} · ${label}`,
         },
-        PressChoices({ ...choices, name: `${thing} ${label.toLowerCase()}`, onPick: pick }),
+        PressChoices({
+            ...choices,
+            ...(picked && { picked: () => (newest.val ? newest.val.id : picked()) }),
+            name: `${thing} ${label.toLowerCase()}`,
+            onPick: pick,
+        }),
         p({ class: "press-pick__said", role: "status" }, said)
+    );
+};
+
+/**
+ * A pick out of a few words that belongs to a pressed thing (a colour's Black Stars, a captain's bonus): its word and the
+ * steps on one line, and under it a line for why the last pick failed, whose room is always kept. A pick saves as it is
+ * made and shows at once; one that failed shows what the game holds again (`read`).
+ */
+export const PressSteps = ({ thing, label, steps, valueState, failure, save, read, disabled = null }) => {
+    const { run } = useWriteStatus();
+    const picked = van.state(valueState.val);
+    van.derive(() => (picked.val = valueState.val));
+    const pick = async (value) => {
+        failure.val = "";
+        picked.val = value;
+        const { ok, error } = await run(() => save(value));
+        // One picked meanwhile says how it went by itself.
+        if (picked.val !== value) return;
+        if (ok) valueState.val = value;
+        else {
+            valueState.val = await read().catch(() => valueState.val);
+            if (picked.val === value) picked.val = valueState.val;
+            failure.val = saveFailureReason(error);
+        }
+    };
+    return div(
+        { class: "press-steps", "data-change-label": `${thing} · ${label}` },
+        span({ class: "press-field__word" }, label),
+        StepPicker({
+            name: `${thing} ${label.toLowerCase()}`,
+            steps,
+            picked: () => picked.val,
+            onPick: pick,
+            ...(disabled && { disabled }),
+        }),
+        p({ class: "press-pick__said", role: "status" }, () => failure.val)
     );
 };
 

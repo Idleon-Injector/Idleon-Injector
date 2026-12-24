@@ -3,7 +3,7 @@
 // value kept; rows with several fields save them together.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
+import { importRepo, kitchenRow, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -219,9 +219,8 @@ test("a value out of range shows the bound and doesn't save", async () => {
 });
 
 test("a row with several fields saves them together, once, when you leave the row", async () => {
-    const kitchenRow = (root) => findRow(root, "Kitchen 1");
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", (node) => Boolean(kitchenRow(node)));
-    const row = kitchenRow(root);
+    const root = await kitchenRow(game.gga.Cooking[0], 0);
+    const row = findRow(root, "Kitchen 1");
     const [speed, fire] = inputs(row);
     const start = requests.length;
     focus(speed);
@@ -241,9 +240,8 @@ test("a row with several fields saves them together, once, when you leave the ro
 
 // CodeRabbit on #106: taking back the reason put the stored value back in the corrected field, so it never saved.
 test("a refused draft fixed before moving to the row's next field keeps the fix and saves it", async () => {
-    const kitchenRow = (root) => findRow(root, "Kitchen 2");
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", (node) => Boolean(kitchenRow(node)));
-    const row = kitchenRow(root);
+    const root = await kitchenRow(game.gga.Cooking[1], 1);
+    const row = findRow(root, "Kitchen 2");
     const [speed, fire] = inputs(row);
     focus(speed);
     type(speed, "");

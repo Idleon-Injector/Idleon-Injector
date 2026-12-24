@@ -43,8 +43,8 @@ const normalize = (text) =>
         .replace(/[_\s]+/g, " ")
         .trim();
 // A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's, as is what a
-// pressed thing shows on the right: the search leaves them as they are.
-const BESIDE = ".strength-pane, .board-card, .field-card, .press-side__stage";
+// pressed thing or a picked line shows on the right: the search leaves them as they are.
+const BESIDE = ".strength-pane, .board-card, .field-card, .press-side__stage, .history-side";
 
 const textsIn = (box, text) =>
     [...box.querySelectorAll("*")].filter((el) => !el.firstElementChild && normalize(el.textContent) === text);

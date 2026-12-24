@@ -101,12 +101,13 @@ export const SetAllNumberControl = ({
         oninput: (e) => (value.val = e.target.value),
         onDecrement: () => {
             const n = Number(value.val);
-            const base = Number.isFinite(n) ? n : min;
-            value.val = String(Math.max(min, base - 1));
+            const least = resolveValue(min);
+            const base = Number.isFinite(n) ? n : Math.max(0, least);
+            value.val = String(Math.max(least, base - 1));
         },
         onIncrement: () => {
             const n = Number(value.val);
-            const base = Number.isFinite(n) ? n : min;
+            const base = Number.isFinite(n) ? n : Math.max(0, resolveValue(min));
             value.val = String(Math.min(max, base + 1));
         },
     });
@@ -148,6 +149,7 @@ export const setAllLines = (container) => linesIn(container, shownBySearch);
  * @param {object} [opts.bulk] the page's useWriteStatus, when its other tools share it (a bulk write runs alone)
  * @param {(line: *) => {val: *}} [opts.stateOf] a line's value state
  * @param {(line: *) => number|null} [opts.maxOf] a line's max, null for none
+ * @param {(line: *) => number} [opts.minOf] a line's lowest number; a number under 0 can be typed where a line has one
  * @param {string|(() => string)} [opts.placeholder] the field's label ("Level"), or what gives it for the open tab
  * @param {() => boolean} [opts.isLevel] whether the number is a level, for the question ("to level 5"): by default when
  *   the field says so
@@ -187,6 +189,7 @@ export const SetAllTool = ({
         const max = maxOf(line);
         return max !== null && max !== undefined && Number.isFinite(Number(max)) && Number(max) < n;
     };
+    const least = () => Math.min(0, ...lines().map(minOf));
     const targetOf = (line, n, stop) => Math.max(minOf(line), stop && maxUnder(line, n) ? Number(maxOf(line)) : n);
 
     // Each line's path in one write; a line without one saves through its own row's write, one after another, and
@@ -267,8 +270,9 @@ export const SetAllTool = ({
         value: typed,
         status: bulk.status,
         disabled,
+        min: least,
         onApply: () => {
-            const n = resolveNumberInput(typed.val, { min: 0, fallback: null });
+            const n = resolveNumberInput(typed.val, { min: least(), fallback: null });
             return n === null ? refuseSetAll(typed) : askOrWrite(n);
         },
     });
@@ -328,7 +332,8 @@ export const AllToTool = ({
                 question: `${verb} ${n} ${word(n)}${step.verb ? "" : ` to ${stepName(step)}`}?`,
                 confirmLabel: `${verb} ${n === 1 ? "it" : "them"}`,
                 from: stepButton,
-                lowers: lowered,
+                // The same lines by their rows: a page may make its lines anew each time.
+                lowers: () => lowered().map((line) => line.row ?? line),
                 again: askOrRun,
                 onConfirm: press,
             });

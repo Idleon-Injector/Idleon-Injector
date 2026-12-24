@@ -116,33 +116,159 @@
     color: var(--c-text-muted);
 }
 
-/* An Account Options row leads with its slot's number, which is its name in the game. */
-.option-item .account-row__index {
-    position: static;
-    flex: none;
-    width: 2.8rem;
-    height: auto;
-    clip-path: none;
-    font-size: 0.8125rem;
+/*
+ * Advanced › Account Options: a line per slot (its number in the game, its name over what it does, its value), all as
+ * high; the picked one's whole note and its field stand beside the list from 1280 px (history.css), else under the line.
+ */
+.tabbed-list__body .account-row.option-row.option-row {
+    display: block;
+    min-height: 0;
+    padding: 0;
+}
+.option-row.is-open {
+    background: var(--c-well-hover);
+}
+.option-row .option-row__head {
+    display: grid;
+    grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, max-content) auto;
+    align-items: center;
+    gap: 0 14px;
+    width: 100%;
+    min-height: 60px;
+    padding: 7px var(--row-pad);
+}
+.option-row .option-row__head::after {
+    margin-left: 0;
+}
+.option-row__slot {
+    font-size: var(--size-small);
     font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
 }
-
-/* A slot of words (a guild name, a list of ids) takes more room than a number, and says when it goes on. */
-.viewport .tabbed-list__body .account-row.option-item .option-text.option-text {
-    flex: none;
-    width: 17rem;
-    max-width: 100%;
+.option-row__name,
+.option-row__note,
+.option-row__value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
-.viewport .tabbed-list__body .option-item .option-text > input {
-    font-size: 0.9375rem;
+.option-row__value {
+    max-width: 14rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 550;
+    text-align: right;
+    color: var(--c-text-main);
+}
+.option-row__value.is-missed {
+    font-weight: 450;
+    color: var(--c-danger-soft-text);
+}
+.viewport .option-row > .option-detail.row-detail {
+    margin: 0;
+    padding: 0 var(--row-pad) 2px calc(var(--row-pad) + 2.6rem + 14px);
+    --press-side: 440px;
+}
+/* Under its line, the line's own note unfolds; beside the list the detail has it. */
+.option-row.is-open .option-row__note {
+    white-space: normal;
+}
+.option-row > .option-detail > .option-detail__note:not(.is-warning) {
+    display: none;
+}
+.option-detail__note {
+    max-width: 60ch;
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--c-text-body);
+}
+.option-detail__note.is-warning {
+    margin-top: 10px;
+    color: var(--c-warning);
+}
+.viewport .option-detail > .press-values.option-item {
+    max-width: 27rem;
+    margin-top: 18px;
+    padding: 0;
+}
+.viewport .option-row > .option-detail > .press-values.option-item {
+    min-height: 0;
+    margin-top: 6px;
+}
+/* As wide as its number's size reckons with (--room, press-page.css), so a long one is whole. */
+.viewport .option-detail > .press-field.option-item.account-row .number-input-wrapper {
+    width: min(100%, var(--press-side) - 158px);
+}
+.viewport .option-detail > .press-field.option-item.account-row > .account-row__controls {
+    min-width: 0;
+}
+/* Its field is the one beside the list, not a number that ends a list's line (number-input.css). */
+.viewport .option-row > .option-detail > .press-field.option-item.account-row .number-input-wrapper > input {
+    flex: 1 1 auto;
+    padding: 0;
+    text-align: center;
+}
+.viewport
+    .option-row
+    > .option-detail
+    > .press-field.option-item.account-row
+    .number-input-wrapper
+    > .btn-icon.btn-sm.number-input-btn {
+    align-self: center;
+    height: 30px;
+    margin: 0 4px;
+}
+.viewport .option-row > .option-detail > .press-field.option-item.account-row .number-input-btn:first-child::before {
+    content: none;
+}
+/* A slot of words (a guild name, a list of ids) says when it goes on. */
+.viewport .option-detail .option-text > input {
     text-overflow: ellipsis;
 }
-
-/* A slot's note runs long: it wraps before the room where the row's Undo and ✓ come up, so they never lie over it. */
-@media (min-width: 761px) {
-    .option-item .account-row__info {
-        padding-right: 4.5rem;
+@media (min-width: 1280px) {
+    #account-options-tab {
+        --page-measure: 96rem;
+    }
+    .options-panel {
+        flex-direction: row;
+        gap: 36px;
+    }
+    .options-panel > .tabbed-list {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .option-row .option-row__head {
+        grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, max-content);
+    }
+    .option-row .option-row__head::after {
+        display: none;
+    }
+    .option-row.is-open .option-row__note {
+        white-space: nowrap;
+    }
+    .history-side > .option-detail {
+        --press-side: 360px;
+    }
+}
+@media (min-width: 1501px) {
+    .options-panel {
+        gap: 48px;
+    }
+    .history-side > .option-detail {
+        --press-side: 424px;
+    }
+}
+@media (max-width: 600px) {
+    .option-row .option-row__head {
+        grid-template-columns: 2.1rem minmax(0, 1fr) minmax(0, max-content) auto;
+        gap: 0 10px;
+    }
+    .option-row__value {
+        max-width: 6rem;
+    }
+    .viewport .option-row > .option-detail.row-detail {
+        padding-left: calc(var(--row-pad) + 2.1rem + 10px);
+        --press-side: 300px;
     }
 }
 
