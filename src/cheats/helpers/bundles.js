@@ -6,6 +6,7 @@
 
 import { firebase, gameContext, gga, itemDefs } from "../core/globals.js";
 import { knownBundles } from "../constants.js";
+import { itemBonuses } from "./attire/outfits.js";
 import { getPetSprite } from "./petPictures.js";
 import { chestSize, isItem, takeSlots } from "./storageSlots.js";
 
@@ -68,7 +69,8 @@ export const bundleSlots = {
 
 /**
  * The items each pack gives, as the game's message hands them over (GiveItem; a starter pack's go on the character in
- * play). The rest of a pack (bonuses, gems, pets, event plays) is only in its picture's words.
+ * play). The rest of a pack (account bonuses, gems, pets, event plays) isn't an item; the Bundles page says it in words
+ * (src/ui/pages/account/bundles/packWords.js).
  * ponytail: copied from the game by hand, like bundleSlots; game-assumptions.mjs compares both with each game version.
  */
 const bundleItems = {
@@ -117,6 +119,7 @@ const bundleItems = {
     ban_o: { EquipmentCape23: 1 },
     ban_p: { EquipmentCape24: 1, EquipmentHats152: 1 },
     ban_q: { EquipmentNametag45: 1 },
+    ban_r: { EquipmentNametag46: 1, Quest113: 500 },
     bon_w: { EquipmentCape10: 1 },
     bon_x: { EquipmentCape14: 1, EquipmentGown5: 1 },
     bon_y: { EquipmentCape16: 1, EquipmentGown8: 1 },
@@ -304,7 +307,7 @@ export function getAllBundles() {
  * `locked`: why it can't be un-bought (see lockedBecause). `unknown`: a pack newer than this menu, so what it gives isn't
  * known. `outfit`: see outfitBundles. `returns`: it was received before, so it comes back without its items (see returnBundle).
  *
- * @returns {Array<{ code: string, name: string, owned: 0 | 1, locked: string, unknown: boolean, outfit: boolean, returns: boolean, slots: number, items: Array<{ item: string, name: string, amount: number }>, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
+ * @returns {Array<{ code: string, name: string, owned: 0 | 1, locked: string, unknown: boolean, outfit: boolean, returns: boolean, slots: number, items: Array<{ item: string, name: string, amount: number, bonuses: Array<{ key: string, value: number }> }>, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
  *   `slots`: see bundleSlots, none for one that returns; `items`: see bundleItems
  */
 export function getBundleCatalog() {
@@ -327,6 +330,7 @@ export function getBundleCatalog() {
             item,
             name: String(itemDefs[item]?.h.displayName ?? item).replace(/[_|]/g, " "),
             amount,
+            bonuses: itemBonuses(itemDefs[item]?.h ?? {}),
         })),
         picture: Boolean(loaded[picturePath(code)]),
         notOutYet: !assets.exists(picturePath(code)),

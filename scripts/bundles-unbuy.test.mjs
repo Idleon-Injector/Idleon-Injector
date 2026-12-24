@@ -401,8 +401,38 @@ test("catalog: a pack lists the items the game gives with it, and none where it 
         ["Quest64", 250],
     ]);
     assert.deepEqual(items("bun_i"), []);
+    assert.deepEqual(items("ban_r"), [
+        ["EquipmentNametag46", 1],
+        ["Quest113", 500],
+    ]);
     assert.deepEqual(items("bon_x"), [
         ["EquipmentCape14", 1],
         ["EquipmentGown5", 1],
     ]);
+});
+
+test("catalog: an item says what wearing it gives, by the game's own definition of it", () => {
+    const { h } = gga.ItemDefinitionsGET;
+    const had = h.EquipmentCape18;
+    h.EquipmentCape18 = {
+        h: {
+            displayName: "Chains",
+            UQ1txt: "%_CLASS_EXP_MULTI",
+            UQ1val: 100,
+            UQ2txt: "%_DROP_RATE_MULTI",
+            UQ2val: "40",
+        },
+    };
+    try {
+        const [item] = getBundleCatalog().find(({ code }) => code === "bon_g").items;
+        assert.deepEqual(item.bonuses, [
+            { key: "%_CLASS_EXP_MULTI", value: 100 },
+            { key: "%_DROP_RATE_MULTI", value: 40 },
+        ]);
+        h.EquipmentCape18 = { h: { displayName: "Chains", UQ1txt: "0", UQ1val: 0 } };
+        assert.deepEqual(getBundleCatalog().find(({ code }) => code === "bon_g").items[0].bonuses, []);
+    } finally {
+        if (had) h.EquipmentCape18 = had;
+        else delete h.EquipmentCape18;
+    }
 });
