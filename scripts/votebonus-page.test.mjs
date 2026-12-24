@@ -229,7 +229,7 @@ const click = async (label, root = page) => {
 };
 const where = () => text(byClass(page, "press-values__where")[0]);
 // Beside the list the pressed bonus says it, on a phone the list's head.
-const noticeOf = async (name) => byClass((await press(name)).parentNode, "votes-notice")[0];
+const noticeOf = async (name) => byClass((await press(name)).parentNode, "auto-notice")[0];
 const notice = async (name) => {
     const node = await noticeOf(name);
     return node.attributes.hidden ? "" : text(node);

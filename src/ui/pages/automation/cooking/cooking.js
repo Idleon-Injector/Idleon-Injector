@@ -1,8 +1,8 @@
 /**
  * Automation › Cooking: which kitchen upgrades and meals the cooking automation levels.
  *
- * Kitchens: one section per kitchen (Speed, Fire, Luck), each paid with a spice; every spice saves and buys on its own
- * ("Save for it" and its saving %). Meals: one row per meal, levelled with its own quantity up to the max.
+ * Kitchens: each kitchen's Speed, Fire and Luck, then the spices they are paid with (what is left, what the automation
+ * is doing with it, its saving %): up to 21 of them, so they stand last. Meals: one tile per meal, levelled with its own quantity up to the max.
  *
  * Reads readComputed("automation", "cooking") and saves cheatConfig.automation.kitchens, kitchenSaving (one % per
  * spice) and meals, each a plain list like Shops.
@@ -13,45 +13,39 @@ import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { setIfChanged } from "../../../utils/index.js";
-import { Said } from "../../../components/inPlace.js";
+import { cleanName, getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-} from "../../../components/views/account/accountShared.js";
-import {
-    AutomationPage,
-    AutomationRow,
     AutomationStats,
-    PickRow,
-    SettingRow,
-    automationColumns,
     createAutomationPicks,
     createAutomationSetting,
     useAutomationTab,
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
-import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import {
+    AutomationPress,
+    GroupPart,
+    currencyThing,
+    doingLine,
+    pickThings,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
 import { SPICE_NAMES } from "../../../components/views/account/spiceNames.js";
 
-const { div, span } = van.tags;
+const { div } = van.tags;
 
 const CHEAT = "automation cooking";
-const SLOTS = ["Speed", "Fire", "Luck"];
-const TABS = [
-    { id: "kitchens", label: "Kitchens", words: ["kitchen upgrade", "kitchen upgrades"] },
-    { id: "meals", label: "Meals", words: ["meal", "meals"] },
+const SLOTS = [
+    { name: "Speed", picture: "page:Cooking_x1" },
+    { name: "Fire", picture: "page:CookingF1", scale: 3 },
+    { name: "Luck", picture: "page:CookingNew" },
 ];
-const KITCHEN_COLUMNS = automationColumns({ values: ["Level", "Next level"], save: true, stopAt: "Stop at level" });
-const MEAL_COLUMNS = automationColumns({ values: ["Level", "Next level"], stopAt: "Stop at level" });
+const WORDS = { kitchens: ["kitchen upgrade", "kitchen upgrades"], meals: ["meal", "meals"] };
 const spiceName = (spice) => SPICE_NAMES[spice] ?? `Spice ${spice + 1}`;
-const kitchenName = (id) => `Kitchen ${Math.floor(id / 3) + 1} ${SLOTS[id % 3]}`;
+const kitchenName = (id) => `Kitchen ${Math.floor(id / 3) + 1} ${SLOTS[id % 3].name}`;
 // Like the kitchen panel, small amounts show whole: what is held rounded down, costs up.
 const whole = (value, round) => formatNumber(value < 1e5 ? round(value) : value);
 
 const CookingAutomationTab = () => {
-    const ids = { kitchens: van.state([]), meals: van.state([]) };
     const upgrades = new Map(); // id -> state of the game's upgrade
     const meals = new Map(); // id -> state of the game's meal
     const spices = van.state([]); // [{ spice, owned, goal }]
@@ -59,138 +53,127 @@ const CookingAutomationTab = () => {
     const maxMeal = van.state(0);
     const activeTab = van.state("kitchens");
 
-    const spiceList = div();
-    const reconcileSpices = createStaticRowReconciler(spiceList);
-    const kitchenList = div();
-    const reconcileKitchens = createStaticRowReconciler(kitchenList);
-    const mealList = div();
-    const mealSwitch = div();
-    const reconcileMeals = createStaticRowReconciler(mealList);
-
-    const isOn = (tab, id) => picks[tab].get(String(id)).on.val;
-    // What a spice holds, and, while Cooking runs, what it is doing.
-    const spiceLine = ({ owned, goal }) => {
-        const held = `${whole(Math.max(0, owned), Math.floor)} held`;
-        if (!automation.val?.on) return held;
-        return `${held} · ${goal ? `saving for ${kitchenName(goal.id)} (${whole(goal.cost, Math.ceil)})` : "buying cheapest first"}`;
+    const page = useAutomationPress();
+    const spiceGrid = page.group("spices");
+    const kitchens = []; // each kitchen's grid
+    const kitchensNode = div({ class: "auto-threes" });
+    const mealGrid = page.group("meals");
+    const bought = {
+        kitchens: () => kitchens.flatMap((grid) => grid.things()),
+        meals: mealGrid.things,
+    };
+    const bodies = {
+        kitchens: div(
+            kitchensNode,
+            GroupPart({ title: "Spices", hidden: () => !spiceGrid.ids.val.length }, spiceGrid.node)
+        ),
+        meals: div(mealGrid.node),
+    };
+    const kitchenAt = (k) => {
+        if (!kitchens[k]) {
+            kitchens[k] = page.group(`kitchen${k}`, { three: true });
+            kitchensNode.append(
+                GroupPart({ title: `Kitchen ${k + 1}`, hidden: () => !kitchens[k].ids.val.length }, kitchens[k].node)
+            );
+        }
+        return kitchens[k];
     };
 
-    const KitchenRow = ({ id }) => {
-        const upgrade = getOrCreateState(upgrades, id, {});
-        return PickRow({
-            picks: picks.kitchens,
+    const upgradeThing = ({ id }) => {
+        const upgrade = upgrades.get(String(id));
+        const slot = id % 3;
+        return things.kitchens.upgrade({
             id: String(id),
-            name: SLOTS[id % 3],
+            name: SLOTS[slot].name,
             label: kitchenName(id),
-            save: true,
-            stopAtTitle: "Stop at level",
-            values: [
-                { name: "Level", text: () => formatNumber(upgrade.val.level ?? 0) },
-                {
-                    name: "Next level",
-                    quiet: true,
-                    text: () => (upgrade.val.owned ? whole(upgrade.val.cost ?? 0, Math.ceil) : "Locked"),
-                },
-            ],
-            detail: () => {
-                const { slot, bonus, owned, spice } = upgrade.val;
-                if (!owned) return "Kitchen not bought yet";
-                const value = slot === 2 ? `${Math.round(100 * bonus) / 100}x` : `${formatNumber(bonus)}/hr`;
-                return `${value} · paid with ${spiceName(spice)}`;
-            },
+            picture: SLOTS[slot].picture,
+            scale: SLOTS[slot].scale ?? null, // the flame is a small file
+            state: upgrade,
+            bonus: ({ bonus }) => (slot === 2 ? `${Math.round(100 * bonus) / 100}x luck` : `${formatNumber(bonus)}/hr`),
+            price: (cost, { spice }) => `${whole(cost, Math.ceil)} ${spiceName(spice)}`,
+            locked: () => "Kitchen not bought yet",
+            search: `Kitchen ${Math.floor(id / 3) + 1}`,
         });
     };
-
-    const MealRow = ({ id, name }) => {
-        const meal = getOrCreateState(meals, id, {});
-        return PickRow({
-            picks: picks.meals,
+    const mealThing = ({ id, name }) =>
+        things.meals.upgrade({
             id: String(id),
-            name,
-            stopAtTitle: "Stop at level",
-            values: [
-                { name: "Level", text: () => meal.val.level ?? 0, cap: () => maxMeal.val },
-                {
-                    name: "Next level",
-                    quiet: true,
-                    text: () => {
-                        const { level, cost } = meal.val;
-                        if (!(level > 0)) return "Locked";
-                        return level >= maxMeal.val ? "Max" : formatNumber(cost ?? 0);
-                    },
-                },
-            ],
-            // What the meal does, in the game's words with its value, then how many are held.
-            bonus: () =>
-                meal.val.description === undefined
-                    ? ""
-                    : cleanName(String(meal.val.description).split("{").join(formatNumber(meal.val.bonus))),
-            detail: () => {
-                const { level, owned } = meal.val;
-                if (!(level > 0)) return "Not discovered yet";
-                return `${formatNumber(Math.max(0, owned))} held`;
+            name: cleanName(name),
+            picture: `meal:${id}`,
+            state: meals.get(String(id)),
+            // What the meal does, in the game's words with its value.
+            bonus: ({ description, bonus }) =>
+                cleanName(
+                    String(description ?? "")
+                        .split("{")
+                        .join(formatNumber(bonus))
+                ),
+            price: (cost, { owned }) => `${formatNumber(cost)}, ${formatNumber(Math.max(0, owned))} held`,
+            locked: () => "Not discovered yet",
+        });
+    const spiceThing = ({ spice }, n) => {
+        const now = () => spices.val[n] ?? { owned: 0 };
+        return currencyThing({
+            tab,
+            id: String(spice),
+            name: spiceName(spice).replace(/ Spice$/, ""),
+            label: spiceName(spice),
+            picture: `spice:${spice}`,
+            search: "spice saving %",
+            owned: () => whole(Math.max(0, now().owned), Math.floor),
+            doing: () => {
+                const { goal } = now();
+                return doingLine({
+                    entry: automation,
+                    on: true, // only the spices a switched-on upgrade pays with stand here
+                    goal: goal && { name: kitchenName(goal.id), cost: goal.cost },
+                });
             },
+            setting: saving,
+            index: spice,
         });
     };
 
     const tab = useAutomationTab({
         label: "Cooking automation",
         cheats: [CHEAT],
-        switchColumn: KITCHEN_COLUMNS.on,
-        shownIn: [mealSwitch], // the meals' tab has its own copy of the switch
+        shownIn: Object.values(bodies),
         read: async (saved) => {
             const data = await readComputed("automation", "cooking");
+            await page.ready([
+                ...SLOTS.map(({ picture }) => picture),
+                ...data.spices.map(({ spice }) => `spice:${spice}`),
+                ...data.meals.map(({ id }) => `meal:${id}`),
+            ]);
             picks.kitchens.sync(saved.kitchens);
             picks.meals.sync(saved.meals);
             saving.sync(saved.kitchenSaving);
             setIfChanged(spices, data.spices);
             foodLust.val = data.foodLust;
             maxMeal.val = data.maxMeal;
-            for (const upgrade of data.upgrades) setIfChanged(getOrCreateState(upgrades, upgrade.id, {}), upgrade);
-            for (const meal of data.meals) setIfChanged(getOrCreateState(meals, meal.id, {}), meal);
-
-            reconcileSpices(data.spices.map(({ spice }) => spice).join("|"), () =>
-                data.spices.map(({ spice }, n) =>
-                    div(
-                        // Only the spices a switched-on upgrade pays with.
-                        {
-                            hidden: () =>
-                                !data.upgrades.some(
-                                    (upgrade) => upgrade.spice === spice && isOn("kitchens", upgrade.id)
-                                ),
-                        },
-                        SettingRow({
-                            setting: saving,
-                            index: spice,
-                            name: spiceName(spice),
-                            title: "% of goal",
-                            detail: () => (spices.val[n] ? spiceLine(spices.val[n]) : ""),
-                            column: KITCHEN_COLUMNS.stopAt,
-                        })
+            for (const upgrade of data.upgrades)
+                setIfChanged(getOrCreateState(upgrades, String(upgrade.id), {}), {
+                    ...upgrade,
+                    unlocked: Boolean(upgrade.owned),
+                });
+            for (const meal of data.meals)
+                setIfChanged(getOrCreateState(meals, String(meal.id), {}), {
+                    ...meal,
+                    max: data.maxMeal,
+                    unlocked: meal.level > 0,
+                });
+            for (let k = 0; k < Math.max(kitchens.length, Math.ceil(data.upgrades.length / 3)); k++)
+                kitchenAt(k).show(data.upgrades.slice(3 * k, 3 * k + 3).map(upgradeThing));
+            mealGrid.show(data.meals.map(mealThing));
+            // Only the spices a switched-on upgrade pays with.
+            spiceGrid.show(
+                data.spices
+                    .map(spiceThing)
+                    .filter(({ id }) =>
+                        data.upgrades.some(
+                            (upgrade) => String(upgrade.spice) === id && picks.kitchens.get(String(upgrade.id)).on.val
+                        )
                     )
-                )
-            );
-            const kitchens = Math.ceil(data.upgrades.length / 3);
-            reconcileKitchens(String(kitchens), () =>
-                Array.from({ length: kitchens }, (_, k) =>
-                    AccountSection({
-                        title: `Kitchen ${k + 1}`,
-                        body: [0, 1, 2].map((slot) => KitchenRow({ id: 3 * k + slot })),
-                    })
-                )
-            );
-            reconcileMeals(data.meals.map(({ id }) => id).join("|"), () =>
-                data.meals.map(({ id, name }) => MealRow({ id, name: cleanName(name) }))
-            );
-            if (!mealSwitch.firstChild)
-                mealSwitch.append(AutomationRow({ entry: automation, onSwitched: tab.load, column: MEAL_COLUMNS.on }));
-            setIfChanged(
-                ids.kitchens,
-                data.upgrades.map(({ id }) => String(id))
-            );
-            setIfChanged(
-                ids.meals,
-                data.meals.map(({ id }) => String(id))
             );
         },
     });
@@ -207,46 +190,27 @@ const CookingAutomationTab = () => {
         }),
     };
     const saving = createAutomationSetting("kitchenSaving", { afterSave: tab.afterSave });
+    const things = {
+        kitchens: pickThings({ picks: picks.kitchens, tab, save: true }),
+        meals: pickThings({ picks: picks.meals, tab, verb: "Level it" }),
+    };
 
-    // Enable all and Disable all cover the open sub-tab; Disable all asks in the tray first.
-    const open = () => TABS.find(({ id }) => id === activeTab.val);
+    // Enable all and Disable all cover the open tab; Disable all asks first.
     const bulk = usePicksBulk({
-        targets: () => [[picks[activeTab.val], ids[activeTab.val].val]],
+        targets: () => [[things[activeTab.val].picks, bought[activeTab.val]().map(({ id }) => id)]],
         // With every item on it still has work while Cooking is off now or at start: switching Cooking on.
         done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
-        words: () => open().words,
+        words: () => WORDS[activeTab.val],
         waiting: tab.waiting,
         loading: () => tab.loading.val,
     });
-    const busy = () => tab.loading.val || bulk.busy();
-    const isAnyOn = (name) => ids[name].val.some((id) => isOn(name, id));
-
-    // Each tab is its own table. The kitchens' tab has Cooking's switch and the spices first; the meals' tab its own
-    // copy of the switch, made once the first read found the automation.
-    const kitchensBody = [
-        AccountSection({
-            title: "Settings",
-            body: [
-                tab.switches,
-                div(
-                    { hidden: () => isAnyOn("kitchens") || !ids.kitchens.val.length },
-                    AccountRow({
-                        info: span({ class: "automation-row__status" }, "No kitchen upgrade is switched on"),
-                    })
-                ),
-                spiceList,
-            ],
-        }),
-        KITCHEN_COLUMNS.head("Kitchen"),
-        kitchenList,
-    ];
-    const mealsBody = [AccountSection({ title: "Settings", body: mealSwitch }), MEAL_COLUMNS.head("Meal"), mealList];
 
     tab.load();
 
-    return AutomationPage({
+    return AutomationPress({
+        page,
         title: "Cooking",
-        page: "automation.cooking",
+        id: "automation.cooking",
         description: "Levels switched-on kitchen upgrades with spice and meals with themselves.",
         // While Food Lust stacks are held, any meal level-up spends them all, so the priciest meal goes first.
         total: AutomationStats(() =>
@@ -257,16 +221,26 @@ const CookingAutomationTab = () => {
                   ]
                 : []
         ),
+        what: "cooking",
+        name: "Kitchen or meal",
+        views: [
+            {
+                tab,
+                bulk,
+                word: (n) => WORDS[activeTab.val][n === 1 ? 0 : 1],
+                things: () => bought[activeTab.val](),
+                resave: (onLate) => picks[activeTab.val].resave(onLate),
+            },
+        ],
         tabs: [
-            { ...TABS[0], columns: KITCHEN_COLUMNS, bulk, body: kitchensBody },
-            { ...TABS[1], columns: MEAL_COLUMNS, bulk, body: mealsBody },
+            { id: "kitchens", label: "Kitchens", body: bodies.kitchens },
+            { id: "meals", label: "Meals", body: bodies.meals },
         ],
         activeId: activeTab,
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
-        busy,
-        notices: Said({ said: tab.waiting.over(bulk.said), className: "said--line" }),
-        what: "cooking",
+        busy: bulk.busy,
+        clear: () => Object.values(things).forEach(({ clear }) => clear()),
     });
 };
 

@@ -12,55 +12,59 @@ import { automationTabKit } from "./automation-tab-kit.mjs";
 const kit = await automationTabKit();
 const { text, byClass, sent, fileSent, status, until } = kit;
 const { readComputed } = await importRepo("src/ui/services/api.js");
-const { allRowsMade } = await importRepo("src/ui/components/views/account/rowSlices.js");
 const game = await readComputed("automation", "grimoire");
 const page = (await importRepo("src/ui/pages/automation/masterclasses/masterclasses.js")).default.component();
-const row = (name) => kit.row(page, name);
-const pick = (id) =>
-    row(
-        game.upgrades
-            .find((upgrade) => upgrade.id === id)
-            // The game's name before its mark ("Knockout!_(#)_製"), as the row shows it.
-            .name.replace(/製.*$/, "")
-            .replace(/_/g, " ")
-            .replace(/[{}]/g, "")
-            .trim()
-    );
-const boneLine = (name) => text(byClass(row(name), "automation-row__status")[0]);
-const detail = (node) => text(byClass(node, "automation-pick__detail")[0]);
-// A read-only value of a row, by its column ("Level", "Next level").
-const value = (node, column) =>
+// The game's name before its mark ("Knockout!_(#)_製"), as its tile shows it.
+const cleanUpgrade = (name) => name.replace(/製.*$/, "").replace(/_/g, " ").replace(/[{}]/g, "").trim();
+const nameOf = (id) => cleanUpgrade(game.upgrades.find((upgrade) => upgrade.id === id).name);
+const press = (name, tab = pane(0)) => kit.thing(page, name, tab);
+const pick = (id) => press(nameOf(id));
+// The quiet lines under a pressed thing's name.
+const lines = (node) => byClass(node, "press-head__line").map(text).filter(Boolean);
+// Each tab's part of the list, open or not.
+const pane = (i) => byClass(page, "account-page-pane")[i];
+const parts = (i) => byClass(pane(i), "press-part");
+const doing = (currency) =>
     text(
-        byClass(node, "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === column)
-            ?.childNodes.at(-1)
+        byClass(
+            parts(0).find((part) => text(byClass(part, "account-section__title")[0]) === currency),
+            "auto-doing"
+        )[0]
     );
+const settings = (i) => byClass(page, "auto-settings")[i];
 const saved = (node) => kit.saveSwitch(node).attributes.checked;
 await until(
-    () => row("Femur") && byClass(page, "automation-pick").length && allRowsMade(),
+    () => byClass(page, "press-tile").length && kit.row(page, "Grimoire"),
     "the Grimoire automation tab to load"
 );
 const femurUpgrade = game.upgrades.find(
     ({ open, level, max, currency }) => currency === "femur" && open && level < (max ?? Infinity)
 );
 
-test("the tab shows the switch, the bones beside the title, the saving %, and every upgrade with its level", () => {
+test("the tab shows the switch, the bones over the upgrades, the saving %, and every upgrade with its level", async () => {
     assert.equal(status(page, "Grimoire"), "Off");
-    assert.match(text(page), /48\.2K femur · 9\.1K ribcage · 650 cranium · 0 bovinae/);
     assert.deepEqual(
-        ["Femur", "Ribcage", "Cranium", "Bovinae"].map(boneLine),
-        ["", "", "", ""],
-        "switched off, the bone lines say nothing (and hide)"
+        ["Femur", "Ribcage", "Cranium", "Bovinae"].map((name) => kit.note(pane(0), name)),
+        ["48.2K", "9.1K", "650", "0"]
     );
-    const grimoireTab = byClass(page, "automation-rows")[0];
-    assert.equal(byClass(grimoireTab, "automation-pick").length, game.upgrades.length);
-    assert.ok(row("While saving"));
-    assert.match(value(pick(femurUpgrade.id), "Next level"), /^[\d.,KMB]+ femur$/);
+    assert.deepEqual(
+        ["Femur", "Ribcage", "Cranium", "Bovinae"].map(doing),
+        ["", "", "", ""],
+        "switched off, the bone lines say nothing"
+    );
+    assert.equal(parts(0).flatMap((part) => byClass(part, "press-tile")).length, game.upgrades.length);
+    assert.match(text(settings(0)), /^Saving %/);
+    assert.match(lines(await pick(femurUpgrade.id)).at(-1), /^Next level [\d.,KMB]+ femur$/);
     const locked = game.upgrades.find(({ open }) => !open);
-    assert.match(detail(pick(locked.id)), /^Unlocks at [\d.,K]+ total levels$/);
-    assert.equal(value(pick(locked.id), "Next level"), "Locked");
+    assert.match(lines(await pick(locked.id)).at(-1), /^Unlocks at [\d.,K]+ total levels$/);
     const maxed = game.upgrades.find(({ level, max }) => max !== null && level >= max);
-    assert.equal(value(pick(maxed.id), "Next level"), "Max");
+    assert.equal(
+        lines(await pick(maxed.id)).at(-1),
+        `Level ${maxed.level} of ${maxed.max}`,
+        "no next level at its max"
+    );
+    await press("Femur");
+    assert.match(text(byClass(page, "press-side")[0]), /48\.2K owned/);
 });
 
 test("small amounts show whole, like the game: a cost rounded up, the bones held rounded down", async () => {
@@ -72,8 +76,8 @@ test("small amounts show whole, like the game: a cost rounded up, the bones held
     try {
         await kit.button(page, "Refresh").listeners.click({ preventDefault() {} });
         await kit.idle();
-        assert.equal(value(pick(femurUpgrade.id), "Next level"), "100 femur");
-        assert.match(text(page), /149 femur/);
+        assert.equal(lines(await pick(femurUpgrade.id)).at(-1), "Next level 100 femur");
+        assert.equal(kit.note(pane(0), "Femur"), "149");
     } finally {
         block.GrimoireUpgCost = cost;
         kit.gga.OptionsListAccount[330] = femur;
@@ -83,41 +87,41 @@ test("small amounts show whole, like the game: a cost rounded up, the bones held
 });
 
 test("switching an upgrade on saves the list and turns the Grimoire automation on, now and at start", async () => {
-    await kit.flip(pick(femurUpgrade.id), true);
+    await kit.flip(await pick(femurUpgrade.id), true);
     assert.deepEqual(sent("grimoire"), [{ id: String(femurUpgrade.id), on: true }]);
     assert.deepEqual(fileSent("grimoire"), sent("grimoire"));
     assert.equal(kit.running("automation grimoire"), true);
     assert.deepEqual(kit.fake.startup, ["automation grimoire"]);
     await until(
-        () => boneLine("Femur") === "Buying cheapest first",
-        () => `the femur line: ${boneLine("Femur")}`
+        () => doing("Femur") === "Buying cheapest first",
+        () => `the femur line: ${doing("Femur")}`
     );
 });
 
 test("Save for it saves, and the bone line reads what it now saves for from the game", async () => {
-    await kit.flipSave(pick(femurUpgrade.id), true);
+    await kit.flipSave(await pick(femurUpgrade.id), true);
     assert.equal(sent("grimoire")[0].save, true);
-    assert.equal(saved(pick(femurUpgrade.id)), true);
+    assert.equal(saved(await pick(femurUpgrade.id)), true);
     await until(
-        () => /^Saving for /.test(boneLine("Femur")),
-        () => `the femur goal: ${boneLine("Femur")}`
+        () => /^Saving for /.test(doing("Femur")),
+        () => `the femur goal: ${doing("Femur")}`
     );
 });
 
 test("the saving % saves on Enter to its own key, and a value over 100 is refused at its field", async () => {
-    await kit.type(row("While saving"), "40");
+    await kit.type(settings(0), "40");
     assert.equal(sent("grimoireSaving"), 40);
     const before = kit.updates.length;
-    await kit.type(row("While saving"), "101");
+    await kit.type(settings(0), "101");
     assert.equal(kit.updates.length, before);
-    assert.match(text(row("While saving")), /0 to 100/);
+    assert.match(text(settings(0)), /0 to 100/);
 });
 
 test("a refused save puts the game's choice back and says why at the row", async () => {
     kit.fake.refuseNextUpdates = 1;
-    await kit.flipSave(pick(femurUpgrade.id), false);
-    assert.equal(saved(pick(femurUpgrade.id)), true);
-    assert.match(text(pick(femurUpgrade.id)), /the game is busy/);
+    await kit.flipSave(await pick(femurUpgrade.id), false);
+    assert.equal(saved(await pick(femurUpgrade.id)), true);
+    assert.match(text(await pick(femurUpgrade.id)), /the game is busy/);
 });
 
 test("Enable all switches every upgrade on; Disable all asks in the tray and keeps Save for it", async () => {
@@ -136,82 +140,88 @@ const openTab = async (label) => {
     await tab.listeners.click({});
     await kit.idle();
 };
-// Each tab's list (Grimoire, Compass, Tesseract, Royal Armory), then the Armory's statues inside it.
-const tabRows = (i) => byClass(page, "automation-rows")[i];
-const named = (root, name) => kit.row(root, name);
-const cleanUpgrade = (name) => name.replace(/製.*$/, "").replace(/_/g, " ").replace(/[{}]/g, "").trim();
-
-test("each masterclass has its own tab, switch and saving %, and the title holds the open tab's currencies", async () => {
-    for (const name of ["Grimoire", "Compass", "Tesseract", "Royal Armory"]) assert.ok(row(name), `${name}'s switch`);
-    assert.equal(byClass(page, "automation-setting").length, 4, "one saving % per tab");
-    await openTab("Compass");
-    assert.match(text(page), /182K stardust · 41\.5K moondust · 7\.3K solardust · 980 cooldust · 12 novadust/);
-    await openTab("Tesseract");
-    assert.match(text(page), /820K purple tachyons · 155K brown tachyons/);
-    await openTab("Grimoire");
+test("each masterclass has its own tab, switch and saving %, and its currencies stand over its upgrades", async () => {
+    for (const name of ["Grimoire", "Compass", "Tesseract", "Royal Armory"])
+        assert.ok(kit.row(page, name), `${name}'s switch`);
+    assert.equal(byClass(page, "auto-settings").length, 4, "one saving % per tab");
+    const held = (i, names) => names.map((name) => kit.note(pane(i), name));
+    assert.deepEqual(held(1, ["Stardust", "Moondust", "Solardust", "Cooldust", "Novadust"]), [
+        "182K",
+        "41.5K",
+        "7.3K",
+        "980",
+        "12",
+    ]);
+    assert.deepEqual(held(2, ["Purple", "Brown"]), ["820K", "155K"]);
 });
 
 test("the Compass tab marks what it doesn't show yet; those can still be switched on", async () => {
     const compass = await readComputed("automation", "compass");
     const hidden = compass.upgrades.find(({ open, level, max }) => !open && level < (max ?? Infinity));
     const shown = compass.upgrades.find(({ open }) => open);
-    const compassTab = tabRows(1);
-    const hiddenRow = named(compassTab, cleanUpgrade(hidden.name));
-    assert.equal(detail(hiddenRow), "Not shown in the Compass yet");
-    assert.equal(value(hiddenRow, "Next level"), "Hidden");
-    assert.equal(detail(named(compassTab, cleanUpgrade(shown.name))), "");
-    await kit.flip(hiddenRow, true);
+    await openTab("Compass");
+    assert.ok(!lines(await press(cleanUpgrade(shown.name), pane(1))).includes("Not shown in the Compass yet"));
+    const detail = await press(cleanUpgrade(hidden.name), pane(1));
+    assert.equal(lines(detail).at(-1), "Not shown in the Compass yet");
+    await kit.flip(detail, true);
     assert.deepEqual(sent("compass"), [{ id: String(hidden.id), on: true }]);
     assert.equal(kit.running("automation compass"), true);
+    assert.equal(kit.note(pane(1), cleanUpgrade(hidden.name)), "Locked");
 });
 
 test("the Tesseract tab names the tachyon colour in the cost, and its saving % saves to its own key", async () => {
     const tesseract = await readComputed("automation", "tesseract");
     const buyable = tesseract.upgrades.find(({ open, level, max }) => open && level < (max ?? Infinity));
-    const tesseractTab = tabRows(2);
+    await openTab("Tesseract");
     assert.match(
-        value(named(tesseractTab, cleanUpgrade(buyable.name)), "Next level"),
-        new RegExp(`^[0-9.,KMB]+ ${buyable.currency}$`)
+        lines(await press(cleanUpgrade(buyable.name), pane(2))).at(-1),
+        new RegExp(`^Next level [0-9.,KMB]+ ${buyable.currency}$`)
     );
-    await kit.type(named(tesseractTab, "While saving"), "30");
+    await kit.type(settings(2), "30");
     assert.equal(sent("tesseractSaving"), 30);
 });
 
-test("the Royal Armory tab lists the statues with their odds; Enable all covers upgrades and statues", async () => {
+test("the Royal Armory tab has the statues with their odds; Enable all covers upgrades and statues", async () => {
     const armory = await readComputed("automation", "armory");
-    const statueRows = byClass(tabRows(4), "automation-pick");
-    assert.equal(statueRows.length, armory.statues.length);
-    const at = (statue) => statueRows[armory.statues.indexOf(statue)];
-    assert.match(value(at(armory.statues.find(({ level }) => level > 0)), "Odds"), /^1 in [0-9,]+$/);
-    const locked = at(armory.statues.find(({ level }) => level === 0));
-    assert.equal(value(locked, "Odds"), "Locked");
-    assert.equal(detail(locked), "Locked");
-
     await openTab("Royal Armory");
+    const statues = parts(3).find((part) => text(byClass(part, "account-section__title")[0]) === "Royal Statues");
+    const tiles = byClass(statues, "press-tile");
+    assert.equal(tiles.length, armory.statues.length);
+    const at = (statue) => text(byClass(tiles[armory.statues.indexOf(statue)], "press-tile__name")[0]);
+    const known = await press(at(armory.statues.find(({ level }) => level > 0)), statues);
+    assert.match(lines(known).at(-1), /^Next level 1 in [0-9,]+$/);
+    const locked = at(armory.statues.find(({ level }) => level === 0));
+    assert.equal(lines(await press(locked, statues))[0], "Not unlocked yet");
+
     const total = armory.upgrades.length + armory.statues.length;
-    // The open tab's tools; the other tabs' stay in the tray, hidden.
-    const tools = byClass(page, "automation-tools")[3];
-    await kit.button(tools, "Enable all").listeners.click({ preventDefault() {} });
+    // The open tab's; the others' stay hidden.
+    const rest = byClass(page, "auto-rest")[3];
+    await kit.button(rest, "Enable all").listeners.click({ preventDefault() {} });
     await kit.idle();
-    assert.equal(sent("armory").filter(({ on }) => on).length, armory.upgrades.length);
-    assert.equal(sent("statues").filter(({ on }) => on).length, armory.statues.length);
+    const on = (key) => sent(key).filter((entry) => entry.on);
+    assert.deepEqual(
+        on("armory").map(({ id }) => id),
+        armory.upgrades.map(({ id }) => String(id)),
+        "in the game's order"
+    );
+    assert.equal(on("statues").length, armory.statues.length);
     assert.equal(kit.running("automation armory"), true);
-    assert.match(text(page), /parchments/, "with a statue on, the parchments held show beside the title");
-    await kit.button(tools, "Disable all").listeners.click({ preventDefault() {} });
-    await kit.settle();
-    const asked = byClass(page, "tabbed-list__tools-label")
-        .map(text)
-        .find((line) => line.endsWith("?"));
-    assert.equal(asked, `Disable ${total} upgrades and statues?`);
-    await byClass(page, "tabbed-list__yes")[0].listeners.click({});
-    await kit.idle();
-    assert.ok(sent("statues").every(({ on }) => !on));
+    assert.match(
+        text(byClass(page, "automation-stats")[0]),
+        /parchments/,
+        "with a statue on, the parchments held show"
+    );
+    await kit.askAndConfirm(rest, "Disable all", `Disable ${total} upgrades and statues?`);
+    assert.ok(sent("statues").every((entry) => !entry.on));
     await openTab("Grimoire");
 });
 
 test("a read that finds nothing new leaves the rows as they are", async () => {
-    const words = () => pick(femurUpgrade.id).childNodes.flatMap((node) => byClass(node, "value-cell"));
-    const nodes = () => words().map((cell) => cell.childNodes.at(-1).childNodes[0]);
+    const detail = await pick(femurUpgrade.id);
+    const nodes = () => [
+        ...byClass(page, "press-tile"),
+        ...byClass(detail, "press-head__line").map((line) => line.childNodes[0]),
+    ];
     const before = nodes();
     assert.ok(before.length && before.every(Boolean));
     await kit.button(page, "Refresh").listeners.click({ preventDefault() {} });

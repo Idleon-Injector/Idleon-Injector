@@ -1,6 +1,7 @@
 /**
  * Automation › Upgrade Vault: which vault upgrades the vault automation buys with the current character's coins,
- * cheapest first, each up to its stop-at (empty: its max). Locked ones can be switched on ahead.
+ * cheapest first, each up to its stop-at (empty: its max). Locked ones can be switched on ahead. The upgrades stand in
+ * the parts Account › Upgrade Vault has: up to each of the game's three Vault Masteries.
  *
  * Reads readComputed("automation", "vault") (coins, the vault total, every upgrade with its bonus, level, max, next
  * cost and lock) and saves cheatConfig.automation.vault, one { id: "row", on, stopAt } per upgrade.
@@ -11,84 +12,85 @@ import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { setIfChanged } from "../../../utils/index.js";
-import { Said } from "../../../components/inPlace.js";
-import { createStaticRowReconciler, getOrCreateState } from "../../../components/views/account/accountShared.js";
+import { getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
-    AutomationPage,
     AutomationStats,
-    PickRow,
-    automationColumns,
     createAutomationPicks,
     useAutomationTab,
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import {
+    AutomationPress,
+    GroupPart,
+    costText,
+    heldText,
+    pickThings,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
 
 const { div } = van.tags;
 
-// Like the game's own panels, small amounts show whole: a cost rounded up, what is held rounded down.
-const costText = (value) => formatNumber(value < 1000 ? Math.ceil(value) : value);
-const heldText = (value) => formatNumber(value < 1000 ? Math.floor(value) : value);
-
 const CHEAT = "automation vault";
-const DESCRIPTION = "Buys switched-on vault upgrades with this character's coins, cheapest first.";
-const COLUMNS = automationColumns({ values: ["Level", "Next level"], stopAt: "Stop at level" });
+const word = (n) => (n === 1 ? "vault upgrade" : "vault upgrades");
+const isMastery = (name) => /^Vault Mastery/.test(name);
+// An upgrade is 51 x 56 in the game: drawn one and a half times that, as on Account › Upgrade Vault.
+const BOX = [77, 84];
 
 const VaultAutomationTab = () => {
-    const ids = van.state([]);
     const stats = van.state(null);
     const upgrades = new Map(); // id -> state of the game's row
-    const listNode = div();
-    const reconcile = createStaticRowReconciler(listNode);
-    const pictures = rowPictures({ kind: "vault" });
-
-    const UpgradeRow = (id, name) => {
-        const upgrade = getOrCreateState(upgrades, id, null);
-        const locked = () => upgrade.val?.unlocked === false;
-        return PickRow({
-            picks,
-            id,
-            picture: pictures.of(id),
-            name,
-            stopAtTitle: "Stop at level",
-            // Empty is the upgrade's max, as the last read has it.
-            placeholder: () => (upgrade.val ? String(upgrade.val.max) : "Max"),
-            bonus: () => upgrade.val?.bonus ?? "",
-            detail: () => (locked() ? `Unlocks at ${formatNumber(upgrade.val.unlockAt)} total levels` : ""),
-            values: [
-                { name: "Level", text: () => upgrade.val?.level ?? "", cap: () => upgrade.val?.max ?? null },
-                {
-                    name: "Next level",
-                    quiet: true,
-                    text: () => {
-                        if (!upgrade.val) return "";
-                        if (locked()) return "Locked";
-                        return upgrade.val.level >= upgrade.val.max ? "Max" : costText(upgrade.val.cost);
-                    },
-                },
-            ],
-        });
+    const page = useAutomationPress({ box: BOX, scale: 1.5 });
+    const parts = []; // { grid, title }: the upgrades up to each Mastery
+    const body = div();
+    const partAt = (i) => {
+        if (!parts[i]) {
+            const grid = page.group(`part${i}`);
+            const title = van.state("");
+            const on = () => grid.things().filter((upgrade) => !upgrade.bare()).length;
+            parts[i] = { grid, title };
+            body.append(
+                GroupPart(
+                    { title, note: () => `${on()} of ${grid.ids.val.length} on`, hidden: () => !grid.ids.val.length },
+                    grid.node
+                )
+            );
+        }
+        return parts[i];
     };
+
+    const upgradeThing = ({ id, name }) =>
+        things.upgrade({
+            id: String(id),
+            name,
+            picture: `vault:${id}`,
+            state: getOrCreateState(upgrades, String(id), null),
+            price: (cost) => `${costText(cost)} coins`,
+            locked: ({ unlockAt }) => `Unlocks at ${formatNumber(unlockAt)} total levels`,
+        });
 
     const tab = useAutomationTab({
         label: "Upgrade Vault automation",
         cheats: [CHEAT],
-        switchColumn: COLUMNS.on,
+        shownIn: [body],
         read: async (automation) => {
             const data = await readComputed("automation", "vault");
-            await pictures.load(data.upgrades.map(({ id }) => String(id)));
+            await page.ready(data.upgrades.map(({ id }) => `vault:${id}`));
             picks.sync(automation.vault);
             setIfChanged(stats, { coins: data.coins, total: data.total });
             for (const upgrade of data.upgrades)
                 setIfChanged(getOrCreateState(upgrades, String(upgrade.id), null), upgrade);
-            reconcile(data.upgrades.map(({ id, name }) => `${id}:${name}`).join("|"), () =>
-                data.upgrades.map(({ id, name }) => UpgradeRow(String(id), name))
-            );
-            setIfChanged(
-                ids,
-                data.upgrades.map(({ id }) => String(id))
-            );
+            const split = [[]];
+            for (const upgrade of data.upgrades) {
+                split[split.length - 1].push(upgrade);
+                if (isMastery(upgrade.name)) split.push([]);
+            }
+            for (let i = 0; i < Math.max(split.length, parts.length); i++) {
+                const list = split[i] ?? [];
+                const last = list[list.length - 1]?.name ?? "";
+                const part = partAt(i);
+                part.title.val = isMastery(last) ? `Up to ${last}` : "Upgrades";
+                part.grid.show(list.map(upgradeThing));
+            }
         },
     });
     const [automation] = tab.entries;
@@ -100,23 +102,24 @@ const VaultAutomationTab = () => {
         afterSave: tab.afterSave,
         item: "an upgrade",
     });
+    const things = pickThings({ picks, tab });
 
     const bulk = usePicksBulk({
-        targets: () => [[picks, ids.val]],
+        targets: () => [[things.picks, page.all().map(({ id }) => id)]],
         // With every upgrade on it still has work while Upgrade Vault is off now or at start: switching it on.
         done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: ["vault upgrade", "vault upgrades"],
         waiting: tab.waiting,
         loading: () => tab.loading.val,
+        retry: "It's lost at the next start.",
     });
-    const busy = () => tab.loading.val || bulk.busy();
 
     tab.load();
 
-    return AutomationPage({
+    return AutomationPress({
+        page,
         title: "Upgrade Vault",
-        page: "automation.vault",
-        description: DESCRIPTION,
+        description: "Buys switched-on vault upgrades with this character's coins, cheapest first.",
         total: AutomationStats(() =>
             stats.val === null
                 ? []
@@ -125,14 +128,14 @@ const VaultAutomationTab = () => {
                       [formatNumber(stats.val.total), "total levels"],
                   ]
         ),
-        columns: COLUMNS,
-        bulk,
+        what: "the vault",
+        name: "Vault upgrade",
+        views: [{ tab, bulk, word, things: page.all, resave: picks.resave }],
+        body,
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
-        busy,
-        notices: Said({ said: tab.waiting.over(bulk.said), className: "said--line" }),
-        what: "the vault",
-        body: [AccountSection({ title: "Settings", body: tab.switches }), COLUMNS.head("Upgrade"), listNode],
+        busy: bulk.busy,
+        clear: things.clear,
     });
 };
 

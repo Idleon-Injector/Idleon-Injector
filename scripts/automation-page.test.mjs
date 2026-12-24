@@ -328,16 +328,49 @@ test("Enable all runs on one click; Disable all asks in the tray and writes noth
 });
 
 const shops = (await importRepo("src/ui/pages/automation/shops/shops.js")).default.component();
-await until(() => row(shops, "Lucky Whisker"), "the Shops tab to load");
-const pickRow = (name) => row(shops, name);
+const tileOf = (name) =>
+    byClass(shops, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
+await until(() => tileOf("Lucky Whisker"), "the Shops tab to load");
+// An item as it shows once its tile was pressed: its switch and its stop-at. The page keeps what it once showed, so the
+// tests press the items they use once.
+const pickRow = (name) =>
+    byClass(shops, "press-side__one").find((node) => text(byClass(node, "press-head__name")[0]) === name);
+for (const name of [
+    "Golden Bramble",
+    "Grand Drift",
+    "Hollow Lantern",
+    "Pink Headband",
+    "Royal Pebble",
+    "Sleepy Fang",
+    "Tiny Spark",
+    "Velvet Stone",
+    "Lucky Whisker",
+]) {
+    tileOf(name).listeners.click({ detail: 1 });
+    await until(() => pickRow(name), `${name} pressed`);
+}
 // The open world's items (W1, the first tab): what Enable all and Disable all cover.
-const w1Items = () => byClass(byClass(shops, "automation-rows")[0], "automation-pick").length;
+const itemsOf = (i) => byClass(byClass(shops, "account-page-pane")[i], "press-tile").length;
+const w1Items = () => itemsOf(0);
 // Shops' Disable all asks in its tray; this answers the question.
 const saved = () => updates.at(-1)?.cheatConfig.automation.shops ?? [];
 const field = (name) =>
     elements(pickRow(name)).find((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
-const metric = (name) => byClass(pickRow(name), "account-field-metric")[0];
-const saveState = (name) => classes(byClass(pickRow(name), "save-state")[0]);
+const metric = (name) => byClass(pickRow(name), "press-field")[0];
+// How an item's saves stand: its stop-at's line and its switch.
+const saveState = (name) => {
+    const node = pickRow(name);
+    const flip = text(byClass(byClass(node, "state-switch")[0], "account-write-feedback")[0]);
+    const refused = classes(byClass(node, "press-switch__note")[0]).includes("is-failed");
+    return [
+        classes(byClass(node, "save-state")[0]),
+        /Saving/.test(flip) && "save-state--loading",
+        /Saved/.test(flip) && "save-state--success",
+        refused && "save-state--error",
+    ]
+        .filter(Boolean)
+        .join(" ");
+};
 const { rowSaving } = await importRepo("src/ui/components/views/account/autoSave.js");
 async function typeStopAt(name, value) {
     const input = field(name);
@@ -358,10 +391,10 @@ test("the Shops tab shows the shop automation's switch, the shops by world, and 
         byClass(shops, "tabbed-list__tab").map((node) => text(node).trim()),
         ["W1", "W2", "W3", "W4", "W5", "W6", "W7"]
     );
-    assert.match(text(pickRow("Lucky Whisker")), /In stock50/);
-    assert.match(text(pickRow("Grand Drift")), /In stock0/, "sold out still lists");
-    assert.match(text(pickRow("Hollow Lantern")), /Locked/, "a shop in a world not reached yet says Locked");
-    assert.doesNotMatch(text(pickRow("Hollow Lantern")), /In stock\d/);
+    assert.match(text(pickRow("Lucky Whisker")), /50 left in the shop today/);
+    assert.match(text(pickRow("Grand Drift")), /Sold out for today/, "sold out still lists");
+    assert.match(text(pickRow("Hollow Lantern")), /World not reached yet/, "a shop in a world not reached yet says so");
+    assert.doesNotMatch(text(pickRow("Hollow Lantern")), /left in the shop/);
     assert.match(text(shops), /All \d+ shop items in W1/, "the tray says what Enable all covers: the open world");
 });
 
@@ -487,8 +520,8 @@ test("Shops: Enable all and Disable all act on the open world only, as the tray'
     const tab = (label) => byClass(shops, "tabbed-list__tab").find((node) => text(node).trim() === label);
     await tab("W2").listeners.click({ preventDefault() {} });
     await settle();
-    const w2 = byClass(byClass(shops, "automation-rows")[1], "automation-pick").length;
-    assert.ok(w2 > 0 && w2 < byClass(shops, "automation-pick").length, "W2 holds some of the items");
+    const w2 = itemsOf(1);
+    assert.ok(w2 > 0 && w2 < byClass(shops, "press-tile").length, "W2 holds some of the items");
     assert.match(text(shops), new RegExp(`All ${w2} shop items? in W2`));
     const before = updates.length;
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
@@ -930,8 +963,7 @@ test("reader: the Shops tab's own switch shows Shops running after an item's fil
         () => statusOf(shops) !== "Off",
         () => `the tab's switch to show Shops on, not ${statusOf(shops)}`
     );
-    await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: false } });
-    await until(() => !saved().some(({ id, on }) => id === "0:item2" && on), "the item off");
+    assert.equal(checkbox(pickRow("Tiny Spark")).checked, false, "the item isn't on");
     await ui.switchAutomation("automation shops", false);
 });
 
@@ -1981,10 +2013,10 @@ test("local review: an item row shows no check while a later save on it is still
     holdNextUpdate = new Promise((resolve) => (releaseFirst = resolve));
     const sent = updates.length;
     try {
-        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: false } });
+        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: true } });
         // Held: the update took the hold, so the next hold is the second save's.
         await until(() => updates.length > sent && !holdNextUpdate, "the first save to reach the game and be held");
-        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: true } });
+        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: false } });
         holdNextUpdate = new Promise((resolve) => (releaseSecond = resolve));
         releaseFirst();
         await until(() => updates.length > sent + 1, "the first save to end and the second to be held");
@@ -1996,7 +2028,6 @@ test("local review: an item row shows no check while a later save on it is still
         releaseSecond?.();
     }
     await until(() => /save-state--success/.test(saveState("Golden Bramble")), "the second save's outcome");
-    await checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id, on }) => id === "1:item5" && on), "Golden Bramble off");
     await ui.switchAutomation("automation shops", false);
 });
@@ -2266,11 +2297,14 @@ test("after a reload, a change the config file lacks is said again until Enter s
         () => /Not saved to the config file/.test(said()),
         () => `the page to say it, not "${said()}"`
     );
-    const input = elements(row(page, "Lucky Whisker")).find(
-        (node) => node.nodeName === "input" && node.attributes.type !== "checkbox"
-    );
+    byClass(page, "press-tile")
+        .find((node) => text(byClass(node, "press-tile__name")[0]) === "Lucky Whisker")
+        .listeners.click({ detail: 1 });
+    await until(() => byClass(page, "press-field").length, "Lucky Whisker pressed");
+    const line = byClass(page, "press-field")[0];
+    const input = elements(line).find((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
     const since = saves.length;
-    byClass(row(page, "Lucky Whisker"), "account-field-metric")[0].listeners.keydown({
+    line.listeners.keydown({
         key: "Enter",
         target: input,
         preventDefault() {},

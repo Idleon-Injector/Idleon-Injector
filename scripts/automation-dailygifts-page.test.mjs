@@ -11,15 +11,17 @@ const page = (await importRepo("src/ui/pages/automation/daily-gifts/daily-gifts.
 const tab = page.component();
 await until(() => kit.row(tab, "Daily Gifts"), "the tab to load");
 
-test("the automation's switch under Settings, off at first; then Claim and Open, both on, with no stop-at", async () => {
-    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings"]);
-    assert.equal(byClass(tab, "automation-pick").length, 2);
-    for (const name of ["Claim", "Open"])
-        await until(
-            () => kit.checkbox(kit.row(tab, name)).attributes.checked === true,
-            `${name} on, as config.js has it`
-        );
-    assert.match(text(kit.row(tab, "Claim")), /08:00 UTC/);
+const box = () => kit.thing(tab, "Today's box");
+const presents = () => kit.thing(tab, "Unopened boxes");
+
+test("the automation's switch, off at first; then today's box and the unopened ones, both on, with no stop-at", async () => {
+    assert.deepEqual(byClass(tab, "press-tile__name").map(text), ["Today's box", "Unopened boxes"]);
+    for (const [name, thing] of [
+        ["today's box", box],
+        ["the unopened boxes", presents],
+    ])
+        assert.equal(kit.checkbox(await thing()).attributes.checked, true, `${name} on, as config.js has it`);
+    assert.match(text(await box()), /08:00 UTC/);
     assert.equal(byClass(tab, "number-input").length, 0, "no stop-at");
     assert.equal(kit.running("automation dailygifts"), false);
     assert.equal(status(tab, "Daily Gifts"), "Off");
@@ -43,17 +45,17 @@ test("it's in the Automation section with the account ones, and on the Overview"
     await until(() => kit.row(overview, "Daily Gifts"), "the Overview to list Daily Gifts");
 });
 
-test("Claim and Open each have their own switch; switching one on switches Daily Gifts on too", async () => {
-    await kit.flip(kit.row(tab, "Open"), false);
+test("each has their own switch; switching one on switches Daily Gifts on too", async () => {
+    await kit.flip(await presents(), false);
     // Off is left out of the list, as on the other automation pages.
     assert.deepEqual(
         kit.sent("dailygifts").map(({ id, on }) => [id, on]),
         [["claim", true]]
     );
-    await kit.flip(kit.row(tab, "Claim"), false);
+    await kit.flip(await box(), false);
     assert.deepEqual(kit.sent("dailygifts"), []);
     assert.equal(kit.running("automation dailygifts"), false);
-    await kit.flip(kit.row(tab, "Open"), true);
+    await kit.flip(await presents(), true);
     assert.deepEqual(
         kit.sent("dailygifts").map(({ id, on }) => [id, on]),
         [["open", true]]

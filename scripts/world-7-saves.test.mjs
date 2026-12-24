@@ -152,7 +152,11 @@ test("Sushi Tools: Refresh during a settings save keeps the typed setting, and t
     const root = (await importRepo("src/ui/pages/automation/sushi-station/sushi-station.js")).default.component();
     root.offsetParent = null; // off screen: no status polling
     const field = (title) => elements(root).find((node) => node.attributes["aria-label"] === title);
-    await until(() => buttonNamed(root, "Enable Auto Play")?.attributes.disabled === false, "the tab to load");
+    const buys = () =>
+        byClass(root, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === "Buys");
+    await until(buys, "the page to load");
+    buys().listeners.click({ detail: 1 });
+    await until(() => field("Purchase tier")?.attributes.disabled === false, "the settings to load");
     const tier = field("Purchase tier");
     let section = tier;
     while (!section.listeners.focusout) section = section.parentNode;
@@ -176,12 +180,13 @@ test("Sushi Tools: Refresh during a settings save keeps the typed setting, and t
     assert.equal(await savedTier(), next);
     assert.equal(tier.attributes.value, String(next), "the field keeps the saved setting");
 
-    const chain = field("Extended East Wind chain");
+    const chain = field("Auto Play: Extended East Wind chain");
+    const flipOf = (box) => text(byClass(box.parentNode, "account-write-feedback")[0]);
     const releaseToggle = hold("/config/save");
     chain.listeners.change({ target: { checked: !chain.attributes.checked } });
-    await until(() => saidOn(chain) === "saving…", "the toggle to save");
+    await until(() => /Saving/.test(flipOf(chain)), "the toggle to save");
     releaseToggle();
-    await until(() => saidOn(chain) === "saved", "the toggle save to finish");
+    await until(() => /Saved/.test(flipOf(chain)), "the toggle save to finish");
     assert.equal(await savedTier(), next, "the toggle's save keeps the tier");
 });
 
