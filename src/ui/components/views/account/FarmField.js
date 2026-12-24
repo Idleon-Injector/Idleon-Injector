@@ -127,6 +127,20 @@ const spotsOf = (plot) => {
     return SPOTS.map(([x, y]) => [x + roll() * 6 - 3, y + roll() * 6 - 3]);
 };
 
+/**
+ * What shows of `node`'s list, top to bottom: in a low window the page scrolls and the list inside it cuts off what
+ * stands over its own top, as the scrolling box does.
+ */
+const shownPart = (node, scroller) => {
+    let { top, bottom } = scroller.getBoundingClientRect();
+    for (let box = node.parentElement; box && box !== scroller; box = box.parentElement) {
+        if (getComputedStyle(box).overflowY === "visible") continue;
+        const own = box.getBoundingClientRect();
+        [top, bottom] = [Math.max(top, own.top), Math.min(bottom, own.bottom)];
+    }
+    return { top, bottom, height: bottom - top };
+};
+
 /** The box around `node` that scrolls. */
 const scrollerOf = (node) => {
     let box = node.parentElement;
@@ -768,20 +782,23 @@ export const FarmField = ({ pictures: picturesOf }) => {
      */
     const place = () => {
         const tile = tiles.get(open.val)?.node;
+        const scroller = scrollerOf(node);
+        scroller?.removeAttribute("data-uncut");
         // Measured as it stands by itself, not as it was placed last.
         card.classList.remove("is-sheet");
         card.style.cssText = "";
         node.style.minHeight = node.style.paddingTop = "";
         if (!tile || !card.offsetHeight) return;
-        const scroller = scrollerOf(node);
         const wrap = node.getBoundingClientRect();
-        const view = scroller.getBoundingClientRect();
+        const view = shownPart(node, scroller);
         const box = tile.getBoundingClientRect();
         // A plant is wider than its place.
         const plant = tile.querySelector(".plot__plant")?.getBoundingClientRect() ?? box;
         // `still`: placed in the window, not in the field.
         const put = (x, y, still = false) => {
             card.classList.toggle("is-sheet", still);
+            // The list's melting edge would cut it as well, though it stands in the window.
+            scroller.toggleAttribute("data-uncut", still);
             card.style.left = `${Math.round(still ? x : x - wrap.left)}px`;
             card.style.top = `${Math.round(still ? y : y - wrap.top)}px`;
             // How far a failure's words may reach.
