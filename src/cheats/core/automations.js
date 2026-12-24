@@ -14,11 +14,14 @@
  */
 
 import { gga } from "./globals.js";
-import { cheatState } from "./state.js";
+import { cheatState, tellCheatNews } from "./state.js";
 
 const KEPT = 3;
 const SECOND = 1000;
 const APART = 30; // ms, about two frames
+// Long work (see spec.tick) runs this many milliseconds at a time, with a pause for the game to draw its next frame.
+const SLICE = 5;
+const PAUSE = 15;
 const automations = [];
 let running = null; // the automation whose tick, start or stop runs now: logDone() writes for it
 const doing = new Map(); // what it did in this go, by its words
@@ -37,7 +40,9 @@ let account; // whose log it is: the name of the account's first character
  * @param {boolean} [spec.startup=true] - false when it can't start at launch: its overview switch then leaves the
  *   startup cheats out.
  * @param {number} spec.interval - Milliseconds between ticks.
- * @param {Function} spec.tick - One step of work.
+ * @param {Function} spec.tick - One step of work. Work long enough to hold up a frame goes in a generator it returns, with
+ *   a `yield` at least every millisecond: the core runs it in slices, and the ticks start again once it's done. The game
+ *   goes on between two slices, so what the work read may have changed. Switched off, it ends at its last `yield`.
  * @param {Function} spec.status - What the menu shows while it runs.
  * @param {Function} spec.waiting - Why it can't go on by itself now ("Waiting for the vault to close"), or null. Waiting
  *   is normal, not an error.
@@ -49,7 +54,7 @@ let account; // whose log it is: the name of the account's first character
  * @param {Function} [spec.stop] - Runs when it turns off; return the message.
  */
 export function defineAutomation(spec) {
-    automations.push({ ...spec, timer: null, error: null, tickFailed: null, did: [] });
+    automations.push({ ...spec, timer: null, work: null, error: null, tickFailed: null, did: [] });
 }
 
 // A name as the game writes it, for a line: "Bettah_Tools" and "ROID_RAGIN" as "Bettah Tools" and "Roid Ragin".
@@ -124,10 +129,32 @@ function run(automation, fn) {
 }
 
 function tick(automation) {
+    if (automation.work) return; // the last one still goes on
+    attempt(automation, () => {
+        const work = automation.tick();
+        if (typeof work?.next === "function") automation.work = work;
+    });
+    if (automation.work) goOn(automation, automation.work);
+}
+
+/** Runs the next slice of a tick's work, unless the automation was switched off since the last one. */
+function goOn(automation, work) {
+    if (automation.work !== work) return;
+    attempt(automation, () => {
+        const end = performance.now() + SLICE;
+        // A hidden page draws nothing to hold up, and its timers fire once a second or less: then all of it at once.
+        do if (work.next().done) return void (automation.work = null);
+        while (document.hidden || performance.now() < end);
+    });
+    if (automation.work) setTimeout(goOn, PAUSE, automation, work);
+}
+
+function attempt(automation, fn) {
     try {
-        run(automation, automation.tick);
+        run(automation, fn);
         automation.tickFailed = null;
     } catch (error) {
+        automation.work = null;
         automation.error = automation.tickFailed = error?.message || String(error);
         console.error(`Automation ${automation.id} failed:`, error);
     }
@@ -185,7 +212,10 @@ function startLoop(automation) {
  * command. It hears the game's console (src/modules/game/cheatInjection.js), with the menu on or off, and sends the
  * new lists to the console window and every open menu.
  */
-const tellSwitched = ({ id, timer }) => console.log("[Automations] switched", id, timer === null ? "off" : "on");
+const tellSwitched = ({ id, timer }) => {
+    console.log("[Automations] switched", id, timer === null ? "off" : "on");
+    tellCheatNews();
+};
 
 /**
  * Turn an automation on or off, or flip it when `on` is undefined.
@@ -199,7 +229,7 @@ export function switchAutomation(id, on) {
     try {
         if (!on) {
             clearInterval(automation.timer);
-            automation.timer = null;
+            automation.timer = automation.work = null;
             tellSwitched(automation);
             return { ok: true, message: run(automation, () => automation.stop?.()) ?? `Stopped ${id}.` };
         }

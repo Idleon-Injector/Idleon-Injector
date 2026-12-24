@@ -182,7 +182,7 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         let written;
         try {
             // Only while the copy's character is in play, checked by the game as it writes.
-            written = await writeGamePaths(gameBridge, writes, both.copy.character);
+            written = await writeGamePaths(gameBridge, writes, both.copy.character, { restore: true });
         } catch (error) {
             if (error.refused) return res.status(409).json({ error: error.message, before });
             throw error;

@@ -17,14 +17,15 @@ const normalizeReadValue = (value) => {
  * Write many game paths through the game's writeGamePaths helper: the write-many route, and restoring a save copy.
  * Each written entry's `value` is read back in the game's same call, so a game tick can't change it first.
  * With `character`, the game writes nothing unless that character is in play, checked in that same call.
+ * `restore`: the writes put a save copy back.
  * @returns {Promise<{ ok: boolean, results: Array<{ path: string, ok: boolean, value?: any, error?: string }> }>}
  * @throws {Error} when the game couldn't run the writes at all, or refused them (`refused`: another character in play);
  *   `written: false` on the ones that say for sure that nothing was written
  */
-async function writeGamePaths(gameBridge, writes, character) {
+async function writeGamePaths(gameBridge, writes, character, { restore = false } = {}) {
     const result = await gameBridge.callHelper(
         "writeGamePaths",
-        character === undefined ? [writes] : [writes, character]
+        character === undefined ? [writes] : restore ? [writes, character, true] : [writes, character]
     );
     if (result.error) {
         const reason = `Batch write failed: ${result.error.text}`;
@@ -147,6 +148,7 @@ function readGamePicture(gameBridge, helper, args) {
 const PICTURE_KINDS = [
     "card",
     "card-frame",
+    "card-set",
     "item",
     "skull",
     "talent",
@@ -170,6 +172,7 @@ const PICTURE_KINDS = [
     "class",
     "bubba",
     "poppy",
+    "clicker",
     "grimoire",
     "bone",
     "compass",
@@ -217,6 +220,8 @@ const PICTURE_KINDS = [
     "sushi",
     "jelly",
     "menagerie",
+    "cog",
+    "summon-unit",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
