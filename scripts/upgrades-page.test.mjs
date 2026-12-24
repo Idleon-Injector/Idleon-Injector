@@ -622,9 +622,12 @@ test("a tab of its own that can't be read says so there, and the other tabs work
     await read();
     assert.match(text(root), /Couldn't read OwnThe field is gone/);
     assert.equal(content.hidden, true);
+    const unread = () => byClass(root, "tabbed-list")[0].attributes["data-unread"];
+    assert.equal(unread(), "true", "its tools go too");
     elements(root)
         .find((node) => node.attributes.role === "tab" && text(node) === "Things")
         .listeners.click({});
+    await until(() => unread() === "false", "the other tab's tools");
     const rest = byClass(root, "press-values--all")[0];
     await until(() => button(rest, "Max all") && !button(rest, "Max all").attributes.disabled, "Max all to be on");
     click(button(rest, "Max all"));
