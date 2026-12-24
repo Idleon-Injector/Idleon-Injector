@@ -171,13 +171,7 @@ export default definePage({
             tabs: TABS.map(({ id, label }) => ({ id, label })),
             word: (n) => (n === 1 ? "upgrade" : "upgrades"),
             read,
-            gives: async () =>
-                givesNow({
-                    upgrades: await upgradesNow(),
-                    levelsPath: LEVELS,
-                    namespace: "arcane",
-                    name: "ArcaneUpgBonus",
-                }),
+            gives: givesNow("arcane", "ArcaneUpgBonus"),
             automation: { page: "automation.masterclasses", tab: "tesseract" },
         }),
 });

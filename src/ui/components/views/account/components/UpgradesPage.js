@@ -138,7 +138,7 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *   thing's field (or its switch, "on") holds now, for a line that follows it
  * @param {() => *} [opts.total] what the game makes of it all, beside the title
  * @param {string} [opts.opens] the thing that is open from the start, on a page with nothing to change at once
- * @param {() => Promise<Array<[string, string]>>} [opts.gives] what things give now where only the game can work it out:
+ * @param {(things: Thing[]) => Promise<Array<[string, string]>>} [opts.gives] what things give now where only the game can work it out:
  *   [thing id, text]; asked again after every save, and it stands in place of `words`
  * @param {string} [opts.empty] what the page says when the game has none
  * @param {{ page: string, tab?: string }} [opts.automation] the page's automation, linked beside the title
@@ -215,7 +215,7 @@ export const UpgradesPage = ({
     const readGives = async () => {
         if (!gives) return;
         const mine = ++asked;
-        const said = await gives().catch(() => []);
+        const said = await gives(things()).catch(() => []);
         if (mine === asked) live.val = new Map(said);
     };
 

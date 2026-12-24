@@ -94,13 +94,7 @@ export default definePage({
             description: "The Death Bringer's Grimoire upgrades and bones.",
             word: (n) => (n === 1 ? "upgrade" : "upgrades"),
             read,
-            gives: async () =>
-                givesNow({
-                    upgrades: await upgradesNow(),
-                    levelsPath: "Grimoire",
-                    namespace: "summoning",
-                    name: "GrimoireUpgBonus",
-                }),
+            gives: givesNow("summoning", "GrimoireUpgBonus"),
             automation: { page: "automation.masterclasses", tab: "grimoire" },
         }),
 });

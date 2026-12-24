@@ -211,13 +211,7 @@ export default definePage({
             tabs: TABS.map(({ id, label }) => ({ id, label })),
             word: (n) => (n === 1 ? "upgrade" : "upgrades"),
             read,
-            gives: async () =>
-                givesNow({
-                    upgrades: (await readPaths()).flatMap(({ upgrades }) => upgrades),
-                    levelsPath: LEVELS,
-                    namespace: "windwalker",
-                    name: "CompassBonus",
-                }),
+            gives: givesNow("windwalker", "CompassBonus"),
             automation: { page: "automation.masterclasses", tab: "compass" },
         }),
 });

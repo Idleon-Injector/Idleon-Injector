@@ -98,6 +98,7 @@ export const upgradeThings = ({ upgrades, levels, levelsPath, pictureOf }) => {
         name: upgrade.name,
         picture: pictureOf(upgrade.n),
         words: upgradeWords(upgrade.line),
+        upgrade,
         fields: [
             {
                 path: `${levelsPath}[${upgrade.n}]`,
@@ -111,15 +112,16 @@ export const upgradeThings = ({ upgrades, levels, levelsPath, pictureOf }) => {
 };
 
 /** What each upgrade gives at its level now, as UpgradesPage's `gives` takes it: the game works the numbers out. */
-export const givesNow = async ({ upgrades, levelsPath, namespace, name }) => {
+export const givesNow = (namespace, name) => async (things) => {
+    const upgrades = things.filter(({ upgrade }) => upgrade);
     const given = await readComputedMany(
         namespace,
         name,
-        upgrades.map(({ n }) => [n, 0])
+        upgrades.map(({ upgrade }) => [upgrade.n, 0])
     );
-    return upgrades.flatMap(({ n, line }, i) =>
+    return upgrades.flatMap(({ id, upgrade }, i) =>
         given[i]?.ok && Number.isFinite(given[i].value)
-            ? [[`${levelsPath}[${n}]`, upgradeWords(line, () => given[i].value).now(0)]]
+            ? [[id, upgradeWords(upgrade.line, () => given[i].value).now(0)]]
             : []
     );
 };
