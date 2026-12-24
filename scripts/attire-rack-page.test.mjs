@@ -293,7 +293,7 @@ test("All off asks in the tray, then turns the cheat off, now and at start", asy
     assert.deepEqual(startup(), []);
     assert.equal(commands.at(-1), "wide attire");
     assert.equal(fixture.cheatStates.wide.attire, false);
-    assert.equal(trayLine(rack), "None on");
+    assert.equal(trayLine(rack), "None is given");
     await flipCard(rack, names[3]);
     await until(() => pressed(rack, names[3]), "the card to show on");
     assert.equal(await savedOutfits(), "EquipmentGown4");
@@ -301,19 +301,45 @@ test("All off asks in the tray, then turns the cheat off, now and at start", asy
     assert.deepEqual(startup(), ["wide attire"]);
 });
 
-test("while the cheat is off the cards show the saved choice, and a click edits it, as on Pets", async () => {
-    fixture.cheatStates.wide.attire = false;
-    await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: "EquipmentGown2,EquipmentGown5" } } } });
+// Seen in the game: with the bonuses off all nine switches stood on, and pressing one gave the other eight.
+test("while the bonuses are off no outfit is given: a flip gives that one alone, Turn on the choice that waits", async () => {
+    const off = async (outfits) => {
+        fixture.cheatStates.wide.attire = false;
+        await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits } } } });
+    };
+    await off("all");
     const root = await open();
-    await until(() => pressed(root, names[1]) && pressed(root, names[4]), "the saved choice to show");
-    assert.equal(pressed(root, names[2]), false);
-    assert.match(trayLine(root), /^Off, so none is given/);
-    assert.match(text(await openOutfit(root, names[1])), /Outfit bonuses are off, so it isn't given/);
-    await flipCard(root, names[2]);
-    await until(() => pressed(root, names[2]), "the card to show on");
-    assert.equal(await savedOutfits(), "EquipmentGown2,EquipmentGown3,EquipmentGown5", "edited, not replaced");
-    assert.equal(fixture.cheatStates.wide.attire, true, "and the cheat is on again");
+    const said = (name) => text(byClass(outfitRow(root, name), "press-switch__note")[0]);
+    const turnOn = (name) => button(outfitRow(root, name), "Turn on");
+    await openOutfit(root, names[3]);
+    await until(() => said(names[3]) === "No outfit is given. Turn on gives all 9.", "what is off, and the way back");
+    assert.ok(
+        names.every((name) => !pressed(root, name)),
+        "every outfit stands off"
+    );
+    assert.equal(trayLine(root), "None is given");
+    assert.equal(Boolean(attrOf(turnOn(names[3]), "hidden")), false);
+    await flipCard(root, names[3]);
+    await until(() => pressed(root, names[3]), "the outfit to show on");
+    assert.equal(await savedOutfits(), "EquipmentGown4", "that one alone");
+    assert.equal(fixture.cheatStates.wide.attire, true, "and it is given");
     assert.deepEqual(startup(), ["wide attire"]);
+    assert.equal(attrOf(turnOn(names[3]), "hidden"), true, "nothing left to turn on");
+
+    await off("EquipmentGown2,EquipmentGown5");
+    await button(root, "Refresh").listeners.click({});
+    await until(() => said(names[3]) === "No outfit is given. Turn on gives the 2 chosen.", "Refresh");
+    refuseAttire = 1;
+    const press = () => turnOn(names[3]).listeners.click({ currentTarget: turnOn(names[3]), preventDefault() {} });
+    await press();
+    await until(() => said(names[3]) === "The game is busy", "why it couldn't");
+    await press();
+    await until(() => pressed(root, names[1]) && pressed(root, names[4]), "the chosen ones");
+    assert.equal(pressed(root, names[3]), false);
+    assert.equal(await savedOutfits(), "EquipmentGown2,EquipmentGown5", "the choice stays as it was");
+    await updateSessionConfig({
+        cheatConfig: { wide: { attire: { outfits: "EquipmentGown2,EquipmentGown3,EquipmentGown5" } } },
+    });
 });
 
 test("with every account-wide cheat on at start, choosing adds nothing that would toggle it back off", async () => {
@@ -603,11 +629,12 @@ test("an outfit whose bonuses the game wouldn't turn on says why until Refresh",
     try {
         refuseAttire = 1;
         await flipCard(root, names[4]);
-        await until(() => pressed(root, names[4]), "the saved choice to show");
-        assert.equal(said(), "The game is busy");
+        await until(() => said() === "The game is busy", "the reason");
+        assert.equal(await savedOutfits(), "EquipmentGown5", "the choice waits");
+        assert.equal(pressed(root, names[4]), false, "but it isn't given");
         assert.equal(text(byClass(tile(root, names[4]), "press-tile__note")[0]), "Not given");
         await button(root, "Refresh").listeners.click({});
-        await until(() => said() === "Outfit bonuses are off, so it isn't given.", "Refresh to take it back");
+        await until(() => said() === `No outfit is given. Turn on gives ${names[4]}.`, "Refresh to take it back");
     } finally {
         refuseAttire = 0;
         fixture.cheatStates.wide.attire = true;
@@ -624,7 +651,7 @@ test("the outfit worn says who wears it, also while the bonuses are off", async 
         const said = () => text(byClass(outfitRow(root, worn), "press-switch__note")[0]);
         await until(() => said() === "Lumi_Main wears it now.", "the wearer");
         // The sheet covers the line that says they're off, so the outfits' own line says it.
-        await until(() => text(byClass(root, "attire-all__on")[0]) === "Off, so none is given", "the line over them");
+        await until(() => text(byClass(root, "attire-all__on")[0]) === "None is given", "the line over them");
     } finally {
         fixture.cheatStates.wide.attire = true;
     }
