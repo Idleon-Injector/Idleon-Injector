@@ -41,7 +41,7 @@ import {
     useWriteStatus,
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
-import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
+import { ignoreHeldKey, SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { classesOf } from "../../../components/views/account/components/CharacterSelector.js";
 import {
@@ -186,6 +186,7 @@ const AttireRackPage = () => {
     const chosen = van.state(new Set());
     const allChosen = van.state(false);
     const enabled = van.state(false);
+    const atStart = van.state(false);
     const current = van.state("");
     // Character name -> { character, item, draft, write }.
     const rowStates = new Map();
@@ -208,7 +209,8 @@ const AttireRackPage = () => {
     const drawn = van.state(false);
 
     const busy = () => loading.val || choiceSaving() || bulkWrite.status.val === "loading";
-    const isChosen = (id) => chosen.val.has(id);
+    // Given now: while the cheat is off none is, whatever choice waits for it.
+    const isGiven = (id) => enabled.val && chosen.val.has(id);
     const wornNow = () => rowStates.get(current.val)?.item.val;
 
     // --- Outfit bonuses ---
@@ -238,6 +240,7 @@ const AttireRackPage = () => {
         if (saves !== choiceSaves || mine < shownChoice) return;
         shownChoice = mine;
         enabled.val = Boolean(cheatStates?.data?.wide?.attire);
+        atStart.val = (config?.startupCheats ?? []).includes(ATTIRE_CHEAT);
         allChosen.val = (config?.cheatConfig?.wide?.attire?.outfits ?? "all") === "all";
         chosen.val = chosenIn(config);
     };
@@ -328,10 +331,11 @@ const AttireRackPage = () => {
         choiceSaid.clear();
         const n = chosen.val.size;
         return ask({
-            question:
-                n === outfits.val.length
-                    ? "Stop giving every outfit bonus, now and at start?"
-                    : `Stop giving ${n} outfit bonus${n === 1 ? "" : "es"}, now and at start?`,
+            question: !enabled.val
+                ? "Stop giving outfit bonuses at start?"
+                : n === outfits.val.length
+                  ? "Stop giving every outfit bonus, now and at start?"
+                  : `Stop giving ${n} outfit bonus${n === 1 ? "" : "es"}, now and at start?`,
             confirmLabel: n === 1 ? "Turn it off" : "Turn them off",
             from,
             lowers: () => [...chosen.val],
@@ -340,16 +344,38 @@ const AttireRackPage = () => {
         });
     };
 
-    // A switch's flip: on gives the outfit's bonus, off stops it, from the choice as it is saved when the save runs.
+    // A switch's flip: on gives the outfit's bonus, off stops it, from the choice as it is saved when the save runs. While
+    // none is given it joins the choice that waits, and all of it is given: nothing chosen before is lost.
     const flipOutfit = (id, on) =>
         saveChoice(
-            choose((chosenNow) => {
-                if (on) chosenNow.add(id);
-                else chosenNow.delete(id);
-                return chosenNow;
-            }),
+            (now) =>
+                enabled.rawVal || on
+                    ? choose((given) => {
+                          if (on) given.add(id);
+                          else given.delete(id);
+                          return given;
+                      })(now)
+                    : choiceNow(now),
             cardWrite
         );
+    /** Gives the choice that waits, now and at start. Why it couldn't stands on the line of the outfit it was pressed on. */
+    const turnOn = async (id) => {
+        let refused = null;
+        await saveChoice(
+            (now) => ({ ...choiceNow(now), atStart: true, on: true }),
+            choiceWrite,
+            (caught) => {
+                refused = caught;
+            }
+        );
+        if (refused) flipOf(id).val = { reason: refused.message, on: isGiven(id) };
+        else forgetFlips();
+    };
+    const waiting = () => {
+        const ids = [...chosen.val];
+        if (ids.length === outfits.val.length) return `all ${ids.length}`;
+        return ids.length === 1 ? outfits.val.find(({ id }) => id === ids[0]).name : `the ${ids.length} chosen`;
+    };
 
     // An outfit in the grid: the first thing it gives under its name.
     const renderOutfit = (outfit) => {
@@ -361,23 +387,35 @@ const AttireRackPage = () => {
             // Given is clear and not given dim, which only a screen reader needs in words, or a page without pictures.
             note: () =>
                 span(
-                    span({ class: "attire-outfit__on" }, isChosen(outfit.id) ? "On" : "Off", gives.length ? " · " : ""),
+                    span({ class: "attire-outfit__on" }, isGiven(outfit.id) ? "On" : "Off", gives.length ? " · " : ""),
                     gives[0] ?? ""
                 ),
             art: () => attireAt(outfit.id, outfitTile(press)),
             search: gives.join(" "),
             failed: () =>
-                notSaved(
-                    failedFlip(flipOf(outfit.id), isChosen(outfit.id)),
-                    isChosen(outfit.id) && !enabled.val ? "Not given" : "Not saved"
-                ),
-            bare: () => !isChosen(outfit.id),
+                notSaved(failedFlip(flipOf(outfit.id), isGiven(outfit.id)), enabled.val ? "Not saved" : "Not given"),
+            bare: () => !isGiven(outfit.id),
         });
     };
 
     // A pressed one: its bonuses, then its stats, and a switch that gives them as if worn.
-    const outfitDetail = (outfit) =>
-        div(
+    const outfitDetail = (outfit) => {
+        // Off, with a choice that waits: said here, with the way back beside it (as on the Ballot).
+        const paused = () => !enabled.val && chosen.val.size > 0 && wornNow() !== outfit.id;
+        const turn = ActionButton({
+            label: "Turn on",
+            status: choiceWrite.status,
+            disabled: () => busy(),
+            buttonProps: { hidden: () => !paused(), onkeydown: ignoreHeldKey },
+            onClick: async (e) => {
+                e.preventDefault();
+                await turnOn(outfit.id);
+                // The button goes with what it was for: the keys stay on the line.
+                if (!paused() && [turn, document.body].includes(document.activeElement))
+                    turn.closest(".press-switch").querySelector("input").focus({ preventScroll: true });
+            },
+        });
+        return div(
             { class: "press-lines attire-outfit" },
             PressHead({
                 art: AttireArt(outfit.id, () => outfitBig(press.sizes.val.big)),
@@ -393,22 +431,23 @@ const AttireRackPage = () => {
                 note: () => {
                     // Worn, the game gives its bonuses itself, whatever the menu does.
                     if (wornNow() === outfit.id) return `${current.val} wears it now.`;
-                    if (isChosen(outfit.id) && !enabled.val) return "Outfit bonuses are off, so it isn't given.";
+                    if (paused()) return `No outfit is given. Turn on gives ${waiting()}.`;
                     return "As if worn. Not in dungeons.";
                 },
-                checked: () => isChosen(outfit.id),
+                action: turn,
+                checked: () => isGiven(outfit.id),
                 disabled: () => loading.val,
                 failed: flipOf(outfit.id),
                 onFlip: (on) => flipOutfit(outfit.id, on),
             })
         );
+    };
 
     // None pressed: all of them. How many bonuses are on, or that the cheat giving them is off, or why a change failed.
     const choiceLine = () => {
         if (choiceSaid.said.val) return choiceSaid.said.val.text;
-        if (!enabled.val && chosen.val.size) return "Off, so none is given. Flip one to give the chosen ones.";
-        if (allChosen.val && chosen.val.size) return `${chosen.val.size} on, new ones too`;
-        return chosen.val.size ? `${chosen.val.size} on` : "None on";
+        if (!enabled.val || !chosen.val.size) return "None is given";
+        return allChosen.val ? `${chosen.val.size} on, new ones too` : `${chosen.val.size} on`;
     };
     // All on only gives, so it runs on one press; All off takes them away, so it asks.
     const outfitTray = ToolsTray({
@@ -429,7 +468,7 @@ const AttireRackPage = () => {
                 label: "All off",
                 variant: "danger",
                 status: choiceWrite.status,
-                disabled: () => busy() || (!chosen.val.size && !enabled.val),
+                disabled: () => busy() || (!enabled.val && !atStart.val),
                 onClick: (e) => {
                     e.preventDefault();
                     clearChoice(e.currentTarget, ask);
@@ -912,9 +951,7 @@ const AttireRackPage = () => {
                     div(
                         { class: "press-line", hidden: () => !press.sheet.val },
                         // The right side says it beside the outfits; a sheet covers them, so here it says so too.
-                        div({ class: "attire-all__on" }, () =>
-                            !enabled.val && chosen.val.size ? "Off, so none is given" : choiceLine()
-                        ),
+                        div({ class: "attire-all__on" }, () => choiceLine()),
                         PressAll(press, () => `Change all ${outfits.val.length} outfits`)
                     ),
                     outfitGrid,
