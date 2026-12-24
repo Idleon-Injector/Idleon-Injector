@@ -19,7 +19,7 @@
  *       save switched on, turns the automation on (now and at start) and reads its entry back into `entry`.
  *       Returns { get(id), sync(entries), set(id, patch, onLate), setAll(ids, on, onLate), resave(onLate),
  *       fileBehind() }.
- *   PickRow({ picks, id, name, badge })                      // an item: stop-at (Enter or leaving it) and switch
+ *   pickThings({ picks, tab })                               // the items as tiles (automationPress.js)
  *   AutomationRow({ entry: automation, onSwitched: load })   // the system's own switch and status line
  *   const load = () => run(() => inTurn(async () => {        // a page's read is a step too (run: useAccountLoad)
  *       const [list, config] = await Promise.all([readAutomations(), readConfig()]);   // direct reads only
@@ -36,7 +36,7 @@
  */
 
 import van from "../../../vendor/van-1.6.0.js";
-import { CappedValue, NumberInput, getNumberInputLiveRaw, setNumberInputValue } from "../../NumberInput.js";
+import { getNumberInputLiveRaw, setNumberInputValue } from "../../NumberInput.js";
 import {
     executeCheatAction,
     fetchConfig,
@@ -45,18 +45,13 @@ import {
     saveConfigFile,
     updateSessionConfig,
 } from "../../../services/api.js";
-import { SaveState, saveFailureReason, saveStateClass, useAutoSave } from "./autoSave.js";
-import { AccountRow, RowTitles } from "./components/AccountRow.js";
+import { saveFailureReason, useAutoSave } from "./autoSave.js";
+import { AccountRow } from "./components/AccountRow.js";
 import { ActionButton } from "./components/ActionButton.js";
-import { RefreshButton } from "./components/AccountPageChrome.js";
-import { PersistentAccountListPage } from "./components/PersistentAccountListPage.js";
-import { StepPicker } from "./components/StepPicker.js";
-import { ValueTableHead } from "./EditableFieldsRow.js";
-import { joinClasses, toNodes, useWriteStatus } from "./accountShared.js";
+import { joinClasses, useWriteStatus } from "./accountShared.js";
 import { AllToTool } from "./BulkActionBar.js";
 import { onScreen } from "../../../state/onScreen.js";
 import { useAccountLoad } from "./accountLoadPolicy.js";
-import { ListPanel, TabbedList } from "./tabShared.js";
 import { Said, announce, useSaid } from "../../inPlace.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 
@@ -270,7 +265,7 @@ export const switchAll = (on, entryOf = () => null, onLate = null, only = null) 
  * switch's name for screen readers ("Refinery automation", "Ballot & Meritocracy bonuses"). `art`: its picture, before
  * its name.
  */
-export const AutomationRow = ({ entry, onSwitched = null, column = null, what = "automation", art = null }) => {
+export const AutomationRow = ({ entry, onSwitched = null, what = "automation", art = null }) => {
     const { status, run } = useWriteStatus();
     const said = useSaid();
     // The notice while any of this row's clicks still waits for the game; then the newest outcome shows.
@@ -345,7 +340,7 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null, what = 
         );
     };
     const row = AccountRow({
-        rowClass: joinClasses("automation-row", column !== null && "value-row", art && "has-art"),
+        rowClass: joinClasses("automation-row", art && "has-art"),
         status,
         info: div(
             { class: "account-row__name-group" },
@@ -354,11 +349,7 @@ export const AutomationRow = ({ entry, onSwitched = null, column = null, what = 
             span({ class: "automation-row__status" }, line),
             Said({ said: late.over(said.said), className: "said--line", kinds: ["failed", "waiting"] })
         ),
-        // In an automation list the switch sits in the items' "On" column (automationColumns' `on`).
-        controls:
-            column === null
-                ? switchLabel(checkbox)
-                : div({ class: "value-cells" }, ...cellsBefore(column), Cell("On", "switch", switchLabel(checkbox))),
+        controls: switchLabel(checkbox),
     });
     if (art) row.insertBefore(art, row.children[0]);
     return row;
@@ -385,7 +376,7 @@ const sendToFile = (path, value) =>
 
 // A save before the first read of what the game holds would replace it with the page's empty start.
 const NOT_READ = "not read from the game yet: press Refresh";
-export const GAME_NOT_READ = "the game didn't answer with its settings: press Refresh";
+const GAME_NOT_READ = "the game didn't answer with its settings: press Refresh";
 
 // The page's own read at the end of a save step (direct reads only: it runs inside the step), so its levels, costs
 // and status lines follow the save. Its failure is the page's to say, even one thrown at once; the save's outcome
@@ -590,7 +581,7 @@ export const createAutomationPicks = (
  * numbers by index (one per currency, say; a gap is the game's default). Its saves are steps like the picks': each
  * sends what the game accepted plus its own change to the game, then the file, reads back what the game holds, and
  * ends with `afterSave` (see readAfter). Returns { get(index), sync(held), set(index, value, onLate), resave(onLate),
- * fileBehind() }; get(index) is { value, draft }, the states a SettingRow shows.
+ * fileBehind() }; get(index) is { value, draft }, the states its field shows.
  */
 export const createAutomationSetting = (key, { afterSave = null } = {}) => {
     let accepted = null; // what the game holds, as far as the page knows
@@ -675,7 +666,8 @@ const valueText = (value) => (value === null ? "" : String(value));
 /** Put an item's saved stop-at back in its field ("" is no limit). */
 const showStopAt = (item) => setNumberInputValue(item.draft, valueText(item.stopAt.val));
 
-const parseStopAt = (raw) => {
+/** An item's typed stop-at as the number to save, null for none; throws the reason one can't be saved. */
+export const parseStopAt = (raw) => {
     const text = String(raw ?? "").trim();
     if (text === "") return null;
     // A number too big to store exactly would be saved as a different one.
@@ -690,9 +682,11 @@ const parseStopAt = (raw) => {
  * saves it, and `resave()` sends it again while `fileBehind()`. The field's writes and the row's other writes
  * (`other(task)`: a switch, a pick) share one save state and take turns in the order the player made them, so what it
  * shows is the newest one's outcome; a failure of the field stays over the ✓ of another write (that write doesn't
- * save the field's value, as a Reset button would). Returns { save, other, status, reason }.
+ * save the field's value, as a Reset button would). `other(task, "switch")` is for a control that says its own outcome
+ * (StateSwitch): the field's state then says none of it. Returns { save, other, status, reason, late }: `late` is the
+ * notice that one of its writes still waits for the game, null for none.
  */
-const useQueuedField = ({ value, draft, parse, write, resave, fileBehind }) => {
+export const useQueuedField = ({ value, draft, parse, write, resave, fileBehind }) => {
     const showValue = () => setNumberInputValue(draft, valueText(value.val));
     let fileOnly = null; // the reason shown for the row's last failure that was only at the file
     // The notice while any of this row's writes still waits for the game, counted from the player's commit: a write
@@ -749,7 +743,7 @@ const useQueuedField = ({ value, draft, parse, write, resave, fileBehind }) => {
             showValue();
         },
     });
-    const other = (task) => save.run(track(task, deadline(late.onLate)), "toggle");
+    const other = (task, by = "toggle") => save.run(track(task, deadline(late.onLate)), by);
 
     // A save still waiting for the game says so. A failure only at the file goes once a later save writes the file.
     const waiting = () => late.notice.val !== null;
@@ -765,69 +759,28 @@ const useQueuedField = ({ value, draft, parse, write, resave, fileBehind }) => {
             return waiting() ? late.notice.val : save.reason.val;
         },
     };
-    return { save, other, status, reason };
+    return { save, other, status, reason, late: late.notice };
 };
 
-// A column's cell: its name (said by the column head; shown again where a phone folds the row), then what it holds.
-// `kind` is the column's kind (columnKind): it centres a number's name over it, or keeps a pick's or switch's at the left.
-const Cell = (name, kind, ...content) =>
-    div({ class: `value-cell column--${kind}` }, span({ class: "value-cell__label" }, name), ...content);
-
-// Empty cells up to column `at`, so a row's one control lands in that column of the list.
-const cellsBefore = (at) => Array.from({ length: at }, () => span({ class: "value-cell value-cell--empty" }));
-
-// The number field of a useQueuedField row, as a cell of the list; the steppers move it by 1, within 0 to `max`. Its
-// save state is the row's (QueuedSaveState), at the row's end. `named`: the column head doesn't say its name, so it shows
-// its own where the list folds.
-const QueuedField = ({
-    field,
-    draft,
-    parse,
-    title,
-    ariaLabel,
-    placeholder = "",
-    mode = "int",
-    min = 0,
-    max = Infinity,
-    named = false,
-}) => {
-    const step = (delta) => () => {
-        let current;
-        try {
-            current = parse(getNumberInputLiveRaw(draft) ?? draft.val);
-        } catch {
-            return; // a draft that isn't a number yet: the steppers wait for one
-        }
-        if (current === null && delta < 0) return;
-        const next = Math.round(((current ?? 0) + delta) * 10) / 10;
-        setNumberInputValue(draft, String(Math.min(max, Math.max(min, next))));
-    };
-    return div(
-        {
-            class: () =>
-                joinClasses(
-                    "value-cell column--field account-field-metric",
-                    named && "value-cell--named",
-                    saveStateClass(field.status.val, field.save.undo)
-                ),
-            ...field.save.handlers,
-        },
-        span({ class: "value-cell__label" }, title),
-        NumberInput({
-            mode,
-            value: draft,
-            placeholder,
-            "aria-label": ariaLabel,
-            onDecrement: step(-1),
-            onIncrement: step(1),
-        })
-    );
+/** A queued field's − and +: they move its draft by `delta`, within `min` to `max`. */
+export const stepBy = ({ draft, parse, min = 0, max = Infinity }, delta) => {
+    let current;
+    try {
+        current = parse(getNumberInputLiveRaw(draft) ?? draft.val);
+    } catch {
+        return; // a draft that isn't a number yet: the steppers wait for one
+    }
+    if (current === null && delta < 0) return;
+    const next = Math.round(((current ?? 0) + delta) * 10) / 10;
+    setNumberInputValue(draft, String(Math.min(max, Math.max(min, next))));
 };
 
-// A step picker whose saves take turns: the step pressed last shows at once, so a press back to the step before it, while
-// the first one still saves, is a press too and wins. Once the last save ends, what the game holds shows. `shown` is
-// that, `save(next)` saves a step (it never rejects). Returns a StepPicker's { picked, onPick }.
-const lastPressWins = (shown, save) => {
+/**
+ * A step picker whose saves take turns: the step pressed last shows at once, so a press back to the step before it, while
+ * the first one still saves, is a press too and wins. Once the last save ends, what the game holds shows. `shown` is
+ * that, `save(next)` saves a step (it never rejects). Returns a StepPicker's { picked, onPick }.
+ */
+export const lastPressWins = (shown, save) => {
     const pressed = van.state(null); // { value }: the step pressed last, while its save waits or runs
     return {
         picked: () => (pressed.val ? pressed.val.value : shown()),
@@ -839,221 +792,20 @@ const lastPressWins = (shown, save) => {
     };
 };
 
-const QueuedSaveState = (field) => SaveState({ status: field.status, reason: field.reason, undo: field.save.undo });
-
 const switchLabel = (checkbox) =>
     label({ class: "toggle-switch" }, checkbox, span({ class: "slider", "aria-hidden": "true" }));
 
-// The name, with the row's own lines under it when it has any. With a `bonus` (what the item does, in the game's words)
-// the bonus is the main line and the name sits under it, small and muted (RowTitles).
-const nameWithDetail = (name, detail, bonus = null) => {
-    const title = bonus === null ? span({ class: "account-row__name" }, name) : RowTitles({ bonus, name });
-    return detail === null
-        ? title
-        : div({ class: "account-row__name-group" }, title, div({ class: "automation-pick__detail" }, detail));
-};
-
-/**
- * The columns of an automation list, named once in its head (`head(name)`): the page's own `values` (Level, Next
- * level; a name, or { name, width } for a wider one), a column per pick in `selects`, the stop-at, "Save for it" when `save`, then the item's switch ("On").
- * `stopAt` and `on` are those columns' places, for a setting's field and an automation's switch in the same list;
- * `widths` give the list its grid. Every row of the list takes the same columns, so its numbers line up.
- */
-export const automationColumns = ({ values = [], selects = [], save = false, stopAt = "Stop at" } = {}) => {
-    const columns = [
-        ...values.map((value) =>
-            typeof value === "string" ? [value, "5.75rem", "number"] : [value.name, value.width, "number"]
-        ),
-        ...selects.map(({ title }) => [title, "12rem", "steps"]),
-        // A list whose items have no limit (Pets' free pet) has no stop-at column: `stopAt` null.
-        ...(stopAt === null ? [] : [[stopAt, "9.5rem", "field"]]),
-        ...(save ? [["Save for it", "5.5rem", "switch"]] : []),
-        ["On", "2.75rem", "switch"],
-    ];
-    return {
-        names: columns.map(([name]) => name),
-        stopAt: stopAt === null ? null : values.length + selects.length,
-        on: columns.length - 1,
-        widths: columns.map(([, width]) => width).join(" "),
-        // Five columns (four values and the switch) need about 1280px beside the sidebar: the list folds below that.
-        wide: columns.length >= 5,
-        steps: selects.length > 0,
-        head: (name) => ValueTableHead({ name, columns: columns.map(([label, , column]) => ({ label, column })) }),
-    };
-};
-
-/** The words under a saving % (SettingRow's detail). */
+/** The words under a saving % (automationPress.js' SavingField). */
 export const SAVING_DETAIL = "Others are bought first up to this % of the goal's price";
 
 /** "Save for it": the engine saves for the cheapest item with it on, and buys the rest with what's left. */
 export const SAVE_FOR_IT = "save";
 
-// A read-only number of a row (PickRow's and ValuesRow's `values`).
-const ValueCell = ({ name, text, quiet = false, cap = null }) =>
-    Cell(
-        name,
-        "number",
-        span(
-            { class: quiet ? "automation-value automation-value--quiet" : "automation-value" },
-            cap ? CappedValue({ value: text, cap }) : text
-        )
-    );
-
 /**
- * A line of a list with no switch (Critter Traps' characters): its name, with `detail` under it, then `values` as
- * PickRow's. With an `action` (a button: the cogs' Arrange once) the line ends in it, in the list's last column.
+ * A setting's number field (see createAutomationSetting) from `min` to `max`, as useQueuedField's: { field, draft, parse }.
+ * `mode` "float" allows one decimal; with `empty` it may be left empty, saved as null.
  */
-export const ValuesRow = ({ name, detail = null, values, action = null }) =>
-    AccountRow({
-        rowClass: joinClasses("value-row automation-values", action && "automation-values--action"),
-        info: nameWithDetail(name, detail),
-        controls: div(
-            { class: "value-cells" },
-            ...values.map(ValueCell),
-            action && div({ class: "value-cell automation-action" }, action)
-        ),
-    });
-
-/**
- * An item's row, one line of its list (see automationColumns): its name with `detail` under it (a node, or a function
- * giving one), led by `bonus` (what it does, in the game's words: RowTitles) when it has one, then `values` ([{ name, text, quiet, cap }]: read-only numbers such as its level and next cost; `quiet` for
- * one that only supports another; `cap`, a function giving the value's real max or null, shows it as "200 / 150" with
- * the over-max mark like any capped value), a step picker per pick in `selects` ({ field, title, options: [{ value, label }] };
- * a value of null is the default, left out of the config), its stop-at (empty is no limit, or what `placeholder` says;
- * saves on Enter or on leaving
- * it), its "Save for it" switch when `save`, and its switch. The switches, the picks and the stop-at share one save
- * state, whose writes take turns in the order the player made them (a stop-at, then the switch, reach the game in that
- * order), so what it shows is the newest one's outcome. `label` names the item for screen readers when `name` alone
- * doesn't (a kitchen's "Speed" under its kitchen's heading, say). A `stopAtTitle` of null leaves the stop-at out (a
- * list built with automationColumns' `stopAt: null`); `stopAtNamed` says it isn't the column's own name (the Gem shop's
- * "Per day" under "Amount"), so a folded row shows it; `verb` is what the switch does, for screen readers ("Buy"). A
- * null in `selects` leaves that pick's column empty, for an item without that pick. `picture`: its picture (rowPictures).
- */
-export const PickRow = ({
-    picks,
-    id,
-    name,
-    label = name,
-    picture = null,
-    bonus = null,
-    detail = null,
-    values = [],
-    selects = [],
-    save = false,
-    stopAtTitle = "Stop at",
-    stopAtNamed = false,
-    placeholder = "No limit",
-    verb = "Buy",
-}) => {
-    const item = picks.get(id);
-    const field = useQueuedField({
-        value: item.stopAt,
-        draft: item.draft,
-        parse: parseStopAt,
-        write: (next) => picks.set(id, { stopAt: next }),
-        resave: () => picks.resave(),
-        fileBehind: picks.fileBehind,
-    });
-    const checkbox = input({
-        type: "checkbox",
-        role: "switch",
-        "aria-label": `${verb} ${label}`,
-        checked: () => item.on.val,
-        onchange: (e) => {
-            const on = e.target.checked;
-            // The switch may wait behind the row's own save; an Enable all or Disable all clicked meanwhile is newer.
-            const asks = picks.bulkAsks(id);
-            void field
-                .other(() =>
-                    picks.bulkAsks(id) === asks ? picks.set(id, { on }) : Promise.resolve({ cancelled: true })
-                )
-                .then(() => (checkbox.checked = item.on.val));
-        },
-    });
-    // A pick saves through the row's queue; once its save ends, taken or not, the row shows what the game holds. Like
-    // the switch, a pick waiting behind the row's own save gives way to an All to pressed meanwhile.
-    const setField = (setting, next) => {
-        const asks = picks.bulkAsks(id, setting);
-        return field.other(() =>
-            picks.bulkAsks(id, setting) === asks
-                ? picks.set(id, { [setting]: next })
-                : Promise.resolve({ cancelled: true })
-        );
-    };
-    const pickers = selects.map((select) => {
-        if (select === null) return span({ class: "value-cell value-cell--empty" });
-        const { field: setting, title, options } = select;
-        const shown = picks.field(id, setting);
-        return Cell(
-            title,
-            "steps",
-            StepPicker({
-                name: `${label} ${title.toLowerCase()}`,
-                steps: options,
-                ...lastPressWins(
-                    () => shown.val,
-                    (next) => setField(setting, next)
-                ),
-            })
-        );
-    });
-    const saved = picks.field(id, SAVE_FOR_IT);
-    const saveBox = input({
-        type: "checkbox",
-        role: "switch",
-        "aria-label": `Save for ${label}`,
-        checked: () => Boolean(saved.val),
-        onchange: (e) =>
-            void setField(SAVE_FOR_IT, e.target.checked || null).then(() => (saveBox.checked = Boolean(saved.val))),
-    });
-
-    const row = AccountRow({
-        rowClass: "value-row automation-pick",
-        info: [picture, nameWithDetail(name, detail, bonus)],
-        controls: [
-            QueuedSaveState(field),
-            div(
-                { class: "value-cells" },
-                ...values.map(ValueCell),
-                ...pickers,
-                stopAtTitle === null
-                    ? null
-                    : QueuedField({
-                          field,
-                          draft: item.draft,
-                          parse: parseStopAt,
-                          title: stopAtTitle,
-                          named: stopAtNamed,
-                          ariaLabel: `${label} ${stopAtTitle.toLowerCase()}`,
-                          placeholder,
-                      }),
-                save ? Cell("Save for it", "switch", switchLabel(saveBox)) : null,
-                Cell("On", "switch", switchLabel(checkbox))
-            ),
-        ],
-    });
-    item.row = row; // the page search's rows: a bulk switch acts only on the ones it shows
-    return row;
-};
-
-/**
- * A setting's row (see createAutomationSetting): its name, `detail` under it, and its field, which saves on Enter or
- * on leaving it, in column `column` of its list (a list's stop-at, so typed numbers line up). The value is a number
- * from `min` (0 unless given) to `max`; `mode` "float" allows one decimal. With `empty` (what the empty field says,
- * "None") it may be left empty, saved as null.
- */
-export const SettingRow = ({
-    setting,
-    index = null,
-    name,
-    title,
-    detail = null,
-    min = 0,
-    max = 100,
-    mode = "int",
-    column = 0,
-    empty = null,
-}) => {
+export const useSettingField = ({ setting, index = null, min = 0, max = 100, mode = "int", empty = null }) => {
     const { value, draft } = setting.get(index);
     const range = max === Infinity ? (min ? ` from ${min}` : "") : ` from ${min} to ${max}`;
     const number = mode === "float" ? `a number${range}, with one decimal at most` : `a whole number${range}`;
@@ -1075,62 +827,7 @@ export const SettingRow = ({
         resave: () => setting.resave(),
         fileBehind: setting.fileBehind,
     });
-    return AccountRow({
-        rowClass: "value-row automation-setting",
-        info: nameWithDetail(name, detail),
-        controls: [
-            QueuedSaveState(field),
-            div(
-                { class: "value-cells" },
-                ...cellsBefore(column),
-                QueuedField({
-                    field,
-                    draft,
-                    parse,
-                    title,
-                    named: true,
-                    ariaLabel: `${name} ${title.toLowerCase()}`,
-                    placeholder: empty ?? "",
-                    mode,
-                    min,
-                    max,
-                })
-            ),
-        ],
-    });
-};
-
-/**
- * A setting that is one of a few (see createAutomationSetting): its name and a step picker of `options` ([{ value,
- * label }]), which saves on one press; a press on the picked one saves it again while the file lacks a save. The first
- * option is the default, also for anything else typed into the config.
- */
-export const PickSettingRow = ({ setting, name, options }) => {
-    const { value, draft } = setting.get();
-    const field = useQueuedField({
-        value,
-        draft,
-        parse: () => value.val, // nothing is typed here
-        write: (next) => setting.set(null, next),
-        resave: () => setting.resave(),
-        fileBehind: setting.fileBehind,
-    });
-    return AccountRow({
-        rowClass: "value-row automation-setting automation-setting--pick",
-        info: nameWithDetail(name, null),
-        controls: [
-            QueuedSaveState(field),
-            StepPicker({
-                name,
-                steps: options,
-                ...lastPressWins(
-                    () => (options.find((option) => option.value === value.val) ?? options[0]).value,
-                    (next) => field.other(() => setting.set(null, next))
-                ),
-                onPickedAgain: () => setting.fileBehind() && void field.other(() => setting.resave()),
-            }),
-        ],
-    });
+    return { field, draft, parse };
 };
 
 /**
@@ -1139,7 +836,7 @@ export const PickSettingRow = ({ setting, name, options }) => {
  * the automation on with an item, and ends with the page's read when its picks have `afterSave`); while the top bar
  * searches the page, only the rows it shows. `done(on, total)` is true when Enable all has nothing left to do; `words`
  * names one and many items (["Orion upgrade", "Orion upgrades"], or a function giving them); `afterAll()`, when given,
- * is a queued read the page runs after every bulk save. `selects` are the rows' picks (PickRow's): each gets an All to
+ * is a queued read the page runs after every bulk save. `selects` are the rows' picks (automationPress.js' pickThings): each gets an All to
  * beside them ("All to Materials | Particles"). `retry` says what saves the config file again after its save failed, on a
  * page without values to press Enter on. Returns { tools(ask), label(), said, busy }: `tools` and `label` go to
  * the list's tray, `said` holds a bulk failure, for the page's top line.
@@ -1277,98 +974,6 @@ export const AutomationStats = (parts) =>
     );
 
 /**
- * An automation page on the baseline: the title with what the automation holds beside it (`total`, AutomationStats),
- * one short line, Refresh, then one list (a table: `columns`) whose tray holds `bulk`'s Enable all and Disable all; a
- * page with nothing but its switch passes neither.
- * `body` is the list: settings first, then the column head and the items. `notices` is the page's own line (a wait, a
- * bulk failure).
- *
- * With `tabs` ([{ id, label, columns, bulk, body }]) the list is a TabbedList instead: each tab is its own table with
- * its own tools in the tray, and `activeId` (the open tab) lets the title's stats and line follow it. `page` (the page's
- * id) lets a link from a system's page open it on one tab (AutomationLink). A tab's `bulk` may be left out (Gem shop:
- * no tray). `wrap` lets a row of many tabs wrap on a narrow screen, as Farming's does. With tabs, the page's own `body`
- * and `bulk` are a panel above them that covers every tab (Alchemy's settings and Enable all), as Stamps' gem shop is.
- */
-export const AutomationPage = ({
-    title = "Automation",
-    page = null,
-    description,
-    total = null,
-    subNav = null,
-    columns = null,
-    bulk = null,
-    tabs = null,
-    activeId = null,
-    wrap = false,
-    state,
-    load,
-    busy,
-    notices = null,
-    what,
-    name = `Automation: ${what}`,
-    body = null,
-}) => {
-    const table = (cols, rows) =>
-        div(
-            {
-                class: joinClasses(
-                    "automation-rows",
-                    cols?.wide && "value-table--wide",
-                    cols?.steps && "automation-rows--steps",
-                    cols?.action && "automation-rows--action"
-                ),
-                style: cols ? `--value-columns: ${cols.widths}` : null,
-            },
-            ...toNodes(rows)
-        );
-    const panel = () =>
-        ListPanel({
-            className: "automation-list",
-            // A page without bulk switches (Gem shop, Pets) has no tray, and its rows end the panel.
-            tools: bulk && ((_, ask) => bulk.tools(ask)),
-            toolsLabel: bulk && (() => bulk.label()),
-            // Above tabs it holds only the page's settings, and ends with them.
-            short: !bulk || Boolean(tabs),
-            body: table(columns, body),
-        });
-    const list = tabs
-        ? TabbedList({
-              name,
-              activeId,
-              page,
-              wrap,
-              tabs: tabs.map((tab) => ({ id: tab.id, label: tab.label, content: table(tab.columns, tab.body) })),
-              // Every tab's tools are made once; only the open tab's show. Tabs without bulk switches (Gem shop) have
-              // no tray.
-              tools: tabs.some((tab) => tab.bulk)
-                  ? (open, ask) =>
-                        tabs.map((tab) =>
-                            div({ class: "automation-tools", hidden: () => open.val !== tab.id }, tab.bulk?.tools(ask))
-                        )
-                  : null,
-              // A tab without bulk switches shows no tray, even beside tabs that have one.
-              toolsOn: (open) => Boolean(tabs.find((tab) => tab.id === open)?.bulk),
-              toolsLabel: (open) => tabs.find((tab) => tab.id === open.val)?.bulk?.label() ?? "",
-          })
-        : panel();
-    const above = tabs && (body || bulk) ? panel() : null;
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container automation-page",
-        title,
-        description,
-        total,
-        actions: RefreshButton({ onRefresh: load, disabled: busy }),
-        subNav,
-        topNotices: notices,
-        state,
-        loadingText: `Reading ${what}`,
-        errorTitle: `Couldn't read ${what}`,
-        initialWrapperClass: "account-list",
-        body: div({ class: "account-list account-list--tabbed" }, above, list),
-    });
-};
-
-/**
  * What every system's automation tab shares: the entries of its automations (`cheats`, one state each, in `entries`)
  * with their switch rows in `switches`, and the tab's read as a step. `read(automation, cheatConfig)` is the tab's own
  * direct reads, handed the read of cheatConfig.automation (sync its picks and settings there) and of all cheatConfig. `load()` queues the read (the
@@ -1377,9 +982,9 @@ export const AutomationPage = ({
  * read error until a read works. `atStart(cheat)` is whether the last read found it in the startup cheats. While the
  * tab is open (its `switches`, or one of `shownIn`, is on screen) and one of its automations runs, it reads again by
  * itself, as `afterSave` (readWhileRunning); with `always`, while they are off too (the cogs' rates and Undo follow
- * what the player does in the game).
+ * what the player does in the game). `apart` names the ones whose switch the page puts elsewhere: not in `switches`.
  */
-export const useAutomationTab = ({ label, cheats, read, switchColumn = null, shownIn = [], always = false }) => {
+export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = false, apart = [] }) => {
     const entries = cheats.map(() => van.state(null));
     const startup = van.state([]);
     const waiting = useStillWaiting();
@@ -1400,7 +1005,9 @@ export const useAutomationTab = ({ label, cheats, read, switchColumn = null, sho
         startup.val = config.startupCheats ?? [];
         if (!switches.firstChild && entries.every((entry) => entry.val))
             switches.append(
-                ...entries.map((entry) => AutomationRow({ entry, onSwitched: readSwitches, column: switchColumn }))
+                ...entries
+                    .filter((_, i) => !apart.includes(cheats[i]))
+                    .map((entry) => AutomationRow({ entry, onSwitched: readSwitches }))
             );
         // Only a read of the game itself is taken. The server's copy may hold an edit the game refused (after a save,
         // its own read-back already kept that out), and taken as the first read it would let a later save overwrite
