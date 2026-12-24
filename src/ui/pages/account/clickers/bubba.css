@@ -87,7 +87,7 @@
 /* ---- The right side ---- */
 /* As tall as the one with the most numbers (the coins' four), so the cheats under it stay where they are. */
 .press-page:not([data-press-sheet]) .bubba-rest,
-.press-page:not([data-press-sheet]) .press-lines {
+.press-page:not([data-press-sheet]) .bubba-page .press-lines {
     min-height: calc(var(--press-box-h, 190) * 1px + 20px + 4 * 68px);
 }
 .bubba-page .clicker-groups .press-choice__art,
