@@ -22,6 +22,7 @@ import {
     useAutomationPress,
 } from "../../../components/views/account/automationPress.js";
 import { announce } from "../../../components/inPlace.js";
+import { formatNumber } from "../../../utils/numberFormat.js";
 import { onScreen } from "../../../state/onScreen.js";
 const { div, span } = van.tags;
 
@@ -259,6 +260,7 @@ function SushiAutomation() {
         });
     };
 
+    const num = (key) => formatNumber(Number(settings[key].val));
     const paused = () => (enabled.val ? "Switch Auto Play off to change it" : "");
     const buys = factThing({
         id: "buys",
@@ -267,8 +269,8 @@ function SushiAutomation() {
         picture: () => sushiOf(settings.tier.val),
         search: "purchase tier",
         bare: () => !enabled.val,
-        note: () => span(`Tier ${settings.tier.val}`),
-        facts: [() => `Sushi of tier ${settings.tier.val}`, paused],
+        note: () => span(`Tier ${num("tier")}`),
+        facts: [() => `Sushi of tier ${num("tier")}`, paused],
         lines: () => [NumberLine("tier", "Tier", "What it buys, over and over")],
     });
     const makes = factThing({
@@ -278,8 +280,8 @@ function SushiAutomation() {
         picture: () => sushiOf(settings.targetTier.val),
         search: "target tier quantity",
         bare: () => !enabled.val,
-        note: () => span(`${settings.targetCount.val} of tier ${settings.targetTier.val}`),
-        facts: [() => `${settings.targetCount.val} sushi of tier ${settings.targetTier.val} or higher`, paused],
+        note: () => span(`${num("targetCount")} of tier ${num("targetTier")}`),
+        facts: [() => `${num("targetCount")} sushi of tier ${num("targetTier")} or higher`, paused],
         lines: () => [
             NumberLine("targetTier", "Tier", "It merges up to this tier, or higher"),
             NumberLine("targetCount", "How many", "It stops there: switch it off and on to run again"),
