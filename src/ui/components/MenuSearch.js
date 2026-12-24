@@ -14,7 +14,7 @@
 
 import van from "../vendor/van-1.6.0.js";
 import vanX from "../vendor/van-x-0.6.3.js";
-import store from "../state/store.js";
+import store, { placeNow } from "../state/store.js";
 import { IS_ELECTRON, VIEWS } from "../state/constants.js";
 import { Icons } from "../assets/icons.js";
 import { menuTree } from "../menu/pageRegistry.js";
@@ -275,7 +275,8 @@ export const MenuSearch = () => {
             return entries.val.find(({ target: { setting } }) => setting && setting === target.setting);
         if (entry.kind === "Cheat" || entry.kind === "Command")
             return cheatEntries.val.find((now) => now.kind === entry.kind && now.command === command);
-        return !target.page || pages.val.has(target.page) ? entry : null;
+        const now = placeNow(target); // its page may have moved since
+        return !now.page || pages.val.has(now.page) ? { ...entry, target: now } : null;
     };
     /** Before a word is typed: what was used last, then what players look for most. */
     const suggestions = (menu) => {

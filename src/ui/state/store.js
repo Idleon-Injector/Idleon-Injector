@@ -34,7 +34,7 @@ const safeParseJSON = (key, fallback = []) => {
 const MENU_LAST_KEY = "menuLast";
 const savedMenu = safeParseJSON(MENU_LAST_KEY, null) || {};
 /** A place kept from before its page moved (the last one, a search's): where it is now, on the tab it became. */
-const placeNow = (target) => {
+export const placeNow = (target) => {
     const page = MOVED_PAGES[target.page];
     return page ? { ...target, world: worldOfPage(page), page, tab: target.tab ?? MOVED_TABS[target.page] } : target;
 };

@@ -260,8 +260,8 @@ test("event shop: a dropped connection says once that it may have saved", async 
     const root = await openPage("src/ui/pages/account/event-shop/event-shop.js", (r) =>
         /^All \d+ items/.test(trayLine(r))
     );
-    const isOn = (node) => Boolean(attrOf(node, "checked") ?? node.checked);
-    const box = elements(root).find((node) => node.attributes.role === "switch" && !isOn(node));
+    const [item] = await pressDim(root, 1);
+    const box = elements(item).find((node) => node.attributes.role === "switch");
     globalThis.fetch = async (url, options) => {
         // The change arrives; from there on nothing does, the question what became of it included.
         if (String(url).includes("/gga/write")) await realFetch(url, options);

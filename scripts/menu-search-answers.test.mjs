@@ -56,6 +56,7 @@ menuTree.val = buildMenuTree([
         ["Clover Shrine", "Drop Rate %"],
         ["Dropper", "Drop Rate of all characters on the same map, which nobody reads"],
     ]),
+    { ...page("account.storage-tabs", "Storage", []), world: "account" },
 ]);
 globalThis.window.requestIdleCallback = (fn) => setImmediate(fn);
 await readLines();
@@ -365,6 +366,14 @@ test("before a word is typed it lists what was used last, the newest first, then
     localStorage.setItem("searchLast", JSON.stringify([null, 3, {}, gone, old]));
     await showEmpty();
     assert.deepEqual(headings(), ["Popular"]);
+    // A page that moved since is still offered, on the tab it became.
+    const moved = { label: "Bags & Chests", target: { world: "account", page: "account.storage" } };
+    localStorage.setItem("searchLast", JSON.stringify([moved]));
+    await showEmpty();
+    assert.deepEqual(headings(), ["Last used", "Popular"]);
+    await press(answers()[0]);
+    assert.equal(store.app.menuPage, "account.storage-tabs");
+    await showEmpty();
     localStorage.setItem("searchLast", "{");
     await showEmpty();
     assert.deepEqual(headings(), ["Popular"]);
