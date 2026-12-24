@@ -41,7 +41,7 @@ function setupApiRoutes(app, context, client, config) {
     setupCheatRoutes(app, gameBridge, config.cheatConfig);
     const changes = createChangeLog();
     setupGameRoutes(app, gameBridge, changes);
-    setupChangeRoutes(app, changes);
+    setupChangeRoutes(app, changes, gameBridge);
     setupSearchRoutes(app, gameBridge);
     setupConfigRoutes(app, gameBridge, config);
     const saveCopies = setupSaveCopyRoutes(app, gameBridge, config.saveCopiesDir);

@@ -10,9 +10,11 @@ import {
     matchesVerifiedValue,
     readGgaMany,
 } from "../../../services/api.js";
+import { cachesOf } from "../../../services/cachedTotals.js";
 import {
     SAVED_TO_LIVE,
     changesVersion,
+    lastUndone,
     parseSavedPath,
     reloadPlace,
     savedPlaceOf,
@@ -57,26 +59,15 @@ const targetPath = async (entry, active) => {
 };
 
 // The page the action was made on shows the game's values again (Pages and the area views listen); an action from
-// before a page moved into the Automation section reloads it where it is now.
-const reloadPlaceOf = (action) =>
-    (reloadPlace.val = { ...action.place, page: MOVED_PAGES[action.place?.page] ?? action.place?.page });
+// before a page moved into the Automation section reloads it where it is now. `after`: how its stat update went.
+const reloadPlaceOf = (action, after) =>
+    (reloadPlace.val = {
+        ...action.place,
+        page: MOVED_PAGES[action.place?.page] ?? action.place?.page,
+        ...(after && { after }),
+    });
 
-// The game's cached totals that a page's save clears, by the values they are built from. Undo clears them here,
-// since the page may not be open. ponytail: one row per page that clears a cache; add a row with each new one.
-const CACHES = [
-    [/^Bubba\[[12]\](\[|$)/, "DNSM.h.Bubba_LVzAll"],
-    [/^Research\[16\](\[|$)/, "DNSM.h.CellLV_tot"],
-    [/^Research\[17\](\[[89]\])?$/, "DNSM.h.JellySlotz"],
-    [/^Spelunk\[49\](\[|$)/, "DNSM.h.PaletteBonz"],
-    [/^OptionsListAccount\[319\]$|^Summon\[1\](\[|$)/, "DNSM.h.SummWinBonus"],
-    [/^Grimoire(\[|$)/, "DNSM.h.GrimoireTotLV"],
-    [/^MapBon(\[|$)/, "DNSM.h.ArcMultBon"],
-    [/^OptionsListAccount\[670\]$/, "DNSM.h.CelSkl_T"],
-    // Stuff2("ResFund_BonTOT") counts the bonuses again when this is gone.
-    [/^ResFund(\[|$)/, "DNSM.h.ResFund_TOT"],
-];
-const cachesOf = (paths) =>
-    CACHES.filter(([pattern]) => paths.some((path) => pattern.test(path))).map(([, cache]) => cache);
+// For what isn't a page's write (a restored save copy, a fix from the account check): the cached totals of its paths.
 // Resolves to false when the game didn't clear one: the values are back by then, so that is a warning, not a
 // failure, and nothing is tried again (a Refresh reads the totals the game holds).
 export const clearCaches = (paths) =>
@@ -85,38 +76,47 @@ export const clearCaches = (paths) =>
         () => false
     );
 
-/** What an undo says when it landed but the game's cached totals weren't cleared. */
+/** What an undo says when it landed but the game's cached totals weren't cleared, or the stats not worked out again. */
 export const TOTALS_NOT_CLEARED = "Undone. Totals may be off. Refresh.";
 const MAYBE_UNDONE = "No answer from the game. It may be undone.";
+/** A refusal that says nothing about the values: pressing Undo again may work (`again`). */
+const again = (reason) => Object.assign(new Error(reason), { again: true });
+const NOT_REACHED = "Couldn't undo. Try again.";
 
 /**
  * Undo every entry of the action not undone yet. Resolves to the action (with `warning` when the cached totals
- * weren't cleared: its entries are undone, so there is nothing to try again); rejects with an Error whose message
- * is the reason, short enough to show beside a field. Nothing is written when a value changed since, so a
+ * weren't cleared or the stats not worked out again: its entries are undone, so there is nothing to try again); rejects
+ * with an Error whose message is the reason, short enough to show beside a field, marked `again` when the next press may
+ * work. Nothing is written when a value changed since, so a
  * refused undo leaves the game as it was (and the entry in the log). The server refuses it too when one of the values
  * has a newer save, even one that wrote the same (routes/changes.js); it marks what is undone, so an Undo whose answer
  * gets lost is marked as well. Once any old value is back, the page it was made on reads the game again, even when the
  * rest is refused.
  */
-export const undoAction = async (id) => {
+export const undoAction = (id) =>
+    undoNow(id).catch((error) => {
+        throw error.noAnswer ? again(NOT_REACHED) : error;
+    });
+
+const undoNow = async (id) => {
     const { actions } = await fetchChanges();
     const action = actions.find((entry) => entry.id === id);
     if (!action) throw new Error("no longer in History");
     const all = action.entries.filter((entry) => !entry.undone);
     if (!all.length) throw new Error("already undone");
     // The game may still take it: what it holds now says nothing yet.
-    if (all.some((entry) => entry.waiting)) throw new Error("still saving");
-    if (all.some((entry) => entry.undo?.waiting)) throw new Error("still undoing");
+    if (all.some((entry) => entry.waiting)) throw again("still saving");
+    if (all.some((entry) => entry.undo?.waiting)) throw again("still undoing");
     let todo = all;
     if (todo.some((entry) => !entry.hasBefore)) throw new Error("old value unknown");
 
     // At character select no one is in play: a character's live values there are placeholders the game drops.
     const active = await readCharacterInPlay().catch((error) => {
         if (error.message === NO_CHARACTER) return null;
-        throw new Error("can't tell who is in play");
+        throw again("can't tell who is in play");
     });
     // Without who is in play, a character's value could go to its saved copy while the game keeps the live one.
-    if (active === null && todo.some((entry) => entry.character !== null)) throw new Error(NO_CHARACTER);
+    if (active === null && todo.some((entry) => entry.character !== null)) throw again(NO_CHARACTER);
     let targets = [];
     for (const entry of todo) targets.push(await targetPath(entry, active));
     let now = await readGgaMany(targets);
@@ -188,13 +188,18 @@ export const undoAction = async (id) => {
             ...writes.map(({ path }) => todo.filter((_entry, i) => targets[i] === path).map((entry) => entry.index)),
         ],
         back,
-        clear: cachesOf(allTargets).map((path) => `gga.${path}`),
     };
+    const clear = cachesOf(allTargets);
     let cleared;
+    let after;
     try {
         // The game puts them back only while `active` is still the one in play, checked as it writes.
         if (writes.length)
-            ({ cleared } = await writeManyVerified([...still, ...writes], { undo, character: active ?? undefined }));
+            ({ cleared, after } = await writeManyVerified([...still, ...writes], {
+                undo,
+                clear,
+                character: active ?? undefined,
+            }));
     } catch (error) {
         const kept = new Set(
             (error.results ?? []).filter((result) => result.ok).map((result) => result.path.replace(/^gga\./, ""))
@@ -203,14 +208,18 @@ export const undoAction = async (id) => {
         const moved = (error.results ?? [error]).some((result) => (result.error ?? result.message) === "changed since");
         // A value the game kept differently changed it too: the page reads it again.
         const mismatched = (error.results ?? []).some((result) => result.error === "Write mismatch");
-        if (kept.size || moved || mismatched || (error.unsure && !error.unreachable)) reloadPlaceOf(action);
+        if (kept.size || moved || mismatched || (error.unsure && !error.unreachable))
+            reloadPlaceOf(action, error.after);
         changesVersion.val++;
+        if (error.noAnswer) throw error;
+        if (error.unsure) {
+            lastUndone.val = { id, done: false };
+            throw again(MAYBE_UNDONE);
+        }
         const missed = writes.length - kept.size;
         throw new Error(
             !error.results
-                ? error.unsure
-                    ? MAYBE_UNDONE
-                    : error.message || "not undone"
+                ? error.message || "not undone"
                 : missed < writes.length
                   ? `${missed} of ${writes.length} not undone`
                   : moved
@@ -218,13 +227,17 @@ export const undoAction = async (id) => {
                     : "game kept the value"
         );
     }
-    reloadPlaceOf(action);
-    // Nothing to write: the Undo that put them back may not have got to the totals.
+    // Nothing to write: the Undo that put them back may not have got to the totals and the stats.
     if (!writes.length) {
         cleared = await clearCaches(allTargets);
-        await markChangesUndone(id, back);
+        ({ after } = await markChangesUndone(id, back).catch((error) => {
+            reloadPlaceOf(action);
+            throw error;
+        }));
     }
+    reloadPlaceOf(action, after);
+    lastUndone.val = { id, done: true };
     changesVersion.val++;
-    if (!cleared) return { ...action, warning: TOTALS_NOT_CLEARED };
+    if (!cleared || after?.ok === false) return { ...action, warning: TOTALS_NOT_CLEARED };
     return action;
 };

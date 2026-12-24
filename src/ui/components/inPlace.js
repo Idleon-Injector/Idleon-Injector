@@ -7,6 +7,8 @@
 
 import van from "../vendor/van-1.6.0.js";
 import { Icons } from "../assets/icons.js";
+import { NO_ANSWER } from "../services/api.js";
+import { lastUndone, lastUnsure } from "../services/changeLog.js";
 import { hideTooltip, showTooltip } from "./Tooltip.js";
 
 const { span } = van.tags;
@@ -33,12 +35,15 @@ export const replay = (el, name) => {
  * What a control last said: null, or `{ kind, text }` with kind "done", "refused" or "failed".
  * "done" and "refused" fade after `ms`; "failed" stays until the next `say`. A said state may also hold kind
  * "waiting" (a step still waiting for the game): muted words with no mark, like "saving…".
+ * "It may have saved." goes once that save is undone.
  */
 export const useSaid = (ms = 4000) => {
     const said = van.state(null);
     let timer = null;
+    let about = null;
     const say = (kind, text) => {
         clearTimeout(timer);
+        about = String(text).includes(NO_ANSWER) ? lastUnsure : null;
         said.val = { kind, text: String(text).replace(/\s*\n\s*/g, " · "), n: (said.val?.n ?? 0) + 1 };
         if (kind === "failed") return;
         // It fades out (the `leaving` class) before it goes.
@@ -51,6 +56,10 @@ export const useSaid = (ms = 4000) => {
         clearTimeout(timer);
         said.val = null;
     };
+    van.derive(() => {
+        const undone = lastUndone.val;
+        if (about && undone?.id === about) clear();
+    });
     return { said, say, clear };
 };
 

@@ -94,7 +94,7 @@ for (const [name, saveOne] of [
     test(`${name}, never arrived: it fails, and History has nothing of it`, async () => {
         const last = (await newest())?.id;
         loseAnswer({ arrives: false });
-        await assert.rejects(saveOne(), /Failed to fetch/);
+        await assert.rejects(saveOne(), /^Error: Couldn't save\. Try again\.$/);
         assert.equal(at(A), 1);
         assert.equal((await newest())?.id, last);
     });
@@ -547,7 +547,7 @@ test("the injector closed since before the save: it fails as it did, with no Und
         throw new TypeError("Failed to fetch");
     };
     for (const saveIt of [() => writeVerified(A, 10), () => writeManyVerified(ONE)])
-        await assert.rejects(withAction({ label: "closed" }, saveIt), /Failed to fetch/);
+        await assert.rejects(withAction({ label: "closed" }, saveIt), /Couldn't save\. Try again\./);
     assert.equal(lastBulkAction.val, offered);
 });
 
@@ -631,5 +631,292 @@ test("an Undo's check for newer saves looks at each value a few times, however m
         looks = 0;
         assert.equal((await log.run({ undo }, writes, send)).status, 200);
         assert.ok(looks < 10 * VALUES * ACTIONS, `${looks} looks at ${VALUES * ACTIONS} values`);
+    }
+});
+
+// The steps that belong to a change (its stat update, then the food stacks worked out from it) go along with the write:
+// the injector does them once the values landed, so they are done with the page's connection gone too.
+const STATS = "wide wardrobestats";
+const FOOD = { namespace: "wardrobe", name: "food", args: [{ goldenMaximum: 5 }] };
+const AFTER = { cheat: STATS, then: FOOD };
+/** The game's stat updates (each notes what A held then) and its food step, which sets B. `fail`: what goes wrong. */
+const withSteps = async (run, fail = {}) => {
+    const ran = [];
+    const { cheat, readComputedValue } = game.page;
+    game.page.cheat = (action) => {
+        ran.push([action, at(A)]);
+        return fail.stats ? { ok: false, message: "The game is busy" } : { ok: true, message: "ok" };
+    };
+    game.page.readComputedValue = (namespace, name, args) => {
+        if (name !== "food") return readComputedValue(namespace, name, args);
+        assert.equal(JSON.stringify(args), JSON.stringify(FOOD.args));
+        ran.push(["food", at(A)]);
+        return fail.food ? { error: "No food" } : { value: { limits: 5, writes: [{ path: B, value: 99 }] } };
+    };
+    try {
+        await run(ran);
+    } finally {
+        Object.assign(game.page, { cheat, readComputedValue });
+        globalThis.fetch = realFetch;
+    }
+};
+const equip = (label, writes = ONE, after = AFTER) =>
+    withAction({ label }, () => writeManyVerified(writes, { after, character: gga.UserInfo[0] }));
+
+test("a change is finished though the connection went with its answer, and so is its Undo", () =>
+    withSteps(async (ran) => {
+        const back = dropConnection();
+        await assert.rejects(equip("set, cut off"), /It may have saved/);
+        back();
+        assert.deepEqual(ran, [
+            [STATS, 10],
+            ["food", 10],
+            [STATS, 10],
+        ]);
+        assert.deepEqual([at(A), at(B)], [10, 99]);
+        const action = await labelled("set, cut off");
+        assert.deepEqual(
+            action.entries.map(({ path, before, after, waiting, unsure }) => [path, before, after, waiting, unsure]),
+            [
+                [A, 1, 10, undefined, undefined],
+                [B, 2, 99, undefined, undefined],
+            ],
+            "the food is in the same action, so one Undo has it"
+        );
+        ran.length = 0;
+        const again = dropConnection();
+        await assert.rejects(undoAction(action.id), /It may be undone/);
+        again();
+        assert.deepEqual([at(A), at(B)], [1, 2]);
+        assert.deepEqual(ran, [[STATS, 1]], "the stats follow the Undo");
+        assert.ok((await labelled("set, cut off")).entries.every(({ undone }) => undone));
+    }));
+
+test("with its answer there, the page hears how a change's steps went", async () => {
+    await withSteps(async () => {
+        const { after } = await equip("heard");
+        assert.deepEqual(after, { ok: true, value: { limits: 5, writes: [{ path: B, value: 99 }] }, saved: 1 });
+        assert.equal(lastBulkAction.val.action.entries, 2, "Undo all counts the food too");
+        assert.equal((await undoAction((await labelled("heard")).id)).warning, undefined);
+    });
+    gga.OptionsListAccount[42] = 2;
+    await withSteps(
+        async () => {
+            const { after } = await equip("no food");
+            assert.deepEqual(after, { ok: false, step: "then", error: "No food" });
+            assert.equal((await labelled("no food")).entries.length, 1);
+        },
+        { food: true }
+    );
+    gga.OptionsListAccount[41] = 1;
+    await withSteps(
+        async (ran) => {
+            const { after } = await equip("no stats");
+            assert.deepEqual(after, { ok: false, step: "cheat", error: "The game is busy" });
+            assert.deepEqual(ran, [[STATS, 10]], "the food is worked out from the new stats, so it waits");
+            reloadPlace.val = null;
+            const { warning } = await undoAction((await labelled("no stats")).id);
+            assert.equal(warning, "Undone. Totals may be off. Refresh.");
+            assert.deepEqual(reloadPlace.val.after, { ok: false, step: "cheat", error: "The game is busy" });
+        },
+        { stats: true }
+    );
+});
+
+test("a change that didn't land runs none of its steps, one that landed in part only the stats", () =>
+    withSteps(async (ran) => {
+        await assert.rejects(
+            withAction({ label: "nobody" }, () => writeManyVerified(ONE, { after: AFTER, character: "Nobody" }))
+        );
+        assert.deepEqual(ran, []);
+        const failed = await equip("in part", [...ONE, { path: "NoSuchList[0][3]", value: 1 }]).catch((error) => error);
+        assert.deepEqual(ran, [[STATS, 10]]);
+        assert.deepEqual(failed.after, { ok: true });
+        assert.equal(at(B), 2);
+    }));
+
+test("an Undo is refused while the injector still does a change's steps", () =>
+    withSteps(async () => {
+        const { cheat } = game.page;
+        let go;
+        game.page.cheat = (action) => new Promise((resolve) => (go = () => resolve(cheat(action))));
+        const saving = equip("on its way", ONE, { cheat: STATS });
+        await until(() => go, "the stat update to run");
+        await assert.rejects(undoAction((await labelled("on its way")).id), /still saving/);
+        game.page.cheat = cheat;
+        go();
+        await saving;
+        await undoAction((await labelled("on its way")).id);
+        assert.equal(at(A), 1);
+    }));
+
+test("an Undo the game took and nobody heard of: the next press has the stats worked out again", () =>
+    withSteps(async (ran) => {
+        await equip("unheard", ONE, { cheat: STATS });
+        const { id } = await labelled("unheard");
+        loseGame();
+        await assert.rejects(undoAction(id), /It may be undone/);
+        ran.length = 0;
+        await undoAction(id);
+        assert.deepEqual(ran, [[STATS, 1]]);
+    }));
+
+test("the cached totals go with a change whose connection went, a single value or several", async () => {
+    const path = "OptionsListAccount[319]";
+    const old = gga.OptionsListAccount[319];
+    const totals = gga.DNSM.h;
+    for (const saveIt of [() => writeVerified(path, 7), () => writeManyVerified([{ path, value: 8 }])]) {
+        totals.SummWinBonus = 99;
+        dropConnection();
+        await assert.rejects(withAction({ label: "totals" }, saveIt), /It may have saved/);
+        globalThis.fetch = realFetch;
+        assert.equal("SummWinBonus" in totals, false);
+    }
+    gga.OptionsListAccount[319] = old;
+});
+
+/** What a page says after a save whose connection went: its own line, a tray's, and a field's. */
+test("'It may have saved.' goes once that change is undone, not with another one", async () => {
+    const { useSaid } = await importRepo("src/ui/components/inPlace.js");
+    const { useAutoSave } = await importRepo("src/ui/components/views/account/autoSave.js");
+    const { ListPanel } = await importRepo("src/ui/components/views/account/tabShared.js");
+    const { useWriteStatus } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const textOf = (node) => node.data ?? (node.childNodes ?? []).map(textOf).join("");
+    const lost = async (label, saveIt) => {
+        dropConnection();
+        await withAction({ label }, saveIt);
+        globalThis.fetch = realFetch;
+        return (await labelled(label)).id;
+    };
+    const said = useSaid();
+    const field = useAutoSave({ prepare: () => ({ write: () => writeVerified(B, 30) }) });
+    const bulk = useWriteStatus();
+    const anchor = globalThis.document.createElement("button");
+    const panel = ListPanel({
+        body: globalThis.document.createElement("div"),
+        tools: () => [anchor],
+        toolsLabel: () => "All rows",
+    });
+    const find = (node, name) =>
+        String(node.attributes?.class ?? "")
+            .split(" ")
+            .includes(name)
+            ? node
+            : (node.childNodes ?? []).map((child) => find(child, name)).find(Boolean);
+    const tray = find(panel, "tabbed-list__tools");
+    tray.contains = (node) => node === anchor;
+    const line = () => textOf(tray.childNodes[0]);
+
+    const own = await lost("own line", () => save(ONE).catch((error) => said.say("failed", error.message)));
+    const fields = await lost("field", () => field.save());
+    const trays = await withAction({ label: "tray", anchor }, () => {
+        dropConnection();
+        return bulk.run(() => writeManyVerified([{ path: "OptionsListAccount[43]", value: 5 }]));
+    }).then(async () => {
+        globalThis.fetch = realFetch;
+        return (await labelled("tray")).id;
+    });
+    const words = () => [said.said.val?.text ?? "", field.reason.val, line()];
+    const NO = "No answer from the game. It may have saved.";
+    await until(() => line() === NO, "the tray's line");
+    assert.deepEqual(words(), [NO, NO, NO]);
+    await undoAction(own);
+    await until(() => words()[0] === "", "its own line to go");
+    assert.deepEqual(words().slice(1), [NO, NO]);
+    await undoAction(fields);
+    await until(() => field.status.val === null, "the field's to go");
+    assert.equal(line(), NO);
+    await undoAction(trays);
+    await until(() => line() === "All rows", "the tray's to go");
+});
+
+const offerOf = async () => {
+    await importRepo("src/ui/components/views/account/UndoAllOffer.js");
+    const parent = globalThis.document.createElement("div");
+    const anchor = globalThis.document.createElement("button");
+    parent.append(anchor);
+    anchor.parentElement = parent;
+    anchor.after = (node) => {
+        node.offsetParent = { clientWidth: 400 };
+        node.style = { setProperty() {} };
+        parent.append(node);
+    };
+    const all = (node, out = []) => {
+        if (node?.nodeType !== 1) return out;
+        out.push(node);
+        for (const child of node.childNodes) all(child, out);
+        return out;
+    };
+    const textOf = (node) => node.data ?? (node.childNodes ?? []).map(textOf).join("");
+    const inOffer = (name) =>
+        parent.childNodes
+            .filter((node) => node !== anchor)
+            .flatMap((node) => all(node))
+            .find((node) => {
+                const value = node.attributes.class;
+                return String(typeof value === "function" ? value() : value)
+                    .split(" ")
+                    .includes(name);
+            });
+    const hidden = (node) => {
+        const value = node.attributes.hidden ?? node.hidden;
+        return Boolean(typeof value === "function" ? value() : value);
+    };
+    return {
+        anchor,
+        button: () => {
+            const node = inOffer("undo-all__button");
+            return node && !hidden(node) ? node : null;
+        },
+        status: () => textOf(inOffer("undo-all__status") ?? { childNodes: [] }),
+    };
+};
+
+test("Undo all stays while nobody knows of the save, and after a lost Undo it can be pressed again", async (t) => {
+    const { anchor, button, status } = await offerOf();
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const turn = async (done, what) => {
+        for (let i = 0; i < 200 && !done(); i++) {
+            t.mock.timers.tick(1);
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+        assert.ok(done(), what);
+    };
+    try {
+        dropConnection();
+        await assert.rejects(
+            withAction({ label: "stays", anchor }, () => writeManyVerified(TWO)),
+            /It may have saved/
+        );
+        await turn(button, "Undo all is offered");
+        t.mock.timers.tick(60000);
+        assert.ok(button(), "a minute later it still is");
+
+        // Nothing gets through at all: nothing was undone, and the button is still there.
+        button().listeners.click({});
+        await turn(() => status() === "Couldn't undo. Try again.", "why it stopped");
+        assert.ok(button());
+
+        // The connection goes with the Undo itself, before it arrives.
+        globalThis.fetch = async (url, options) => {
+            if (!isWrite(url)) return realFetch(url, options);
+            globalThis.fetch = async () => {
+                throw new TypeError("Failed to fetch");
+            };
+            throw new TypeError("Failed to fetch");
+        };
+        button().listeners.click({});
+        await turn(() => status() === "No answer from the game. It may be undone.", "nobody knows");
+        assert.deepEqual([at(A), at(B)], [10, 20]);
+        t.mock.timers.tick(60000);
+        assert.ok(button(), "the button stays");
+
+        globalThis.fetch = realFetch;
+        button().listeners.click({});
+        await turn(() => at(A) === 1 && at(B) === 2, "the next press undoes it");
+        await turn(() => !button(), "and the offer is done");
+    } finally {
+        t.mock.timers.runAll();
+        t.mock.timers.reset();
     }
 });

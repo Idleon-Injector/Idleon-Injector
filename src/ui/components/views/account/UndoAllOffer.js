@@ -5,10 +5,12 @@
  * It lies over the space beside that control, out of the layout, so nothing moves; it stays for UNDO_MS (longer
  * while the pointer or focus is on it), then goes. Undoing shows "saving…", then confirms in place (an accent wash
  * and ✓); a refusal says why there and pulses twice.
+ * Undo of a save nobody knows the end of stays until it is used, and so does one that got no answer itself: its button
+ * stands beside the reason, for the next press.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../assets/icons.js";
-import { lastBulkAction, undoesItself } from "../../../services/changeLog.js";
+import { lastBulkAction, lastUndone, undoesItself } from "../../../services/changeLog.js";
 import { UNDO_MS } from "./autoSave.js";
 import { undoAction } from "./undo.js";
 
@@ -116,6 +118,9 @@ const offer = (action, anchor) => {
     const reason = van.state("");
     const count = action.entries;
     const over = van.state(false);
+    /** The next press may work, though this one was refused. */
+    const again = van.state(false);
+    let stays = Boolean(action.unsure);
     // The pointer and focus each keep the offer; it goes only once neither is on it.
     const holds = { pointer: false, focus: false };
     const held = () => holds.pointer || holds.focus;
@@ -128,7 +133,7 @@ const offer = (action, anchor) => {
     };
     const hideIn = (ms) => {
         clearTimeout(self.timer);
-        self.timer = setTimeout(hide, ms);
+        if (!stays) self.timer = setTimeout(hide, ms);
     };
     const hold = (by, on) => {
         holds[by] = on;
@@ -138,20 +143,29 @@ const offer = (action, anchor) => {
         else hideIn(UNDO_MS / 2);
     };
     const undo = async () => {
-        if (state.val !== "offer") return;
+        if (state.val !== "offer" && !again.val) return;
         state.val = "loading";
+        again.val = false;
         clearTimeout(self.timer);
         try {
             const { warning } = await undoAction(action.id);
             // Undone with a warning: it says so where a refusal would, and stays as long.
             reason.val = warning ?? "";
             state.val = "done";
+            stays = false;
             hideIn(warning ? UNDO_MS : DONE_MS);
         } catch (error) {
             reason.val = error?.message || "not undone";
             state.val = "refused";
+            stays = again.val = Boolean(error?.again);
             if (!held()) hideIn(UNDO_MS);
         }
+        // The words need more room than the button did; they are there from VanJS's next draw on.
+        if (reason.val) setTimeout(() => self.node.isConnected !== false && settle());
+    };
+    const settle = () => {
+        self.node.style.width = self.node.style.height = "";
+        over.val = place(self.node, anchor);
     };
 
     self.node = span(
@@ -167,7 +181,7 @@ const offer = (action, anchor) => {
             {
                 type: "button",
                 class: "btn-quiet btn-sm undo-all__button",
-                hidden: () => state.val === "refused" || state.val === "done",
+                hidden: () => (state.val === "refused" && !again.val) || state.val === "done",
                 title: `Put back the ${count === 1 ? "value" : `${count} values`} this changed`,
                 onclick: () => void undo(),
             },
@@ -190,6 +204,11 @@ const offer = (action, anchor) => {
     anchor.after(self.node);
     over.val = place(self.node, anchor);
     hideIn(UNDO_MS);
+    // Undone from History: there is nothing left to offer.
+    van.derive(() => {
+        const undone = lastUndone.val;
+        if (undone?.done && undone.id === action.id && ["offer", "refused"].includes(state.rawVal)) hide();
+    });
     return self;
 };
 

@@ -6,6 +6,10 @@
  * A page's write brings its entries along: they are in the log before the game gets the write, and leave it again
  * when the game says a value didn't land. So a save whose answer gets lost on the way back is in History too. An Undo's
  * write names the entries it puts back in the same way, and they are marked here once the game answered.
+ *
+ * The steps that belong to a change (`after`: its stat update, writes worked out from that) come along too and run here
+ * once its values landed, so a page whose connection went leaves nothing half done. The action keeps its stat update:
+ * an Undo of it runs that again, from wherever it is pressed.
  */
 
 // ponytail: oldest actions drop past this; the History page shows a session, not an archive.
@@ -21,6 +25,21 @@ const isEntry = (entry) =>
     typeof entry.path === "string" &&
     entry.path.length > 0 &&
     (entry.character === null || typeof entry.character === "string");
+
+/** Run a change's stat update; rejects with the reason when the game refused it or didn't answer. */
+const runCommand = async (gameBridge, command) => {
+    const { value, error } = await gameBridge.executeCheat(command);
+    if (error) throw new Error(error.text);
+    if (!value?.ok) throw new Error(value?.message ?? NO_ANSWER);
+};
+/** The stat update an Undo of `stored` runs again: `{ ok }` with its `error`, or undefined where it has none. */
+const updateAfterUndo = async (gameBridge, { after }) => {
+    if (!after) return undefined;
+    return runCommand(gameBridge, after).then(
+        () => ({ ok: true }),
+        (error) => ({ ok: false, step: "cheat", error: error.message })
+    );
+};
 
 const plainPath = (path) => path.replace(/^gga\./, "");
 /** A path and every one it is inside of (`CogMap[3].h`: also `CogMap[3]` and `CogMap`). */
@@ -46,7 +65,7 @@ const newestSaves = () => {
 };
 
 function createChangeLog() {
-    // Oldest first; each { id, page, label, place, time, entries: [{ index, path, slot, before, hasBefore, after,
+    // Oldest first; each { id, page, label, place, time, after?, entries: [{ index, path, slot, before, hasBefore, after,
     // character, live, undone, still, unless, waiting?, unsure?, undo? }] }. `index` is an entry's own number, higher
     // for a later one. `waiting`: the game hasn't answered its save yet; `unsure`: it never did. `undo` ({ value,
     // waiting? }): an Undo wrote `value` there, and the game hasn't answered that yet, or never did.
@@ -98,6 +117,15 @@ function createChangeLog() {
             return { stored, kept };
         });
     };
+
+    /** The game answered (`landed` per write), or never did (null). */
+    const settlePut = (entries, landed) =>
+        entries.forEach((entry, i) => {
+            if (!entry) return;
+            delete entry.kept.waiting;
+            if (!landed) entry.kept.unsure = true;
+            else if (!landed[i]) drop(entry);
+        });
 
     const drop = ({ stored, kept }) => {
         stored.entries = stored.entries.filter((entry) => entry !== kept);
@@ -187,29 +215,39 @@ function createChangeLog() {
             change.entries.every((entry) => entry === null || isEntry(entry)),
 
         /**
-         * Whether `undo` ({ id, entries, back, clear }) names the entries, by their numbers, that each write puts
-         * back, those whose old value the game has already, and the game's cached totals to clear after.
+         * Whether `undo` ({ id, entries, back }) names the entries, by their numbers, that each write puts back, and
+         * those whose old value the game has already.
          */
         undoFits: (undo, writes) =>
             typeof undo?.id === "string" &&
             Array.isArray(undo.back) &&
-            Array.isArray(undo.clear) &&
-            undo.clear.every((path) => typeof path === "string") &&
             Array.isArray(undo.entries) &&
             undo.entries.length === writes.length &&
             undo.entries.every((list) => list === null || (Array.isArray(list) && list.every(Number.isInteger))),
 
         /**
          * Run a page's write with its entries in the log, or an Undo's with the entries it puts back marked.
-         * @param {{ write?: string, change?: object, undo?: object }} request - the write's id, and what to log or
-         *   what it undoes
+         * @param {{ write?: string, change?: object, undo?: object, after?: { cheat: string } }} request - the write's
+         *   id, what to log or what it undoes, and the steps that belong to the change
          * @param {Array<{ path: string, value: any }>} writes
-         * @param {() => Promise<{ status: number, body: object, landed: Array<boolean>|null }>} send - never rejects;
-         *   `landed` says it per write, and is null when nobody knows
+         * @param {() => Promise<{ status: number, body: object, landed: Array<boolean>|null, wrote?: boolean }>} send -
+         *   never rejects; `landed` says it per write, and is null when nobody knows; `wrote`: a value was written, also
+         *   one the game then kept differently
+         * @param {(landed: Array<boolean>|null, action: object|undefined, add: Function) => Promise<object>} [finish] -
+         *   the change's own steps, run once a value was written (or nobody knows) and before anything of it can be undone;
+         *   what it returns joins the answer. `add(writes, entries)` logs further writes under the same action and
+         *   returns what to call with how they landed
          * @returns {Promise<{ status: number, body: object }>}
          */
-        run({ write, change, undo }, writes, send) {
+        run({ write, change, undo, after }, writes, send, finish = async () => ({})) {
             let settle;
+            let stored;
+            const added = [];
+            const add = (more, entries) => {
+                const one = { entries: change ? put({ action: change.action, entries }, more) : [], landed: null };
+                added.push(one);
+                return (landed) => (one.landed = landed);
+            };
             let answer = null;
             if (undo) {
                 const taken = takeBack(undo, writes);
@@ -218,22 +256,21 @@ function createChangeLog() {
                     taken.found.forEach((list, i) =>
                         list.forEach((entry) => (entry.undo = { value: writes[i].value, waiting: true }))
                     );
+                    stored = taken.stored;
                     settle = (landed) => settleUndo(taken, landed);
                 }
             } else if (change) {
                 const entries = put(change, writes);
-                settle = (landed) =>
-                    entries.forEach((entry, i) => {
-                        if (!entry) return;
-                        delete entry.kept.waiting;
-                        if (!landed) entry.kept.unsure = true;
-                        else if (!landed[i]) drop(entry);
-                    });
+                stored = actions.find((action) => action.id === change.action.id);
+                if (after && stored) stored.after = after.cheat;
+                settle = (landed) => settlePut(entries, landed);
             } else settle = noteUnlogged(writes);
             const sent = { at: Infinity };
-            answer ??= send().then(({ status, body, landed }) => {
+            answer ??= send().then(async ({ status, body, landed, wrote = !landed }) => {
+                const done = wrote ? await finish(landed, stored, add) : {};
                 settle(landed);
-                return { status, body };
+                for (const one of added) settlePut(one.entries, one.landed);
+                return { status, body: { ...body, ...done } };
             });
             sent.answer = answer.then((given) => {
                 sent.at = Date.now();
@@ -250,8 +287,9 @@ function createChangeLog() {
 /**
  * @param {object} app - TinyRouter
  * @param {ReturnType<typeof createChangeLog>} log - the log the write routes fill
+ * @param {object} gameBridge
  */
-function setupChangeRoutes(app, { actions, answerTo }) {
+function setupChangeRoutes(app, { actions, answerTo }, gameBridge) {
     /** Every action this session, newest first. */
     app.get("/api/changes", (req, res) => {
         res.json({ actions: [...actions].reverse() });
@@ -265,7 +303,10 @@ function setupChangeRoutes(app, { actions, answerTo }) {
         res.status(status).json(body);
     });
 
-    /** { id, indexes } marks those entries of the action as undone: the game has their old values already. */
+    /**
+     * { id, indexes } marks those entries of the action as undone: the game has their old values already. The Undo that
+     * put them back may not have got to the stats, so its stat update runs again.
+     */
     app.post("/api/changes/undone", async (req, res) => {
         const { id, indexes } = await req.json();
         const stored = actions.find((entry) => entry.id === id);
@@ -276,8 +317,8 @@ function setupChangeRoutes(app, { actions, answerTo }) {
             delete entry.undo;
         }
         stored.undoneAt = Date.now();
-        res.json({ ok: true });
+        res.json({ ok: true, after: await updateAfterUndo(gameBridge, stored) });
     });
 }
 
-module.exports = { createChangeLog, setupChangeRoutes, NO_ANSWER };
+module.exports = { createChangeLog, setupChangeRoutes, runCommand, updateAfterUndo, NO_ANSWER };
