@@ -63,6 +63,7 @@ import {
     PressField,
     PressFrame,
     PressLevel,
+    PressAllLine,
     PressList,
     PressRest,
     PressSteps,
@@ -140,7 +141,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * @param {string} [opts.what] what a pressed one is, for assistive technology ("Trade")
  * @param {{ id: string, label: string, all?: string, part?: object }[]} [opts.tabs] a group's `tab` names the one it
  *   stands on. `all` ("All"): the first pick with nothing pressed, which changes every group of that tab. `part`: a tab
- *   that is a page of its own (the farm's field): { content, load(), busy?() }, with no right side
+ *   that is a page of its own (the farm's field): { content, load(), busy?(), rest?({ press, activeId, hidden }) }; `rest`
+ *   makes its PressRest, what changes all of it on the right
  * @param {{ val: string }} [opts.activeId] the open tab, for a page with a `part` that needs it
  * @param {string} [opts.rootClass] a class of the page's own
  * @param {(n: number) => string} opts.word what the things are ("upgrades"), where a group doesn't say its own
@@ -155,13 +157,14 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   (each with its `art`), `wrap` for more tabs than a phone's line holds
  * @param {object} [opts.automation] the page's automation, linked beside the title (PressFrame's own)
  *
- * A Group is { id, tab?, label?, note?(): string, word?(n), small?, large?, board?, words?, fits?, columns?, picture?, things,
+ * A Group is { id, tab?, label?, short?, note?(): string, word?(n), small?, large?, board?, words?, fits?, columns?, picture?, things,
  * sets?, reset?, flip? }:
  *   `small`: what the page has besides, over the groups (no tool for all touches it);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
  *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
+ *   `short`: its name where it is picked ("Day" of "Day Market");
  *   `picture`: also the group's own sign where it is picked (a colour's essence), in place of its first thing's;
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
  *   `job`: groups with the same { id, label } are changed together (what each cave holds);
@@ -384,7 +387,7 @@ export const UpgradesPage = ({
                 ? [{ id: group.job.id, group, things: all.flatMap((each) => each.things), label: group.job.label }]
                 : [];
         }
-        const label = group.label ?? "";
+        const label = group.short ?? group.label ?? "";
         const sets = setsOf(group);
         const several = sets.length + (group.flip ? 1 : 0) > 1;
         const of = { group, things: group.things };
@@ -492,12 +495,13 @@ export const UpgradesPage = ({
         );
     };
 
-    // A page of its own that can't be read says so in its tab, without its tools; the other tabs work on.
+    // A page of its own that can't be read says so in its tab, without what changes all of it; the other tabs work on.
     const unreadParts = new Map([...parts.keys()].map((id) => [id, van.state(null)]));
     const ownPage = ({ id, label, part }) => {
         const failed = unreadParts.get(id);
         van.derive(() => (part.content.hidden = failed.val !== null));
-        return div(part.content, () =>
+        const line = part.rest && div({ hidden: () => failed.val !== null }, PressAllLine(press, "Change all"));
+        return div(line, part.content, () =>
             failed.val === null
                 ? span({ hidden: true })
                 : EmptyState({ failed: true, title: `Couldn't read ${label}`, subtitle: failed.val })
@@ -528,7 +532,6 @@ export const UpgradesPage = ({
         : PressList({
               body: div(bodies.get(""), () => (isEmpty() ? EmptyState({ title: empty }) : span({ hidden: true }))),
           });
-    van.derive(() => list.setAttribute("data-unread", String(Boolean(unreadParts.get(activeTab.val)?.val))));
 
     // ---- A pressed one ----
     const save = async (field, next) => {
@@ -938,13 +941,22 @@ export const UpgradesPage = ({
     });
     // A question is about the group it was asked for.
     onOther(() => job()?.id, rest.drop);
+    const partRests = [...parts]
+        .filter(([, part]) => part.rest)
+        .map(([id, part]) =>
+            part.rest({
+                press,
+                activeId: activeTab,
+                hidden: () => activeTab.val !== id || unreadParts.get(id).val !== null,
+            })
+        );
     const side = PressSide({
         press,
         list,
         name: what,
-        rest,
+        rest: partRests.length ? div(rest, ...partRests) : rest,
         detail,
-        on: () => things().length > 0 && !parts.has(activeTab.val),
+        on: () => (parts.has(activeTab.val) ? Boolean(parts.get(activeTab.val).rest) : things().length > 0),
     });
 
     // ---- Reading ----
@@ -958,7 +970,7 @@ export const UpgradesPage = ({
     let isFirst = true;
     const load = () => {
         // What a question asked about (a max, a level to lower) may be another after the read.
-        rest.drop();
+        for (const each of [rest, ...partRests]) each.drop();
         const own = [...parts.keys()].map((id) => [id, { load: () => readPart(id) }]);
         return run(() => loadParts(new Map([...own, ["", { load: readAll }]])));
     };
@@ -1029,7 +1041,7 @@ export const UpgradesPage = ({
     const refresh = () => {
         failures.clear();
         for (const flip of flips.values()) flip.val = null;
-        rest.clear();
+        for (const each of [rest, ...partRests]) each.clear();
         return load();
     };
 
