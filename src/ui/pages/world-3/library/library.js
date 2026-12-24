@@ -235,7 +235,8 @@ const LibraryTab = () => {
             writePath: undefined,
             max: talent.max ?? Infinity,
             integerMode: talent.max === null ? "floor" : null,
-            renderBadge: () => (library.levels(talent.index).val === -1 ? "Locked" : ""),
+            // A locked one has no number yet; its picture says Locked.
+            inputProps: { placeholder: () => (library.levels(talent.index).val === -1 ? "–" : "") },
             unset: -1,
         }),
     });

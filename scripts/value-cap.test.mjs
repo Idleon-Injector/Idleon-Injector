@@ -190,6 +190,8 @@ test("library.js: a locked talent says Locked and its field is empty, not -1, wi
     assert.equal(shown(row), "");
     assert.match(capOf(row), /^\/ \d+$/);
     assert.equal(noteOf(tile), "Locked");
+    const { placeholder } = inputOf(row).attributes;
+    assert.equal(typeof placeholder === "function" ? placeholder() : placeholder, "–", "its field has no number");
 });
 
 test("library.js: Enter or leaving a locked talent's untouched empty field writes nothing", async () => {
