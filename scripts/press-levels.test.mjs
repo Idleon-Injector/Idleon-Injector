@@ -12,6 +12,7 @@ const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
 const { PressRun, roomOf, usePressLevels } = await importRepo(
     "src/ui/components/views/account/components/PressLevels.js"
 );
+const { art, artReady } = await importRepo("src/ui/services/gamePictures.js");
 const { tabRequest } = await importRepo("src/ui/menu/pageRegistry.js");
 const { gga } = await importRepo("src/ui/services/api.js");
 
@@ -87,7 +88,51 @@ test("one part at a time: another one closes what was pressed and ends its quest
 
     tabRequest.val = { page: "w3.saltlick", tab: "a" };
     await until(() => picked.val === "a", "the asked part to open");
+    // The player goes on to another one: a read that changes the things doesn't ask again.
+    picked.val = "b";
+    await soon();
+    await levels.show([
+        { id: "a", title: "A", things: [salt("a:0", 3, { max: 20 })] },
+        { id: "b", title: "B", things: [salt("b:0", 3)] },
+    ]);
+    await soon();
+    assert.equal(picked.val, "b");
     tabRequest.val = null;
+});
+
+test("a part and a pressed thing keep no room for a picture until it is there, also after a save", async () => {
+    const levels = levelsOf();
+    const things = () => [salt(0, 1, { picture: "atom:98" }), salt(1, 1)];
+    await levels.show([{ things: things() }]);
+    const boxOf = (root) =>
+        elements(root).filter((node) => /(^| )no-pictures( |$)/.test(node.getAttribute?.("class") ?? "")).length;
+    assert.equal(boxOf(levels.list), 1);
+    levels.press.open.val = "1";
+    await soon();
+    assert.equal(boxOf(levels.side), 1);
+    levels.levels(1).val = 7;
+    await soon();
+    assert.equal(boxOf(levels.side), 1, "still none after its level changed");
+
+    art.set("atom:98", { url: "data:,", width: 10, height: 10 });
+    artReady.val++;
+    try {
+        await levels.show([{ things: things() }]);
+        await until(() => boxOf(levels.list) === 0, "the room for the picture");
+    } finally {
+        art.delete("atom:98");
+    }
+});
+
+test("tiles made again leave nothing of the old ones following the page", async () => {
+    const levels = levelsOf();
+    const following = async (times) => {
+        for (let i = 0; i < times; i++) await levels.show([{ things: [salt(0, 1, { name: `Salt ${times}-${i}` })] }]);
+        // What VanJS keeps for good follows no node.
+        return levels.press.room._listeners.filter(({ _dom }) => !_dom.nodeType).length;
+    };
+    const once = await following(1);
+    assert.equal(await following(8), once);
 });
 
 test("a failure stays with its own thing while another part shows", async () => {

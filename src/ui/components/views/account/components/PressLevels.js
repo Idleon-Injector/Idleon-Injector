@@ -11,10 +11,10 @@
  * Set all in Max all's place (`setAll`), and a thing with more than its level brings its own right side (`detail`).
  */
 import van from "../../../../vendor/van-1.6.0.js";
-import { art, loadArt } from "../../../../services/gamePictures.js";
+import { art, artReady, loadArt } from "../../../../services/gamePictures.js";
 import { tabRequest } from "../../../../menu/pageRegistry.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
-import { createIndexedStateGetter, joinClasses, runBulkSet, useWriteStatus } from "../accountShared.js";
+import { buildNodes, createIndexedStateGetter, joinClasses, runBulkSet, useWriteStatus } from "../accountShared.js";
 import { saveFailureReason } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { ActionButton } from "./ActionButton.js";
@@ -222,11 +222,14 @@ export const usePressLevels = ({
     const found = (thing) => shownBySearch(press.tiles.get(String(thing.index))?.node);
     const shown = () => things.val.filter((thing) => inPart(thing) && found(thing) && !hidden?.(thing));
     if (part) {
-        // What the search of the menu or of the page asks for opens its part.
+        // What the search of the menu or of the page asks for opens its part, once: a later read leaves the picked one.
+        let answered = null;
         van.derive(() => {
             const asked = tabRequest.val;
-            if (asked?.page === part.page && things.val.some(({ index }) => partOf.get(index) === asked.tab))
-                part.picked.val = asked.tab;
+            if (asked === answered || asked?.page !== part.page) return;
+            if (!things.val.some(({ index }) => partOf.get(index) === asked.tab)) return;
+            answered = asked;
+            part.picked.val = asked.tab;
         });
         // Another part has other things: the pressed one goes with its own.
         van.derive(() => {
@@ -340,11 +343,14 @@ export const usePressLevels = ({
     // The page's words at the level it has now: a line follows a save.
     const linesFor = (thing) =>
         linesAt ? thing.lines.map((_, i) => () => linesAt(thing, levelOf(thing))[i] ?? "") : thing.lines;
+    // Without a picture (none in the game, or not here yet) no room is kept for it.
+    const bareOf = (own) => () => {
+        void artReady.val;
+        return own.some(({ picture }) => art.get(picture)) ? "" : "no-pictures";
+    };
     const detailOf = (id) => {
         const thing = things.val.find(({ index }) => String(index) === id);
-        const node = detail?.(thing) ?? LevelDetail(thing);
-        if (!art.get(thing.picture)) node.classList.add("no-pictures");
-        return node;
+        return div({ class: bareOf([thing]) }, detail?.(thing) ?? LevelDetail(thing));
     };
     const LevelDetail = (thing) =>
         PressLevel({
@@ -364,9 +370,9 @@ export const usePressLevels = ({
     const side = PressSide({ press, list, name: one, rest, detail: detailOf, on: () => on() && things.val.length > 0 });
 
     const PartOf = ({ id, title, things: own, across: cols = across, empty = "", note: partNote = null }) => {
-        // A part the game has no pictures for (a kind it doesn't know yet) keeps no room for them.
-        const className = own.some(({ picture }) => art.get(picture)) ? "" : "no-pictures";
-        const grid = own.length ? FewGrid({ press, across: cols, from, className }, ...own.map(TileOf)) : null;
+        const grid = own.length
+            ? div({ class: bareOf(own) }, FewGrid({ press, across: cols, from }, ...own.map(TileOf)))
+            : null;
         if (part)
             return div(
                 {
@@ -397,7 +403,7 @@ export const usePressLevels = ({
             key: parts.map(({ id, title, things }) => [id, title, things.map(({ level: _, ...own }) => own)]),
             side,
             ids: all.map(({ index }) => String(index)),
-            make: () => body.replaceChildren(...parts.map(PartOf)),
+            make: () => body.replaceChildren(...buildNodes(() => parts.map(PartOf))),
         });
         if (made) things.val = all;
     };
