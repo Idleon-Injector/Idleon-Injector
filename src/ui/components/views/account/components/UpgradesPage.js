@@ -39,7 +39,7 @@ import {
 } from "../accountShared.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
 import { AllToTool } from "../BulkActionBar.js";
-import { TabbedList } from "../tabShared.js";
+import { TabbedList, ToolsTray } from "../tabShared.js";
 import { EmptyState } from "../../../EmptyState.js";
 import { ActionButton } from "./ActionButton.js";
 import {
@@ -149,12 +149,13 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *   (each with its `art`), `wrap` for more tabs than a phone's line holds
  * @param {object} [opts.automation] the page's automation, linked beside the title (PressFrame's own)
  *
- * A Group is { id, tab?, label?, note?(): string, word?(n), small?, large?, board?, words?, columns?, picture?, things,
+ * A Group is { id, tab?, label?, note?(): string, word?(n), small?, large?, board?, words?, fits?, columns?, picture?, things,
  * sets?, reset?, flip? }:
  *   `small`: what the page has besides, over the groups (no tool for all touches it);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
  *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
+ *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
  *   `job`: groups with the same { id, label } are changed together (what each cave holds);
  *   `sets`: which fields a tool for all changes, [{ field: key, label, word? }]; the first field when not given, [] for
@@ -170,14 +171,17 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  * (`note`, `mark`, `lines` that are functions, `write`, `disabled`) stays the first read's: it asks a state for what can
  * change, never what `read` had in hand.
  * A Thing is { id, name, full?, picture: "kind:name", looks?, words?, lines?, note?, mark?, bare?, search?, fields?, on?,
- * switches?, more? };
+ * switches?, more?, remove? };
  * one the game never gives a level (its max is 0) comes without fields.
  *   `picture`: a function for one that changes with what the page holds, `looks` then every one it can be;
  *   `words`: upgradeWords; `lines`: other lines under the name (text, or functions of it);
  *   `note(value, max)`: the tile's quiet line in place of its level; `mark()`: a word after the level ("×2");
  *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) };
  *   `switches`: more switches, as PressSwitch takes them (without `thing`);
- *   `more()`: what only this page has, as nodes under its fields (a captain's Remove).
+ *   `more()`: what only this page has, as nodes under its fields;
+ *   `remove`: { label: "Remove", question, yes, write() } for one that can be taken away: a button that asks in its place.
+ *     `write` runs in turn with the page's saves and throws an Error with the reason where it can't; the page reads the
+ *     game again after it either way.
  * A Field is { key?, label?, about?, path, value, min?, max?, limit?, running?, steps?, write?(next) }: `min` 0 when not
  * given, `max` null for none, `limit` the most the save can take where the game has no max (it only refuses more), `about` a
  * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `steps`
@@ -282,15 +286,21 @@ export const UpgradesPage = ({
     const kindOf = (group) => [group.tab, group.small, group.large, group.board, group.columns].map(String).join("|");
     const wordOf = (group) =>
         Math.ceil(
-            Math.max(
-                ...groups.val
-                    .filter((other) => kindOf(other) === kindOf(group))
-                    .flatMap((other) => other.things)
-                    .flatMap(({ name }) => name.split(/[\s-]/))
-                    .map((w) =>
-                        [...w].reduce((sum, c) => sum + (/[mw]/i.test(c) ? 11.4 : /[filrtj'.,]/.test(c) ? 4.6 : 7.5), 0)
-                    )
-            )
+            4 +
+                Math.max(
+                    ...groups.val
+                        .filter((other) => kindOf(other) === kindOf(group))
+                        .flatMap((other) => [
+                            ...other.things.flatMap(({ name }) => name.split(/[\s-]/)),
+                            ...(other.fits ?? []),
+                        ])
+                        .map((w) =>
+                            [...w].reduce(
+                                (sum, c) => sum + (/[mw]/i.test(c) ? 11.4 : /[filrtj'.,]/.test(c) ? 4.6 : 7.5),
+                                0
+                            )
+                        )
+                )
         );
     // One bigger than its room comes down to it, whole; the others take the biggest whole step (pictureIn's own).
     const fitOf = (key, [width, height]) => {
@@ -583,12 +593,49 @@ export const UpgradesPage = ({
             onFlip: (on) => write.run(() => writeOn(thing, on)),
         });
     };
+    const removeOf = ({ remove }) => {
+        const write = useWriteStatus();
+        const task = () =>
+            inTurn(async () => {
+                try {
+                    await remove.write();
+                } finally {
+                    // Part of it may have landed: the page shows what the game holds.
+                    await load();
+                }
+            });
+        const tray = ToolsTray({
+            activeId: van.state(""),
+            busy: () => loading.val,
+            tools: (_, ask) => {
+                const button = ActionButton({
+                    label: remove.label,
+                    status: write.status,
+                    variant: "danger",
+                    disabled: unread,
+                    onClick: (e) => {
+                        e.preventDefault();
+                        ask({
+                            question: remove.question,
+                            confirmLabel: remove.yes,
+                            from: button,
+                            onConfirm: () => write.run(task),
+                        });
+                    },
+                });
+                return button;
+            },
+        });
+        // A question goes with the thing it is about.
+        onOther(() => press.open.val, tray.drop);
+        return div({ class: "press-remove" }, tray.node);
+    };
     const detail = (id) => {
         const { thing } = byId.get(id);
         const fields = thing.fields ?? [];
         const switches = thing.switches ?? [];
         const more = toNodes(thing.more?.());
-        if (fields.length === 1 && !fields[0].steps && !thing.on && !switches.length && !more.length)
+        if (fields.length === 1 && !fields[0].steps && !thing.on && !switches.length && !more.length && !thing.remove)
             return numberRow(thing, fields[0], true);
         return div(
             { class: "press-lines" },
@@ -598,7 +645,8 @@ export const UpgradesPage = ({
             ...switches.map((own) =>
                 PressSwitch({ thing: thing.full ?? thing.name, failed: flipOf(thing, own), ...own })
             ),
-            ...more
+            ...more,
+            thing.remove ? removeOf(thing) : null
         );
     };
 

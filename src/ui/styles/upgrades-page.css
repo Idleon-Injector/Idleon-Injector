@@ -8,6 +8,12 @@
     /* Eight to a line (press-page.css), or as many as leave the longest word of the names whole (UpgradesPage). */
     grid-template-columns: repeat(auto-fill, minmax(max(76px, var(--word, 0px), calc((100% - 7 * 2px) / 8)), 1fr));
 }
+/* Beside each other two long names never read as one. */
+.upgrades-page .press-tile:not(.press-tile--small) .press-tile__name {
+    max-width: calc(100% + 2px);
+    margin-right: -1px;
+    margin-left: -1px;
+}
 /* What the page has besides: small tiles, each over one and a half of the grid's. */
 .upgrades-page .press-grid.press-stats {
     grid-template-columns: repeat(auto-fill, minmax(min(188px, calc(50% - 1px)), 1fr));
@@ -225,4 +231,22 @@
     .viewport .press-stats .press-tile {
         padding-left: 6px;
     }
+}
+
+/* A tile's note of more than one number (a boat's two levels, a captain's level and bonuses): one under the other. */
+.press-note > span {
+    display: block;
+}
+/* A thing that can be taken away: its button under the fields, the question in the line kept over it. */
+.viewport .press-remove .tabbed-list__tools-label {
+    padding-right: 0;
+    padding-left: 0;
+}
+/* What a thing says of its number as it is now, under the field: it can take one line or two. */
+.press-under {
+    margin: 2px 0 0;
+    max-width: 44ch;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--c-text-body);
 }
