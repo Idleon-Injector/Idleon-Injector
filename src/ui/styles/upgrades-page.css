@@ -36,6 +36,10 @@
 .upgrades-page .press-grid.press-grid--own {
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 }
+.upgrades-page .press-grid--own .press-tile__name {
+    /* Air between two names side by side; only a word that needs it gets the whole tile. */
+    max-width: max(calc(100% - 8px), min(calc(100% + 6px), calc(var(--word) * 1.16)));
+}
 /* The game's board: squares with only their level on them, a wash rising with it. */
 .upgrades-page .press-grid.press-grid--board {
     grid-template-columns: repeat(var(--columns), minmax(0, 60px));

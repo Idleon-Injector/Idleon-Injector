@@ -546,6 +546,9 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   the page can work it out as the game does; one it can't keeps the words alone. A second button for all takes away
   ("Reset all", "Lock all") and asks first; a pick out of a few steps (a star, a kind) is a row of buttons, and "All to"
   for everyone. Things the game has no pictures of are tiles of their names alone. _test (upgrades-page)_
+- **Things that open one after another have switches too** (`openedBy`: territories, what the Rift unlocks, the arena's
+  bonuses). The game keeps one number for them; a switch moves it, and the line under its word says what goes with it
+  ("The ones before it come with it."). The number itself is a small tile over them. _test (upgrades-page)_
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
 - **A tab with several groups can start its pick with "All"** (Summoning's colours, the crop seeds), picked at rest; a
