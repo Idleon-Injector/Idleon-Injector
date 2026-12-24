@@ -37,6 +37,9 @@
 .press-page:not([data-press-sheet]) > div > .warning-banner {
     max-width: calc(100% - var(--press-side, 0px) - var(--press-gap, 0px));
 }
+.press-page[data-press-sheet] > div > .warning-banner:last-child {
+    margin-bottom: 12px;
+}
 .press-page:not([data-press-sheet]) .account-page-toolbar > .picture-row {
     max-width: calc(100% - var(--press-side, 0px) - var(--press-gap, 0px) + var(--row-pad));
 }
