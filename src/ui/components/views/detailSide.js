@@ -23,8 +23,15 @@ export const usePicked = (label, hint = "") => {
     const shown = () => openId.val ?? (beside.val ? newestId.val : null);
     // What the player touches in the side stays there when a newer line comes.
     const stay = () => (openId.val = shown());
+    let open = null; // { row, detail } of the line whose detail stands in the side
+    // Its place in the list is a list's length away with Tab, so Escape goes back to it.
+    const leave = (e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.stopPropagation();
+        open.row.querySelector(".row-opener")?.focus();
+    };
     const side = aside(
-        { class: "history-side", "aria-label": label, onpointerdown: stay, onfocusin: stay },
+        { class: "history-side", "aria-label": label, onpointerdown: stay, onfocusin: stay, onkeydown: leave },
         p({ class: "history-side__none" }, hint)
     );
     return {
@@ -32,14 +39,26 @@ export const usePicked = (label, hint = "") => {
         newestId,
         side,
         is: (id) => shown() === id,
-        /** A press on a line picks it; under the line, a second press closes it again. */
-        press: (id) => (openId.val = !beside.val && openId.val === id ? null : id),
+        /**
+         * A press on a line picks it; under the line, a second press closes it again. A key's press (`event.detail` 0)
+         * goes on into the side: its buttons stand after the whole list.
+         */
+        press: (id, event) => {
+            openId.val = !beside.val && openId.val === id ? null : id;
+            if (beside.val && event?.detail === 0) setTimeout(() => open?.detail.querySelector(".history-side__name")?.focus());
+        },
         /** What an action on a line changed shows beside the list; under the lines nothing opens by itself. */
         show: (id) => beside.val && (openId.val = id),
+        /** The side has something new to say about a line, at its top. */
+        say: (id) => {
+            if (beside.val && shown() === id) side.scrollTop = 0;
+        },
         /** Keeps a line's `detail` where it belongs: in the side while it is the picked one and there's room. */
         keep: (row, detail, isOpen) =>
             van.derive(() => {
                 const home = isOpen() && beside.val ? side : row;
+                if (home === side) open = { row, detail };
+                else if (open?.detail === detail) open = null;
                 if (detail.parentNode !== home) home.append(detail);
             }),
     };
@@ -52,7 +71,7 @@ export const usePicked = (label, hint = "") => {
 export const SideHead = (title, under, said = () => "") =>
     div(
         { class: "history-side__head" },
-        h3(title),
+        h3({ class: "history-side__name", tabIndex: -1 }, title),
         p(under),
         p({ class: "history-side__said", role: "status", hidden: () => !said() }, said)
     );

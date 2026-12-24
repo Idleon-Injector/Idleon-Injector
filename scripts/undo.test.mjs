@@ -463,6 +463,38 @@ test("History says what a number that moved on is now, and puts the old one back
     await until(() => ola[253] === 100, "the old value to be back");
 });
 
+test("a question left for another line is gone with it: the next Undo there asks again", async () => {
+    const { History } = await importRepo("src/ui/components/views/History.js");
+    const { beside } = await importRepo("src/ui/components/views/detailSide.js");
+    beside.val = true;
+    try {
+        ola[253] = 100;
+        await withAction({ label: "Feathers" }, () => writeVerified("OptionsListAccount[253]", 700));
+        ola[253] = 720;
+        const root = History();
+        await until(() => /100→700/.test(text(byClass(root, "change-group")[0])), "History to list the save");
+        const [asking, other] = byClass(root, "change-group");
+        const [side] = byClass(root, "history-side");
+        const undo = () => byClass(asking, "change-group__button")[0].listeners.click({});
+        const question = () => text(side).includes("Now 720. Undo again to put 100 back");
+        undo();
+        await until(question, "the question in the side");
+        assert.equal(text(byClass(asking, "change-group__reason")[0]), "Not undone", "the line says it in short");
+
+        byClass(other, "change-group__head")[0].listeners.click({});
+        await until(() => text(byClass(asking, "change-group__reason")[0]) === "", "the question to go");
+        side.scrollTop = 300;
+        undo();
+        await until(question, "it asks again");
+        assert.equal(ola[253], 720, "nothing written unasked");
+        assert.equal(side.scrollTop, 0, "the words are in view");
+        undo();
+        await until(() => ola[253] === 100, "the old value to be back");
+    } finally {
+        beside.val = false;
+    }
+});
+
 test("a character's undo is refused when who is in play can't be read", async () => {
     const [first] = gga.GetPlayersUsernames;
     const saved = gga.PlayerDATABASE.h[first].h;
@@ -840,6 +872,11 @@ test("with room, History shows the picked line's values beside the list, the new
         actions = [action("c", 3), ...actions];
         await refresh(3);
         await shows("StampLevel[0][3]");
+        // Found in the app: the first press in the side did nothing, as what it pressed was drawn again under it.
+        const [entry] = byClass(side, "change-entry");
+        side.listeners.pointerdown({});
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal(byClass(side, "change-entry")[0], entry, "the same values stay under the press");
 
         const groups = byClass(root, "change-group");
         byClass(groups[2], "change-group__head")[0].listeners.click({});
@@ -854,6 +891,17 @@ test("with room, History shows the picked line's values beside the list, the new
         byClass(groups[2], "change-group__head")[0].listeners.click({});
         await new Promise((resolve) => setTimeout(resolve, 20));
         assert.match(text(side), /StampLevel\[0\]\[1\]/);
+
+        // Picked by key, focus goes on to the side's name (its buttons are a list away with Tab); Escape goes back.
+        const head = byClass(groups[2], "change-group__head")[0];
+        const name = elements(side).find((node) => node.nodeName === "h3" && text(node) === "Level a");
+        let focused = "";
+        name.focus = () => (focused = "side");
+        head.focus = () => (focused = "line");
+        head.listeners.click({ detail: 0 });
+        await until(() => focused === "side", "focus in the side");
+        side.listeners.keydown({ key: "Escape", stopPropagation() {} });
+        assert.equal(focused, "line");
 
         // A small window: the picked line's values are under it again.
         beside.val = false;

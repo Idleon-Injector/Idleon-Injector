@@ -957,5 +957,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **The newest change shows there** until another is picked; what the player touches there stays when a newer one comes.
   Save copies says to pick one: a compare reads the whole save.
 - **A line's values are drawn once it is picked,** so a full log (300 actions, thousands of values) opens at once.
-- **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list too.
+- **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list,
+  at its top; the line says "Not undone". A question it asks is gone once another line is picked.
+- **A key's press on a line goes on into its detail,** and Escape back to the line: its buttons stand after the whole
+  list. A copy pressed again is compared again.
 - **A line is said in the page's words** ("Wardrobe: Fiona's golden food"), never the file's key.

@@ -20,7 +20,7 @@ import { NO_CHARACTER, readCharacterInPlay } from "./account/accountShared.js";
 import { clearCaches } from "./account/undo.js";
 import { EmptyState } from "../EmptyState.js";
 import { SHOWN, shown } from "./History.js";
-import { usePicked } from "./detailSide.js";
+import { beside, usePicked } from "./detailSide.js";
 import {
     CompareBody,
     CopyLine,
@@ -330,7 +330,7 @@ const CopyRow = (copy, active, picked, since, onRestored) => {
                 ? labelText(copy.label) || (isToday(copy.time) ? ago(copy.time) : "")
                 : dayName(copy.time),
         isOpen,
-        toggle: () => picked.press(copy.id),
+        toggle: (event) => picked.press(copy.id, event),
         keep: picked.keep,
         body: () => CopyBody(copy, onRestored),
         opens: mine,
@@ -420,7 +420,8 @@ export const SaveCopies = () => {
             const openRow = days.rows.get(picked.openId.val);
             const wasAt = openRow?.getBoundingClientRect().top;
             sync(saved.copies);
-            keepInView(openRow, wasAt);
+            // Beside the list the detail stays where it is by itself.
+            if (!beside.val) keepInView(openRow, wasAt);
             count.val = saved.copies.length;
             warning.val = saved.warning ?? "";
             failed.val = "";

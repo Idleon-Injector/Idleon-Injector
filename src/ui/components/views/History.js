@@ -17,7 +17,7 @@ import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
 import { ignoreHeldKey, isSecondPress } from "./account/autoSave.js";
 import { undoAction } from "./account/undo.js";
-import { SideHead, usePicked } from "./detailSide.js";
+import { SideHead, beside, usePicked } from "./detailSide.js";
 
 const { div, span, button, time, details, summary } = van.tags;
 
@@ -106,14 +106,23 @@ const Group = (data, picked) => {
             const { warning } = await undoAction(id(), { moved });
             reason.val = warning ?? "";
             state.val = warning ? "warned" : "idle";
+            if (warning) picked.say(id());
             washed.val = true;
             setTimeout(() => (washed.val = false), WASH_MS);
         } catch (error) {
-            asked = error?.ask ? performance.now() : null;
+            // Asked where nobody sees it (another line is picked by now), the next press asks again.
+            asked = error?.ask && (!beside.val || isOpen()) ? performance.now() : null;
             reason.val = sentence(error?.message || "not undone");
             state.val = "refused";
+            picked.say(id());
         }
     };
+    // So does a question left for another line.
+    van.derive(() => {
+        if (!beside.val || isOpen() || asked === null) return;
+        asked = null;
+        state.val = "idle";
+    });
 
     const undoButton = button(
         {
@@ -136,7 +145,7 @@ const Group = (data, picked) => {
             class: "row-opener change-group__head",
             "aria-expanded": () => String(isOpen()),
             "aria-controls": detailId,
-            onclick: () => picked.press(id()),
+            onclick: (event) => picked.press(id(), event),
         },
         time({ class: "change-group__time", datetime: () => new Date(data.val.time).toISOString() }, () =>
             clock(data.val.time)
@@ -183,31 +192,35 @@ const Group = (data, picked) => {
                 isOpen() && "is-open",
                 !left().length && "is-all-undone",
                 washed.val && "is-undone",
-                said() && "is-said",
+                said() && !beside.val && "is-said",
                 state.val === "refused" && "is-refused"
             ),
         info: opener,
         controls: [
             span(
                 {
-                    class: () => joinClasses("change-group__reason", said() && "is-said"),
+                    class: () => joinClasses("change-group__reason", said() && !beside.val && "is-said"),
                     role: "status",
                     title: () => reason.val,
                 },
+                // Beside the list the side has the whole of it.
                 () =>
-                    said()
+                    said() && !beside.val
                         ? said()
                         : state.val === "loading"
                           ? "Saving…"
-                          : left().length
-                            ? ""
-                            : `Undone${data.val.undoneAt ? ` ${hhmm(data.val.undoneAt)}` : ""}`
+                          : state.val === "refused"
+                            ? "Not undone"
+                            : left().length
+                              ? ""
+                              : `Undone${data.val.undoneAt ? ` ${hhmm(data.val.undoneAt)}` : ""}`
             ),
             undoButton,
         ],
     });
     // Its values are drawn once it is picked: a full log holds thousands, and the page has to open at once.
-    let drawn = false;
+    const drawn = van.state(false);
+    van.derive(() => isOpen() && (drawn.val = true));
     const detail = div(
         { id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() },
         SideHead(
@@ -216,8 +229,7 @@ const Group = (data, picked) => {
             said
         ),
         () => {
-            drawn ||= isOpen();
-            if (!drawn) return div();
+            if (!drawn.val) return div();
             const partly = left().length > 0 && left().length < data.val.entries.length;
             const entries = data.val.entries.map((entry) => Entry(entry, characters().length === 1, partly));
             const more = entries.splice(SHOWN);

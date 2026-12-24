@@ -275,6 +275,10 @@ test("Your settings before 3.0 is the last line, and Put back makes the settings
     await until(() => title(lines().at(-1)) === "Your settings before 3.0", "the old file's line");
     const before3 = lines().at(-1);
     assert.match(under(before3), /^\d+ settings differ from now$/);
+    // Its settings say what they are beside the list too; a plain change's one setting is the head over it.
+    const openPart = (line) => classes(byClass(line, "change-group__open")[0]);
+    assert.doesNotMatch(openPart(before3), /is-named/);
+    assert.match(openPart(lines().find((line) => /: /.test(title(line)))), /is-named/);
     assert.equal(text(undoButton(before3)), "Put back");
     await undoButton(before3).listeners.click({});
     await until(() => title(lines()[0]) === "Put back your settings before 3.0", "the put back's own line");

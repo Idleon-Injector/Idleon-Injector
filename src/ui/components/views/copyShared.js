@@ -5,7 +5,7 @@
  */
 import van from "../../vendor/van-1.6.0.js";
 import { AccountRow } from "./account/components/AccountRow.js";
-import { SideHead } from "./detailSide.js";
+import { SideHead, beside } from "./detailSide.js";
 
 const { div, span, button, time } = van.tags;
 
@@ -167,7 +167,11 @@ export const CopyLine = ({
                           class: "row-opener save-copy__head",
                           "aria-expanded": () => String(isOpen()),
                           "aria-controls": bodyId,
-                          onclick: toggle,
+                          // Beside the list a second press doesn't close it, it compares again.
+                          onclick: (event) => {
+                              if (beside.val && isOpen()) opened?.reread?.();
+                              toggle(event);
+                          },
                       },
                       ...parts()
                   )
@@ -277,6 +281,10 @@ export const CompareBody = ({
         );
 
     void load();
+    const reread = () => {
+        failed.val = "";
+        void load();
+    };
     const node = div(
         { class: "save-copy__body" },
         () => {
@@ -295,5 +303,5 @@ export const CompareBody = ({
             () => (result.val && !failed.val && canRestore(result.val) ? restoreButton("all", "all", allTitle) : span())
         )
     );
-    return node;
+    return Object.assign(node, { reread });
 };

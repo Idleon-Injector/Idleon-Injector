@@ -23,7 +23,7 @@ import { ListPanel } from "./account/tabShared.js";
 import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
 import { SHOWN, isPlain } from "./History.js";
-import { SideHead, usePicked } from "./detailSide.js";
+import { SideHead, beside, usePicked } from "./detailSide.js";
 import { copyName as when, hhmm } from "./copyShared.js";
 
 const { div, span, button, time, details, summary } = van.tags;
@@ -212,7 +212,7 @@ const titleOf = (line) =>
 const underOf = (line) => {
     if (line.id === BEFORE_3)
         return line.entries.length
-            ? `${plural(line.entries.length, "setting")} differ from now`
+            ? `${plural(line.entries.length, "setting")} ${line.entries.length === 1 ? "differs" : "differ"} from now`
             : "Same as your settings now";
     const rest = line.label?.kind === "undo" ? line.entries : line.entries.slice(1);
     if (!rest.length) return "";
@@ -307,6 +307,7 @@ const Line = (data, picked, reload) => {
             reason.val = "Couldn't undo. Try again.";
             state.val = "refused";
         } finally {
+            if (reason.val) picked.say(id());
             await reload();
             if (entryPath !== null) {
                 await new Promise((resolve) => setTimeout(resolve)); // the settings are drawn on the next turn (VanJS)
@@ -339,7 +340,7 @@ const Line = (data, picked, reload) => {
             class: "row-opener change-group__head",
             "aria-expanded": () => String(isOpen()),
             "aria-controls": detailId,
-            onclick: () => picked.press(id()),
+            onclick: (event) => picked.press(id(), event),
         },
         time(
             {
@@ -379,41 +380,49 @@ const Line = (data, picked, reload) => {
                 isOpen() && "is-open",
                 !left().length && !isBefore3() && undoneAt() && "is-all-undone",
                 washed.val && "is-undone",
-                said() && "is-said",
+                said() && !beside.val && "is-said",
                 state.val === "refused" && "is-refused"
             ),
         info: opener,
         controls: [
             span(
                 {
-                    class: () => joinClasses("change-group__reason", said() && "is-said"),
+                    class: () => joinClasses("change-group__reason", said() && !beside.val && "is-said"),
                     role: "status",
                     title: () => reason.val,
                 },
+                // Beside the list the side has the whole of it.
                 () =>
-                    said()
+                    said() && !beside.val
                         ? said()
                         : state.val === "loading"
                           ? "Saving…"
-                          : left().length || isBefore3() || !undoneAt()
-                            ? ""
-                            : `Undone ${hhmm(undoneAt())}`
+                          : state.val === "refused"
+                            ? "Not undone"
+                            : left().length || isBefore3() || !undoneAt()
+                              ? ""
+                              : `Undone ${hhmm(undoneAt())}`
             ),
             undoButton,
         ],
     });
     // Its settings are drawn once it is picked, so a long history opens at once.
-    let drawn = false;
+    const drawn = van.state(false);
+    van.derive(() => isOpen() && (drawn.val = true));
     const detail = div(
-        { id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() },
+        {
+            id: detailId,
+            // The head over a plain change is its first setting's sentence.
+            class: () => joinClasses("row-detail change-group__open", !data.val.label && !isBefore3() && "is-named"),
+            hidden: () => !isOpen(),
+        },
         SideHead(
             () => titleOf(data.val),
             () => when(data.val.time),
             said
         ),
         () => {
-            drawn ||= isOpen();
-            if (!drawn) return div();
+            if (!drawn.val) return div();
             const entries = data.val.entries.map((entry) => Entry(entry, !isBefore3(), (path) => undo([path])));
             const more = entries.splice(SHOWN);
             return div(

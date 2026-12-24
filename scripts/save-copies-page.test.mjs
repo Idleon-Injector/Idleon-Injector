@@ -278,3 +278,28 @@ test("a compare that got no answer says it couldn't load, never that it couldn't
         globalThis.fetch = realFetch;
     }
 });
+
+test("beside the list, a copy whose compare failed is read again when it is pressed again", async () => {
+    const { beside } = await importRepo("src/ui/components/views/detailSide.js");
+    const realFetch = globalThis.fetch;
+    let compares = 0;
+    globalThis.fetch = async (url, options) =>
+        String(url).includes("/compare") && ++compares === 1
+            ? new Response(JSON.stringify({ error: "busy" }), { status: 500 })
+            : realFetch(url, options);
+    beside.val = true;
+    try {
+        const root = await openPage();
+        const [head] = heads(root);
+        await head.listeners.click({});
+        const [side] = byClass(root, "history-side");
+        const note = () => byClass(side, "is-failed").length;
+        await until(note, "the failure in the side");
+        await head.listeners.click({});
+        await until(() => !note() && compares === 2, "the compare to be read again");
+        await until(() => !text(side).includes("Reading the save…"), `its answer: ${text(side)}`);
+    } finally {
+        beside.val = false;
+        globalThis.fetch = realFetch;
+    }
+});
