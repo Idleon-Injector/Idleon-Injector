@@ -134,7 +134,7 @@ for (const [id, letters] of [
 // Equinox's font: its first upgrade "a" and its last "n".
 fonts[221] = {
     font: {
-        _glyphs: { h: { 97: { tileID: 0 }, 110: { tileID: 1 }, 111: { tileID: 1 } } },
+        _glyphs: { h: { 97: { tileID: 0 }, 109: { tileID: 1 }, 110: { tileID: 1 } } },
         _tileset: {
             __bitmapData: { image: { buffer: { __srcImage: { label: "font221" } } } },
             __data: [
@@ -298,13 +298,13 @@ test("Death Note skulls are letters 0 to 7 of the game's font, cut from its shee
     }
 });
 
-test("Equinox's upgrades are letters a to n of the game's font, and a dream's cloud one of its two files", () => {
-    assert.deepEqual(getGamePictures("dream", ["Upg0", "Upg13", "Upg14", "Cloud", "Cloud2", "toString"]), {
+test("Equinox's upgrades are letters a to m of the game's font, and a dream's cloud one of its two files", () => {
+    assert.deepEqual(getGamePictures("dream", ["Upg0", "Upg12", "Upg13", "Cloud", "Cloud2", "toString"]), {
         png: "data:image/png;222x48;font221[4,6]@0,0 font221[60,6]@50,0 Dream_Cloud@102,0 Dream_Cloud2@162,0",
         pictures: [
             { x: 0, width: 50, height: 48 },
             { x: 50, width: 52, height: 46 },
-            null, // the game has fourteen
+            null, // the fourteenth has an empty letter
             { x: 102, width: 60, height: 40 },
             { x: 162, width: 60, height: 44 },
             null,
