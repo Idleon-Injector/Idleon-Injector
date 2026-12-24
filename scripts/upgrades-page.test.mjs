@@ -1141,3 +1141,53 @@ test("with Missing only, one turned on stays where it is until the next read or 
     await settle();
     assert.equal(shown().length, 0);
 });
+
+test("one thing removed leaves what is typed at another one, and the next with its id starts clean", async (t) => {
+    held[LEVELS] = [5, 6, 7];
+    let gone = [];
+    let land;
+    const landed = new Promise((resolve) => (land = resolve));
+    const { root } = await open(() => [
+        {
+            id: "all",
+            things: [0, 1, 2]
+                .filter((i) => !gone.includes(i))
+                .map((i) =>
+                    upgrade(i, 50, {
+                        search: () => `level ${held[LEVELS][i]}`,
+                        remove: {
+                            label: "Remove",
+                            question: "Remove it?",
+                            yes: "Remove it",
+                            write: async () => {
+                                await landed;
+                                gone = [...gone, i];
+                            },
+                        },
+                    })
+                ),
+        },
+    ]);
+    assert.match(byClass(root, "press-tile")[1].attributes["data-search"], /level 6/);
+    let isRefused = true;
+    failWrites(t, () => !isRefused);
+    const { one: first, rows } = await pressOne(root, "Upgrade 0");
+    type(rows[0], 9);
+    enter(rows[0]);
+    await until(() => /Not saved/.test(text(byClass(root, "press-tile")[0])), "the refused save on its picture");
+    isRefused = false;
+    click(button(first, "Remove"));
+    await until(() => button(first, "Remove it"), "the question");
+    click(button(first, "Remove it"));
+    const { one: second } = await pressOne(root, "Upgrade 1");
+    input(second).value = "33";
+    land();
+    await until(() => byClass(root, "press-tile").length === 2, "the first one gone");
+    const still = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
+    assert.equal(input(still), input(second), "the same field");
+    assert.equal(input(still).value, "33");
+    gone = [];
+    click(button(root, "Refresh"));
+    await until(() => byClass(root, "press-tile").length === 3, "a new one in its place");
+    assert.doesNotMatch(text(byClass(root, "press-tile")[0]), /Not saved/);
+});

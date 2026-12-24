@@ -1,0 +1,473 @@
+/*
+ * An automation's things as pictures, and on the right its own switch, its settings and what it did last
+ * (components/views/account/automationPress.js; Ballot & Meritocracy has the same switch and buttons). press-page.css
+ * lays the page out.
+ */
+
+/* Colour says what is on; without pictures the word does, on a line of its own. */
+.auto-press:not(.no-pictures) .press-off {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.auto-press.no-pictures .press-off {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--c-text-muted);
+}
+
+/* What it pays with, over its things: each on one line. */
+.viewport .auto-press .press-grid.auto-small {
+    grid-template-columns: repeat(auto-fill, minmax(121px, 1fr));
+    margin-bottom: 8px;
+}
+.viewport .auto-press .auto-small .press-tile--small {
+    column-gap: 6px;
+    justify-content: start;
+    padding: 6px 4px 6px 8px;
+}
+/* The longest name of the game ("Tempest One Huuuundred and Eighty") has a third line rather than an end cut off. */
+.auto-press .press-tile__name {
+    -webkit-line-clamp: 3;
+}
+.auto-small .press-tile__name {
+    overflow: visible;
+    overflow-wrap: normal;
+}
+
+/* One thing in the line has the room of two, so its name stands on one line. */
+.auto-small > :only-child {
+    grid-column: span 2;
+}
+/* Parts of three (a kitchen's upgrades) stand beside one another. */
+.auto-threes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 250px), min(300px, 50% - 16px)), 1fr));
+    gap: 0 32px;
+}
+.viewport .auto-press .auto-threes > .press-part {
+    margin-top: 0;
+}
+.viewport .auto-press .press-grid.auto-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* The Overview: Home's entries (home.css), with the switch each automation's own page has. */
+.auto-entries {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.viewport .press-page .auto-entry .automation-row {
+    display: grid;
+    grid-template-columns: 75px minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    gap: 0 9px;
+    align-items: start;
+    min-height: 106px;
+    box-sizing: border-box;
+    padding: 12px var(--row-pad) 10px;
+    background: none;
+}
+/* Its switch stands beside its name, and what it is doing goes on under both. */
+.auto-entry .automation-row > .account-row__info,
+.auto-entry .account-row__name-group {
+    display: contents;
+}
+.auto-entry .row-art {
+    grid-row: 1 / 3;
+    width: 75px;
+    height: 76px;
+}
+.auto-entry .account-row__name {
+    grid-area: 1 / 2;
+    font: 600 1.0625rem/1.3 var(--font-display);
+    letter-spacing: -0.018em;
+}
+.auto-entry .account-row__controls {
+    grid-area: 1 / 3;
+}
+.auto-entry .automation-row__status {
+    grid-area: 2 / 2 / auto / -1;
+    margin-top: 4px;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    color: var(--c-text-muted);
+}
+.auto-entry.is-off .page-picture {
+    opacity: 0.42;
+    filter: grayscale(0.55);
+}
+.auto-entry.is-off .account-row__name {
+    color: var(--c-text-muted);
+}
+.auto-entry.is-off .automation-row__status {
+    color: var(--c-text-faint);
+}
+/* Why there is nothing on the left, or nothing to do. */
+.auto-why {
+    padding: 8px 0 16px;
+    font-size: 0.9375rem;
+    color: var(--c-text-muted);
+}
+.auto-why[hidden] {
+    display: none;
+}
+
+/* A button of a pressed thing, and under it what came of it: the line keeps its room. */
+.auto-act {
+    margin-top: 20px;
+}
+.auto-act[hidden] {
+    display: none;
+}
+.auto-act__buttons {
+    display: flex;
+    gap: 8px;
+}
+.viewport .auto-press .auto-act .account-btn {
+    height: 40px;
+    padding: 0 18px;
+    background: var(--c-btn);
+}
+.auto-act__says {
+    min-height: 2.5rem;
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
+}
+.auto-act__says.is-failed {
+    color: var(--c-danger-soft-text);
+}
+
+/* Two long names beside each other keep some room between them. */
+.auto-press .press-tile:not(.press-tile--small) .press-tile__name {
+    max-width: calc(100% + 2px);
+    margin-right: -1px;
+    margin-left: -1px;
+}
+/* Nine of a kind (a row of the construction menu) on one line. */
+.viewport .auto-press .press-grid.auto-nine {
+    grid-template-columns: repeat(auto-fill, minmax(max(80px, calc((100% - 8 * 2px) / 9)), 1fr));
+}
+.auto-three .press-tile__name {
+    padding: 0 6px;
+}
+.auto-press [data-narrow-tiles] .press-tile[data-long-word] .press-tile__name {
+    align-self: center;
+    width: min-content;
+    min-width: 100%;
+    max-width: none;
+    margin-inline: 0;
+    padding: 0;
+    font-size: 0.75rem;
+    letter-spacing: -0.01em;
+}
+
+/* The automation's own line when the last press failed (Sushi Station). */
+.is-said-failed .press-switch__note {
+    color: var(--c-danger-soft-text);
+}
+/* A pressed thing without a switch, while the automation is off: that, and "Turn on". */
+.auto-off {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 42px;
+    outline: none;
+}
+
+/* A level that can still go up reads before where it stops. */
+.press-tile:not(.is-bare) .auto-level.is-short > span {
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+/* A level and its stop ("38.5% to 50%") may be a hair wider than its tile. */
+.auto-press .press-tile:not(.press-tile--small) .press-tile__note {
+    max-width: calc(100% + 6px);
+    margin-inline: -3px;
+}
+/* What a group's currency is doing, at the end of its heading. */
+.auto-doing {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.auto-doing:empty {
+    display: none;
+}
+
+/* ---- With nothing pressed: the switch where a pressed thing has its own, the settings, then the two buttons ---- */
+.press-page:not([data-press-sheet]) .auto-rest .press-stack {
+    justify-content: center;
+    min-width: calc((var(--press-stack-w) + 32) * 1px);
+    min-height: calc(var(--art-h) * 1px);
+}
+.auto-rest .auto-main {
+    grid-row: 5;
+    grid-column: 1 / -1;
+    margin-top: 20px;
+}
+/* What it is doing can take a second line: what is under it stays where it is. */
+.press-side .auto-main .automation-row__status {
+    min-height: 2.5rem;
+}
+.press-side .auto-main .press-switch__note {
+    min-height: calc(2.5rem + 10px);
+}
+.auto-settings {
+    grid-row: 6;
+    grid-column: 1 / -1;
+    margin-top: 16px;
+}
+/* A grey line belongs to what is over it: the next setting stands clearly further away. */
+.auto-settings > .press-switch ~ .press-switch {
+    margin-top: 12px;
+}
+.auto-settings > .press-field + .press-switch {
+    margin-top: 18px;
+}
+.viewport .auto-press .auto-rest .tabbed-list__tools-row:not(.tabbed-list__answer) {
+    display: block;
+    grid-row: 8;
+    margin-top: 12px;
+}
+.viewport .auto-press .auto-settings ~ .tabbed-list__tools .tabbed-list__tools-row:not(.tabbed-list__answer) {
+    margin-top: 24px;
+}
+/* A question stands where the button was: the switch and the settings stay where they are, and a long sheet scrolled
+   down to the button shows it. Why a press didn't work stands once, under the buttons (.auto-notice). */
+.auto-rest__title {
+    grid-row: 2;
+    grid-column: 2;
+    font-size: var(--press-name);
+    font-weight: 650;
+    line-height: 1.23;
+    letter-spacing: -0.02em;
+    color: var(--c-text-main);
+}
+.auto-rest__title .press-values__where {
+    font-weight: 400;
+    letter-spacing: 0;
+}
+.viewport .auto-press .auto-rest .tabbed-list__tools-label {
+    display: none;
+    grid-row: 7;
+    grid-column: 1 / -1;
+    margin-top: 12px;
+}
+.viewport .auto-press .auto-rest .tabbed-list__tools-label.is-question {
+    display: block;
+}
+.viewport .auto-press .auto-settings ~ .tabbed-list__tools .tabbed-list__tools-label {
+    margin-top: 24px;
+}
+.viewport .auto-press .auto-rest .tabbed-list__answer {
+    grid-row: 8;
+    grid-column: 1 / -1;
+    gap: 8px;
+}
+.viewport .press-page .auto-press .auto-rest .tabbed-list__answer .account-btn {
+    height: 40px;
+    padding: 0 18px;
+}
+.auto-rest .press-values__line {
+    display: block;
+}
+.auto-rest .press-values__line:empty {
+    display: none;
+}
+.viewport .auto-press .auto-rest .tabbed-list__tool-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-start;
+    margin: 0;
+}
+.viewport .auto-press .auto-rest .tabbed-list__tool-group + .tabbed-list__tool-group {
+    margin-top: 12px;
+}
+.auto-press .auto-rest .tabbed-list__tool-label {
+    display: block;
+    min-width: 46px;
+    padding: 0;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.viewport .press-page .auto-press .auto-rest .tabbed-list__tool-group .account-btn {
+    flex-direction: row;
+    height: 40px;
+    padding: 0 18px;
+    background: var(--c-btn);
+}
+.auto-press .auto-rest .tabbed-list__tool-group .account-btn::after {
+    display: none;
+}
+
+/* A save the config file lacks, with the way to send it again. */
+.auto-notice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+}
+.auto-notice[hidden] {
+    display: none;
+}
+.auto-notice .said--line {
+    margin-top: 0;
+}
+.press-side .auto-notice {
+    margin-top: 16px;
+}
+.auto-rest > .auto-notice {
+    grid-row: 9;
+    grid-column: 1 / -1;
+}
+
+/* What it did last, quietly, at the end. */
+.auto-did {
+    grid-row: 10;
+    grid-column: 1 / -1;
+    margin-top: 34px;
+}
+.auto-did[hidden] {
+    display: none;
+}
+.auto-did__title {
+    margin-bottom: 8px;
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: 1.5rem;
+    color: var(--c-text-main);
+}
+.auto-did__line {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 3px 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-body);
+}
+.auto-did__line > :first-child {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+.auto-did__when {
+    flex: none;
+    color: var(--c-text-muted);
+}
+
+/* ---- The lines of a pressed thing and of the settings ---- */
+/* While the automation is off its things' switches stand back, and can still be set for later. */
+.auto-press .is-paused .press-switch .state-switch {
+    opacity: 0.45;
+}
+.viewport .auto-press .press-switch .account-btn {
+    flex: none;
+    height: 36px;
+    padding: 0 16px;
+    background: var(--c-btn);
+}
+/* A number: its word, the field across the rest, and under it what it means, where a save says how it went. */
+.viewport .press-values.auto-field {
+    grid-template-rows: 40px minmax(28px, auto);
+    grid-template-columns: clamp(88px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr) auto;
+    margin-top: 10px;
+}
+.viewport .press-values.auto-field + .auto-field {
+    margin-top: 28px;
+}
+.auto-field .auto-field__note {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
+}
+.auto-field.is-saving .auto-field__note,
+.auto-field.is-save-failed .auto-field__note,
+.auto-field.is-undo-offered .auto-field__note,
+.auto-field .save-state--success ~ .auto-field__note {
+    visibility: hidden;
+}
+.viewport .press-values.auto-field .save-state {
+    align-self: start;
+}
+/* A few choices: its word, and under it all of them at once, as wide as the side. */
+.viewport .press-page .auto-pick {
+    display: block;
+    margin-top: 8px;
+}
+.auto-pick > .account-row__controls {
+    display: block;
+    width: auto;
+    margin-top: 8px;
+}
+.viewport .auto-pick.account-row .step-picker {
+    width: 100%;
+    background: var(--c-panel-dim);
+}
+.viewport .auto-pick.account-row .step-picker__step.step-picker__step.step-picker__step {
+    display: block;
+    flex: 1 1 auto;
+    padding: 0 8px;
+}
+.viewport .auto-pick.account-row .step-picker__step.step-picker__step.step-picker__step.is-picked {
+    background: var(--c-well-hover);
+}
+
+/* ---- Where the right side is a sheet: the switch over the list, the rest behind its button ---- */
+.auto-line {
+    gap: 16px 20px;
+    align-items: center;
+}
+.auto-line__main {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.auto-line__main[hidden] {
+    display: none;
+}
+.viewport .auto-line .automation-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 0;
+    padding: 4px 0;
+    background: none;
+}
+.auto-line .automation-row__status {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+@media (max-width: 480px) {
+    .auto-line {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+    /* Four choices stand two and two. */
+    .viewport .auto-pick.is-four .step-picker {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    .auto-line__main {
+        flex: 1 1 100%;
+    }
+}
+@media (max-width: 1100px) {
+    .auto-press .press-grid {
+        grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    }
+}

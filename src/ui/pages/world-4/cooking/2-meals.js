@@ -59,6 +59,7 @@ const MealsTab = () => {
                     id: String(index),
                     name: cleanName(name, `Meal ${index + 1}`),
                     picture: `meal:${index}`,
+                    trim: 1.5,
                     lines: [bonus].filter(Boolean),
                     search: bonus,
                     fields: [
@@ -103,6 +104,7 @@ const MealsTab = () => {
             {
                 id: "meals",
                 columns: [8, 6, 5],
+                box: [80, 48],
                 sets: [
                     { field: "level", label: "Level" },
                     {

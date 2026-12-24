@@ -110,6 +110,21 @@ const gate = () => {
     return { opened, open };
 };
 
+// The nodes around `node`, up to the one with this class.
+const parentsUpTo = (node, name) => {
+    const around = [];
+    for (let at = node.parentNode; at; at = at.parentNode) {
+        around.push(at);
+        if (
+            String(bound(at, "class") ?? "")
+                .split(" ")
+                .includes(name)
+        )
+            break;
+    }
+    return around;
+};
+
 /** The page on its Cogs tab. */
 async function openCogs() {
     const root = definition.component();
@@ -117,37 +132,53 @@ async function openCogs() {
     await until(() => kit.row(root, "Cogs"), "the page to load");
     await idle();
     await press(tab("Cogs"));
-    const rowOf = (name) =>
-        byClass(root, "automation-values").find((node) => text(byClass(node, "account-row__name")[0]) === name);
-    const buttonOf = (name) => kit.byTag(rowOf(name), "button")[0];
-    const last = rowOf("Last arrangement");
+    // Each rate pressed once: the page keeps what a pressed one shows, its button among it.
+    const RATES = ["Build rate", "Flaggy rate", "Construction EXP"];
+    const pressed = Object.fromEntries(RATES.map((name) => [name, null]));
+    const pressRates = async () => {
+        for (const name of RATES) {
+            if (!kit.tile(root, name)) continue; // the cogs aren't read or not unlocked
+            await press(kit.tile(root, name));
+            pressed[name] = byClass(root, "press-side__one").find(
+                (node) => text(byClass(node, "press-head__name")[0]) === name
+            );
+        }
+    };
+    await pressRates();
+    const acts = (node) => byClass(node, "auto-act")[0];
+    const buttonIn = (node, label) => node && kit.byTag(acts(node), "button").find((entry) => text(entry) === label);
+    const shows = (node) =>
+        Boolean(node) && ![node, ...parentsUpTo(node, "auto-act")].some((at) => bound(at, "hidden"));
+    const rest = byClass(root, "auto-rest")[1];
     const page = {
         root,
         tab,
-        rowOf,
-        arrange: (name) => buttonOf(name),
-        undo: buttonOf("Last arrangement"),
+        pressRates,
+        settings: byClass(rest, "auto-settings")[0],
+        grid: () => byClass(byClass(root, "account-page-pane")[1], "press-tile")[0],
+        arrange: (name) => buttonIn(pressed[name], "Arrange once"),
+        undo: buttonIn(rest, "Undo"),
         refresh: kit.byTag(root, "button").find((node) => text(node).trim() === "Refresh"),
-        rate: (name) => text(byClass(rowOf(name), "automation-value")[0]),
-        offers: () => ["Build rate", "Flaggy rate", "Construction EXP"].every((name) => !hidden(buttonOf(name))),
-        hasUndo: () => !hidden(page.undo),
+        rate: (name) => kit.note(root, name),
+        offers: () => RATES.every((name) => shows(page.arrange(name))),
+        hasUndo: () => shows(page.undo),
+        // What the newest arrangement came to; "" while there is nothing to say.
         said: () => {
-            if (hidden(last)) return "";
-            const failure = byClass(last, "said__text")[0];
-            return failure ? `! ${text(failure)}` : text(byClass(last, "automation-pick__detail")[0].childNodes[0]);
+            if (bound(acts(rest), "hidden")) return "";
+            const line = byClass(rest, "auto-act__says")[0];
+            return `${/is-failed/.test(bound(line, "class")) ? "! " : ""}${text(line)}`;
         },
-        why: () =>
-            byClass(root, "automation-row__status")
-                .filter((node) => bound(node, "role") === "status" && !hidden(node))
-                .map(text)
-                .join(),
+        why: () => {
+            const line = byClass(root, "auto-why")[0];
+            return bound(line, "hidden") ? "" : text(line);
+        },
         errors: () =>
             byClass(root, "empty-state")
                 .filter((node) => !/is-hidden-until-ready/.test(String(bound(node.parentNode, "class"))))
                 .map(text),
         switch: () => kit.row(root, "Cogs"),
-        pick: (label) => kit.byTag(kit.row(root, "Arrange for"), "button").find((node) => text(node) === label),
-        picked: () => kit.selected(kit.row(root, "Arrange for")),
+        pick: (label) => kit.byTag(kit.lineOf(rest, "Arrange for"), "button").find((node) => text(node) === label),
+        picked: () => kit.selected(kit.lineOf(rest, "Arrange for")),
     };
     return page;
 }
@@ -319,13 +350,13 @@ test("the rate pick saves to the game and the file; a refused one goes back, say
     fake.refuseNextUpdates = 1;
     await quietly(() => press(page.pick("Construction EXP")));
     assert.equal(page.picked(), "Flaggy rate", "what the game holds");
-    assert.match(text(kit.row(page.root, "Arrange for")), /the game is busy/);
+    assert.match(text(page.settings), /the game is busy/);
     await press(page.arrange("Build rate"));
     assert.match(page.said(), /^Build rate: \S+ to /, "a refused save doesn't hold the cogs up");
 
     await press(page.pick("Construction EXP"));
     assert.equal(page.picked(), "Construction EXP");
-    assert.doesNotMatch(text(kit.row(page.root, "Arrange for")), /the game is busy/);
+    assert.doesNotMatch(text(page.settings), /the game is busy/);
 
     // Two quick picks: the newest stays.
     void page.pick("Build rate").listeners.click({});
@@ -361,7 +392,7 @@ test("going back to a rate while the first save runs wins, by pointer and by arr
     await press(page.pick("Build rate"));
     const again = gate();
     fake.holdUpdates = again.opened;
-    const keys = byClass(kit.row(page.root, "Arrange for"), "step-picker")[0].listeners.keydown;
+    const keys = byClass(page.settings, "step-picker")[0].listeners.keydown;
     try {
         for (const key of ["ArrowRight", "ArrowRight", "ArrowLeft"]) {
             keys({ key, preventDefault() {} });
@@ -391,8 +422,8 @@ test("a rate the file didn't take says so until a press on it saves it, also aft
     try {
         await quietly(() => press(page.pick("Flaggy rate")));
         assert.equal(page.picked(), "Flaggy rate", "the game took it");
-        assert.match(text(kit.row(page.root, "Arrange for")), /not saved to the file/);
-        assert.match(notice(page.root), /Not saved to the config file\. Press the picked rate to save it again\./);
+        assert.match(text(page.settings), /not saved to the file/i);
+        assert.match(notice(page.root), /Not saved to the config file\. It's lost at the next start\./);
 
         const reloaded = await openCogs();
         assert.match(notice(reloaded.root), /Not saved to the config file/, "after a reload");
@@ -406,7 +437,7 @@ test("a rate the file didn't take says so until a press on it saves it, also aft
     assert.equal(saves(), before + 1);
     assert.equal(kit.fileSent("cogsRate"), "flaggy");
     assert.equal(notice(page.root), "");
-    assert.doesNotMatch(text(kit.row(page.root, "Arrange for")), /not saved/);
+    assert.doesNotMatch(text(page.settings), /not saved/);
     await press(page.pick("Flaggy rate"));
     assert.equal(saves(), before + 1, "saved, a press on the picked rate does nothing");
 });
@@ -433,7 +464,7 @@ test("a rate typed into the config that isn't one shows as the default, as the g
 test("without cogs or a character the rates give way to why, and come back by themselves", async () => {
     unlock(false);
     const page = await openCogs();
-    const list = () => !hidden(page.rowOf("Build rate"));
+    const list = () => Boolean(page.grid()) && !hidden(page.grid());
     assert.equal(page.why(), "Cogs aren't unlocked yet. Build the 3D Printer first");
     assert.ok(!list());
 
@@ -464,7 +495,7 @@ test("each tab says its own failures only", async () => {
     assert.ok(!text(pane[0]).includes("Couldn't read"), "the buildings were read");
     await press(page.refresh);
     assert.equal(failed(), "");
-    assert.ok(!hidden(page.rowOf("Build rate")));
+    assert.ok(!hidden(page.grid()));
 
     // A failed Enable all on Buildings isn't said over the cogs, and a failed arrangement not over the buildings.
     await press(page.tab("Buildings"));
@@ -480,6 +511,7 @@ test("each tab says its own failures only", async () => {
     await press(page.tab("Cogs"));
     assert.doesNotMatch(notices(), /the game is busy/);
     assert.equal(page.said(), "");
+    await page.pressRates();
     await press(page.arrange("Build rate"));
     assert.match(page.said(), /^Build rate: \S+ to /);
 });
@@ -506,12 +538,12 @@ test("left while it runs, the page shows the result when opened again; an old re
     assert.equal(page.said(), "");
 });
 
-test("from the keyboard, focus goes from Undo to the first rate when Undo goes", async () => {
+test("from the keyboard, focus goes from Undo to the picked rate when Undo goes", async () => {
     const page = await openCogs();
     await press(page.arrange("Build rate"));
     page.undo.focus();
     await press(page.undo);
-    await until(() => globalThis.document.activeElement === page.arrange("Build rate"), "focus on the first rate");
+    await until(() => globalThis.document.activeElement === page.pick("Build rate"), "focus on the picked rate");
 });
 
 test("search finds the tab by what it does and opens the page on it", () => {

@@ -255,6 +255,17 @@ test("a line that names its tab waits for that tab's rows, and never opens anoth
 });
 
 // Review of #632: these stand in the card of a slot or sushi, so lighting them on the page led nowhere.
+test("what stands on the right of a pressed thing only is found as its tab", () => {
+    for (const [query, tab] of [
+        ["rarity", "Sailing › Captains"],
+        ["recruitment pool", "Sailing › Captains"],
+        ["black stars", "Gaming › Palette"],
+        ["forms found", "Gaming › Garden"],
+        ["gold nuggets dug", "Gaming › Imports"],
+    ])
+        assert.equal(listed(query)[0], `World 5 › ${tab}`, `${query}: ${listed(query).join("; ")}`);
+});
+
 test("what stands only in a card is found as its tab, whose line says to press one", async () => {
     const { default: page } = await importRepo("src/ui/pages/world-7/sushi-station/sushi.js");
     const { PAGE_PARTS } = await importRepo("src/ui/menu/pageParts.js");

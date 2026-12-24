@@ -9,37 +9,30 @@ import { importRepo } from "./known-bugs/index.mjs";
 import { automationTabKit } from "./automation-tab-kit.mjs";
 
 const kit = await automationTabKit();
-const { text, byClass, sent, fileSent, status, until } = kit;
+const { text, byClass, note, sent, fileSent, status, until } = kit;
 const tab = (await importRepo("src/ui/pages/automation/upgrade-vault/upgrade-vault.js")).default.component();
-const row = (name) => kit.row(tab, name);
-await until(() => row("Bigger Damage"), "the Upgrade Vault page to load");
-// A read-only value of a row, by its column ("Level", "Next level").
-const value = (node, column) =>
-    kit.shown(
-        byClass(node, "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === column)
-            ?.childNodes.at(-1)
-    );
+const row = (name) => kit.thing(tab, name);
+await until(() => kit.tile(tab, "Bigger Damage"), "the Upgrade Vault page to load");
 const UPGRADES = kit.gga.CustomLists.h.UpgradeVault.length;
 
-test("the page shows the switch, the coins and total, then every upgrade; locked ones say when they unlock", () => {
+test("the page shows the switch, the coins and total, then every upgrade; locked ones say when they unlock", async () => {
     assert.equal(status(tab, "Upgrade Vault"), "Off");
     assert.match(text(tab), /48\.3M\s*coins/);
     assert.match(text(tab), /712\s*total levels/);
-    assert.equal(byClass(tab, "automation-pick").length, UPGRADES);
-    assert.match(value(row("Natural Talent"), "Level"), /^14\s*\/\s*20/);
-    assert.equal(value(row("Bigger Damage"), "Next level"), "Max", "level 10 of 10");
-    assert.match(value(row("Natural Talent"), "Next level"), /^1[.,]08K?|1,080/);
-    assert.match(text(row("Bigger Damage")), /\+20 Damage/, "the vault's own line with the bonus filled in");
-    assert.doesNotMatch(text(row("Sleepy Time")), /Unlocks/, "row 23 is unlocked");
-    assert.match(text(row("Production Revolution")), /Unlocks at 750 total levels/);
-    assert.equal(value(row("Production Revolution"), "Next level"), "Locked");
-    const placeholder = kit.field(row("Natural Talent")).attributes.placeholder;
-    assert.equal(typeof placeholder === "function" ? placeholder() : placeholder, "20", "empty means its max");
+    assert.equal(byClass(tab, "press-tile").length, UPGRADES);
+    assert.equal(note(tab, "Natural Talent"), "Off");
+    assert.match(text(await row("Natural Talent")), /Level 14 of 20/);
+    assert.match(text(await row("Natural Talent")), /Next level (1[.,]08K|1,080) coins/);
+    assert.doesNotMatch(text(await row("Bigger Damage")), /Next level/, "level 10 of 10");
+    assert.match(text(await row("Bigger Damage")), /\+20 Damage/, "the vault's own line with the bonus filled in");
+    assert.doesNotMatch(text(await row("Sleepy Time")), /Unlocks/, "row 23 is unlocked");
+    assert.match(text(await row("Production Revolution")), /Unlocks at 750 total levels/);
+    const placeholder = kit.field(await row("Natural Talent")).attributes.placeholder;
+    assert.equal(typeof placeholder === "function" ? placeholder() : placeholder, "Max 20", "empty means its max");
 });
 
 test("switching an upgrade on saves the list like Shops' and switches Upgrade Vault on, now and at start", async () => {
-    await kit.flip(row("Natural Talent"), true);
+    await kit.flip(await row("Natural Talent"), true);
     assert.deepEqual(sent("vault"), [{ id: "1", on: true }]);
     assert.deepEqual(fileSent("vault"), [{ id: "1", on: true }]);
     assert.equal(kit.running("automation vault"), true);
@@ -51,7 +44,7 @@ test("switching an upgrade on saves the list like Shops' and switches Upgrade Va
 });
 
 test("a locked upgrade can be switched on ahead", async () => {
-    await kit.flip(row("Production Revolution"), true);
+    await kit.flip(await row("Production Revolution"), true);
     assert.deepEqual(
         sent("vault").map(({ id }) => id),
         ["1", "24"]
@@ -59,7 +52,7 @@ test("a locked upgrade can be switched on ahead", async () => {
 });
 
 test("a stop-at saves with the upgrade's switch", async () => {
-    await kit.type(row("Natural Talent"), "18");
+    await kit.type(await row("Natural Talent"), "18");
     assert.deepEqual(
         sent("vault").find(({ id }) => id === "1"),
         { id: "1", on: true, stopAt: 18 }
@@ -77,7 +70,7 @@ test("Enable all switches every upgrade on in one save, keeping stop-ats; Disabl
 });
 
 test("switched off, the switch row says Off", async () => {
-    await kit.flip(row("Upgrade Vault"), false);
+    await kit.flip(await row("Upgrade Vault"), false);
     await until(() => status(tab, "Upgrade Vault") === "Off", "the switch row to say Off");
     assert.equal(kit.running("automation vault"), false);
 });
