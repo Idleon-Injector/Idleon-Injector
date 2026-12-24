@@ -1,7 +1,7 @@
 /**
  * History › Config history: each settings change, newest first, like History › Changes. A line says the change in the
  * menu's words ("Pets: Pets+ on for 10 pets", "Autostart: Pets+ turned on"), with Undo (Undo all for several settings)
- * at its end; it opens in place to each setting, old → new, each with its own Undo. Saves less than 5 minutes apart are
+ * at its end; the picked line's settings, old → new, each with its own Undo, stand beside the list (detailSide.js). Saves less than 5 minutes apart are
  * one change. An undo puts the old values back through the settings save, so the game gets them, and a startup cheat
  * turned back is turned on or off in the game too; it is a change of its own ("Undo of 17:12"), so it can be undone.
  * "Your settings before 3.0" (the file an older injector wrote) is put back the same way.
@@ -12,6 +12,7 @@ import { VIEWS } from "../../state/constants.js";
 import { Icons } from "../../assets/icons.js";
 import { fetchConfigHistory, undoConfigChange } from "../../services/api.js";
 import { configDescriptions } from "../../config/configDescriptions.js";
+import { AUTOMATIONS } from "../../menu/automations.js";
 import { CHEAT_NAMES } from "../../menu/cheatNames.js";
 import { PAGE_RUNS, pageRowOf } from "../../menu/pageCheats.js";
 import { headingOf, injectorLabel, settingLabel } from "../../menu/menuModel.js";
@@ -22,6 +23,7 @@ import { ListPanel } from "./account/tabShared.js";
 import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
 import { SHOWN, isPlain } from "./History.js";
+import { SideHead, usePicked } from "./detailSide.js";
 import { copyName as when, hhmm } from "./copyShared.js";
 
 const { div, span, button, time, details, summary } = van.tags;
@@ -34,6 +36,15 @@ const NOUNS = { fountain: "upgrades", vault: "upgrades", bubbles: "bubbles", mea
 // A startup cheat a page runs itself, by the page's own word for it.
 const PAGE_CHEAT_NAMES = { "w1 companion": "Pets+" };
 const COMPANIONS = "cheatConfig.w1.companion.companions";
+const OUTFITS = "cheatConfig.wide.attire.outfits";
+// What a page keeps for itself, by the page's name; a map's entry by its own key ("1_Fiona" -> Fiona's golden food).
+const KEPT_BY = { wardrobe: "Wardrobe", attire: "Attire Rack" };
+const KEPT = {
+    goldenfood: (who) => `${who.replace(/^\d+_/, "")}'s golden food`,
+    parts: (part) => `${part} with Equip`,
+    loadouts: () => "loadouts",
+    outfits: () => "outfit bonuses",
+};
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -45,6 +56,7 @@ const cheatLabel = (command) =>
     CHEAT_NAMES[command]?.label ??
     PAGE_CHEAT_NAMES[command] ??
     pageRowOf(command)?.label ??
+    (AUTOMATIONS[command] && `${AUTOMATIONS[command].place} automation`) ??
     (PAGE_RUNS[command] ? `${PAGE_RUNS[command]} cheat` : command);
 
 /** Where a setting is in the menu, as a line starts with it: "Autostart", "Settings", "Fountain", "Pets", "Stamps". */
@@ -56,6 +68,7 @@ const placeOf = (keys) => {
     const path = keys.slice(1);
     if (path[0] === "automation") return automationPageOf(path[1])?.[1] ?? capital(path[1]);
     if (path[0] === "w1" && path[1] === "companion") return "Pets";
+    if (path[0] === "wide" && KEPT_BY[path[1]]) return KEPT_BY[path[1]];
     const world = path[0].match(/^w(\d)$/)?.[1];
     return headingOf(path, configDescriptions[key] ?? "") || (world ? `World ${world}` : "General");
 };
@@ -71,6 +84,7 @@ const nameOf = (keys) => {
                   configDescriptions[`injectorConfig.${keys.slice(1).join(".")}`] ?? ""
               );
     const key = keys.join(".");
+    if (keys[1] === "wide" && KEPT_BY[keys[2]] && KEPT[keys[3]]) return KEPT[keys[3]](keys[keys.length - 1]);
     const description = configDescriptions[key];
     // An entry of a map a page fills (the Wardrobe's golden food per character): its own key.
     if (description === undefined && configDescriptions[keys.slice(0, -1).join(".")] !== undefined)
@@ -115,6 +129,8 @@ export const valueText = (value, keys = []) => {
                   .join(", ")
             : "none";
     }
+    if (keys.join(".") === OUTFITS && typeof value === "string")
+        return value === "" || value === "all" ? value || "none" : plural(value.split(",").length, "outfit");
     if (typeof value === "string") return value === "" ? "empty" : value.length > 24 ? `${value.slice(0, 23)}…` : value;
     if (isCode(value)) return value.code.startsWith("/") ? "pattern" : "formula";
     if (Array.isArray(value)) {
@@ -247,16 +263,17 @@ const Entry = (entry, canUndo, undoOne) =>
 let opened = 0;
 /**
  * One change, a line of the list: its time, the change in words (the rest under it), the one value old → new when it is
- * a plain one, then Undo / Undo all (Put back for the file before 3.0). It opens its settings under it; one line is open
- * at a time (`openId`). After any undo the list is read again (`reload`).
+ * a plain one, then Undo / Undo all (Put back for the file before 3.0). Pressed, it is the picked one: its settings show
+ * beside the list, or under it in a small window (`picked`). After any undo the list is read again (`reload`).
  */
-const Line = (data, openId, reload) => {
+const Line = (data, picked, reload) => {
     const state = van.state("idle"); // "idle" | "loading" | "refused" | "warned" (undone, with a warning)
     const reason = van.state("");
     const washed = van.state(false);
     const id = () => data.val.id;
     const detailId = `config-change-${++opened}`;
-    const isOpen = () => openId.val === id();
+    const isOpen = () => picked.is(id());
+    const said = () => (state.val === "refused" || state.val === "warned" ? reason.val : "");
     const isBefore3 = () => id() === BEFORE_3;
     let moreOpen = false;
     const left = () => data.val.entries.filter((entry) => !entry.undoneAt && entry.before !== undefined);
@@ -264,6 +281,7 @@ const Line = (data, openId, reload) => {
 
     const undo = async (paths) => {
         if (state.val === "loading") return;
+        picked.show(id());
         state.val = "loading";
         reason.val = "";
         // A setting's own Undo: its settings are drawn again from the next read, so focus is put back after it.
@@ -292,7 +310,7 @@ const Line = (data, openId, reload) => {
             await reload();
             if (entryPath !== null) {
                 await new Promise((resolve) => setTimeout(resolve)); // the settings are drawn on the next turn (VanJS)
-                const again = [...row.querySelectorAll(".config-entry__undo")].find(
+                const again = [...detail.querySelectorAll(".config-entry__undo")].find(
                     (node) => node.getAttribute("data-path") === entryPath
                 );
                 // The same setting's Undo when it's still there (refused), else the line it's on.
@@ -321,7 +339,7 @@ const Line = (data, openId, reload) => {
             class: "row-opener change-group__head",
             "aria-expanded": () => String(isOpen()),
             "aria-controls": detailId,
-            onclick: () => (openId.val = isOpen() ? null : id()),
+            onclick: () => picked.press(id()),
         },
         time(
             {
@@ -361,25 +379,41 @@ const Line = (data, openId, reload) => {
                 isOpen() && "is-open",
                 !left().length && !isBefore3() && undoneAt() && "is-all-undone",
                 washed.val && "is-undone",
+                said() && "is-said",
                 state.val === "refused" && "is-refused"
             ),
         info: opener,
         controls: [
-            span({ class: "change-group__reason", role: "status", title: () => reason.val }, () =>
-                state.val === "refused" || state.val === "warned"
-                    ? reason.val
-                    : state.val === "loading"
-                      ? "Saving…"
-                      : left().length || isBefore3() || !undoneAt()
-                        ? ""
-                        : `Undone ${hhmm(undoneAt())}`
+            span(
+                {
+                    class: () => joinClasses("change-group__reason", said() && "is-said"),
+                    role: "status",
+                    title: () => reason.val,
+                },
+                () =>
+                    said()
+                        ? said()
+                        : state.val === "loading"
+                          ? "Saving…"
+                          : left().length || isBefore3() || !undoneAt()
+                            ? ""
+                            : `Undone ${hhmm(undoneAt())}`
             ),
             undoButton,
         ],
     });
-    row.append(
-        // Drawn closed too (hidden), so its settings stay with the line for search and screen readers.
-        div({ id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() }, () => {
+    // Its settings are drawn once it is picked, so a long history opens at once.
+    let drawn = false;
+    const detail = div(
+        { id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() },
+        SideHead(
+            () => titleOf(data.val),
+            () => when(data.val.time),
+            said
+        ),
+        () => {
+            drawn ||= isOpen();
+            if (!drawn) return div();
             const entries = data.val.entries.map((entry) => Entry(entry, !isBefore3(), (path) => undo([path])));
             const more = entries.splice(SHOWN);
             return div(
@@ -397,8 +431,9 @@ const Line = (data, openId, reload) => {
                       )
                     : null
             );
-        })
+        }
     );
+    picked.keep(row, detail, isOpen);
     return row;
 };
 
@@ -407,7 +442,7 @@ export const ConfigHistory = () => {
     const failed = van.state("");
     const warning = van.state("");
     const count = van.state(0);
-    const openId = van.state(null);
+    const picked = usePicked("The picked change");
     const lines = new Map();
     const list = div({ class: "change-log" });
 
@@ -418,7 +453,7 @@ export const ConfigHistory = () => {
             if (line) line.data.val = change;
             else {
                 const data = van.state(change);
-                lines.set(change.id, { data, node: Line(data, openId, load) });
+                lines.set(change.id, { data, node: Line(data, picked, load) });
             }
         }
         const ids = new Set(changes.map((change) => change.id));
@@ -427,7 +462,7 @@ export const ConfigHistory = () => {
                 line.node.remove();
                 lines.delete(id);
             }
-        if (!ids.has(openId.val)) openId.val = null;
+        if (!ids.has(picked.openId.val)) picked.openId.val = null;
         let at = list.firstChild;
         for (const change of changes) {
             const node = lines.get(change.id).node;
@@ -435,6 +470,7 @@ export const ConfigHistory = () => {
             else list.insertBefore(node, at);
         }
         count.val = changes.length;
+        picked.newestId.val = changes[0]?.id ?? null;
     };
 
     // Reads can overlap (an undo's read and a reopened tab's); only the newest one's answer is shown.
@@ -482,7 +518,7 @@ export const ConfigHistory = () => {
                                 subtitle: "Each change to your settings shows here, ready to undo.",
                             })
                           : span(),
-                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: list }))
+                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: list }), picked.side)
             )
         )
     );

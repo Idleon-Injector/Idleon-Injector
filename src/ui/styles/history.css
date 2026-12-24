@@ -31,6 +31,155 @@
     padding-bottom: 10px;
 }
 
+/*
+ * With room, the picked line's detail stands beside the list, where Raw settings has its picked setting, and stays in
+ * view while the page scrolls. In a smaller window it opens under its line.
+ */
+.history-side,
+.row-detail > .history-side__head {
+    display: none;
+}
+@media (min-width: 1280px) {
+    #history-tab,
+    #save-copies-tab,
+    #config-history-tab {
+        --page-measure: 96rem;
+    }
+    .history-panel:not([hidden]),
+    .save-copies__panel:not([hidden]) {
+        display: flex;
+        align-items: flex-start;
+        gap: 36px;
+    }
+    .history-panel > .tabbed-list,
+    .save-copies__panel > .tabbed-list {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .history-side {
+        position: sticky;
+        top: 0;
+        display: block;
+        box-sizing: border-box;
+        flex: 0 0 23rem;
+        min-width: 0;
+        max-height: calc(100vh - 120px);
+        padding: 14px 4px 40px;
+        overflow-y: auto;
+    }
+    .history-side > .row-detail > .history-side__head {
+        display: block;
+        margin-bottom: 18px;
+    }
+    /* Its values stand on the side's own edge: what it was, over old → new; its Undo at the right. */
+    .history-side .change-group__entries,
+    .history-side .save-copy__bar,
+    .history-side .save-copy__note,
+    .history-side .save-copy__keys > .account-row {
+        padding-right: 0;
+        padding-left: 0;
+    }
+    .history-side .change-entry {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 16px;
+        align-items: center;
+        padding: 9px 0;
+        font-size: 1rem;
+    }
+    .history-side .change-entry__path {
+        grid-column: 1;
+        overflow: visible;
+        font-size: 0.875rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        color: var(--c-text-muted);
+    }
+    .history-side .change-entry__values {
+        grid-column: 1;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .history-side .change-entry__who {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+    }
+    /* A bulk action's values: one line each, their numbers at the right edge. */
+    .history-side .change-entry:not(.config-entry):not(:only-child) {
+        padding: 5px 0;
+    }
+    .history-side .change-entry:not(.config-entry):not(:only-child) .change-entry__values {
+        grid-row: 1;
+        grid-column: 2;
+        text-align: right;
+    }
+    .history-side .change-entry:not(.config-entry):not(:only-child) .change-entry__who {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+    .history-side .change-entry__who:empty {
+        display: none;
+    }
+    /* The one value of a line leads; a setting's own name is the head over it. */
+    .history-side .config-entry:only-child > .config-entry__what {
+        display: none;
+    }
+    .history-side .change-entry:only-child .change-entry__values {
+        font-size: 1.375rem;
+    }
+    .history-side__head > h3 {
+        margin: 0;
+        font: 620 1.375rem/1.25 var(--font-display);
+        letter-spacing: -0.022em;
+        color: var(--c-text-main);
+    }
+    .history-side__head > p {
+        margin: 6px 0 0;
+        font-size: 0.9375rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--c-text-muted);
+    }
+    .history-side__head > .history-side__said {
+        margin-top: 12px;
+        color: var(--c-text-body);
+    }
+    .change-group__reason.is-said {
+        display: none;
+    }
+    .history-side__head > [hidden],
+    .history-side__head > p:empty,
+    .history-side__none:not(:only-child) {
+        display: none;
+    }
+    .history-side__none {
+        max-width: 38ch;
+        margin: 0;
+        font-size: 1rem;
+        line-height: 1.55;
+        color: var(--c-text-muted);
+    }
+    /* The picked line wears the list's picked colour; it opens nothing under it, so it has no arrow. */
+    .history-pane .row-opener.change-group__head::after,
+    .history-pane .row-opener.save-copy__head::after {
+        display: none;
+    }
+    .history-pane .change-group.is-open,
+    .history-pane .save-copy.is-open {
+        background: var(--c-well-hover);
+    }
+    .save-copy div.save-copy__head {
+        padding-right: 0;
+    }
+}
+@media (min-width: 1501px) {
+    .history-panel:not([hidden]),
+    .save-copies__panel:not([hidden]) {
+        gap: 48px;
+    }
+    .history-side {
+        flex-basis: 27rem;
+    }
+}
+
 /* A line: its opener, then Undo at the end. */
 .change-group {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -111,7 +260,20 @@
     color: var(--c-danger-soft-text);
     animation: refusal-pulse 760ms cubic-bezier(0.4, 0, 0.6, 1);
 }
+/* In a small window the words take the change's place and two lines, so the name keeps its room. */
+@media (min-width: 601px) and (max-width: 1279px) {
+    .change-group.is-said .change-group__change {
+        display: none;
+    }
+    .change-group__reason.is-said {
+        max-width: 12rem;
+        text-align: right;
+        white-space: normal;
+    }
+}
 .change-group__button {
+    justify-content: center;
+    min-width: 102px; /* Undo as wide as Undo all, so both stand in one column */
     gap: 6px;
 }
 .change-group.is-undone {
@@ -293,6 +455,9 @@
 }
 .save-copy div.save-copy__head {
     padding-right: 32px; /* the opener's arrow and its room, so "when" lines up on every line */
+}
+.account-row.save-copy {
+    min-height: 48px;
 }
 .save-copy__time {
     flex: none;

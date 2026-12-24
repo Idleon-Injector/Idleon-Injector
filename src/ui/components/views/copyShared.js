@@ -5,6 +5,7 @@
  */
 import van from "../../vendor/van-1.6.0.js";
 import { AccountRow } from "./account/components/AccountRow.js";
+import { SideHead } from "./detailSide.js";
 
 const { div, span, button, time } = van.tags;
 
@@ -134,8 +135,8 @@ export const keepInView = (row, wasAt) => {
 
 /**
  * One copy in the timeline: its time, `what` changed since the copy before, and on the right `when` (how long ago, or
- * what a restore's copy is). It opens its `body()` under it while `isOpen()`; a line that doesn't `opens()` is a plain
- * line (`other()` marks it quiet).
+ * what a restore's copy is). While `isOpen()` its `body()` shows where `keep` puts it (beside the list, or under the
+ * line); a line that doesn't `opens()` is a plain line (`other()` marks it quiet).
  */
 export const CopyLine = ({
     copy,
@@ -144,6 +145,7 @@ export const CopyLine = ({
     when,
     isOpen,
     toggle,
+    keep,
     body,
     opens = () => true,
     other = () => false,
@@ -171,16 +173,19 @@ export const CopyLine = ({
                   )
                 : div({ class: "save-copy__head" }, ...parts()),
     });
-    row.append(
-        div({ id: bodyId, class: "row-detail save-copy__open", hidden: () => !isOpen() }, () => {
+    const detail = div(
+        { id: bodyId, class: "row-detail save-copy__open", hidden: () => !isOpen() },
+        SideHead(copyName(copy.time), when),
+        () => {
             if (!isOpen()) {
                 opened = null;
                 return span();
             }
             opened ??= body();
             return opened;
-        })
+        }
     );
+    keep(row, detail, isOpen);
     return row;
 };
 

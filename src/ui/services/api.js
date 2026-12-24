@@ -24,8 +24,11 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
     // Clean endpoint to prevent double slashes when joining with API_BASE
     const cleanEndpoint = endpoint.startsWith("/") ? endpoint.slice(1) : endpoint;
     const url = `${API_BASE}/${cleanEndpoint}`;
-    // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, ...).
-    const isRead = !options.method || options.method === "GET" || /\/read(-\w+)?$/.test(cleanEndpoint);
+    // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, a save copy compared, ...).
+    const isRead =
+        !options.method ||
+        options.method === "GET" ||
+        /\/read(-\w+)?$|^save-copies\/(compare|since)$/.test(cleanEndpoint);
     // Whatever may change the game goes after the reads that were asked for before it.
     if (!isRead) sendReads();
     const controller = new AbortController();

@@ -948,3 +948,14 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **"Restart to use this"** stands, in amber, only at a setting that isn't what the injector started with.
 - **An automation's settings are on its page** in the Automation section, in that page's rows.
 - **Settings' drawing** is two sliders, Raw settings' a pair of braces.
+
+### History (decided 2026-12-24)
+
+- **Three lists, one shape:** Changes, Save copies and Config history. From 1280 px the picked line's detail stands
+  beside the list, where Raw settings has its picked setting (`detailSide.js`), and stays in view while the page
+  scrolls. Nothing in the list moves. In a smaller window it opens under its line.
+- **The newest change shows there** until another is picked; what the player touches there stays when a newer one comes.
+  Save copies says to pick one: a compare reads the whole save.
+- **A line's values are drawn once it is picked,** so a full log (300 actions, thousands of values) opens at once.
+- **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list too.
+- **A line is said in the page's words** ("Wardrobe: Fiona's golden food"), never the file's key.

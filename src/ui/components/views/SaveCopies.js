@@ -3,7 +3,7 @@
  * is one copy of the character in play: its time and what changed since the copy before it ("Cards, Stamps, 3 more"),
  * grouped by day, today's open. Other characters' copies wait in one folded group at the end.
  *
- * Opening a copy compares it with the save now, one line per save key, the values the game moves by itself in one
+ * A picked copy is compared, beside the list (detailSide.js), with the save now, one line per save key, the values the game moves by itself in one
  * closed line. Restore puts a key's values back, Restore all all of them. A restore is a fork, not an undo: the
  * injector copies the save first ("Before restore") and after ("Restored from 18:36"), and going back is restoring
  * "Before restore" like any other copy.
@@ -20,6 +20,7 @@ import { NO_CHARACTER, readCharacterInPlay } from "./account/accountShared.js";
 import { clearCaches } from "./account/undo.js";
 import { EmptyState } from "../EmptyState.js";
 import { SHOWN, shown } from "./History.js";
+import { usePicked } from "./detailSide.js";
 import {
     CompareBody,
     CopyLine,
@@ -76,6 +77,7 @@ const KEY_NAMES = {
     Lv0: "Levels",
     MoneyBANK: "Money bank",
     Ninja: "Sneaking",
+    OptionsList: "Character options",
     OptionsListAccount: "Account options",
     Pets: "Mobs",
     PetsStored: "Stored mobs",
@@ -85,6 +87,7 @@ const KEY_NAMES = {
     PrayersUnlocked: "Prayers",
     Printer: "3D Printer",
     QuestComplete: "Quests",
+    RoyalG: "Armory",
     SaltLick: "Salt Lick",
     ShrineInfo: "Shrines",
     SkillLevels: "Talents",
@@ -315,9 +318,9 @@ const CopyBody = (copy, onRestored) => {
  * One copy in the timeline: its time, what changed since the copy before, and on the right how long ago (today) or
  * what a restore's copy is. A copy of another character names the character and its day instead, and doesn't open.
  */
-const CopyRow = (copy, active, openId, since, onRestored) => {
+const CopyRow = (copy, active, picked, since, onRestored) => {
     const mine = () => active.val !== null && copy.character === active.val;
-    const isOpen = () => openId.val === copy.id && mine();
+    const isOpen = () => picked.is(copy.id) && mine();
     return CopyLine({
         copy,
         what: () => (active.val === null || mine() ? sinceText(since.val) : copy.character),
@@ -327,7 +330,8 @@ const CopyRow = (copy, active, openId, since, onRestored) => {
                 ? labelText(copy.label) || (isToday(copy.time) ? ago(copy.time) : "")
                 : dayName(copy.time),
         isOpen,
-        toggle: () => (openId.val = isOpen() ? null : copy.id),
+        toggle: () => picked.press(copy.id),
+        keep: picked.keep,
         body: () => CopyBody(copy, onRestored),
         opens: mine,
         other: () => !mine(),
@@ -340,7 +344,7 @@ export const SaveCopies = () => {
     const warning = van.state("");
     const count = van.state(0);
     const active = van.state(null);
-    const openId = van.state(null);
+    const picked = usePicked("The picked copy", "Pick a copy to see what's different now.");
 
     // What changed in each copy since the one before, asked for a group's copies when it opens, newest first.
     const sinceOf = new Map(); // id -> state: undefined until asked, then the answer (null when unreadable)
@@ -390,9 +394,12 @@ export const SaveCopies = () => {
             groups,
             (copy) => {
                 sinceOf.set(copy.id, van.state(undefined));
-                return CopyRow(copy, active, openId, sinceOf.get(copy.id), () => void load());
+                return CopyRow(copy, active, picked, sinceOf.get(copy.id), () => void load());
             },
-            (id) => sinceOf.delete(id)
+            (id) => {
+                sinceOf.delete(id);
+                if (picked.openId.val === id) picked.openId.val = null;
+            }
         );
     };
 
@@ -410,7 +417,7 @@ export const SaveCopies = () => {
             if (ticket !== newest) return;
             active.val = inPlay;
             // A restore's two copies go on top: the open copy stays where it is on screen, under the pointer.
-            const openRow = days.rows.get(openId.val);
+            const openRow = days.rows.get(picked.openId.val);
             const wasAt = openRow?.getBoundingClientRect().top;
             sync(saved.copies);
             keepInView(openRow, wasAt);
@@ -428,7 +435,7 @@ export const SaveCopies = () => {
     // what an open compare shows, so it closes.
     van.derive(() => {
         if (store.app.activeTab !== VIEWS.SAVE_COPIES.id) return;
-        openId.val = null;
+        picked.openId.val = null;
         void load();
     });
 
@@ -459,7 +466,11 @@ export const SaveCopies = () => {
                                 subtitle: "Each cloud save leaves one here.",
                             })
                           : span(),
-                div({ class: "save-copies__panel", hidden: () => !count.val }, ListPanel({ body: days.list }))
+                div(
+                    { class: "save-copies__panel", hidden: () => !count.val },
+                    ListPanel({ body: days.list }),
+                    picked.side
+                )
             )
         )
     );

@@ -264,3 +264,17 @@ test("a failed ask for what changed is asked again on the next opening, for ever
         globalThis.fetch = realFetch;
     }
 });
+
+test("a compare that got no answer says it couldn't load, never that it couldn't save", async () => {
+    const { compareSaveCopy, fetchCopiesSince } = await importRepo("src/ui/services/api.js");
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+        throw new TypeError("Failed to fetch");
+    };
+    try {
+        await assert.rejects(compareSaveCopy("x"), /Couldn't load/);
+        await assert.rejects(fetchCopiesSince(["x"]), /Couldn't load/);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
