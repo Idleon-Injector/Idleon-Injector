@@ -155,6 +155,126 @@ test("a gift slot takes a gift the other hasn't, asks the game first, and can be
     assert.equal(text(byClass(side, "bubba-gifts__said")[0]), "");
 });
 
+// ---- What the review of #699 found ----
+
+const flipBox = async (side, at, on) => {
+    const [box] = inputs(byClass(side, "press-switch")[at]);
+    box.checked = on;
+    await box.listeners.change({ target: box, currentTarget: box });
+};
+
+test("turning a role off never turns off the attribute the game has by then", async () => {
+    gga.Bubba[0][6] = 2;
+    const root = await open();
+    const [first, second, , , fifth] = part(root, "charisma");
+    let side = await pressed(root, second);
+    gga.Bubba[0][6] = 5; // picked in the game meanwhile
+    await flipBox(side, 0, false);
+    assert.equal(gga.Bubba[0][6], 5);
+    await until(() => /levelling/.test(noteOf(fifth)), "what the game holds");
+    assert.doesNotMatch(noteOf(second), /levelling|Not saved/);
+    // One turned on while the one before it is turned off: the newer one stays.
+    const one = await pressed(root, first);
+    const five = await pressed(root, fifth);
+    const on = flipBox(one, 0, true);
+    const off = flipBox(five, 0, false);
+    await Promise.all([on, off]);
+    assert.equal(gga.Bubba[0][6], 1);
+    side = one;
+    await flipBox(side, 0, false);
+    assert.equal(gga.Bubba[0][6], 0, "its own goes");
+});
+
+test("a Progress save that failed is said at the attribute levelling, and stays with it", async () => {
+    gga.Bubba[0][6] = 1;
+    const root = await open();
+    const charisma = part(root, "charisma");
+    const side = await pressed(root, charisma[0]);
+    const restore = refuseWrites(gga.Bubba[0], 8);
+    try {
+        await save(line(side, "Progress"), 77);
+    } finally {
+        restore();
+    }
+    await until(() => noteOf(charisma[0]) === "Not saved", "the tile to say it");
+    for (const other of charisma.slice(1)) assert.notEqual(noteOf(other), "Not saved");
+    await pressed(root, charisma[3]);
+    assert.equal(noteOf(charisma[0]), "Not saved", "pressing another keeps it");
+    assert.ok(said(line(side, "Progress")));
+});
+
+test("the newest press on a gift decides, whatever the ones before it came to", async () => {
+    gga.Bubba[0][2] = 1;
+    gga.Bubba[0][3] = 0;
+    const root = await open();
+    const [slot] = part(root, "slots");
+    const side = await pressed(root, slot);
+    const gifts = byClass(side, "press-choice");
+    const reason = () => text(byClass(side, "bubba-gifts__said")[0]);
+    // The one it had, right after another: it ends where it was.
+    press(gifts[3]);
+    press(gifts[0]);
+    await until(() => nameOf(slot) === text(gifts[0]).trim() && gga.Bubba[0][2] === 1, "the gift it had");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(gga.Bubba[0][2], 1);
+    // The first is refused after the second was pressed.
+    gga.Bubba[0][3] = 2;
+    press(gifts[1]);
+    press(gifts[2]);
+    await until(() => gga.Bubba[0][2] === 3 && nameOf(slot) === text(gifts[2]).trim(), "the second");
+    await until(() => reason() === "", "no reason left");
+    assert.equal(noteOf(slot), "Slot 1");
+    // An empty slot can be emptied again while its first gift saves.
+    press(button(side, "No gift"));
+    await until(() => gga.Bubba[0][2] === 0 && nameOf(slot) === "No gift", "the empty slot");
+    press(gifts[4]);
+    await until(() => !button(side, "No gift").attributes.disabled, "No gift while it saves");
+    press(button(side, "No gift"));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await until(() => gga.Bubba[0][2] === 0 && nameOf(slot) === "No gift", "empty again");
+});
+
+test("Undo of No gift doesn't put a gift in both slots", async () => {
+    gga.Bubba[0][2] = 3;
+    gga.Bubba[0][3] = 0;
+    const root = await open();
+    const side = await pressed(root, part(root, "slots")[0]);
+    press(button(side, "No gift"));
+    await until(() => gga.Bubba[0][2] === 0 && nameOf(part(root, "slots")[0]) === "No gift", "the empty slot");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { actions } = await fetchChanges();
+    gga.Bubba[0][3] = 3;
+    await assert.rejects(Promise.resolve(undoAction(actions[0].id)), /The other slot has it/);
+    assert.deepEqual(gga.Bubba[0].slice(2, 4), [0, 3]);
+});
+
+test("the search finds a number by the word beside it", async () => {
+    const root = await open();
+    const found = (word) =>
+        byClass(root, "press-tile").filter((tile) =>
+            String(tile.attributes["data-search"]).toLowerCase().includes(word.toLowerCase())
+        ).length;
+    const counts = { Pennies: 1, Dollars: 1, Progress: 6, "Made this run": 1, "Free levels": 21 };
+    for (const [word, n] of Object.entries({ ...counts, "Levelling now": 6, Emulsified: 6, "Smoked Meat 5": 1 }))
+        assert.equal(found(word), n, word);
+});
+
+test("why Set all failed goes with another group picked", async () => {
+    const root = await open();
+    const title = () => text(byClass(rest(root), "tabbed-list__tools-label")[0]);
+    group(root, "Meats");
+    const restore = refuseWrites(gga.Bubba[5], 0);
+    try {
+        setAll(root, 999999);
+        await until(() => /old value/i.test(title()), "the reason");
+    } finally {
+        restore();
+    }
+    group(root, "Dice");
+    await until(() => /^All 8 dice/.test(title()), "the dice's own title", 1000);
+});
+
 test("a whole group at once: free levels skip who gets none, and the total goes with another group picked", async () => {
     gga.Bubba[2].fill(1);
     const root = await open();

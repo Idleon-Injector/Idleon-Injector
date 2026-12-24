@@ -13,6 +13,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { deleteGga, gga, readCList } from "../../../services/api.js";
+import { captureGesture } from "../../../services/changeLog.js";
 import { art, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { formattedStep, noCommas } from "../../../utils/numberFormat.js";
@@ -203,8 +204,8 @@ const createThings = ({ upgrades, traits, gifts, smokeBonuses }, valueOf) => {
                 note: "One at a time. Needs 6 Megaflesh.",
             },
         ],
-        // The one progress bar is the levelling one's.
-        last: { ...now(RUN.progress, "Progress"), hidden: () => !is(RUN.levelling, i) },
+        // The one progress bar is the levelling one's, and so is why its save failed.
+        last: { ...now(RUN.progress, "Progress"), key: `progress ${i}`, hidden: () => !is(RUN.levelling, i) },
     }));
 
     const slots = RUN.gifts.map((index, i) => {
@@ -297,7 +298,7 @@ const BubbaTab = () => {
     const states = new Map();
     const stateOf = (path) => getOrCreateState(states, path, undefined);
     const valueOf = (path) => Number(stateOf(path).val ?? 0);
-    const failures = new Map(); // a field's path, or a switch's thing and path -> why its last save failed
+    const failures = new Map(); // a field's path (its `key` where several share one) -> why its last save failed
     const failureOf = (path) => getOrCreateState(failures, path, "");
     const flips = new Map();
     const flipOf = (thing, path) => getOrCreateState(flips, `${thing.id} ${path}`, null);
@@ -330,11 +331,21 @@ const BubbaTab = () => {
             await (isUpgrade(path) ? clearingTotal(write) : write());
             return value;
         });
-    // A switch or a gift: what it shows is the state, set once the game has it.
+    // A role is one number for all six attributes: what a switch shows is the state, set once the game has it. Turned off,
+    // it goes only while the game still has it on this one; otherwise the page shows which one has it now.
     const pick = async (path, value) => {
         await save(path, value);
         stateOf(path).val = value;
     };
+    const unpick = (path, value) =>
+        inTurn(async () => {
+            let now = 0;
+            await writeVerified(path, 0, { still: [{ path, value }] }).catch(async (error) => {
+                if (error.changedSince) now = Number(await gga(path));
+                if (!error.changedSince || now === value) throw error;
+            });
+            stateOf(path).val = now;
+        });
     const isOff = () => loading.val || Boolean(error.val);
 
     // ---- The list ----
@@ -362,11 +373,23 @@ const BubbaTab = () => {
     };
     const failedOf = (thing) =>
         [
-            ...[...thing.fields, thing.last, thing.gift].map((field) => field && failureOf(field.path).val),
+            ...thing.fields.map(({ path }) => failureOf(path).val),
+            thing.last && !thing.last.hidden() && failureOf(thing.last.key).val,
+            thing.gift && failureOf(thing.gift.path).val,
             ...(thing.switches ?? []).map(({ path, value }) =>
                 failedFlip(flipOf(thing, path), valueOf(path) === value)
             ),
         ].find(Boolean);
+    // What the search finds a thing by: its words on the right too.
+    const wordsOf = (thing, part) =>
+        [
+            thing.search,
+            thing.full,
+            ...[...thing.fields, thing.last, ...(thing.switches ?? [])].map((own) => own?.label),
+            ...(part === "level" ? thing.lines : []),
+        ]
+            .filter(Boolean)
+            .join(" ");
     const tileOf = (thing, part) => {
         thing.tile = PressTile({
             press,
@@ -374,7 +397,7 @@ const BubbaTab = () => {
             name: thing.name,
             note: thing.note,
             art: () => tileArt(thing, part),
-            search: [thing.search, ...(part === "level" ? thing.lines : [])].filter(Boolean).join(" "),
+            search: wordsOf(thing, part),
             failed: () => notSaved(failedOf(thing)),
             bare: thing.bare,
             small: part === "values",
@@ -486,7 +509,7 @@ const BubbaTab = () => {
             rowClass: "press-values press-field",
             cap: field.max,
             more: false,
-            failure: failureOf(field.path),
+            failure: failureOf(field.key ?? field.path),
             inputMode: field.float ? "float" : "int",
             inputProps: {
                 formatter: fullText,
@@ -512,25 +535,30 @@ const BubbaTab = () => {
             checked: () => valueOf(path) === value,
             disabled: isOff,
             failed: flipOf(thing, path),
-            onFlip: (on) => write.run(() => pick(path, on ? value : 0)),
+            onFlip: (on) => write.run(() => (on ? pick(path, value) : unpick(path, value))),
         });
     };
     const giftPick = ({ id, gift }) => {
         const write = useWriteStatus();
         const slot = id === "gift-0" ? "Gift slot 1" : "Gift slot 2";
         const failure = failureOf(gift.path);
+        // Presses made while one saves wait their turn, and the newest decides.
         const set = async (next) => {
+            const inAction = captureGesture();
             failure.val = "";
             const { ok, error } = await write.run(() =>
                 inTurn(async () => {
-                    // The game's two gift slots never hold the same gift.
-                    if (next && Number(await gga(gift.other)) === next)
-                        throw new Error("The other slot has it. Pick another.");
-                    await writeVerified(gift.path, next);
+                    const [held, other] = (await Promise.all([gga(gift.path), gga(gift.other)])).map(Number);
+                    // The game's two gift slots never hold the same gift, after an Undo either.
+                    if (next && other === next) throw new Error("The other slot has it. Pick another.");
+                    const undoUnless = held
+                        ? [{ path: gift.other, value: held, reason: "The other slot has it." }]
+                        : null;
+                    if (held !== next) await inAction(() => writeVerified(gift.path, next, { undoUnless }));
                     stateOf(gift.path).val = next;
                 })
             );
-            if (!ok) failure.val = error.message;
+            failure.val = ok ? "" : error.message;
         };
         return div(
             { class: "bubba-gifts", "data-change-label": slot },
@@ -544,12 +572,13 @@ const BubbaTab = () => {
                 picked: () => valueOf(gift.path),
                 disabled: (choice) => isOff() || valueOf(gift.other) === choice,
                 onPick: set,
+                again: true,
             }),
             div(
                 { class: "bubba-gifts__none" },
                 ActionButton({
                     label: "No gift",
-                    disabled: () => isOff() || !valueOf(gift.path),
+                    disabled: () => isOff() || (!valueOf(gift.path) && write.status.val !== "loading"),
                     onClick: (e) => {
                         e.preventDefault();
                         return set(0);
@@ -604,7 +633,7 @@ const BubbaTab = () => {
         if (result?.ok) for (const { path } of all) failureOf(path).val = "";
     };
     const tray = ToolsTray({
-        activeId: van.state(""),
+        activeId: picked,
         busy: () => bulk.status.val === "loading",
         toolsLabel: () => trayLabel(now().length, word),
         tools: (_, ask) => {
