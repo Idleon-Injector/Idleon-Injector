@@ -31,9 +31,13 @@ const fieldValue = (root, name) => {
         .at(-1);
     return String(elements(row).find(isField)?.value ?? "");
 };
-// The level the index-th row's field shows (the cap sits beside the field, not in its text).
-const levelShown = (root, index) =>
-    String(elements(root).filter((node) => node.nodeName === "input")[index]?.attributes.value ?? "");
+// The level the index-th picture says under its name ("12 / 100").
+const levelShown = (root, index) => {
+    const notes = elements(root).filter((node) =>
+        String(node.attributes.class).split(" ").includes("press-tile__note")
+    );
+    return notes[index] ? text(notes[index]).split(" / ")[0].replace(/,/g, "") : "";
+};
 const settle = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
 // The tray's first line (its question while it asks), and typing into Set all's field.
 const trayQuestion = (root) =>
@@ -513,7 +517,9 @@ test("islands: Refresh waits for a bulk action, and the bulk actions wait for a 
         write.release();
         await pressed;
         await until(() => named("Refresh").every((node) => !node.attributes.disabled), "Refresh after Unlock all");
-        const read = holdNext((url) => url.endsWith("/game/gga/read-entries"));
+        const read = holdNext(
+            (url, { rootPath }) => url.endsWith("/game/gga/read-entries") && rootPath === "gga.OptionsListAccount"
+        );
         const refreshed = named("Refresh")[0].listeners.click({});
         await until(() => read.reached, "the Refresh read to be sent");
         await until(() => bulk().every((node) => node.attributes.disabled), "the bulk actions to wait for the read");
