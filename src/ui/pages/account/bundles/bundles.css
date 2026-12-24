@@ -82,7 +82,11 @@
 .bundle-pack.is-card .press-head__art {
     width: 150px;
 }
-/* Its name can stand on the sheet's cross's line. */
+/* Its name can stand on the sheet's cross's line, a card's beside its card: "Balloonfish" in one piece on a phone. */
+.press-page[data-press-sheet] .bundle-pack.is-card .press-head__name {
+    font-size: 1.1875rem;
+    line-height: 1.5rem;
+}
 .press-page[data-press-sheet] .bundle-pack .press-head__words {
     padding-right: 48px;
 }

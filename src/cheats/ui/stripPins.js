@@ -2,7 +2,7 @@
 // menu's lists (src/ui/menu); don't edit it.
 //
 // PINS: command: [name, "kind:name" of its picture (see getGamePictures), its line icon in LINES, flags, the picture's box].
-// Flags: "?" needs a value or a second press, so the menu asks; "1" only the picture's largest part.
+// Flags: "?" needs a value or a second press, or answers with a list, so the menu opens; "1" only the picture's largest part.
 
 export const PINS = {
     "automation armory": [
@@ -210,7 +210,7 @@ export const PINS = {
     "bags on InvBag7": ["Inventory Bag G", "item:InvBag4", "Storage", ""],
     "bags on InvBag8": ["Inventory Bag H", "item:InvBag4", "Storage", ""],
     "bags remove": ["Take the item out of one slot of an inventory", "item:InvBag4", "Storage", "?"],
-    "bags status": ["Show which bags are used", "item:InvBag4", "Storage", ""],
+    "bags status": ["Show which bags are used", "item:InvBag4", "Storage", "?"],
     "bags undo": ["Put back the item removed last, with its amount and stats", "item:InvBag4", "Storage", ""],
     bulk: ["Drop every item of a type", "item:Quest109", "Cheats", "?"],
     buy: ["Buy a gem shop pack", "item:Quest91", "Bundles", "?"],
@@ -322,7 +322,7 @@ export const PINS = {
     "chests on InvStorageS": ["Gelatinous Chest", "item:InvStorage3", "Storage", ""],
     "chests on InvStorageZ": ["Buried Treasure Chest", "item:InvStorage3", "Storage", ""],
     "chests remove": ["Take the item out of one slot of the chest", "item:InvStorage3", "Storage", "?"],
-    "chests status": ["Show which chests are used", "item:InvStorage3", "Storage", ""],
+    "chests status": ["Show which chests are used", "item:InvStorage3", "Storage", "?"],
     "chests undo": ["Put back the item removed last, with its amount and stats", "item:InvStorage3", "Storage", ""],
     class: ["Change class", "class:9", "Cheats", "?"],
     cloudz: ["Stop cloud saving", "item:Quest24", "Cheats", "?"],

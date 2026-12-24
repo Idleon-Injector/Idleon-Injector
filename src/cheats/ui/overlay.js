@@ -13,8 +13,12 @@ import { barColours, createStrip } from "./strip.js";
 // The menu (src/ui, App.js) posts these to the game page: it has started, or its Close was pressed.
 const READY_MESSAGE = "idleon-injector:ready";
 const CLOSE_MESSAGE = "idleon-injector:close";
+// Something in the menu was pressed, or Escape: presses and keys there never reach this page.
+const PRESSED_MESSAGE = "idleon-injector:pressed";
 // The game page posts this to the frame each time it loads; a menu that started answers with READY_MESSAGE.
 const PING_MESSAGE = "idleon-injector:ping";
+// The game page posts this when the menu is closed, so its pages stop reading the game.
+const CLOSED_MESSAGE = "idleon-injector:closed";
 // With a command after it: the menu goes to that cheat (one that needs a value first).
 const CHEAT_MESSAGE = "idleon-injector:cheat:";
 
@@ -31,6 +35,8 @@ let strip = null;
 // The cheat the menu goes to once it has started.
 let wantedCheat = null;
 
+const tellClosed = () => uiIframe.contentWindow?.postMessage(CLOSED_MESSAGE, "*");
+
 /** Opens the menu or lets it go. Closed, the frame is hidden, so its controls leave the game's tab order. */
 function setOpen(open) {
     // The menu starts on its first opening, not with the game: started at character select, its page would keep saying
@@ -39,9 +45,12 @@ function setOpen(open) {
     uiContainer.classList.toggle("is-open", open);
     document.documentElement.classList.toggle("cheat-ui-open", open);
     toggleBtn.setAttribute("aria-expanded", String(open));
-    // Open, keys go to the menu; closed, focus comes back to the game page (not the button, or Space would reopen it).
-    if (open) uiIframe.focus();
-    else uiIframe.blur();
+    strip?.closeTray();
+    // Open, keys go to the menu; closed, they go to the game again (not the button, or Space would reopen it).
+    if (open) return uiIframe.focus();
+    uiIframe.blur();
+    document.querySelector("#app iframe")?.focus(); // the Steam game is in a frame of its own
+    tellClosed();
 }
 
 const isOpen = () => uiContainer.classList.contains("is-open");
@@ -222,7 +231,9 @@ export function onMenuMessage(event) {
     if (!uiIframe || event.source !== uiIframe.contentWindow) return;
     if (event.data === READY_MESSAGE) {
         uiContainer.classList.add("is-ready");
+        if (!isOpen()) tellClosed(); // closed while it was still starting
         goToCheat();
     }
+    if (event.data === PRESSED_MESSAGE) strip?.closeTray();
     if (event.data === CLOSE_MESSAGE) setOpen(false);
 }

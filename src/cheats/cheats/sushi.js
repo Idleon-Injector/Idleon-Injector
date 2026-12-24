@@ -53,6 +53,7 @@ for (const [action, { fn, message, needsParam = false }] of Object.entries(comma
     defineCheat({
         name: action ? "w7 sushitools " + action : "w7 sushitools",
         needsParam,
+        toggle: !action,
         message,
         fn: (params, on) => {
             if (!needsParam && params.length)

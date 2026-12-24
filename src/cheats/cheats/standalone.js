@@ -14,7 +14,14 @@ import { firebase, itemDefs, monsterDefs, events, gga } from "../core/globals.js
 import { deepCopy } from "../utils/deepCopy.js";
 import { dropAmount, dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
-import { bundleSlots, freeInventorySlots, outfitBundles, returnBundle, unbuyBundle } from "../helpers/bundles.js";
+import {
+    bundleSlots,
+    freeInventorySlots,
+    noteGivenHere,
+    outfitBundles,
+    returnBundle,
+    unbuyBundle,
+} from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
 import { ownEventShop } from "../helpers/eventShop.js";
 import { redeemGiftCode } from "../helpers/dailyGifts.js";
@@ -485,6 +492,7 @@ defineCheat({
             throw new Error("Take off the outfit first, or it's lost.");
 
         firebase.addToMessageQueue("SERVER_CODE", "SERVER_ITEM_BUNDLE", code);
+        noteGivenHere(code);
         return `${code} has been sent!`;
     },
 });

@@ -39,6 +39,31 @@
     .viewport .attire-outfits {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+    .viewport .attire-outfits .press-tile {
+        padding-right: 0;
+        padding-left: 0;
+    }
+    .viewport .attire-outfits .press-tile__note {
+        padding: 0;
+        font-size: 0.8125rem;
+    }
+}
+/* Whether it is given, in words: only for a screen reader while the pictures show it. */
+.attire-page:not(.no-pictures) .attire-outfit__on {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+/* How many are on, over the outfits while a sheet holds the tools. */
+.attire-all__on {
+    align-self: center;
+    min-width: 0;
+    margin-right: 12px;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    color: var(--c-text-muted);
 }
 /* One height for every outfit and for all of them, so the switch and All on stay where they are. */
 .press-page:not([data-press-sheet]) .attire-outfit .press-head,

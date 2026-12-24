@@ -348,9 +348,9 @@ const trayReason = (run) => {
 
 // An answer can stand where the button that asked stood: a press made before the question stood there this long is the
 // second one of a double press, and no answer. It counts from when it was pressed, as a busy page hears of it late.
-const ANSWER_AFTER = 400;
+export const ANSWER_AFTER = 400;
 // Nor is a key held down since it asked: only a new press answers.
-const ignoreHeldKey = (e) => {
+export const ignoreHeldKey = (e) => {
     if (e.repeat && e.key === "Enter") e.preventDefault();
 };
 
@@ -503,7 +503,8 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         e.preventDefault();
         answer(false);
     });
-    return { node, asking, drop: () => (asking.val = null) };
+    // `clear`: the player's own Refresh takes back why a tool stopped, as it does on the switches and the page's lines.
+    return { node, asking, drop: () => (asking.val = null), clear: () => (failed.val = null) };
 };
 
 /**

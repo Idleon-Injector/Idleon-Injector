@@ -373,6 +373,7 @@ test("before a word is typed it lists what was used last, the newest first, then
     assert.deepEqual(headings(), ["Last used", "Popular"]);
     await press(answers()[0]);
     assert.equal(store.app.menuPage, "account.storage-tabs");
+    assert.equal(tabRequest.val?.tab, "bags");
     await showEmpty();
     localStorage.setItem("searchLast", "{");
     await showEmpty();

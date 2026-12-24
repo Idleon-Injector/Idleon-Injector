@@ -18,6 +18,12 @@
     width: 72px;
     height: 72px;
 }
+/* Room between two long names beside each other. */
+.storage-page .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
+}
 /* Over the list where the right side is a sheet. */
 .storage-line {
     align-items: center;

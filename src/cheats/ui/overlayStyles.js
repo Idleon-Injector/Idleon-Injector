@@ -500,10 +500,9 @@ const HANGING = `
     margin: 0 -5px 0 5px;
     vertical-align: -3px;
 }
-/* The menu covers it and has a Close of its own. */
+/* The menu covers it and has a Close of its own. Hidden, not only clear: its buttons take presses and Tab by themselves. */
 #cheat-ui-container.is-open:not(.is-in-bar) .cheat-strip {
-    opacity: 0;
-    pointer-events: none;
+    visibility: hidden;
 }
 `;
 

@@ -45,6 +45,8 @@ const bubbaUnlock = (i) => (i < 22 ? 0 : 10 ** (i - 16));
 // Ballot & Meritocracy: the Ballot menu, whose field 36 is this week's winner.
 const BALLOT_MENU = { _GenINFO: Object.assign([], { 36: 2 }) };
 const ballotMenu = () => BALLOT_MENU;
+// The player actor: its field 58 is the furthest world the character in play reached.
+const player = (name) => (name === "ActorEvents_201" ? { _GenINFO: list(59, () => 8) } : null);
 
 // Attire Rack: outfits (EquipmentGown1..), their stats and bonuses, and the attire slot (row 0, slot 15).
 const OUTFITS = 9;
@@ -246,10 +248,10 @@ export default () => ({
         ],
         ObolEquippedMap: [list(4, () => h({})), list(4, () => h({}))],
         // The game's stat caches, ready once Cards was opened.
-        // Ballot & Meritocracy: the Ballot menu (25) holds this week's winner in field 36.
+        // Ballot & Meritocracy: the Ballot menu (25) holds this week's winner in field 36, the player (3) its worlds.
         PixelHelperActor: Object.assign(
             list(7, (i) => (i % 6 ? {} : { behaviors: { getBehavior: i ? statCaches : obolStats } })),
-            { 25: { behaviors: { getBehavior: ballotMenu } } }
+            { 3: { behaviors: { getBehavior: player } }, 25: { behaviors: { getBehavior: ballotMenu } } }
         ),
         // [0] progress and [1] stages done per world's tasks, [2] merit shop purchases per world.
         Tasks: [
@@ -326,10 +328,8 @@ export default () => ({
                         i % 4 === 3 ? "Leaf|Stick|Rock|Log" : "Blank420q",
                         "5",
                         "1|0|Well_done",
-                        "10",
-                        "100",
-                        "1000",
-                        "5000",
+                        // Ten stages, as every task of the game has but one.
+                        ..."10,100,1000,5000,10000,20000,50000,100000,200000,500000".split(","),
                     ])
                 ),
                 // Per world: [description, its second line, ..., [5] max purchases, cost, .., .., turns, picture, per

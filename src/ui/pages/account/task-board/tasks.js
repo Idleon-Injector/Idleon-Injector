@@ -86,6 +86,7 @@ const buildTaskEntries = (worldIndex, rawProgress, rawCompletions, rawDescriptio
         .map((rawDefinition, index) => {
             const definition = toIndexedArray(rawDefinition ?? []);
             const rawName = String(definition[0] ?? "").trim();
+            const [asks, names] = [String(definition[1] ?? ""), String(definition[2] ?? "").split("|")];
             const stageTargets = definition
                 .slice(5)
                 .filter((target) => target !== null && target !== undefined && String(target).trim() !== "");
@@ -94,15 +95,20 @@ const buildTaskEntries = (worldIndex, rawProgress, rawCompletions, rawDescriptio
                 rawName: rawName || `Task ${index + 1}`,
                 name: cleanNameEffect(rawName, `Task ${index + 1}`),
                 path: `Tasks[1][${worldIndex}][${index}]`,
-                completed: toInt(completions[index], { min: 0 }),
-                // World 1's Achievement Hunter has nine in the game's list, as its row lacks a field before them; its
-                // badge goes to ten like the others'.
-                maxStages: Math.max(STAGES, stageTargets.length),
+                // As many as the game's list has: ten, but nine for World 1's Achievement Hunter, whose row lacks a field
+                // before them. A save above that (free tasks went one on) is done, as far as this page goes.
+                completed: Math.min(toInt(completions[index], { min: 0 }), stageTargets.length),
+                maxStages: stageTargets.length,
                 progress: progress[index],
                 stageTargets,
-                asks: String(definition[1] ?? ""),
+                asks,
                 // What each stage names in the text's second place ("Defeat 50 Slimes").
-                names: String(definition[2] ?? "").split("|"),
+                names,
+                // What the top bar's search finds it by: what it asks for, with everything its stages name.
+                all: [
+                    sentencesOf(asks.replace(/[{}]/g, " "))[0] ?? "",
+                    ...(asks.includes("}") ? names.map((name) => cleanName(name)) : []),
+                ].join(" "),
             };
         });
 };
@@ -115,8 +121,7 @@ const taskAsks = ({ asks, names, stageTargets }, stage) => {
 /** How far it is. */
 const taskStands = ({ stageTargets, maxStages, progress }, stage) => {
     if (stage >= maxStages) return `All ${maxStages} stages done`;
-    if (stage >= stageTargets.length) return `The game asks for no more. ${maxStages} is the last badge.`;
-    return `${count(progress ?? 0)} so far`;
+    return `${count(progress ?? 0)} of ${count(stageTargets[stage])}`;
 };
 
 /** A world's achievements in the game's order, by their place in the game's list. */
