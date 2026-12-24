@@ -9,7 +9,9 @@ const { router, game } = await createFakeApi();
 await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
 Object.getPrototypeOf(globalThis.document.createElement("i")).closest ??= () => null;
-const { UpgradesPage, upgradeWords } = await importRepo("src/ui/components/views/account/components/UpgradesPage.js");
+const { openedBy, UpgradesPage, upgradeWords } = await importRepo(
+    "src/ui/components/views/account/components/UpgradesPage.js"
+);
 
 const text = (node) =>
     typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
@@ -548,4 +550,88 @@ test("a page's own nodes stand under a thing's fields, and a picture may follow 
     const { one } = await pressOne(root, "Upgrade 0");
     assert.ok(elements(one).some((node) => node.nodeName.toLowerCase() === "hr"));
     assert.ok(input(one), "with its level");
+});
+
+// Three doors that open as Spelunk[72][0] goes up: at 1, 5 and 9.
+const doors = async () => {
+    held[BESIDE] = [0];
+    const path = `Spelunk[${BESIDE}][0]`;
+    return open(null, {
+        read: async (ctx) => {
+            const opened = openedBy(ctx, { id: "count", path, needOf: ({ need }) => need });
+            return [
+                {
+                    id: "stats",
+                    small: true,
+                    things: [{ id: "count", name: "Count", picture: "", fields: [{ path, value: held[BESIDE][0] }] }],
+                },
+                {
+                    id: "doors",
+                    label: "Doors",
+                    flip: {
+                        on: "Unlock all",
+                        did: "unlocked",
+                        off: { label: "Lock all", verb: "Lock" },
+                        write: opened.write,
+                    },
+                    things: [1, 5, 9].map((need) => ({
+                        id: `door${need}`,
+                        name: `Door ${need}`,
+                        picture: "",
+                        need,
+                        on: opened.on(need),
+                    })),
+                },
+            ];
+        },
+    });
+};
+const openDoors = (root) =>
+    byClass(root, "press-tile")
+        .slice(1)
+        .filter((node) => !String(node.attributes.class).includes("is-bare")).length;
+
+test("things that open as a number goes up: a switch moves the number, and the count's own tile follows", async () => {
+    const { root } = await doors();
+    const turn = async (name, on) =>
+        (await pressOne(root, name)).switches.Unlocked.box.listeners.change({ target: { checked: on } });
+    assert.equal(openDoors(root), 0);
+    await turn("Door 5", true);
+    await until(() => openDoors(root) === 2, "the one before it to open too");
+    assert.equal(held[BESIDE][0], 5);
+    assert.match(text(tileOf(root, "Count")), /5/);
+    await turn("Door 1", false);
+    await until(() => openDoors(root) === 0, "the one after it to close too");
+    assert.equal(held[BESIDE][0], 0);
+});
+
+test("Unlock all goes up to the last one's need, and Lock all asks before it goes under the first one's", async () => {
+    const { root, rest } = await doors();
+    click(button(rest, "Unlock all"));
+    await until(() => openDoors(root) === 3, "all to open");
+    assert.equal(held[BESIDE][0], 9);
+    click(button(rest, "Lock all"));
+    await until(() => /Lock 3 upgrades\?/.test(text(rest)), "the question");
+    assert.equal(held[BESIDE][0], 9, "nothing written yet");
+    click(yesOf(rest));
+    await until(() => openDoors(root) === 0, "all to close");
+    assert.equal(held[BESIDE][0], 0);
+});
+
+test("a field with a least number refuses less", async () => {
+    held[LEVELS] = [7];
+    const least = () => 5;
+    const { root } = await open(() => [
+        {
+            id: "all",
+            label: "Upgrades",
+            things: [upgrade(0, 10, { fields: [{ path: `Spelunk[${LEVELS}][0]`, value: 7, max: 10, min: least }] })],
+        },
+    ]);
+    const { rows } = await pressOne(root, "Upgrade 0");
+    type(rows[0], "3");
+    enter(rows[0]);
+    await settle();
+    assert.equal(held[LEVELS][0], 7);
+    assert.match(text(rows[0]), /min 5/);
 });
