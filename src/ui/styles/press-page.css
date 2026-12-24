@@ -135,18 +135,24 @@
 [data-narrow-tiles] .press-tile__name {
     -webkit-line-clamp: 3;
     margin-top: 8px;
-    /* Two names beside each other never read as one ("Heart Stamp Mana Stamp"). */
-    padding: 0 2px;
     font-size: 0.8125rem;
     line-height: 1.0625rem;
     letter-spacing: 0;
 }
-[data-narrow-tiles] .press-tile__name.has-long-word {
+/* BoxGrid: two names beside each other never read as one ("Heart Stamp Mana Stamp"). */
+[data-narrow-tiles] .press-grid--box .press-tile__name {
+    padding: 0 2px;
+}
+/* One size for the whole grid. */
+[data-narrow-tiles] .press-grid--long .press-tile__name {
     padding: 0;
     font-size: 0.75rem;
+    line-height: 1rem;
     letter-spacing: -0.01em;
 }
-[data-narrow-tiles] .press-tile__note {
+/* The second line's room is there from the start, so nothing moves when a note says something else. */
+[data-narrow-tiles] .press-grid--wraps .press-tile__note {
+    min-height: 2.25rem;
     white-space: normal;
 }
 .press-tile.is-bare:not(.is-open) .press-tile__art {

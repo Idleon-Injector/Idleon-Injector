@@ -45,7 +45,7 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
 // The game shows these as words and buttons only: each has a picture of what it is about.
 const CATEGORIES = [
@@ -79,6 +79,9 @@ export const anvilPointsLeft = ({ smithingLevel, talentLevel, talentNumber, stat
     return level + talent + perTen * Math.floor(level / 10) + money + parts - (exp + speed + capacity);
 };
 
+/** Points bought less the ones spent. */
+const unspent = (stats) => stats[1] + stats[2] - stats[3] - stats[4] - stats[5];
+
 const AnvilTab = () => {
     const inTurn = oneAtATime();
     const { loading, error, run } = useAccountLoad({ label: "Anvil", busy: inTurn.busy });
@@ -86,6 +89,7 @@ const AnvilTab = () => {
     const stats = Array.from({ length: 6 }, () => van.state(0));
     const statOf = ({ index }) => stats[index].val;
     const pictures = van.state(true);
+    const current = van.state(""); // the character in play
     // Whose points show, once read; the row's pick can be ahead of it while the next one's are read.
     const selected = van.state("");
     const shownName = van.state("");
@@ -107,13 +111,19 @@ const AnvilTab = () => {
         return { smithingLevel: read(level), talentLevel: read(talent), talentNumber: read(perTen) };
     };
 
-    // Worked out from the page's own values, so it follows every change at once. Null where nobody knows: the game
-    // counts them only for the character in play, while their Anvil is open.
-    const pointsLeft = () =>
-        formulaInputs.val && anvilPointsLeft({ ...formulaInputs.val, stats: stats.map((state) => state.val) });
-    const leftWords = () => {
-        const left = pointsLeft();
-        return left === null ? "" : `${left.toLocaleString("en-US")} left`;
+    // Worked out from the page's own values, so it follows every change at once. Without one of the inputs, from the
+    // game's own count when the page read it. Null where nobody knows: the game counts them only for the character in
+    // play, while their Anvil is open.
+    const pointsLeft = () => {
+        if (!formulaInputs.val) return null;
+        const now = stats.map((state) => state.val);
+        return anvilPointsLeft({ ...formulaInputs.val, stats: now }) ?? formulaInputs.val.given + unspent(now);
+    };
+    // The game lets a character spend more than they have: below zero reads as wrong.
+    const left = (words = "left") => {
+        const n = pointsLeft();
+        if (n === null) return "";
+        return span({ class: n < 0 ? "amount-left--over" : "" }, `${n.toLocaleString("en-US")} ${words}`);
     };
 
     /** Where a character's points are now: another one may have come into play since the page read them. */
@@ -159,7 +169,7 @@ const AnvilTab = () => {
                 },
                 bought
             ),
-            PressPart({ title: "Spent on", note: leftWords }, spent)
+            PressPart({ title: "Spent on", note: () => left() }, spent)
         ),
     });
 
@@ -175,7 +185,7 @@ const AnvilTab = () => {
             art: BigPicture(press, picture),
             name: label,
             word: "Points",
-            lines: [says, ...(max === null ? [() => leftWords() && `${leftWords()} to spend`] : [])],
+            lines: [says, ...(max === null ? [() => left("left to spend")] : [])],
         });
     };
 
@@ -203,7 +213,7 @@ const AnvilTab = () => {
         stack: () => [CATEGORIES[3], CATEGORIES[4], CATEGORIES[2]],
         label: () => "Anvil points",
         picture: ({ picture }) => picture,
-        where: () => leftWords() && `${leftWords()} to spend`,
+        where: () => left("left to spend"),
         tools: () => [
             ActionButton({
                 label: "Max both bought",
@@ -263,12 +273,14 @@ const AnvilTab = () => {
                 },
             });
             selected.val = name;
-            formulaInputs.val = inputs;
+            current.val = active;
+            formulaInputs.val = inputs && { ...inputs, given: held[0] - unspent(held) };
             stats.forEach((state, i) => (state.val = held[i]));
         });
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         return load();
     };
     const selector = createCharacterSelector({
@@ -280,6 +292,11 @@ const AnvilTab = () => {
             selected.val = e.target.value;
             return load();
         },
+        // The game saves these from the character in play only.
+        info: () =>
+            !shownName.val || shownName.val === current.val
+                ? ""
+                : "Not in play. Switch to them in game before you close it, or changes are lost.",
     });
     load();
 

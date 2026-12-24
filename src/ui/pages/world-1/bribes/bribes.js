@@ -45,11 +45,12 @@ import {
 const { canvas, div, img, span } = van.tags;
 const STATUS_PATH = "BribeStatus";
 
-// A letter is 315 wide; where two don't fit beside each other it is one pair of its edge's stripes shorter, its left part
-// up to the postmark and the right part put together.
+// A letter is 315 wide; where two don't fit beside each other, and beside its name on the right, it is some pairs of its
+// edge's stripes shorter, taken out in front of the postmark.
 const LETTER = [315, 80];
-const SHORT = LETTER[0] - 48;
-const CUT = 190;
+const STRIPES = 48;
+const SHORT = LETTER[0] - STRIPES;
+const POSTMARK = 238;
 const MARK = [62, 40];
 const letterArt = (kind, paid, width) => {
     const letter = art.get(`bribe:${kind}`);
@@ -60,8 +61,8 @@ const letterArt = (kind, paid, width) => {
         const pen = box.getContext("2d", { willReadFrequently: true });
         const put = (from, to, w) => pen.drawImage(letter.image, letter.x + from, 0, w, 80, to, 0, w, 80);
         const gone = LETTER[0] - width;
-        put(0, 0, CUT);
-        put(CUT + gone, CUT, LETTER[0] - CUT - gone);
+        put(0, 0, POSTMARK - gone);
+        put(POSTMARK, POSTMARK - gone, LETTER[0] - POSTMARK);
         if (mark) {
             const at = [width - MARK[0] - 8, LETTER[1] - MARK[1] - 4];
             pen.drawImage(mark.image, mark.x, 0, mark.width, mark.height, ...at, ...MARK);
@@ -248,7 +249,7 @@ const BribesTab = () => {
     };
 
     // ---- A pressed one ----
-    const sideWidth = () => (press.sizes.val.big >= 5 ? LETTER[0] : SHORT);
+    const sideWidth = () => LETTER[0] - STRIPES * (press.sizes.val.big >= 5 ? 3 : 4);
     const letterImg = (src) => img({ alt: "", src });
     const detail = (id) => {
         const entry = entries.find((each) => each.id === id);
@@ -284,7 +285,7 @@ const BribesTab = () => {
         word: bribeWord,
         // The first of each kind of letter, so three different ones stand there.
         stack: () => shown().filter(({ kind }, i, all) => all.findIndex((other) => other.kind === kind) === i),
-        artOf: (entry) => letterArt(entry.kind, owned(entry), SHORT),
+        artOf: (entry) => letterArt(entry.kind, owned(entry), LETTER[0] - STRIPES * 4),
         where: () => `${paid().length} paid`,
         busy: () => bulk.status.val === "loading",
         className: "bribes-all press-pair",
@@ -375,6 +376,7 @@ const BribesTab = () => {
     };
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
+        rest.clear();
         for (const { flip } of states.values()) flip.val = null;
         return load();
     };

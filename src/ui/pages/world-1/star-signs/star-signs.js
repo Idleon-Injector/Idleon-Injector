@@ -254,13 +254,18 @@ const StarSignsTab = () => {
                 checked: () => Boolean(signOf(index)?.unlocked),
                 failed: flips.get(index),
                 // On keeps who did it and adds the ones it still needs; off clears it.
-                onFlip: (on) => runFlip(() => commitOne(index, on ? filled : (sign) => withPlayers(sign, []))),
+                onFlip: (on) =>
+                    runFlip(async () => {
+                        const done = await commitOne(index, on ? filled : (sign) => withPlayers(sign, []));
+                        failures.saved(index);
+                        return done;
+                    }),
             }),
             PressFaces({
                 people: characters.val,
                 thing: label,
                 label: "Who did it",
-                failure: failures.of(index),
+                failure: (number) => failures.of(index, number),
                 on: (number) => players().includes(number),
                 // The game takes no more characters than it needs.
                 disabled: (number) => !players().includes(number) && players().length >= playersNeeded,
@@ -289,7 +294,7 @@ const StarSignsTab = () => {
             const indices = new Set(shown(world).map(({ index }) => index));
             const done = await commit((list) => list.map((sign) => (indices.has(sign.index) ? change(sign) : sign)));
             for (const index of indices) {
-                failures.of(index).val = "";
+                failures.saved(index);
                 flips.get(index).val = null;
             }
             return done;
@@ -431,6 +436,7 @@ const StarSignsTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         for (const flip of flips.values()) flip.val = null;
         return load();
     };

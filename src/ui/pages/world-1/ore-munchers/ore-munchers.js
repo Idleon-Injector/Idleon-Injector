@@ -118,7 +118,6 @@ const OreMunchersPage = () => {
             search: "Ore Muncher",
             failed: () => failures.on(id),
         });
-        tile.classList.add("munch-line__muncher");
         tile.style.setProperty("--art-w", MUNCHER_BOX[0]);
         tile.style.setProperty("--art-h", MUNCHER_BOX[1]);
         return tile;
@@ -185,7 +184,7 @@ const OreMunchersPage = () => {
         picture: ({ ore }) => `item:${ore.val}`,
         // One ore each: a muncher's first foods all eat the same one.
         stack: () => shown().filter(({ ore }, i, all) => all.findIndex((other) => other.ore.val === ore.val) === i),
-        where: () => `of ${new Set(shown().map(({ muncher }) => muncher)).size} munchers`,
+        where: () => `${shown().filter((food) => !locked(food)).length} unlocked`,
         busy: () => bulk.status.val === "loading",
         fieldWord: "Level",
         tools: (ask) => [
@@ -238,6 +237,7 @@ const OreMunchersPage = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         return load();
     };
 

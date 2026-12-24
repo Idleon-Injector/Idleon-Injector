@@ -15,7 +15,7 @@
     margin-right: 0;
     margin-left: 0;
 }
-.munch-line .munch-line__muncher .press-tile__name {
+.munch-line .press-tile:first-child .press-tile__name {
     font-size: 1.0625rem;
     line-height: 1.375rem;
 }

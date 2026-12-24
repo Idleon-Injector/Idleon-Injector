@@ -140,9 +140,6 @@ const FARMING = "src/ui/pages/world-6/farming/farming.js";
 const SNEAKING = "src/ui/pages/world-6/sneaking/1-sneaking.js";
 const SUMMONING = "src/ui/pages/world-6/summoning/1-summoning.js";
 const TABS = [
-    [LIBRARY, undefined, "talent"],
-    ["src/ui/pages/world-3/prayers/prayers.js", undefined, "prayer"],
-    ["src/ui/pages/world-3/traps/traps.js", undefined, "item"],
     [ARMORY, "Resources", "royal"],
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
@@ -227,11 +224,15 @@ const openTiles = async (file) => {
 };
 for (const [name, kind] of [
     ["atom-collider/atom-collider.js", "atom"],
+    ["prayers/prayers.js", "prayer"],
     ["construction/1-buildings.js", "building"],
     ["refinery/refinery.js", "item"],
     ["worship/worship.js", "item"],
     ["armor-smithy/armor-smithy.js", "item"],
+    ["traps/traps.js", "item"],
     ["salt-lick/salt-lick.js", "item"],
+    ["library/library.js", "talent"],
+    ["equinox/equinox.js", "dream"],
 ]) {
     const file = `src/ui/pages/world-3/${name}`;
     test(`${name}: pictures are asked before the tiles show, each once and at most 40 at a time`, async () => {
@@ -253,20 +254,16 @@ for (const [name, kind] of [
 
 test("Library: another class's talents bring their own pictures, and only the new ones are asked", async () => {
     const asked = askGame({});
-    const root = await open(LIBRARY);
-    await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), "every picture");
-    const first = new Set(asked.flatMap(([, ...names]) => names));
+    const root = await openTiles(LIBRARY);
+    const first = new Set(asked.filter(([kind]) => kind === "talent").flatMap(([, ...names]) => names));
     const was = game.gga.CharacterClass;
     asked.length = 0;
     try {
         game.gga.CharacterClass = was === 8 ? 20 : 8;
         click(button(root, "Refresh"));
-        await until(() => asked.length > 0, "the new talents to be asked");
-        await until(
-            () => rowsOf(root).every((row) => shows(row) && drawn(row).startsWith("painted:")),
-            "every picture"
-        );
-        assert.ok(asked.flatMap(([, ...names]) => names).every((name) => !first.has(name)));
+        const talents = () => asked.filter(([kind]) => kind === "talent").flatMap(([, ...names]) => names);
+        await until(() => talents().length > 0, "the new talents to be asked");
+        assert.ok(talents().every((name) => !first.has(name)));
     } finally {
         game.gga.CharacterClass = was;
     }
@@ -429,11 +426,13 @@ test("World 3: a pressed one's picture is its own, by the place the game draws i
     askGame({});
     for (const [file, name, picture] of [
         ["atom-collider/atom-collider.js", "Helium", "atom:1"],
+        ["prayers/prayers.js", "Big Brain Time", "prayer:0"],
         ["construction/1-buildings.js", "Talent Book Library", "building:1"],
         ["refinery/refinery.js", "Dioxide Synthesis", "item:Refinery4"],
         ["worship/worship.js", "Pufferblob Brawl", "item:Soul8"],
         ["salt-lick/salt-lick.js", "Printer Samples", "item:Refinery1"],
         ["armor-smithy/armor-smithy.js", "Copper Set", "item:SetPiece0"],
+        ["equinox/equinox.js", "Equinox Dreams", "dream:Upg0"],
     ]) {
         const right = await pressNamed(await openTiles(`src/ui/pages/world-3/${file}`), name);
         const src = () => value(elements(right).find(({ nodeName }) => nodeName === "img").attributes.src);
@@ -444,10 +443,9 @@ test("World 3: a pressed one's picture is its own, by the place the game draws i
     }
 });
 
-test("Worlds 3 and 6: each row's picture is its own thing's, by the place the game draws it from", async () => {
+test("World 6: each row's picture is its own thing's, by the place the game draws it from", async () => {
     // [page, tab, row, picture]
     for (const [file, tab, name, picture] of [
-        ["world-3/prayers/prayers.js", undefined, "Big Brain Time", "prayer:0"],
         ["world-6/farming/farming.js", "Crop Depot", "Apple", "crop:0"],
         ["world-6/farming/farming.js", "Market", "Land Plots", "crop:0"],
         ["world-6/farming/farming.js", "Market", "Smarter Seeds", "crop:21"],

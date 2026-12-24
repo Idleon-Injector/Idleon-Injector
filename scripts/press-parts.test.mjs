@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
-const { router } = await createFakeApi();
+const { router, game } = await createFakeApi();
 await loadUi(router);
 globalThis.requestAnimationFrame = () => {};
 const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
@@ -249,5 +249,41 @@ test("tiles made again keep the keys on the picture they were on", () => {
         assert.deepEqual(focused, ["b"]);
     } finally {
         globalThis.document.activeElement = activeElement;
+    }
+});
+
+test("a tile says Not saved only of what didn't save", async () => {
+    const { notSaved } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+    assert.equal(notSaved("Disk full"), "Not saved");
+    assert.equal(notSaved("Saved. Bonuses update when you open Stamps."), "");
+    assert.equal(notSaved("some changes may have applied"), "Check it");
+    assert.equal(notSaved(""), "");
+});
+
+test("a character's face is its class's picture, the figure for a class the game has no picture for", async () => {
+    const { readPeople } = await importRepo("src/ui/components/views/account/components/PressFaces.js");
+    const { art } = await importRepo("src/ui/services/gamePictures.js");
+    const { GetPlayersUsernames, PlayerDATABASE } = game.gga;
+    const classes = { Ann: 7, Bea: 0, Cid: 999, Dee: -1 };
+    const names = Object.keys(classes);
+    const of = (name) => ({ h: { CharacterClass: classes[name] } });
+    Object.assign(game.gga, {
+        GetPlayersUsernames: names,
+        PlayerDATABASE: { h: Object.fromEntries(names.map((name) => [name, of(name)])) },
+    });
+    art.set("class:7", {});
+    try {
+        assert.deepEqual(
+            (await readPeople()).map(({ name, picture }) => [name, picture]),
+            [
+                ["Ann", "7"],
+                ["Bea", "1"],
+                ["Cid", "1"],
+                ["Dee", "1"],
+            ]
+        );
+    } finally {
+        art.delete("class:7");
+        Object.assign(game.gga, { GetPlayersUsernames, PlayerDATABASE });
     }
 });

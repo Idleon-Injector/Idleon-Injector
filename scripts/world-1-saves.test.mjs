@@ -798,13 +798,94 @@ test("star signs: a refused save says why in the open sign and shows who the gam
     const restore = refuseWrites(g.StarSignProg[3], 0);
     try {
         pressWho(root, "A-4", "_");
-        await until(() => whySign(root, "A-4") === "game kept old value", "the reason");
+        await until(() => whySign(root, "A-4").endsWith(": game kept old value"), "whose it is, and the reason");
     } finally {
         restore();
     }
     await until(() => whoDid(root, "A-4") === "_ab", "who the game holds");
     assert.equal(tileSays(root, "A-4"), "Not saved");
     g.StarSignProg[3] = saved;
+});
+
+test("star signs: a press with nothing left to change is no failure", async () => {
+    const saved = [...g.StarSignProg[3]];
+    g.StarSignProg[3] = ["", 0];
+    const root = await openSign("A-4");
+    g.StarSignProg[3] = ["_", 0]; // the game did it meanwhile
+    pressWho(root, "A-4", "_");
+    await until(() => whoDid(root, "A-4") === "_", "who the game holds");
+    await tick();
+    assert.equal(whySign(root, "A-4"), "");
+    assert.notEqual(tileSays(root, "A-4"), "Not saved");
+    g.StarSignProg[3] = saved;
+});
+
+test("star signs: each character keeps its own reason, until the sign is saved another way", async () => {
+    const saved = [...g.StarSignProg[3]];
+    g.StarSignProg[3] = ["", 0];
+    const root = await openSign("A-4");
+    const restore = refuseWrites(g.StarSignProg[3], 0);
+    try {
+        pressWho(root, "A-4", "_");
+        await until(() => whySign(root, "A-4"), "the reason");
+    } finally {
+        restore();
+    }
+    pressWho(root, "A-4", "a");
+    await until(() => whoDid(root, "A-4") === "a", "the second character");
+    await tick();
+    assert.match(whySign(root, "A-4"), /game kept old value/);
+    assert.equal(tileSays(root, "A-4"), "Not saved");
+    flip(pressedRow(root, "A-4"), true);
+    await until(() => g.StarSignProg[3][1] === 1, "the switch");
+    await until(() => whySign(root, "A-4") === "", "the reason to go");
+    assert.notEqual(tileSays(root, "A-4"), "Not saved");
+    g.StarSignProg[3] = saved;
+});
+
+test("anvil: without one of the inputs the game's own count shows, below zero in red, and follows a change", async () => {
+    const [level, stats] = [g.Lv0[2], [...g.AnvilPAstats]];
+    g.Lv0[2] = null;
+    [-3, 5, 5, 4, 4, 4].forEach((held, i) => (g.AnvilPAstats[i] = held));
+    try {
+        const root = await openPage(
+            "src/ui/pages/world-1/anvil/anvil.js",
+            (page) => byClass(page, "press-tile").length > 0
+        );
+        const left = () => byClass(root, "amount-left--over").map(text);
+        assert.deepEqual([...new Set(left())], ["-3 left", "-3 left to spend"]);
+        const row = await pressed(root, "Capacity");
+        await typeAndEnter(row, 0);
+        await until(() => text(root).includes("1 left"), "the new count");
+        assert.deepEqual(left(), []);
+    } finally {
+        g.Lv0[2] = level;
+        stats.forEach((held, i) => (g.AnvilPAstats[i] = held));
+    }
+});
+
+test("forge: Refresh takes back why Max all failed", async () => {
+    const root = await openPage(
+        "src/ui/pages/world-1/forge/forge.js",
+        (page) => byClass(page, "press-tile").length > 0
+    );
+    const named = (label) => elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
+    const saved = [...g.FurnaceLevels];
+    g.FurnaceLevels[1] = 1;
+    named("Refresh").listeners.click({});
+    await tick();
+    await until(() => pageRead(root) && tileSays(root, "Ore Capacity Boost").startsWith("1 "), "the level");
+    const restore = refuseWrites(g.FurnaceLevels, 1);
+    const reasons = () => byClass(root, "press-values--all").map(text).join();
+    try {
+        named("Max all").listeners.click({ preventDefault() {}, currentTarget: named("Max all") });
+        await until(() => /kept/i.test(reasons()), "the reason");
+        named("Refresh").listeners.click({});
+        await until(() => !/kept/i.test(reasons()), "it to go");
+    } finally {
+        restore();
+        saved.forEach((level, i) => (g.FurnaceLevels[i] = level));
+    }
 });
 
 test("star signs: Reset all asks in the tray, then clears a sign completed in the game since the page opened and says so", async () => {
