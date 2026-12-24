@@ -5,6 +5,7 @@
  * Provides a familiar API (get, post) and helper methods for JSON handling.
  */
 
+const { sendText } = require("./compress");
 const { createLogger } = require("../utils/logger");
 
 const log = createLogger("Router");
@@ -53,7 +54,7 @@ class TinyRouter {
 
         res.json = (data) => {
             res.setHeader("Content-Type", "application/json");
-            res.end(JSON.stringify(data));
+            sendText(req, res, JSON.stringify(data));
         };
 
         req.json = () => {

@@ -631,6 +631,9 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     // The file holds what this save sent, so an earlier refused save's value there is no longer the one to keep.
     dropHeld(refusedByGame, parsedUiCheatConfig, sentAny);
     if (filteredInjectorConfig) deepMerge(injectorConfig, filteredInjectorConfig);
+    // The strip in the game's bar shows the pins too. A game that isn't there gets them when it's injected again.
+    if (gameBridge && receivedFullConfig.injectorConfig?.pinnedCheats)
+        await gameBridge.callHelper("setPinnedCheats", [injectorConfig.pinnedCheats]).catch(() => {});
     if (!gameBridge || !receivedFullConfig.cheatConfig) return { brokenFileKeptAs, copy };
     // The file is written, so a game that can't be reached doesn't fail the save. A closed or reloading game
     // throws instead of answering; like one that isn't attached, it gets the saved settings when injected again.

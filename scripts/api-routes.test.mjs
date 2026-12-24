@@ -410,7 +410,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const forty = Array.from({ length: 40 }, (_, i) => `A${i}`).join(",");
     const worldFour = ["meal", "spice", "egg", "breeding-upgrade", "chip", "jewel", "mob"];
     const account = (
-        "vault event-shop ballot meritocracy task class bubba poppy grimoire bone compass dust tesseract tachyon " +
+        "vault event-shop ballot meritocracy task class bubba poppy clicker grimoire bone compass dust tesseract tachyon " +
         "armory royal-statue"
     ).split(" ");
     const worldsThreeAndSix =
@@ -421,6 +421,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     const answers = await Promise.all([
         get("/api/game/pictures?kind=card&names=A0,ZZ9"),
         get("/api/game/pictures?kind=card-frame&names=2,3"),
+        get("/api/game/pictures?kind=card-set&names=0,26"),
         get("/api/game/pictures?kind=skull&names=0,7"),
         get("/api/game/pictures?kind=item&names=EquipmentHats38,EquipmentNametagReplica10"),
         get("/api/game/pictures?kind=talent&names=10,639"),
@@ -453,6 +454,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     assert.deepEqual(calls, [
         ["getGamePictures", "card", ["A0", "ZZ9"]],
         ["getGamePictures", "card-frame", ["2", "3"]],
+        ["getGamePictures", "card-set", ["0", "26"]],
         ["getGamePictures", "skull", ["0", "7"]],
         ["getGamePictures", "item", ["EquipmentHats38", "EquipmentNametagReplica10"]],
         ["getGamePictures", "talent", ["10", "639"]],
