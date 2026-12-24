@@ -292,6 +292,7 @@ export const PAGE_PARTS = {
         ["DNA", ""],
         ["Mutations unlocked", ""],
         ["Evolve", ""],
+        ["Upgrades", ""],
         ["Log Book", ""],
         ["Highest gold nugget", ""],
         ["Gold nuggets dug", ""],
@@ -330,7 +331,10 @@ export const PAGE_PARTS = {
         ["Showdowns", ""],
         ["Rewards", ""],
     ],
-    "w6.farming": [["Organic", ""]],
+    "w6.farming": [
+        ["Organic", ""],
+        ["Upgrades", ""],
+    ],
     "w6.sneaking": [
         ["Omni Jade levels", ""],
         ["Omni Jade", ""],

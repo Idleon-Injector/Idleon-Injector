@@ -5,13 +5,14 @@
  *   OptionsListAccount[165] -> 1 once the Emporium's bonus bribe is bought (Trash Island)
  *   OptionsListAccount[161 to 184] -> the islands' currencies and upgrades (ISLANDS)
  *
- * Each island is its sign, a locked one dimmed. The pressed one is unlocked on the right, with its own numbers under it.
- * With none pressed: Unlock all and Lock all (asks first), and a level for every upgrade.
+ * Each island is its sign, a locked one dimmed, and under the signs stand each island's numbers. A pressed sign is
+ * unlocked on the right, a pressed number typed there. With nothing pressed: Unlock all and Lock all (asks first), and a
+ * level for every upgrade.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { shownBySearch } from "../../../menu/pageSearch.js";
+import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -30,10 +31,12 @@ import {
 import {
     BigPicture,
     BoxGrid,
+    fullText,
     PressAllLine,
     PressAmount,
     PressFrame,
     PressList,
+    PressPart,
     PressRest,
     SetAllLevels,
     useFailures,
@@ -45,55 +48,67 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, p } = van.tags;
+const { div } = van.tags;
 
 const UNLOCK_PATH = "OptionsListAccount[169]";
 const BRIBE = 165;
-// `says`: what the island is for, then its numbers: what the player has there, and the upgrades (`upgrade`) bought with it.
+// Each island's numbers: what the player has there, and the upgrades (`upgrade`) bought with it.
 const ISLANDS = [
     {
         token: "_",
         label: "Trash Island",
-        fields: [
-            { index: 161, label: "Garbage" },
-            { index: 162, label: "Bottles" },
-            { index: 170, label: "Docks Bottle Days" },
-            { index: 163, label: "Garbage %", upgrade: true },
-            { index: 164, label: "Bottles %", upgrade: true },
+        numbers: [
+            { index: 161, label: "Garbage", picture: "island:0_x1" },
+            { index: 162, label: "Bottles", picture: "island:1_x1" },
+            { index: 170, label: "Docks Bottle Days", picture: "island:1_x1" },
+            { index: 163, label: "Garbage %", picture: "island:0_x1", upgrade: true },
+            { index: 164, label: "Bottles %", picture: "island:1_x1", upgrade: true },
         ],
     },
     {
         token: "a",
         label: "Rando Island",
-        fields: [
-            { index: 166, label: "Loot %", upgrade: true },
-            { index: 167, label: "Double Boss %", upgrade: true },
+        numbers: [
+            { index: 166, label: "Loot %", picture: "item:LootDice", upgrade: true },
+            { index: 167, label: "Double Boss %", picture: "mob:Boss2A", upgrade: true },
         ],
     },
-    { token: "b", label: "Crystal Island", fields: [] },
-    { token: "c", label: "Seasalt Island", fields: [] },
+    { token: "b", label: "Crystal Island", numbers: [] },
+    { token: "c", label: "Seasalt Island", numbers: [] },
     {
         token: "d",
         label: "Shimmer Island",
-        fields: [
-            { index: 172, label: "Dummy DPS" },
-            { index: 173, label: "Shimmers" },
-            { index: 174, label: "Base STR", upgrade: true },
-            { index: 175, label: "Base AGI", upgrade: true },
-            { index: 176, label: "Base WIS", upgrade: true },
-            { index: 177, label: "Base LUK", upgrade: true },
-            { index: 178, label: "Total Damage %", upgrade: true },
-            { index: 179, label: "Class EXP %", upgrade: true },
-            { index: 180, label: "Skill Efficiency %", upgrade: true },
+        numbers: [
+            { index: 172, label: "Dummy DPS", picture: "item:EquipmentSword1" },
+            { index: 173, label: "Shimmers", picture: "page:SignStar2a" },
+            { index: 174, label: "Base STR", picture: "item:StonePremSTR", upgrade: true },
+            { index: 175, label: "Base AGI", picture: "item:StonePremAGI", upgrade: true },
+            { index: 176, label: "Base WIS", picture: "item:StonePremWIS", upgrade: true },
+            { index: 177, label: "Base LUK", picture: "item:StonePremLUK", upgrade: true },
+            { index: 178, label: "Total Damage %", picture: "item:StoneWe", upgrade: true },
+            { index: 179, label: "Class EXP %", picture: "item:ExpBalloon1", upgrade: true },
+            { index: 180, label: "Skill Efficiency %", picture: "item:SmithingHammerChisel2", upgrade: true },
         ],
     },
-    { token: "e", label: "Fractal Isle", fields: [{ index: 184, label: "AFK hours" }] },
+    {
+        token: "e",
+        label: "Fractal Isle",
+        numbers: [{ index: 184, label: "AFK hours", picture: "item:Timecandy1" }],
+    },
 ];
-const NUMBERS = ISLANDS.flatMap(({ fields }) => fields.map(({ index }) => index));
+const NUMBERS = ISLANDS.flatMap(({ numbers }) => numbers);
+const BRIBE_NAME = "Emporium Bonus Bribe";
+const KINDS = Object.entries(
+    NUMBERS.reduce((all, { picture }) => {
+        const [kind, name] = picture.split(":");
+        return { ...all, [kind]: [...(all[kind] ?? []), name] };
+    }, {})
+);
 const inOrder = (raw) => [..."abcde_"].filter((token) => String(raw ?? "").includes(token)).join("");
 const plural = (word, n) => `${word}${n === 1 ? "" : "s"}`;
 const SIGN = [244, 148];
 const SMALL_SIGN = [122, 74];
+const NUMBER_BOX = [36, 36];
 
 const IslandsTab = () => {
     // Every island lives in one string, so unlocks save one at a time, each from the string the game holds now. A reload
@@ -118,14 +133,16 @@ const IslandsTab = () => {
         id: `island-${i}`,
         picture: `island-sign:${i}`,
         flip: van.state(null),
-        fields: island.fields.map((field) => ({
-            ...field,
-            path: `OptionsListAccount[${field.index}]`,
+        numbers: island.numbers.map((number) => ({
+            ...number,
+            id: `number-${number.index}`,
+            island,
+            path: `OptionsListAccount[${number.index}]`,
             valueState: van.state(0),
             max: null,
-            failure: failures.of(`island-${i}`, field.label),
         })),
     }));
+    const numbers = islands.flatMap((island) => island.numbers);
     const isUnlocked = ({ token }) => unlocked.val.includes(token);
 
     // ---- Saving ----
@@ -159,33 +176,69 @@ const IslandsTab = () => {
             name: island.label,
             note: () => (isUnlocked(island) ? "\u00a0" : "Locked"),
             art: () => pictureIn(island.picture, box()),
-            search: island.fields.map(({ label }) => label).join(" "),
+            search: island.token === "_" ? BRIBE_NAME : "",
             failed: () =>
                 failures.on(island.id) ||
                 notSaved(failedFlip(island.flip, isUnlocked(island))) ||
                 (island.token === "_" ? notSaved(failedFlip(bribeFlip, bribe.val)) : ""),
             bare: () => !isUnlocked(island),
         });
-    const shown = () => islands.filter(({ id }) => shownBySearch(press.tiles.get(id)?.node));
+    const numberTile = (number) =>
+        PressTile({
+            press,
+            id: number.id,
+            name: number.label,
+            note: () => fullText(number.valueState.val),
+            art: () => pictureIn(number.picture, NUMBER_BOX),
+            search: number.island.label,
+            failed: () => failures.on(number.id),
+            bare: () => !isUnlocked(number.island),
+            small: true,
+        });
+    const found = ({ id }) => shownBySearch(press.tiles.get(id)?.node);
+    const shown = () => islands.filter(found);
+    const shownNumbers = () => numbers.filter(found);
+    const shownUpgrades = () => shownNumbers().filter(({ upgrade }) => upgrade);
     const list = PressList({
-        line: PressAllLine(press, () => `Change all ${shown().length} ${plural("island", shown().length)}`),
-        body: BoxGrid({ box, per: 3 }, ...islands.map(tile)),
+        line: PressAllLine(press, () => "Change all"),
+        body: [
+            BoxGrid({ box, per: 3 }, ...islands.map(tile)),
+            ...islands
+                .filter((island) => island.numbers.length)
+                .map((island) =>
+                    PressPart(
+                        { title: island.label },
+                        BoxGrid(
+                            { box: NUMBER_BOX, small: true, per: 5, atLeast: 122 },
+                            ...island.numbers.map(numberTile)
+                        )
+                    )
+                ),
+        ],
     });
 
     // ---- A pressed one ----
     const detail = (id) => {
+        const number = numbers.find((each) => each.id === id);
+        if (number)
+            return div(
+                { class: "press-lines" },
+                PressHead({
+                    art: BigPicture(press, number.picture),
+                    name: number.label,
+                    lines: [number.island.label, () => (isUnlocked(number.island) ? "" : "Locked")],
+                }),
+                PressAmount({
+                    thing: number.label,
+                    label: number.upgrade ? "Level" : "Amount",
+                    valueState: number.valueState,
+                    write: (value) => writeVerified(number.path, value).then(() => value),
+                    failure: failures.of(id),
+                })
+            );
         const island = islands.find((each) => each.id === id);
         const { run: runFlip } = useWriteStatus();
         const { run: runBribe } = useWriteStatus();
-        const amount = ({ label, path, valueState, failure }) =>
-            PressAmount({
-                thing: island.label,
-                label,
-                valueState,
-                write: (value) => writeVerified(path, value).then(() => value),
-                failure,
-            });
-        const upgrades = island.fields.filter(({ upgrade }) => upgrade);
         return div(
             { class: "press-lines" },
             PressHead({ art: BigPicture(press, island.picture), name: island.label }),
@@ -196,13 +249,10 @@ const IslandsTab = () => {
                 failed: island.flip,
                 onFlip: (on) => runFlip(() => setUnlocked([island], on)),
             }),
-            ...island.fields.filter(({ upgrade }) => !upgrade).map(amount),
-            upgrades.length ? p({ class: "press-head__line is-quiet" }, "Upgrades") : null,
-            ...upgrades.map(amount),
             // The Emporium's bribe is Trash Island's.
             island.token === "_"
                 ? PressSwitch({
-                      label: "Emporium Bonus Bribe",
+                      label: BRIBE_NAME,
                       thing: island.label,
                       checked: () => bribe.val,
                       failed: bribeFlip,
@@ -224,10 +274,10 @@ const IslandsTab = () => {
     };
     const rest = PressRest({
         press,
-        things: shown,
-        word: (n) => plural("island", n),
+        things: () => [...shown(), ...shownNumbers()],
+        label: () => (isSearching() ? `${shown().length + shownNumbers().length} matching` : "All islands"),
         picture: ({ picture }) => picture,
-        where: () => `${open().length} unlocked`,
+        where: () => (shown().length ? `${open().length} of ${shown().length} unlocked` : ""),
         busy: bulkRunning,
         fieldWord: "Upgrades",
         tools: (ask) => {
@@ -261,11 +311,11 @@ const IslandsTab = () => {
                     press,
                     ask,
                     bulk,
-                    lines: () => shown().flatMap(({ fields }) => fields.filter(({ upgrade }) => upgrade)),
+                    lines: shownUpgrades,
                     word: (n) => plural("upgrade", n),
-                    disabled: () => readPending() || !shown().some(({ fields }) => fields.some((each) => each.upgrade)),
+                    disabled: () => readPending() || !shownUpgrades().length,
                     onDone: (result, all) => {
-                        if (result?.ok) for (const { failure } of all) failure.val = "";
+                        if (result?.ok) for (const { id } of all) failures.of(id).val = "";
                         // Some of it may have landed: the page shows what the game holds.
                         else if (!result?.cancelled) reload();
                     },
@@ -295,21 +345,23 @@ const IslandsTab = () => {
     const load = () =>
         run(async () => {
             const [held] = await Promise.all([
-                readGgaEntries("OptionsListAccount", [...NUMBERS, BRIBE, 169].map(String)),
+                readGgaEntries("OptionsListAccount", [...NUMBERS.map(({ index }) => index), BRIBE, 169].map(String)),
                 loadArt(
                     "island-sign",
                     ISLANDS.map((_, i) => String(i))
                 ),
+                ...KINDS.map(([kind, names]) => loadArt(kind, names)),
             ]);
             pictures.val = Boolean(art.get("island-sign:0"));
             unlocked.val = inOrder(held["169"]);
             bribe.val = Number(held[String(BRIBE)] ?? 0) === 1;
-            for (const { index, valueState } of islands.flatMap(({ fields }) => fields))
+            for (const { index, valueState } of numbers)
                 valueState.val = Math.max(0, Math.round(Number(held[String(index)] ?? 0) || 0));
         });
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         for (const { flip } of islands) flip.val = null;
         bribeFlip.val = null;
         return load();

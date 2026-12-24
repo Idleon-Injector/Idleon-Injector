@@ -244,6 +244,7 @@ const SigilTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         return load();
     };
     load();

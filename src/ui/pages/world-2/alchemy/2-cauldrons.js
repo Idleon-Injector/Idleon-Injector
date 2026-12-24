@@ -117,10 +117,10 @@ const slotsOf = (group) => (group.rows ? group.rows.length : 4 * group.stride);
 
 // The brewing cauldrons, in the game's order (Bubbles' Orange, Green, Purple, Yellow).
 const CAULDRONS = [
-    { id: "power", name: "Power" },
-    { id: "quicc", name: "Quicc" },
-    { id: "high-iq", name: "High-IQ" },
-    { id: "kazam", name: "Kazam" },
+    { id: "power", name: "Power", colour: "Orange" },
+    { id: "quicc", name: "Quicc", colour: "Green" },
+    { id: "high-iq", name: "High-IQ", colour: "Purple" },
+    { id: "kazam", name: "Kazam", colour: "Yellow" },
 ];
 const DRACONIC_MAX = 4;
 const PARTS = [
@@ -151,9 +151,10 @@ const CauldronsTab = () => {
         paths: [`CauldronP2W[${P2W_GROUPS[g].bucket}][${slot}]`],
     });
     const things = [
-        ...CAULDRONS.map(({ id, name }, c) => ({
+        ...CAULDRONS.map(({ id, name, colour }, c) => ({
             id,
             name,
+            colour,
             part: "brewing",
             size: [192, 144],
             // The cauldron with what brews in it, as they stand in the game.
@@ -272,7 +273,9 @@ const CauldronsTab = () => {
             name: thing.name,
             note: () => noteOf(thing),
             art: () => artOf(thing, box(), step(thing)),
-            search: thing.fields.map(({ label }) => label).join(" "),
+            search: [thing.colour && `${thing.colour} cauldron`, ...thing.fields.map(({ label }) => label)]
+                .filter(Boolean)
+                .join(" "),
             failed: () => failures.on(thing.id),
             bare: () => thing.fields.every(({ state }) => state.val === 0),
         });
@@ -281,10 +284,7 @@ const CauldronsTab = () => {
         line: PressAllLine(press, () => "Change all"),
         body: PARTS.map(({ id, title }) => {
             const own = things.filter(({ part }) => part === id);
-            return PressPart(
-                { title, hidden: () => !own.some((thing) => shown().includes(thing)) },
-                BoxGrid({ box, per: 5 }, ...own.map(tile))
-            );
+            return PressPart({ title }, BoxGrid({ box, per: 5 }, ...own.map(tile)));
         }),
     });
 
@@ -346,24 +346,27 @@ const CauldronsTab = () => {
                 },
             }),
             // Each upgrade to its max; one above it comes down to it.
-            ActionButton({
-                label: "Max all upgrades",
-                status: bulk.status,
-                disabled: () => loading.val || upgrades().every(isMax),
-                onClick: (e) => {
-                    e.preventDefault();
-                    const all = upgrades().filter(({ max }) => Number.isFinite(max()));
-                    return bulk.run(async () => {
-                        await runBulkSet({
-                            entries: all,
-                            getTargetValue: ({ max }) => max(),
-                            getValueState: ({ state }) => state,
-                            getPath: ({ paths }) => paths[0],
+            div(
+                { class: "press-buttons" },
+                ActionButton({
+                    label: "Max all upgrades",
+                    status: bulk.status,
+                    disabled: () => loading.val || upgrades().every(isMax),
+                    onClick: (e) => {
+                        e.preventDefault();
+                        const all = upgrades().filter(({ max }) => Number.isFinite(max()));
+                        return bulk.run(async () => {
+                            await runBulkSet({
+                                entries: all,
+                                getTargetValue: ({ max }) => max(),
+                                getValueState: ({ state }) => state,
+                                getPath: ({ paths }) => paths[0],
+                            });
+                            for (const { failure } of all) failure.val = "";
                         });
-                        for (const { failure } of all) failure.val = "";
-                    });
-                },
-            }),
+                    },
+                })
+            ),
         ],
     });
     const side = PressSide({ press, list, name: "Cauldron", rest, detail });
@@ -434,6 +437,7 @@ const CauldronsTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         return load();
     };
     load();
@@ -454,8 +458,11 @@ const CauldronsTab = () => {
 
 // Its lines, for the menu's search.
 const lines = () => [
-    ...CAULDRONS.map(({ name }) => [name, `Cauldron: ${BREWING.columns.join(", ")}`]),
-    ...LIQUIDS.map(({ label }) => [label, `Liquid: amount, cap, rate, ${LIQUID_P2W.columns.join(", ")}`]),
+    ...CAULDRONS.map(({ name, colour }) => [name, `${colour} cauldron: ${BREWING.columns.join(", ")}`]),
+    ...LIQUIDS.map(({ label }) => [
+        label,
+        `Liquid: amount, cap upgrade, rate upgrade, ${LIQUID_P2W.columns.join(", ")}`,
+    ]),
     ["Draconic cauldrons", ""],
     ["Vials", VIALS.rows.join(", ")],
     ["Player", PLAYER.rows.join(", ")],

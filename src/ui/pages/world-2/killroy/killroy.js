@@ -62,7 +62,7 @@ const PLACES = [
     {
         id: "shop",
         name: "Shop",
-        picture: "page:KillsSkullB",
+        picture: "item:Timecandy1",
         word: (n) => (n === 1 ? "shop upgrade" : "shop upgrades"),
         note: "skulls",
         lead: { index: 105, label: "Killroy skulls" },
@@ -170,7 +170,7 @@ const KillroyTab = () => {
     const worlds = div();
     const list = PressList({
         line: PressAllLine(press, "Change all of one kind"),
-        body: [BoxGrid({ box: PLACE_BOX }, ...places.map(placeTile)), worlds],
+        body: [BoxGrid({ box: PLACE_BOX, atLeast: 96 }, ...places.map(placeTile)), worlds],
     });
 
     // ---- A pressed one ----
@@ -269,7 +269,7 @@ const KillroyTab = () => {
                 },
             }),
         ],
-        fieldWord: "Number",
+        fieldWord: "Amount",
     });
     const side = PressSide({ press, list, name: "Killroy", rest, detail });
 
@@ -285,7 +285,7 @@ const KillroyTab = () => {
                 ),
                 gga("KRbest.h"),
                 readCList("DeathNoteMobs"),
-                Promise.all([loadArt("page", ["KillsSkullB"]), loadArt("town", ["Skull", "Tome"])]),
+                Promise.all([loadArt("item", ["Timecandy1"]), loadArt("town", ["Skull", "Tome"])]),
             ]);
             const seen = new Set();
             const all = toIndexedArray(byWorld).flatMap((group, world) =>
@@ -311,7 +311,7 @@ const KillroyTab = () => {
                 "mob",
                 read.slice(0, 3).map(({ mobId }) => mobId)
             );
-            pictures.val = Boolean(art.get("page:KillsSkullB") || (read[0] && art.get(`mob:${read[0].mobId}`)));
+            pictures.val = Boolean(art.get("town:Skull") || (read[0] && art.get(`mob:${read[0].mobId}`)));
             for (const { index, valueState } of numbers) valueState.val = toNum(held?.[String(index)], 0);
             for (const { index, on } of flips) on.val = toNum(held?.[String(index)], 0) !== 0;
             const known = new Map(mobs.val.map((mob) => [mob.mobId, mob]));
@@ -336,7 +336,7 @@ const KillroyTab = () => {
                         ...[...new Set(read.map(({ world }) => world))].map((world) => {
                             const own = mobs.val.filter((mob) => mob.world === world);
                             return PressPart(
-                                { title: `Best kills, World ${world + 1}`, hidden: () => !own.some(isShown) },
+                                { title: `Best kills, World ${world + 1}` },
                                 BoxGrid({ box: MOB_BOX }, ...own.map(mobTile))
                             );
                         })
@@ -347,6 +347,7 @@ const KillroyTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         for (const { flip } of places) if (flip) flip.failed.val = null;
         return load();
     };

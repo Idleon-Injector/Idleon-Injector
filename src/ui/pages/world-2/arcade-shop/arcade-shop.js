@@ -113,13 +113,13 @@ const ArcadeTab = () => {
             failed: () => failures.on(upgrade.id),
             bare: () => upgrade.valueState.val === 0,
         });
-    const grid = BoxGrid({ box: BOX });
+    const grid = BoxGrid({ box: BOX, longWords: true });
     const shown = () => upgrades.val.filter(({ id }) => shownBySearch(press.tiles.get(id)?.node));
     const list = PressList({
         line: PressAllLine(press, () => `Change all ${shown().length} ${upgradeWord(shown().length)}`),
         body: [
-            BoxGrid({ box: BALL_BOX, small: true, per: 5 }, ...balls.map(ballTile)),
-            PressPart({ title: "Upgrades", hidden: () => upgrades.val.length > 0 && !shown().length }, grid),
+            BoxGrid({ box: BALL_BOX, small: true, per: 5, atLeast: 118 }, ...balls.map(ballTile)),
+            PressPart({ title: "Upgrades" }, grid),
         ],
     });
 
@@ -136,7 +136,7 @@ const ArcadeTab = () => {
                 }),
                 PressAmount({
                     thing: ball.label,
-                    label: "Count",
+                    label: "Amount",
                     valueState: ball.count,
                     write: (value) => writeVerified(`OptionsListAccount[${ball.index}]`, value).then(() => value),
                     failure: failures.of(id),
@@ -218,7 +218,7 @@ const ArcadeTab = () => {
                 disabled: () => !shown().length,
                 onDone: saved,
             }),
-            div({ class: "press-buttons" }, ...ALL_TO.map((to) => levelButton(ask, to))),
+            div({ class: "press-buttons is-four" }, ...ALL_TO.map((to) => levelButton(ask, to))),
         ],
     });
     const side = PressSide({ press, list, name: "Arcade upgrade", rest, detail });
@@ -273,6 +273,7 @@ const ArcadeTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         return load();
     };
     load();

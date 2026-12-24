@@ -62,7 +62,9 @@ const fieldOf = (line, label) => byClass(line, "account-row").find((row) => word
 const switchIn = (line, label = "Unlocked") =>
     inputs(fieldOf(line, label)).find((node) => node.attributes.role === "switch");
 const tileOf = (root, name) =>
-    byClass(root, "press-tile").find((tile) => text(byClass(tile, "press-tile__name")[0]).trim() === name);
+    byClass(root, "press-tile").find(
+        (tile) => text(byClass(tile, "press-tile__name")[0]).replace(/\s/g, " ").trim() === name
+    );
 const noteOf = (root, name) => text(byClass(tileOf(root, name), "press-tile__note")[0]).trim();
 const stateOf = (row) => /save-state--(\w+)/.exec(classes(byClass(row, "save-state")[0] ?? { attributes: {} }))?.[1];
 const shown = (input) => String(input.attributes.value ?? input.value).replaceAll(",", "");
@@ -219,7 +221,7 @@ test("weekly bosses: a skin waiting its turn survives a reload after an undo els
         const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
         const hold = holdWrites();
         try {
-            enter(fieldOf(await pressed(root, "Trophies"), "Count"), Number(ola[188]) + 5);
+            enter(fieldOf(await pressed(root, "Trophies"), "Amount"), Number(ola[188]) + 5);
             await until(() => hold.held() > 0, "the trophies save to reach the game");
             click(await faceOn(root, names[0]));
             reloadPlace.val = { view: "", page: "" }; // an Undo elsewhere changed what this page shows
@@ -270,7 +272,7 @@ test("weekly bosses: a skin unlocked while the trophies save is kept", () =>
             "the switch to show locked"
         );
         const hold = holdWrites();
-        enter(fieldOf(await pressed(root, "Trophies"), "Count"), trophies + 50);
+        enter(fieldOf(await pressed(root, "Trophies"), "Amount"), trophies + 50);
         await until(() => hold.held() > 0, "the trophies save to reach the game");
         const flipped = flip(box, true);
         hold.release();
@@ -293,7 +295,7 @@ test("weekly bosses: Lock all asks in the tray, and locks only on the answer", (
     }));
 
 const ISLANDS_PAGE = "src/ui/pages/world-2/islands/islands.js";
-const openIslands = () => openPage(ISLANDS_PAGE, (root) => byClass(root, "press-tile").length === 6);
+const openIslands = () => openPage(ISLANDS_PAGE, (root) => tileOf(root, "AFK hours"));
 
 test("islands: two islands unlocked close together both stay unlocked (they share one string)", async () => {
     ola[169] = "";
@@ -311,6 +313,22 @@ test("islands: two islands unlocked close together both stay unlocked (they shar
     assert.equal(ola[169], "a_", "the game holds both");
     await until(() => !noteOf(root, "Trash Island") && !noteOf(root, "Rando Island"), "both to show unlocked");
     assert.equal(noteOf(root, "Shimmer Island"), "Locked");
+    ola[169] = "";
+});
+
+test("islands: a pressed number has one field, saved to its own place, and an island not unlocked dims its numbers", async () => {
+    ola[169] = "a";
+    const was = ola[161];
+    const root = await openIslands();
+    const row = fieldOf(await pressed(root, "Garbage"), "Amount");
+    assert.equal(byClass(root, "press-field").length, 1);
+    enter(row, 4321);
+    await until(() => stateOf(row) === "success", "the save");
+    assert.equal(ola[161], 4321);
+    assert.equal(noteOf(root, "Garbage"), "4,321");
+    assert.ok(attr(tileOf(root, "Garbage"), "class").includes("is-bare"), "Trash Island is locked");
+    assert.ok(!attr(tileOf(root, "Loot %"), "class").includes("is-bare"), "Rando Island isn't");
+    ola[161] = was;
     ola[169] = "";
 });
 
@@ -562,7 +580,7 @@ test("post office: the points left follow a box or bonus boxes save as soon as i
     await until(() => stateOf(box) === "success", "the box save");
     await until(() => pointsLeft() === left + 3, "points left to rise by 3");
 
-    const bonusBoxes = fieldOf(await pressed(root, "Points"), "Bonus boxes");
+    const bonusBoxes = fieldOf(await pressed(root, "Points earned"), "Bonus boxes");
     enter(bonusBoxes, Number(ola[131] ?? 0) + 100);
     await until(() => stateOf(bonusBoxes) === "success", "the bonus boxes save");
     await until(() => pointsLeft() === left + 103, "points left to rise by 100");
@@ -591,11 +609,18 @@ test("post office: Max all runs on one press, and Reset all asks in the tray", a
     }
 });
 
-test("post office: Set all after the game switched character changes nothing and says why (#241)", async () => {
+/** Another character's boxes, as the game keeps them. */
+const boxesOf = (name) => game.gga.PlayerDATABASE.h[name].h.PostOfficeInfo;
+const pickCharacter = (root, name) =>
+    click(
+        elements(byClass(root, "picture-row")[0]).find(
+            (node) => node.nodeName === "button" && text(node).includes(name)
+        )
+    );
+
+test("post office: Set all after the game switched character goes to the one the page shows (#241)", async () => {
     const boxes = game.gga.PostOfficeInfo[3];
     const saved = boxes.map((box) => box[0]);
-    const currencies = game.gga.CurrenciesOwned.h;
-    const points = () => [currencies.DeliveryBoxComplete, currencies.DeliveryBoxStreak, ola[347], ola[131]];
     const { PLAYERS } = await import("./page-shots/data/shared.mjs");
     const playing = game.gga.UserInfo[0];
     boxes.forEach((box) => (box[0] = 1));
@@ -604,23 +629,39 @@ test("post office: Set all after the game switched character changes nothing and
         await click(buttonNamed(root, "Refresh"));
         const { input, button } = setAllOf(root);
         await until(() => notBusy(button), "Set all to be ready");
-        const before = points();
-        // The player switches character in the game; the page still shows the one it read.
+        // The player switches character in the game: the live boxes are that one's now.
         game.gga.UserInfo[0] = PLAYERS[1];
-        typeInto(input, 9999999);
+        typeInto(input, 77);
         await click(button);
-        assert.equal(trayLabel(root).endsWith("have a max under 9,999,999."), true, trayLabel(root));
-        await click(buttonNamed(root, "Stop at max"));
-        await until(() => trayLabel(root) === "Character changed. Refresh.", "the tray to say why it stopped");
-        assert.deepEqual(points(), before, "the account-wide points stay");
+        await until(() => boxesOf(playing).every((box) => box[0] === 77), "the shown character's boxes");
         assert.ok(
             boxes.every((box) => box[0] === 1),
-            "no box changed"
+            "none of the one in play"
         );
     } finally {
         game.gga.UserInfo[0] = playing;
         boxes.forEach((box, i) => (box[0] = saved[i]));
     }
+});
+
+test("post office: a character picked in the row shows and saves their own boxes", async () => {
+    const { PLAYERS } = await import("./page-shots/data/shared.mjs");
+    const live = game.gga.PostOfficeInfo[3];
+    const before = live.map((box) => box[0]);
+    boxesOf(PLAYERS[1])[0][0] = 33;
+    const root = await openPostOffice();
+    await pickCharacter(root, PLAYERS[1]);
+    await until(() => noteOf(root, "Civil War Memory Box").startsWith("33 "), "the other character's boxes");
+    assert.ok(text(root).includes("Not in play."), "it says the change needs them in play");
+    const row = await pressed(root, "Civil War Memory Box");
+    enter(row, 44);
+    await until(() => stateOf(row) === "success", "the save");
+    assert.equal(boxesOf(PLAYERS[1])[0][0], 44);
+    assert.deepEqual(
+        live.map((box) => box[0]),
+        before,
+        "the one in play keeps theirs"
+    );
 });
 
 test("liquid: a connection lost while CAP UPGRADE saves writes neither of its two copies", async () => {
@@ -766,11 +807,10 @@ test("arcade: a level saved while All to asks changes what gets lowered, so it a
     }
 });
 
-test("post office: Reset all asked about one character resets nothing once the page has read another", async () => {
+test("post office: Reset all asked about one character resets nothing once another is picked", async () => {
     const boxes = game.gga.PostOfficeInfo[3];
     const saved = boxes.map((box) => box[0]);
     const { PLAYERS } = await import("./page-shots/data/shared.mjs");
-    const playing = game.gga.UserInfo[0];
     boxes.forEach((box) => (box[0] = 1));
     try {
         const root = await openPostOffice();
@@ -778,58 +818,37 @@ test("post office: Reset all asked about one character resets nothing once the p
         await until(() => notBusy(buttonNamed(root, "Reset all")), "Reset all to be ready");
         await click(buttonNamed(root, "Reset all"));
         assert.ok(asks(root));
-        game.gga.UserInfo[0] = PLAYERS[1];
-        await click(buttonNamed(root, "Refresh"));
-        await until(() => notBusy(buttonNamed(root, "Refresh")), "the other character's read");
+        await pickCharacter(root, PLAYERS[1]);
+        await until(() => text(root).includes("Not in play."), "the other character's read");
         assert.ok(!asks(root), "the question went with the character it was about");
         assert.ok(boxes.every((box) => box[0] === 1));
     } finally {
-        game.gga.UserInfo[0] = playing;
         boxes.forEach((box, i) => (box[0] = saved[i]));
     }
 });
 
 // #204: follow-ups from #196's review.
-test("post office: Max all that lands after a Refresh read another character leaves that one's boxes as read", async () => {
+test("post office: another character can't be picked while Max all saves", async () => {
     const boxes = game.gga.PostOfficeInfo[3];
     const saved = boxes.map((box) => box[0]);
     const { PLAYERS } = await import("./page-shots/data/shared.mjs");
-    const playing = game.gga.UserInfo[0];
     boxes.forEach((box) => (box[0] = 1));
-    const realFetch = globalThis.fetch;
-    let release = () => {};
+    boxesOf(PLAYERS[1])[0][0] = 2;
+    const hold = holdWrites("/write-many");
     try {
         const root = await openPostOffice();
         await click(buttonNamed(root, "Refresh"));
         const maxAll = buttonNamed(root, "Max all");
         await until(() => notBusy(maxAll), "Max all to be ready");
-        // Max all lands in the game; its answer comes back only after the page has read another character.
-        const gate = new Promise((resolve) => (release = resolve));
-        let landed = false;
-        globalThis.fetch = async (url, options) => {
-            const response = await realFetch(url, options);
-            if (String(url).includes("/write")) {
-                landed = true;
-                await gate;
-            }
-            return response;
-        };
         click(maxAll);
-        await until(() => landed, "Max all to land");
-        globalThis.fetch = realFetch;
-        assert.ok(boxes[0][0] > 1, "the first character's boxes were maxed");
-        game.gga.UserInfo[0] = PLAYERS[1];
-        boxes.forEach((box) => (box[0] = 2)); // the other character's boxes
-        const box = () => noteOf(root, "Civil War Memory Box").split(" ")[0];
-        await click(buttonNamed(root, "Refresh"));
-        await until(() => box() === "2", "the other character's read");
-        release();
+        await until(() => hold.held() > 0, "Max all to reach the game");
+        pickCharacter(root, PLAYERS[1]);
+        hold.release();
+        await until(() => boxes.every((box) => box[0] > 1), "Max all to land");
+        assert.equal(boxesOf(PLAYERS[1])[0][0], 2, "the other character's boxes stay");
         await until(() => notBusy(maxAll), "Max all to end");
-        assert.equal(box(), "2", "the box shows the other character's value");
     } finally {
-        release();
-        globalThis.fetch = realFetch;
-        game.gga.UserInfo[0] = playing;
+        hold.release();
         boxes.forEach((box, i) => (box[0] = saved[i]));
     }
 });

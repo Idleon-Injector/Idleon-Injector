@@ -545,12 +545,12 @@ test("islands: a Set all the game refused in part shows the values the game hold
         const root = (await importRepo("src/ui/pages/world-2/islands/islands.js")).default.component();
         const setAll = () => buttonsNamed(root, "Set all").filter((node) => !node.attributes.disabled);
         await until(() => setAll().length === 1, "Islands");
-        await showsIn(root, "Trash Island", "Garbage %", "3");
+        await showsIn(root, "Garbage %", "Level", "3");
         typeLevel(root, 200);
         await click(setAll()[0]);
         await until(() => options[163] === 200, "the first value to land");
-        await showsIn(root, "Trash Island", "Garbage %", "200");
-        assert.equal(fieldValue(root, "Bottles %"), "5", "the refused one still shows what the game kept");
+        await showsIn(root, "Garbage %", "Level", "200");
+        await showsIn(root, "Bottles %", "Level", "5"); // the refused one still shows what the game kept
     } finally {
         Object.defineProperty(options, 164, { value: 0, writable: true, configurable: true });
         options[163] = 0;
@@ -660,8 +660,8 @@ test("islands: while a Set all runs, the tray's other tools and Refresh wait, an
         await until(() => reads.count() > 0, "the read after the refused Set all");
         reads.release();
         await until(() => tools().every((node) => !node.attributes.disabled), "the tools after the read");
-        await showsIn(root, "Trash Island", "Garbage %", "200");
-        assert.equal(fieldValue(root, "Bottles %"), "5", "the refused one shows what the game kept");
+        await showsIn(root, "Garbage %", "Level", "200");
+        await showsIn(root, "Bottles %", "Level", "5"); // the refused one shows what the game kept
     } finally {
         held = null;
         answersHeld = null;
@@ -702,7 +702,7 @@ test("islands: a reload after an undo waits for a Set all still running", async 
         await until(() => reads.count() > others, "this page's reload after the undo");
         reads.release();
         await until(() => !named("Refresh")[0].attributes.disabled, "the reload to end");
-        await showsIn(root, "Rando Island", "Loot %", "200");
+        await showsIn(root, "Loot %", "Level", "200");
     } finally {
         held = null;
         answersHeld = null;

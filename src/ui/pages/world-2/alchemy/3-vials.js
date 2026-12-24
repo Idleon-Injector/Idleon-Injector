@@ -50,7 +50,7 @@ import {
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 
-const { img } = van.tags;
+const { div, img } = van.tags;
 
 const MAX_VIAL_LEVEL = 13;
 const vialWord = (n) => `vial${n === 1 ? "" : "s"}`;
@@ -98,7 +98,7 @@ const VialTab = () => {
             failed: () => failures.on(vial.id),
             bare: () => vial.level.val === 0,
         });
-    const grid = BoxGrid({ box });
+    const grid = BoxGrid({ box, longWords: true });
     const list = PressList({
         line: PressAllLine(press, () => `Change all ${shown().length} ${vialWord(shown().length)}`),
         body: grid,
@@ -143,24 +143,27 @@ const VialTab = () => {
                     if (result?.ok) for (const { vial } of all) failures.of(vial.id).val = "";
                 },
             }),
-            ActionButton({
-                label: "Max all",
-                status: bulk.status,
-                disabled: () => !under().length,
-                onClick: (e) => {
-                    e.preventDefault();
-                    const all = under();
-                    return bulk.run(async () => {
-                        await runBulkSet({
-                            entries: all,
-                            getTargetValue: () => MAX_VIAL_LEVEL,
-                            getValueState: ({ level }) => level,
-                            getPath: ({ path }) => path,
+            div(
+                { class: "press-buttons" },
+                ActionButton({
+                    label: "Max all",
+                    status: bulk.status,
+                    disabled: () => !under().length,
+                    onClick: (e) => {
+                        e.preventDefault();
+                        const all = under();
+                        return bulk.run(async () => {
+                            await runBulkSet({
+                                entries: all,
+                                getTargetValue: () => MAX_VIAL_LEVEL,
+                                getValueState: ({ level }) => level,
+                                getPath: ({ path }) => path,
+                            });
+                            for (const { id } of all) failures.of(id).val = "";
                         });
-                        for (const { id } of all) failures.of(id).val = "";
-                    });
-                },
-            }),
+                    },
+                })
+            ),
         ],
     });
     const side = PressSide({ press, list, name: "Vial", rest, detail });
@@ -216,6 +219,7 @@ const VialTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         return load();
     };
     load();

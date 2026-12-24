@@ -110,6 +110,9 @@ const WeeklyBossTab = () => {
     const skinOf = (key) => (key === PLAIN.key ? PLAIN : skins.val.find((skin) => skin.key === key));
     const wearers = (skin) => people.val.filter(({ number }) => wears(skin, number));
     const wears = ({ selection }, number) => (worn.val[number] ?? 0) === selection;
+    /** Who wears a skin the page doesn't know (set by hand, or new since a game update). */
+    const strangers = () =>
+        people.val.filter(({ number }) => ![PLAIN, ...skins.val].some((skin) => wears(skin, number)));
     const isUnlocked = ({ unlocked }) => !unlocked || unlocked.val;
 
     // ---- Saving ----
@@ -158,9 +161,13 @@ const WeeklyBossTab = () => {
             id: skin.key,
             name: skin.name,
             note: () => {
-                const n = wearers(skin).length;
+                const wear = (n, what) => (n ? `${n} wear${n === 1 ? "s" : ""} ${what}` : "");
+                const who = [
+                    wear(wearers(skin).length, "it"),
+                    skin === PLAIN ? wear(strangers().length, "an unknown skin") : "",
+                ];
                 return span(
-                    n ? `${n} wear${n === 1 ? "s" : ""} it` : "\u00a0",
+                    who.filter(Boolean).join(", ") || "\u00a0",
                     isUnlocked(skin) ? null : span({ class: pictures.val ? "sr-only" : "" }, " Locked")
                 );
             },
@@ -200,7 +207,7 @@ const WeeklyBossTab = () => {
                 }),
                 PressAmount({
                     thing: "Trophies",
-                    label: "Count",
+                    label: "Amount",
                     valueState: trophies,
                     write: (value) => inTurn(() => writeVerified("OptionsListAccount[188]", value).then(() => value)),
                     failure: failures.of(TROPHIES),
@@ -220,6 +227,13 @@ const WeeklyBossTab = () => {
                         : `${skin.cost} ${skin.cost === 1 ? "trophy" : "trophies"} in the game.`,
                     skin.description,
                     "Change maps in the game to see a new one.",
+                    skin === PLAIN &&
+                        (() =>
+                            strangers().length
+                                ? `Unknown skin: ${strangers()
+                                      .map(({ name }) => name)
+                                      .join(", ")}`
+                                : ""),
                 ].filter(Boolean),
             }),
             skin === PLAIN
@@ -239,7 +253,7 @@ const WeeklyBossTab = () => {
                 people: people.val,
                 thing: skin.name,
                 label: "Who wears it",
-                failure: failures.of(id),
+                failure: (number) => failures.of(id, number),
                 on: isWorn,
                 // The game's own bar comes back by taking another one off; a locked one can only be taken off.
                 disabled: (number) => (skin === PLAIN ? isWorn(number) : !skin.unlocked.val && !isWorn(number)),
@@ -369,6 +383,7 @@ const WeeklyBossTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         for (const { flip } of skins.val) flip.val = null;
         return load();
     };

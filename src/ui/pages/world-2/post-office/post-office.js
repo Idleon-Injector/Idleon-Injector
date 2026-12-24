@@ -2,7 +2,8 @@
  * World 2 › Post Office: the points, and the boxes they go into.
  *
  * Box upgrades:
- *   PostOfficeInfo[3][i][0] -> points spent in upgrade i (the character in play's own)
+ *   PostOfficeInfo[3][i][0]                             -> points the character in play put in box i
+ *   PlayerDATABASE.h[name].h.PostOfficeInfo[i][0]       -> another character's
  *
  * Points, the way the game adds them up while the Post Office is open: Delivery complete + Delivery streak + Bonus
  * points (OLA 347) + Bonus boxes (OLA 131) + the vials' box points (DNSM AlchVials BoxPoints), less what the boxes hold.
@@ -19,8 +20,10 @@ import { gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
+import { captureGesture } from "../../../services/changeLog.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { AmountLeft } from "../../../components/views/account/components/AccountPageChrome.js";
+import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
 import {
     pictureIn,
     PressHead,
@@ -43,13 +46,17 @@ import {
     useTiles,
 } from "../../../components/views/account/components/PressParts.js";
 import {
+    CHARACTER_CHANGED,
     cleanName,
     linesOf,
     NO_CHARACTER,
+    oneAtATime,
     readCharacterInPlay,
     runBulkSet,
     toInt,
+    unwrapH,
     useWriteStatus,
+    largeFormatter,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
@@ -63,14 +70,13 @@ const boxWord = (n) => `box${n === 1 ? "" : "es"}`;
 const count = (raw) => toInt(raw ?? 0, { min: 0 });
 
 const PostOfficeTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Post Office" });
+    const inTurn = oneAtATime();
+    const { loading, error, run } = useAccountLoad({ label: "Post Office", busy: inTurn.busy });
     const pictures = van.state(true);
-    // Whose boxes the page shows: saves go to them only while they are in play, and none go before a read.
+    const current = van.state(""); // the character in play
+    // Whose boxes show, once read; the row's pick can be ahead of it while the next one's are read.
+    const selected = van.state("");
     const character = van.state("");
-    const getCharacter = () => {
-        if (!character.val) throw new Error(NO_CHARACTER);
-        return character.val;
-    };
     const press = usePress({ whose: () => character.val });
     const failures = useFailures(press);
     const tiles = useTiles(press);
@@ -88,13 +94,30 @@ const PostOfficeTab = () => {
     const pointsTotal = () => count(sources.reduce((sum, { state }) => sum + state.val, vialPoints.val));
     const pointsLeft = () => pointsTotal() - count(boxes.val.reduce((sum, { valueState }) => sum + valueState.val, 0));
 
+    /** Where a character's boxes are now: another one may have come into play since the page read them. */
+    const placeOf = async (name) => {
+        const active = await readCharacterInPlay();
+        if (!name) throw new Error(NO_CHARACTER);
+        if (name !== character.val) throw new Error(CHARACTER_CHANGED);
+        return { active, root: name === active ? "PostOfficeInfo[3]" : `PlayerDATABASE.h[${name}].h.PostOfficeInfo` };
+    };
+    /** Runs `write(root, active)` for a character's boxes, in the action that asked for it (its Undo stays with it). */
+    const writeFor = (name, write) =>
+        inTurn(async () => {
+            const inOwnAction = captureGesture();
+            const { active, root } = await placeOf(name);
+            return inOwnAction(() => write(root, active));
+        });
+
     // ---- The tiles ----
+    // A max of 100,000 beside its level is wider than its box: short there, in full once pressed.
+    const short = (n, max) => (max >= 10_000 ? largeFormatter(n) : n.toLocaleString("en-US"));
     const boxTile = (box) =>
         PressTile({
             press,
             id: box.id,
             name: box.name,
-            note: () => `${box.valueState.val.toLocaleString("en-US")} / ${box.max.toLocaleString("en-US")}`,
+            note: () => `${short(box.valueState.val, box.max)} / ${short(box.max, box.max)}`,
             art: () => pictureIn(box.picture, BOX),
             failed: () => failures.on(box.id),
             bare: () => box.valueState.val === 0,
@@ -102,7 +125,7 @@ const PostOfficeTab = () => {
     const pointsTile = PressTile({
         press,
         id: POINTS,
-        name: "Points",
+        name: "Points earned",
         note: () => pointsTotal().toLocaleString("en-US"),
         art: () => pictureIn(POINTS_PICTURE, POINTS_BOX),
         search: sources.map(({ label }) => label).join(" "),
@@ -113,17 +136,7 @@ const PostOfficeTab = () => {
     const shown = () => boxes.val.filter(({ id }) => shownBySearch(press.tiles.get(id)?.node));
     const list = PressList({
         line: PressAllLine(press, () => `Change all ${shown().length} ${boxWord(shown().length)}`),
-        body: [
-            BoxGrid({ box: POINTS_BOX, small: true }, pointsTile),
-            PressPart(
-                {
-                    title: "Boxes",
-                    note: () => character.val,
-                    hidden: () => boxes.val.length > 0 && !shown().length,
-                },
-                grid
-            ),
-        ],
+        body: [BoxGrid({ box: POINTS_BOX, small: true }, pointsTile), PressPart({ title: "Boxes" }, grid)],
     });
 
     // ---- A pressed one ----
@@ -133,9 +146,9 @@ const PostOfficeTab = () => {
                 { class: "press-lines" },
                 PressHead({
                     art: BigPicture(press, POINTS_PICTURE),
-                    name: "Points",
+                    name: "Points earned",
                     lines: [
-                        () => `${pointsLeft().toLocaleString("en-US")} left for the boxes`,
+                        () => `${pointsLeft().toLocaleString("en-US")} of them left for the boxes`,
                         () =>
                             vialPoints.val ? `${vialPoints.val.toLocaleString("en-US")} more come from a vial.` : "",
                     ],
@@ -151,13 +164,16 @@ const PostOfficeTab = () => {
                 )
             );
         const box = boxes.val.find((each) => each.id === id);
-        // The boxes are the character's own: the game writes only while that is still the one the tile was read of.
-        const own = getCharacter();
+        // Of the character its tile is of, also when the next one couldn't be read.
+        const own = character.val;
         return PressLevel({
             valueState: box.valueState,
             max: box.max,
             integerMode: "round",
-            write: (value) => writeVerified(box.path, value, { character: own }).then(() => value),
+            write: (value) =>
+                writeFor(own, (root, active) =>
+                    writeVerified(`${root}[${box.index}][0]`, value, { character: active })
+                ).then(() => value),
             failure: failures.of(id),
             art: BigPicture(press, box.picture),
             name: box.name,
@@ -170,20 +186,17 @@ const PostOfficeTab = () => {
     const saved = (result, all) => {
         if (result?.ok) for (const { id } of all) failures.of(id).val = "";
     };
-    const writeBoxes = async (all, valueOf, own) =>
-        saved(
-            await bulk.run(() =>
-                runBulkSet({
-                    character: own,
-                    shownCharacter: () => character.val,
-                    entries: all,
-                    getTargetValue: valueOf,
-                    getValueState: ({ valueState }) => valueState,
-                    getPath: ({ path }) => path,
-                })
-            ),
-            all
+    const setBoxes = (own, entries, valueOf) =>
+        writeFor(own, (root, active) =>
+            runBulkSet({
+                character: active,
+                entries,
+                getTargetValue: valueOf,
+                getValueState: ({ valueState }) => valueState,
+                getPath: ({ index }) => `${root}[${index}][0]`,
+            })
         );
+    const writeBoxes = async (all, valueOf, own) => saved(await bulk.run(() => setBoxes(own, all, valueOf)), all);
     const rest = PressRest({
         press,
         things: shown,
@@ -194,13 +207,12 @@ const PostOfficeTab = () => {
         fieldWord: "Level",
         tools: (ask) => {
             const filled = () => shown().filter(({ valueState }) => valueState.val > 0);
-            // Reset takes points out of boxes, so it asks first. The answer is for the character asked about: the game
-            // refuses it once another one is in play.
+            // Reset takes points out of boxes, so it asks first. The answer is for the character asked about.
             const askReset = () => {
                 const named = filled();
                 const n = named.length;
                 if (!n) return;
-                const own = getCharacter();
+                const own = character.val;
                 ask({
                     question: `Reset ${n} ${boxWord(n)} to 0?`,
                     confirmLabel: n === 1 ? "Reset it" : "Reset them",
@@ -229,14 +241,11 @@ const PostOfficeTab = () => {
                     word: boxWord,
                     disabled: () => !shown().length,
                     write: (plan) =>
-                        runBulkSet({
-                            character: getCharacter(),
-                            shownCharacter: () => character.val,
-                            entries: plan,
-                            getTargetValue: ({ value }) => value,
-                            getValueState: ({ line }) => line.valueState,
-                            getPath: ({ line }) => line.path,
-                        }),
+                        setBoxes(
+                            character.val,
+                            plan.map(({ line, value }) => ({ ...line, value })),
+                            ({ value }) => value
+                        ),
                     onDone: saved,
                 }),
                 div(
@@ -247,7 +256,7 @@ const PostOfficeTab = () => {
                         disabled: () => loading.val || shown().every(({ valueState, max }) => valueState.val === max),
                         onClick: (e) => {
                             e.preventDefault();
-                            return writeBoxes(shown(), ({ max }) => max, getCharacter());
+                            return writeBoxes(shown(), ({ max }) => max, character.val);
                         },
                     }),
                     resetAll
@@ -261,13 +270,26 @@ const PostOfficeTab = () => {
     const load = () =>
         run(async () => {
             const active = await readCharacterInPlay();
+            const names = toIndexedArray(await gga("GetPlayersUsernames")).filter(
+                (name) => typeof name === "string" && name
+            );
+            if (!names.includes(active)) throw new Error(NO_CHARACTER);
+            const name = names.includes(selected.val) ? selected.val : active;
+            // The game's paths take dots and brackets as steps, even inside a name.
+            if (name !== active && /[.[\]]/.test(name)) throw new Error("This name can't be read. Play them first.");
             const [levels, rawCurrencies, options, fromVials, definitions] = await Promise.all([
-                gga("PostOfficeInfo[3]").then((raw) => toIndexedArray(raw ?? [])),
+                (name === active
+                    ? gga("PostOfficeInfo[3]")
+                    : readGgaEntries("PlayerDATABASE.h", [name], ["PostOfficeInfo"]).then(
+                          (entries) => (unwrapH(entries[name]) ?? {}).PostOfficeInfo
+                      )
+                ).then((raw) => toIndexedArray(raw ?? [])),
                 gga("CurrenciesOwned"),
                 readGgaEntries("OptionsListAccount", ["131", "347"]),
                 gga("DNSM.h.AlchVials.h.BoxPoints"),
                 readCList("PostOffUpgradeInfo").then((raw) => toIndexedArray(raw ?? [])),
             ]);
+            if (!levels.length) throw new Error("The boxes are missing. Refresh.");
             const all = definitions.map((raw, index) => {
                 const row = toIndexedArray(raw ?? []);
                 return {
@@ -284,11 +306,14 @@ const PostOfficeTab = () => {
                 (held, i) => (sources[i].state.val = count(held))
             );
             vialPoints.val = count(fromVials);
-            character.val = active;
+            character.val = name;
+            selected.val = name;
+            current.val = active;
             const known = new Map(boxes.val.map((box) => [box.index, box]));
             for (const { index, level } of all) if (known.has(index)) known.get(index).valueState.val = level;
             // The values first: while a missing picture is on its way, the boxes already show this character's levels.
             await Promise.all([
+                selector.setCharacters(names),
                 loadArt("item", ["DeliveryBox"]),
                 loadArt(
                     "post-box",
@@ -305,7 +330,6 @@ const PostOfficeTab = () => {
                         ...each,
                         id: String(each.index),
                         picture: `post-box:${each.index}`,
-                        path: `PostOfficeInfo[3][${each.index}][0]`,
                         valueState: known.get(each.index)?.valueState ?? van.state(level),
                     }));
                     grid.replaceChildren(...boxes.val.map(boxTile));
@@ -315,17 +339,34 @@ const PostOfficeTab = () => {
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
         failures.clear();
+        rest.clear();
         return load();
     };
+    const selector = createCharacterSelector({
+        id: "post-office-character",
+        selected,
+        disabled: () => loading.val || inTurn.busy(),
+        stay: () => boxes.val.some(({ id }) => failures.on(id)),
+        onChange: (e) => {
+            selected.val = e.target.value;
+            return load();
+        },
+        // The game saves these from the character in play only.
+        info: () =>
+            !character.val || character.val === current.val
+                ? ""
+                : "Not in play. Switch to them in game before you close it, or changes are lost.",
+    });
     load();
 
     return PressFrame({
         title: "Post Office",
-        description: "Delivery points and box upgrades. Points count only with the Post Office open.",
+        description: "Delivery points and each character's boxes. Points count only with the Post Office open.",
         total: AmountLeft({ value: pointsLeft }),
         reads: "the post office",
         load: refresh,
-        busy: () => bulk.status.val === "loading",
+        busy: inTurn.busy,
+        toolbar: selector.node,
         state: { loading, error },
         pictures,
         list,

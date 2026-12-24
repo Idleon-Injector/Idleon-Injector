@@ -3,3 +3,16 @@
     grid-template-columns: repeat(auto-fill, minmax(278px, 1fr));
     margin-top: 20px;
 }
+/* The pressed one whole, as on the left, over its words. */
+.viewport .weekly-page .skin-detail .press-head {
+    display: block;
+}
+.viewport .weekly-page .skin-detail .press-head__art img {
+    width: min(262px, 100% - 48px);
+    height: 58px;
+    object-fit: cover;
+    object-position: left;
+}
+.viewport .weekly-page .skin-detail .press-head__words {
+    margin-top: 16px;
+}
