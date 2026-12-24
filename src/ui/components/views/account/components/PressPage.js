@@ -398,7 +398,7 @@ export const PressChoices = ({
  * @param {string} opts.thing whose switch it is, for History and assistive technology ("Mining")
  * @param {() => string} [opts.note] what it means or why it can't be changed now
  * @param {Node} [opts.action] a button at the end of that line, for what the switch waits for ("Turn on"): its room is
- *   kept while it is hidden
+ *   kept while it is hidden. The keys come to the switch first
  * @param {() => boolean} opts.checked as `StateSwitch` takes it, and `onFlip`, `disabled`
  * @param {object} [opts.failed] the switch's last failed save (a van.state(null)), when its tile says it too
  */
@@ -413,19 +413,18 @@ export const PressSwitch = ({
 }) => {
     const reason = () => failedFlip(failed, checked());
     const row = AccountRow({
-        rowClass: "press-switch",
+        rowClass: joinClasses("press-switch", action && "has-action"),
         info: [
             span({ class: "press-switch__word" }, label),
             div(
-                { class: joinClasses("press-switch__line", action && "has-action") },
+                { class: "press-switch__line" },
                 p(
                     {
                         class: () => joinClasses("press-switch__note", reason() && "is-failed"),
                         "data-note": () => (reason() ? note() : ""),
                     },
                     span(() => reason() || note())
-                ),
-                action
+                )
             ),
         ],
         controls: StateSwitch({
@@ -438,6 +437,7 @@ export const PressSwitch = ({
         }),
     });
     row.setAttribute("data-change-label", `${thing} · ${label}`);
+    if (action) row.append(action);
     return row;
 };
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */

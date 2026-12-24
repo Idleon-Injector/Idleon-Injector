@@ -12,7 +12,8 @@ const { moveByKeys, PressSide, PressSwitch, usePress } = await importRepo(
 );
 
 const NOTE = "Keeps going while you play another character, and after the game was closed";
-const text = (node) => (node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join(""));
+const text = (node) =>
+    typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
 const elements = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(elements)] : []);
 const byClass = (root, name) =>
     elements(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
@@ -63,6 +64,16 @@ test("why a flip failed stands over the line it takes the place of, which keeps 
     await flip(row);
     await until(() => text(noteOf(row)) === "game kept old value", "the reason");
     assert.equal(noteOf(row).attributes["data-note"], NOTE, "drawn unseen under it (press-page.css)");
+});
+
+test("the keys come to the switch before the button at its line's end", () => {
+    const action = van.tags.button({ type: "button" }, "Turn on");
+    const row = PressSwitch({ label: "On", thing: "Mining", action, checked: () => false, onFlip: () => {} });
+    const controls = elements(row).filter((node) => ["input", "button"].includes(node.nodeName.toLowerCase()));
+    assert.deepEqual(
+        controls.map((node) => node.attributes.role ?? text(node)),
+        ["switch", "Turn on"]
+    );
 });
 
 test("the arrow keys pass over what can't be pressed now", () => {

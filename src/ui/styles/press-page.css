@@ -467,12 +467,19 @@
     line-height: 1.25rem;
     color: var(--c-text-muted);
 }
-.press-switch__line.has-action {
+.press-switch.has-action .press-switch__line {
     display: flex;
+    grid-column: 1;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
     min-height: 42px;
+}
+.press-switch.has-action > .account-row__controls {
+    justify-self: end;
+}
+.press-switch.has-action > .account-btn {
+    grid-row: 2;
+    grid-column: 2;
+    align-self: center;
 }
 /* Why a flip failed stands over the note, unseen under it, so the lines below stay whatever each one's length. */
 .press-switch__note.is-failed {
