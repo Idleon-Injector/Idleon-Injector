@@ -144,8 +144,6 @@ const TABS = [
     [STAMPS, undefined, "item"],
     [ARMORY, "Resources", "royal"],
     [ARMORY, "Nodes", "royal"],
-    ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
-    ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
     [ARMORY, "Upgrades", "armory"],
     [ARMORY, "Royal Statues", "royal-statue"],
     [FARMING, "Crop Depot", "crop"],
@@ -1005,6 +1003,8 @@ for (const [file, kind, page] of [
     ["src/ui/pages/account/event-shop/event-shop.js", "event-shop", "eventshop-page"],
     ["src/ui/pages/account/player/1-levels.js", "class", "levels-page"],
     ["src/ui/pages/account/player/2-attire-rack.js", "item", "attire-page"],
+    ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", "vault", "automation, upgrade vault"],
+    ["src/ui/pages/automation/masterclasses/masterclasses.js", "grimoire", "automation, masterclasses"],
 ])
     test(`${page}: a picture is asked near the screen, once; without any, no room is kept`, async () => {
         const load = async () => {

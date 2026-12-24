@@ -144,16 +144,52 @@ export async function automationTabKit() {
     const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
     const row = (root, name) =>
         byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === name);
+    // An automation page's thing by the name under its picture: its tile, or pressed what its right side shows (its own
+    // switch, stop-at, "Save for it" and picks). A name that is an automation or a line of the page's settings ("Cooking",
+    // "Saving %") gives that row.
+    const tile = (root, name) =>
+        byClass(root, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
+    const note = (root, name) => text(byClass(tile(root, name), "press-tile__note")[0]);
+    const isHidden = (node) => Boolean(node.hidden ?? node.attributes.hidden);
+    const pressed = (root) =>
+        byClass(root, "press-side__one").find(
+            (node) => !isHidden(node) && byClass(node, "press-head").length && !byClass(node, "auto-rest").length
+        );
+    const lineOf = (root, name) =>
+        [...byClass(root, "press-switch"), ...byClass(root, "press-field")].find(
+            (node) => text([...byClass(node, "press-switch__word"), ...byClass(node, "press-field__word")][0]) === name
+        );
+    // `within`: the part of the page the tile stands in, where several have its name (a kitchen's Speed).
+    async function thing(root, name, within = root) {
+        const own = byClass(root, "automation-row").find(
+            (node) => text(byClass(node, "account-row__name")[0]) === name
+        );
+        const set =
+            own ??
+            byClass(root, "auto-settings")
+                .map((node) => lineOf(node, name))
+                .find(Boolean);
+        if (set) return set;
+        const node = tile(within, name);
+        assert.ok(node, `a tile named ${name}`);
+        if (!classes(node).split(" ").includes("is-open")) {
+            node.listeners.click({ detail: 1 });
+            await until(() => classes(node).split(" ").includes("is-open") && pressed(root), `${name} pressed`);
+            await settle(0);
+        }
+        return pressed(root);
+    }
     const byTag = (node, tag) => elements(node).filter((entry) => entry.nodeName === tag);
     const switches = (node) => byTag(node, "input").filter((entry) => entry.attributes.type === "checkbox");
     // A row's own switch (an item's "On", an automation's); its "Save for it" switch is saveSwitch.
-    const checkbox = (node) => switches(node).find((entry) => !/^Save for /.test(entry.attributes["aria-label"] ?? ""));
+    const checkbox = (node) =>
+        switches(node).find((entry) => !/^Save for |: Save for it$/.test(entry.attributes["aria-label"] ?? ""));
     const saveSwitch = (node) =>
-        switches(node).find((entry) => /^Save for /.test(entry.attributes["aria-label"] ?? ""));
+        switches(node).find((entry) => /^Save for |: Save for it$/.test(entry.attributes["aria-label"] ?? ""));
     const field = (node) => byTag(node, "input").find((entry) => entry.attributes.type !== "checkbox");
     const button = (root, label) =>
         byTag(root, "button").find((node) => text(node).trim() === label && !node.attributes.disabled);
-    const saveState = (node) => classes(byClass(node, "save-state")[0]);
+    const saveState = (node) => byClass(node, "save-state").slice(0, 1).map(classes).join("");
     const status = (root, name) => text(byClass(row(root, name), "automation-row__status")[0]);
     const settle = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
     const { inTurn } = await importRepo("src/ui/components/views/account/automation.js");
@@ -179,7 +215,8 @@ export async function automationTabKit() {
         const input = field(node);
         input.listeners.input({ target: { value } });
         const since = updates.length;
-        byClass(node, "account-field-metric")[0].listeners.keydown({
+        const line = byClass(node, "account-field-metric")[0] ?? byClass(node, "press-field")[0];
+        line.listeners.keydown({
             key: "Enter",
             target: input,
             preventDefault() {},
@@ -198,7 +235,7 @@ export async function automationTabKit() {
     async function choose(node, title, index) {
         const since = updates.length;
         await byTag(picker(node, title), "button")[index].listeners.click({});
-        await until(() => updates.length > since || /save-state--error/.test(saveState(node)), `the ${title} save`);
+        await until(() => updates.length > since || byClass(node, "is-failed").length, `the ${title} save`);
         await idle();
     }
     // Flip the row's "Save for it" switch; then every step ends.
@@ -238,6 +275,11 @@ export async function automationTabKit() {
         elements,
         byClass,
         row,
+        tile,
+        note,
+        thing,
+        lineOf,
+        isHidden,
         byTag,
         checkbox,
         saveSwitch,

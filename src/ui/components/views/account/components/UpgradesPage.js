@@ -181,9 +181,10 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * @param {{ val: string }} [opts.activeId] the open tab, for a page with a `part` that needs it
  * @param {string} [opts.rootClass] a class of the page's own
  * @param {(n: number) => string} opts.word what the things are ("upgrades"), where a group doesn't say its own
- * @param {(ctx: { held: (id: string, key?: string) => *, hold: (id: string, key: string, value: *) => void }) =>
+ * @param {(ctx: { held: (id: string, key?: string) => *, hold: (id: string, key: string, value: *) => void, picked: () => string|null }) =>
  *   Promise<Group[]>} opts.read `held(id, key)`: what a thing's field (or its switch, "on") holds now, for a line that
- *   follows it; `hold` says what it holds after another thing's save moved it
+ *   follows it; `hold` says what it holds after another thing's save moved it; `picked()`: the field that is changed for all
+ *   now, for a line that says that one
  * @param {() => *} [opts.total] what the game makes of it all, beside the title
  * @param {string} [opts.opens] the thing that is open from the start, on a page with nothing to change at once
  * @param {(things: Thing[]) => Promise<Array<[string, string]>>} [opts.gives] what things give now where only the game can work it out:
@@ -202,6 +203,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *     its level on it: they have no pictures, their names stand on the right;
  *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
+ *   `box`: its pictures' room in a tile ([width, height]), for ones that lie flat;
  *   `wraps`: in narrow tiles its notes have two lines, for the ones that don't fit on one ("Lv 14 · Organic");
  *   `short`: its name where it is picked ("Day" of "Day Market");
  *   `picture`: also the group's own sign where it is picked (a colour's essence), in place of its first thing's;
@@ -223,8 +225,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * one the game never gives a level (its max is 0) comes without fields.
  *   `instead`: the picture of one whose own the game may not have;
  *   `picture`: a function for one that changes with what the page holds, `looks` then every one it can be;
- *   `trim`: its picture lies small in an empty frame, which its tile leaves away;
  *   `moving()`: a picture that moves while its tile is pointed at (MobPicture), in the still one's place in the grid;
+ *   `trim`: its picture lies small in an empty frame, which is left away (a number: the biggest step it's drawn at);
  *   `words`: upgradeWords; `lines`: other lines under the name (text, or functions of it);
  *   `note(value, max)`: the tile's quiet line in place of its level; `mark()`: a word after the level ("×2");
  *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) }; `is()`
@@ -340,7 +342,7 @@ export const UpgradesPage = ({
     };
     const boxOf = (group) => {
         if (group.small) return group.things.some(({ trim }) => trim) ? BOXES.dropped : BOXES.small;
-        const [width, height] = BOXES[group.large ? "large" : "tile"];
+        const [width, height] = group.box ?? BOXES[group.large ? "large" : "tile"];
         // As many to a line as the grid gives, so a picture never touches the next one.
         const room = press.room.val.width - 14;
         const tile = Math.floor(
@@ -430,9 +432,8 @@ export const UpgradesPage = ({
             drawn: alive?.box,
             art: () => {
                 const own = pictureOf(thing);
-                return own
-                    ? pictureIn(own, boxOf(group), thing.trim ? null : fitOf(own, boxOf(group)), thing.trim)
-                    : NOTHING;
+                if (!own) return NOTHING;
+                return pictureIn(own, boxOf(group), thing.trim ? null : fitOf(own, boxOf(group)), thing.trim);
             },
             search: [thing.full, thing.words?.short, thing.words?.more, thing.search].filter(Boolean).join(" "),
             failed: () => failures.on(thing.id) || notSaved(failedOn(thing)),
@@ -446,6 +447,8 @@ export const UpgradesPage = ({
         if (alive) {
             node.addEventListener("mouseenter", alive.play);
             node.addEventListener("mouseleave", alive.stop);
+            // Pressed it stands still, as it does on the right.
+            node.addEventListener("click", alive.stop);
         }
         if (thing.place) [node.style.gridColumn, node.style.gridRow] = thing.place;
         return node;
@@ -635,7 +638,7 @@ export const UpgradesPage = ({
         return saved;
     };
     const headOf = (thing) => ({
-        art: BigPicture(press, () => standsFor(thing)),
+        art: BigPicture(press, () => standsFor(thing), null, Boolean(thing.trim)),
         name: thing.full ?? thing.name,
         lines: [
             ...(thing.words || gives
@@ -982,10 +985,12 @@ export const UpgradesPage = ({
             options: all.map(({ id, group, things: own, label, set }, i) => {
                 // What the pick is (a kitchen's Fire), its group's sign, or one of its things: two picks of one group show two.
                 const nth = all.slice(0, i).filter((other) => other.group === group).length;
-                const sign = () =>
-                    (id !== ALL && ((set ?? group.flip)?.picture ?? group.picture)) ||
-                    standsFor(own[Math.min(nth, own.length - 1)]);
-                return { id, art: img({ alt: "", src: () => pictureIn(sign(), box) }), label };
+                const src = () => {
+                    const sign = id !== ALL && ((set ?? group.flip)?.picture ?? group.picture);
+                    const thing = own[Math.min(nth, own.length - 1)];
+                    return pictureIn(sign || standsFor(thing), box, null, !sign && Boolean(thing.trim));
+                };
+                return { id, art: img({ alt: "", src }), label };
             }),
             picked: () => job()?.id,
             onPick: (id) => (pickedNow().val = id),
@@ -1008,7 +1013,7 @@ export const UpgradesPage = ({
         // With a number for all: the ones that hold one (not AFK Bones, a switch among the bones).
         things: () => (job()?.set ? now().filter(has) : now()),
         word,
-        picture: standsFor,
+        artOf: (thing, box) => pictureIn(standsFor(thing), box, null, Boolean(thing.trim)),
         where: count,
         activeId: activeTab,
         busy: () => bulk.status.val === "loading",
@@ -1103,7 +1108,9 @@ export const UpgradesPage = ({
         return run(() => loadParts(new Map([...own, ["", { load: readAll }]])));
     };
     const readAll = async () => {
-        const found = (await read({ held, hold })).filter((group) => group.things.length);
+        const found = (await read({ held, hold, picked: () => job()?.set?.field ?? null })).filter(
+            (group) => group.things.length
+        );
         // Every number first: a max and a picture may follow another field's.
         const fields = found.flatMap((group) =>
             group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))

@@ -91,13 +91,13 @@ const drawnIn = (pic) => {
 /**
  * A picture in the middle of a box of `[width, height]` px, `scale` times the game's size (as big as the box allows when
  * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves. `trim` leaves
- * its frame's empty edge away.
+ * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike.
  */
 export const pictureIn = (key, [width, height], scale = null, trim = false) => {
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
     const own = trim ? drawnIn(pic) : { x: 0, y: 0, width: pic.width, height: pic.height };
-    const step = scale ?? stepFor([own.width, own.height], width, height);
+    const step = scale ?? Math.min(Number(trim) > 1 ? trim : 5, stepFor([own.width, own.height], width, height));
     return paintAt(`${key}|${step}${trim ? "|trim" : ""}`, width, height, () => {
         const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
         const left = Math.floor((box.width - own.width) / 2);
