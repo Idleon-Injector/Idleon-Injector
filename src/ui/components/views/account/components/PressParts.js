@@ -1,7 +1,7 @@
 /**
  * What the pages of levels and switches put on a press page (PressPage.js), each the one way every page does it: the page
  * around it (PressFrame), a list without tabs (PressList), a grid whose pictures all have one box (BoxGrid), a pressed
- * thing that is one level (PressLevel), one number of several (PressField, PressAmount), a pick (PressPick), and with nothing pressed everything at once
+ * thing that is one level (PressLevel), one number of several (PressField, PressAmount), a pick (PressPick, PressSteps), and with nothing pressed everything at once
  * (PressRest, SetAllLevels). `useFailures` keeps why each save failed until something else saved it or the player reads
  * again; `useTiles` makes the tiles again only when the page's things are others.
  */
@@ -12,6 +12,7 @@ import { isSearching } from "../../../../menu/pageSearch.js";
 import {
     getOrCreateState,
     joinClasses,
+    oneAtATime,
     largeFormatter,
     largeParser,
     resolveNumberInput,
@@ -21,6 +22,7 @@ import { isMaybeSaved, saveFailureReason } from "../autoSave.js";
 import { SetAllTool, trayLabel } from "../BulkActionBar.js";
 import { ClampedLevelRow } from "../ClampedLevelRow.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
+import { StepPicker } from "./StepPicker.js";
 import { ToolsTray } from "../tabShared.js";
 import { RefreshButton } from "./AccountPageChrome.js";
 import { PersistentAccountListPage } from "./PersistentAccountListPage.js";
@@ -98,9 +100,29 @@ export const useTiles = (press) => {
     };
 };
 
-/** A grid of tiles whose pictures stand in the middle of one box of `[width, height]` px each (the same as `pictureIn`'s). */
-export const BoxGrid = ({ box, className = "" }, ...tiles) =>
-    PressGrid({ className, style: () => `--art-w: ${boxOf(box)[0]}; --art-h: ${boxOf(box)[1]}` }, ...tiles);
+/**
+ * A grid of tiles whose pictures stand in the middle of one box of `[width, height]` px each (the same as `pictureIn`'s).
+ * Eight to a line, or `per`, and fewer where the boxes would touch; `small` keeps room beside each for its words
+ * (PressTile's `small`). In a narrow window `longWords` writes all its names a step smaller, so the longest word stays
+ * whole, and `wraps` gives every note two lines, for the ones that don't fit on one.
+ */
+export const BoxGrid = ({ box, per = 8, small = false, longWords = false, wraps = false, className = "" }, ...tiles) =>
+    PressGrid(
+        {
+            className: joinClasses(
+                "press-grid--box",
+                longWords && "press-grid--long",
+                wraps && "press-grid--wraps",
+                className
+            ),
+            style: () => {
+                const [width, height] = boxOf(box);
+                const cell = small ? width + 112 : Math.max(76, width + 4);
+                return `--art-w: ${width}; --art-h: ${height}; --press-per: ${per}; --press-cell: ${cell}px`;
+            },
+        },
+        ...tiles
+    );
 const boxOf = (box) => (typeof box === "function" ? box() : box);
 
 /** The pressed thing's picture, as big as its place allows; `scale` for one that looks better at its own step. */
@@ -141,8 +163,11 @@ export const PressField = ({ thing, label, ...row }) => {
 };
 
 const FULL_BELOW = 1e15;
-/** A big count in full up to a length one can read, then short (3.48Qa). */
-export const fullText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
+/** A big count in full up to a length one can read, then short (3.48Qa); from a million on without what follows the point. */
+export const fullText = (raw) =>
+    Number(raw) < FULL_BELOW
+        ? Number(raw).toLocaleString("en-US", { maximumFractionDigits: Number(raw) < 1e6 ? 3 : 0 })
+        : largeFormatter(raw);
 /** One number of several that can be huge (a deposit, coins): typed with commas or as "1.2M", shown in full. */
 export const PressAmount = ({ thing, label, max = Infinity, float = false, ...row }) => {
     const read = (raw, strict) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, max, strict });
@@ -170,14 +195,21 @@ export const PressAmount = ({ thing, label, max = Infinity, float = false, ...ro
 
 /**
  * A pick out of pictures that belongs to a pressed thing (a statue's tier): PressChoices, and under it a line for why the
- * last pick failed, whose room is always kept. A press while another saves waits for its turn. `box` is the pictures' size,
+ * last pick failed, whose room is always kept. A pick shows at once; one while another saves waits for its turn. `box` is the pictures' size,
  * `save(id)` writes the pick; `failure` as in useFailures.
  */
-export const PressPick = ({ thing, label, box, failure, save, className = "", ...choices }) => {
+export const PressPick = ({ thing, label, box, failure, save, picked, className = "", ...choices }) => {
     const { run } = useWriteStatus();
+    const inTurn = oneAtATime();
+    const newest = van.state(null);
     const pick = async (id) => {
+        const mine = { id };
         failure.val = "";
-        const { ok, error } = await run(() => save(id));
+        newest.val = mine;
+        const { ok, error } = await run(() => inTurn(() => save(id)));
+        // One picked meanwhile says how it went by itself.
+        if (newest.rawVal !== mine) return;
+        newest.val = null;
         failure.val = ok ? "" : saveFailureReason(error);
     };
     return div(
@@ -186,7 +218,48 @@ export const PressPick = ({ thing, label, box, failure, save, className = "", ..
             style: `--art-w: ${box[0]}; --art-h: ${box[1]}`,
             "data-change-label": `${thing} · ${label}`,
         },
-        PressChoices({ ...choices, name: `${thing} ${label.toLowerCase()}`, onPick: pick }),
+        PressChoices({
+            ...choices,
+            picked: () => (newest.val ? newest.val.id : picked()),
+            name: `${thing} ${label.toLowerCase()}`,
+            onPick: pick,
+        }),
+        p({ class: "press-pick__said", role: "status" }, () => failure.val)
+    );
+};
+
+/**
+ * A pick out of a few words that belongs to a pressed thing (a colour's Black Stars, a captain's bonus): its word and the
+ * steps on one line, and under it a line for why the last pick failed, whose room is always kept. A pick saves as it is
+ * made and shows at once; one that failed shows what the game holds again (`read`).
+ */
+export const PressSteps = ({ thing, label, steps, valueState, failure, save, read, disabled = null }) => {
+    const { run } = useWriteStatus();
+    const picked = van.state(valueState.val);
+    van.derive(() => (picked.val = valueState.val));
+    const pick = async (value) => {
+        failure.val = "";
+        picked.val = value;
+        const { ok, error } = await run(() => save(value));
+        // One picked meanwhile says how it went by itself.
+        if (picked.val !== value) return;
+        if (ok) valueState.val = value;
+        else {
+            valueState.val = await read().catch(() => valueState.val);
+            if (picked.val === value) picked.val = valueState.val;
+            failure.val = saveFailureReason(error);
+        }
+    };
+    return div(
+        { class: "press-steps", "data-change-label": `${thing} · ${label}` },
+        span({ class: "press-field__word" }, label),
+        StepPicker({
+            name: `${thing} ${label.toLowerCase()}`,
+            steps,
+            picked: () => picked.val,
+            onPick: pick,
+            ...(disabled && { disabled }),
+        }),
         p({ class: "press-pick__said", role: "status" }, () => failure.val)
     );
 };
@@ -229,6 +302,7 @@ export const SetAllLevels = ({ press, ask, ...opts }) => {
  * @param {() => Array} opts.things the ones it acts on now (the open tab's, or the ones the top bar's search shows)
  * @param {(n: number) => string} opts.word what they are ("combat stamps"), or `label`, what the name says instead
  * @param {(thing: *) => string} opts.picture a thing's picture ("item:StampA1"), or `artOf(thing, box)` its URL
+ * @param {Node[]} [opts.drawn] what stands there instead, where the pictures draw themselves (a sigil in its tier's colour)
  * @param {() => Array} [opts.stack] the ones whose pictures stand there, the first in front, when not the first three
  * @param {() => string} [opts.where] a quiet line over the name ("12 at max")
  * @param {(ask: Function) => Array} opts.tools
@@ -245,6 +319,7 @@ export const PressRest = ({
     picture = null,
     artOf = (thing, box) => pictureIn(picture(thing), box),
     stack = things,
+    drawn = null,
     label = () => trayLabel(things().length, word),
     where = () => "",
     tools,
@@ -269,13 +344,14 @@ export const PressRest = ({
         { class: joinClasses("press-values press-values--all", className), hidden },
         div(
             { class: "press-head__art press-stack", "aria-hidden": "true" },
-            ...[2, 1, 0].map((i) =>
-                img({
-                    alt: "",
-                    hidden: () => !stack()[i],
-                    src: () => (stack()[i] ? artOf(stack()[i], stackBox(press)) : NOTHING),
-                })
-            )
+            ...(drawn ??
+                [2, 1, 0].map((i) =>
+                    img({
+                        alt: "",
+                        hidden: () => !stack()[i],
+                        src: () => (stack()[i] ? artOf(stack()[i], stackBox(press)) : NOTHING),
+                    })
+                ))
         ),
         div({ class: "press-values__where", hidden: () => Boolean(tray.asking.val) || !where() }, where),
         tray.node

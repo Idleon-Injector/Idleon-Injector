@@ -39,6 +39,7 @@ const ROW = ".account-row:not(.account-row--head), .item-slot, .game-tile, .pres
 const normalize = (text) =>
     text
         .toLowerCase()
+        .replace(/\u00ad/g, "") // where a long name may break (PressTile)
         .replace(/[_\s]+/g, " ")
         .trim();
 // A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's, as is what a
