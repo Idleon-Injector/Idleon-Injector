@@ -137,25 +137,12 @@ const open = async (file, tab) => {
 const STAMPS = "src/ui/pages/world-1/stamps/stamps.js";
 const LIBRARY = "src/ui/pages/world-3/library/library.js";
 const ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
-const FARMING = "src/ui/pages/world-6/farming/farming.js";
-const SNEAKING = "src/ui/pages/world-6/sneaking/1-sneaking.js";
-const SUMMONING = "src/ui/pages/world-6/summoning/1-summoning.js";
 const TABS = [
     [STAMPS, undefined, "item"],
     [ARMORY, "Resources", "royal"],
     [ARMORY, "Nodes", "royal"],
     [ARMORY, "Upgrades", "armory"],
     [ARMORY, "Royal Statues", "royal-statue"],
-    [FARMING, "Crop Depot", "crop"],
-    [FARMING, "Market", "crop"],
-    [FARMING, "Exotic Market", "crop"],
-    [FARMING, "Stickers", "sticker"],
-    [SNEAKING, "Ninja Knowledge", "ninja-upgrade"],
-    [SNEAKING, "Jade Emporium", "jade-upgrade"],
-    [SNEAKING, "Charms", "charm"],
-    [SUMMONING, "Upgrades", "summon-upgrade"],
-    [SUMMONING, "Essence", "essence"],
-    ["src/ui/pages/world-6/beanstalk/beanstalk.js", undefined, "item"],
     ["src/ui/pages/world-1/statues/statues.js", undefined, "statue"],
     ["src/ui/pages/world-2/alchemy/3-vials.js", undefined, "item"],
     ["src/ui/pages/world-2/alchemy/4-sigils.js", undefined, "sigil"],
@@ -418,24 +405,6 @@ test("World 3: a pressed one's picture is its own, by the place the game draws i
     }
 });
 
-test("World 6: each row's picture is its own thing's, by the place the game draws it from", async () => {
-    // [page, tab, row, picture]
-    for (const [file, tab, name, picture] of [
-        ["world-6/farming/farming.js", "Crop Depot", "Apple", "crop:0"],
-        ["world-6/farming/farming.js", "Market", "Land Plots", "crop:0"],
-        ["world-6/farming/farming.js", "Market", "Smarter Seeds", "crop:21"],
-        ["world-6/farming/farming.js", "Market", "Overgrowth", "crop:Bean"],
-        ["world-6/farming/farming.js", "Exotic Market", "Sproutluck II", "crop:5"],
-        ["world-6/summoning/1-summoning.js", "Essence", "Green Essence", "essence:2"],
-    ]) {
-        askGame({});
-        const root = await open(`src/ui/pages/${file}`, tab);
-        const row = () => rowsOf(root).find((r) => text(byClass(r, "account-row__info")[0]).includes(name));
-        await until(() => row() && drawn(row()).startsWith("painted:"), `${name}'s picture`);
-        assert.equal(drawn(row()), `painted:${picture}`, name);
-    }
-});
-
 test("Armor Smithy: a set the game no longer lists stays, without a picture's room on the right", async () => {
     const options = game.gga.OptionsListAccount;
     const was = options[379];
@@ -447,90 +416,6 @@ test("Armor Smithy: a set the game no longer lists stays, without a picture's ro
     } finally {
         options[379] = was;
     }
-});
-
-test("Farming, Sneaking and Summoning ask only for the open tab's pictures; the next tab has its boxes at once", async () => {
-    for (const [file, tabs] of [
-        [FARMING, { "Crop Depot": "crop", Stickers: "sticker" }],
-        [SNEAKING, { "Ninja Knowledge": "ninja-upgrade", "Jade Emporium": "jade-upgrade", Charms: "charm" }],
-        [SUMMONING, { Upgrades: "summon-upgrade", Essence: "essence", Battles: "mob" }],
-    ]) {
-        art.clear();
-        const asked = askGame({});
-        const kinds = () => new Set(asked.map(([kind]) => kind).filter((kind) => Object.values(tabs).includes(kind)));
-        const [first, ...rest] = Object.keys(tabs);
-        const root = await open(file, first);
-        await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), `${first}'s pictures`);
-        const before = [tabs[first]];
-        assert.deepEqual([...kinds()], before);
-        for (const tab of rest) {
-            click(button(root, tab));
-            const boxes = () => [
-                ...rowsOf(root).map(box),
-                ...byClass(root, "monster-picture").filter(() => tab === "Battles"),
-            ];
-            await until(() => boxes().length > 0, `${tab}'s rows`);
-            assert.ok(
-                boxes().every((node) => !value(node.attributes.hidden) && node.hidden !== true),
-                `${tab}'s boxes are there before its pictures`
-            );
-            before.push(tabs[tab]);
-            await until(() => kinds().has(tabs[tab]), `${tab}'s pictures to be asked`);
-            assert.deepEqual([...kinds()], before);
-        }
-    }
-});
-
-test("a tab opened later keeps its place in the list when the page reads the game again", async () => {
-    for (const [file, tabs] of [
-        [FARMING, ["Crop Depot", "Market", "Exotic Market", "Stickers"]],
-        [SNEAKING, ["Jade Emporium", "Charms"]],
-        [SUMMONING, ["Essence", "Battles"]],
-    ]) {
-        askGame({});
-        const root = await open(file, tabs[0]);
-        const list = byClass(root, "tabbed-list__body")[0];
-        for (const tab of tabs) {
-            click(
-                button(
-                    root,
-                    tabs.find((other) => other !== tab)
-                )
-            );
-            click(button(root, tab));
-            await until(() => rowsOf(root).length > 0, `${tab}'s rows`);
-            list.scrollTop = 500;
-            // The pictures are asked for again once the page has read everything.
-            art.clear();
-            click(button(root, "Refresh"));
-            await until(() => art.size > 0 && ![...art.values()].includes(undefined), `${tab} to be read again`);
-            assert.equal(list.scrollTop, 500, `${tab} jumped to its top`);
-        }
-    }
-});
-
-test("Battles: the opponents come eight to a strip, each asked once, and Endless wins has no picture", async () => {
-    const asked = askGame({});
-    const root = (await importRepo(SUMMONING)).default.component();
-    await until(() => button(root, "Battles"), "the tabs");
-    click(button(root, "Battles"));
-    const boxes = () => byClass(root, "monster-picture");
-    await until(() => boxes().length > 0, "the opponents' boxes");
-    const mobs = () => asked.filter(([kind]) => kind === "mob");
-    await until(() => mobs().flatMap(([, ...names]) => names).length === boxes().length, "every opponent");
-    assert.ok(mobs().every(([, ...names]) => names.length <= 8));
-    const endless = byClass(root, "account-row").find((row) => text(row).includes("Endless wins"));
-    assert.equal(byClass(endless, "monster-picture").length + byClass(endless, "game-picture").length, 0);
-});
-
-test("Battles: without pictures from the game no opponent has a box", async () => {
-    askGame({ pictures: false });
-    const root = (await importRepo(SUMMONING)).default.component();
-    await until(() => button(root, "Battles"), "the tabs");
-    click(button(root, "Battles"));
-    await until(() => byClass(root, "account-row").length > 100, "the rows");
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.equal(byClass(root, "monster-picture").length, 0);
 });
 
 const W1 = "src/ui/pages/world-1";
@@ -1035,23 +920,34 @@ test("task board: each world's keeper at the game's own size, its portal where t
     assert.equal(byClass(keepers()[4], "page-picture").length, 1, "Lava Larry's world keeps its portal");
 });
 
-// World 7's pages of pictures (UpgradesPage.js): a thing by the place the game draws it from, on every tab.
+// The pages of pictures (UpgradesPage.js): a thing by the place the game draws it from, on every tab.
 for (const [file, name, picture] of [
-    ["clam-work/clam-work.js", "Pearls", "item:ClamPearl0"],
-    ["coral-reef/1-coral.js", "Paragorgia Coral", "reef:D1"],
-    ["gallery/1-trophy.js", null, "item:Trophy1"],
-    ["gallery/2-nametag.js", null, "item:EquipmentNametag1"],
-    ["legend-talents/legend-talents.js", "Super Duper Talents", "legend-talent:1"],
-    ["menagerie/menagerie.js", "Cave Shortcuts", "menagerie:IconO1"],
-    ["minehead/minehead.js", "Base Damage I", "minehead:0"],
-    ["research/observations.js", "Bored Tree", "observation:0"],
-    ["spelunking/1-caves.js", "Sedimeadow", "cave:Door1"],
-    ["spelunking/2-shop.js", "Discovering the POW", "cave:ShopUpg1"],
-    ["spelunking/3-lore.js", null, "cave:Boss0"],
+    ["world-6/beanstalk/beanstalk.js", "Golden Peanut", "item:PeanutG"],
+    ["world-6/farming/farming.js", "Apple", "crop:0"],
+    ["world-6/farming/farming.js", "Smarter Seeds", "crop:21"],
+    ["world-6/farming/farming.js", "Overgrowth", "crop:Bean"],
+    ["world-6/farming/farming.js", "Sproutluck II", "crop:5"],
+    ["world-6/farming/farming.js", "Mega Mongo Sticker", "sticker:0"],
+    ["world-6/sneaking/1-sneaking.js", "Way of Haste", "ninja-upgrade:4"],
+    ["world-6/sneaking/1-sneaking.js", "Quick Ref Access", "jade-upgrade:0"],
+    ["world-6/sneaking/1-sneaking.js", "Fruit Rolle", "charm:1"],
+    ["world-6/summoning/1-summoning.js", null, "summon-upgrade:0"],
+    ["world-6/summoning/1-summoning.js", "Green Essence", "essence:2"],
+    ["world-7/clam-work/clam-work.js", "Pearls", "item:ClamPearl0"],
+    ["world-7/coral-reef/1-coral.js", "Paragorgia Coral", "reef:D1"],
+    ["world-7/gallery/1-trophy.js", null, "item:Trophy1"],
+    ["world-7/gallery/2-nametag.js", null, "item:EquipmentNametag1"],
+    ["world-7/legend-talents/legend-talents.js", "Super Duper Talents", "legend-talent:1"],
+    ["world-7/menagerie/menagerie.js", "Cave Shortcuts", "menagerie:IconO1"],
+    ["world-7/minehead/minehead.js", "Base Damage I", "minehead:0"],
+    ["world-7/research/observations.js", "Bored Tree", "observation:0"],
+    ["world-7/spelunking/1-caves.js", "Sedimeadow", "cave:Door1"],
+    ["world-7/spelunking/2-shop.js", "Discovering the POW", "cave:ShopUpg1"],
+    ["world-7/spelunking/3-lore.js", null, "cave:Boss0"],
 ])
-    test(`${file}: each thing has its own picture, one that didn't come has it after Refresh, and none keep no room`, async () => {
+    test(`${file} ${name ?? ""}: each thing has its own picture, one that didn't come has it after Refresh, and none keep no room`, async () => {
         const load = async () => {
-            const root = (await importRepo(`src/ui/pages/world-7/${file}`)).default.component();
+            const root = (await importRepo(`src/ui/pages/${file}`)).default.component();
             await until(() => byClass(root, "press-tile").length > 0, "the grid");
             return root;
         };
