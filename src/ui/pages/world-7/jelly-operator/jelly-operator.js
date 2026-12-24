@@ -1,279 +1,210 @@
+/**
+ * World 7 - Jelly Operator
+ *
+ * Upgrades: the game's own order (Research[44]) of JellyUPG[n]: [0] name, [1] max, [2] what its price grows by, [3] what a
+ * level gives, [4] what its price starts from, [5] the game's text; each with its level (Research[17][n]) and, for the
+ * ones the game allows (Research[61]), whether it is doubled (Spelunk[53]). Over them the Bloodcells (Research[7][11]) and
+ * the operations left ([10]). Cells: each one's level (Research[16][c]); a typed one starts its XP (Research[15][c]) anew.
+ */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
 import {
     bonusText,
     cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
+    linesOf,
+    realMax,
+    toInt,
     writeManyVerified,
     writeVerified,
-    joinClasses,
-    linesOf,
 } from "../../../components/views/account/accountShared.js";
-import { TabbedList } from "../../../components/views/account/tabShared.js";
-import { UpgradeDoublerButton, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
 
-const { div, span } = van.tags;
-const CELL_NAMES = ["Amoeba", "Plasmid", "Ribosome", "Organelle", "Immunoid", "Virus", "Mitochondria", "Gigacyst"];
-const CELL_LEVEL_LIMIT = Math.floor(Math.log(Number.MAX_VALUE / 20) / Math.log(1.3)) - 1;
 const TABS = [
     { id: "upgrades", label: "Upgrades", keywords: ["Jelly Upgrades", "Bloodcells", "Operations", "Doublers"] },
     { id: "cells", label: "Cells", keywords: ["Jelly Cells"] },
 ];
+// The first eight upgrades unlock one cell each, in this order.
+const CELLS = ["Amoeba", "Plasmid", "Ribosome", "Organelle", "Immunoid", "Virus", "Mitochondria", "Gigacyst"];
+// The highest level whose needed XP is a number the game can still hold.
+const CELL_LEVEL_LIMIT = Math.floor(Math.log(Number.MAX_VALUE / 20) / Math.log(1.3)) - 1;
+// These two change how many slots there are; the game counts them again once its own count is gone.
+const SLOT_UPGRADES = [8, 9];
+// The names too long for two lines under a picture; the right side and the search have them in full.
+const SHORT_NAMES = [
+    [/ Cell Cultivation$/, " Cell"],
+    [/^Cells of Three, Better They Be!$/, "Cells of Three"],
+];
+const shortOf = (name) => SHORT_NAMES.reduce((short, [long, own]) => short.replace(long, own), name);
 
-const validLevel = (raw, max) => {
-    const text = String(raw).trim();
-    if (!/^\d+$/.test(text)) return null;
-    const value = Number(text);
-    return Number.isSafeInteger(value) && value <= max ? value : null;
+/** The highest level whose price is a number the game can still hold, for an upgrade without a max. */
+const priceLimit = (upgrade, place) => {
+    const growth = Number(upgrade[2]);
+    if (!(growth > 1)) return Number.MAX_SAFE_INTEGER;
+    const start =
+        Math.max(0.1, Number(upgrade[4]) || 1) *
+        (1 + place / 7) *
+        (6 + 5 * place + place ** 2) *
+        (1.4 + Math.max(0, place - 3) / 30) ** Math.max(0, place - 4) *
+        1.3 ** Math.max(0, place - 20);
+    return Math.max(0, Math.floor((Math.log(Number.MAX_VALUE) - Math.log(start)) / Math.log(growth)) - 2);
+};
+/** The Research level the game opens an upgrade at, by its place. */
+const opensAt = (place) => 15 + 2 * place + Math.floor(place / 15) - Math.floor(place / 11);
+
+const writeUpgrade = (id) => async (next) => {
+    await writeVerified(`Research[17][${id}]`, next);
+    await deleteGga("DNSM.h.JellySlotz");
+    return next;
+};
+const writeCell = (id) => async (next) => {
+    let failed = null;
+    let uncounted = null;
+    await writeManyVerified([
+        { path: `Research[16][${id}]`, value: next },
+        { path: `Research[15][${id}]`, value: 0 },
+    ]).catch((error) => (failed = error));
+    // The game's own total of the levels, which it works out again once it is gone.
+    await deleteGga("DNSM.h.CellLV_tot").catch((error) => (uncounted = error));
+    if (failed) throw new Error("Couldn't save all of it. Refresh.");
+    if (uncounted) throw new Error("Saved. Totals may be off. Refresh.");
+    return next;
 };
 
-// A level row: the bonus first where the game has one, its state word ("Locked") before the field.
-const LevelRow = ({
-    name,
-    bonus = "",
-    valueState,
-    max,
-    displayMax = false,
-    write,
-    locked = false,
-    renderExtraActions = null,
-    picture,
-    pictures,
-}) =>
-    EditableNumberRow({
-        valueState,
-        normalize: (raw) => {
-            if (Number(raw) > max) throw new Error(`max ${max}`);
-            return validLevel(raw, max);
-        },
-        write,
-        renderInfo: () => [
-            pictures.of(picture),
-            bonus ? RowTitles({ bonus, name }) : span({ class: "account-row__name" }, name),
-        ],
-        renderBadge: () => ((typeof locked === "function" ? locked() : locked) ? "Locked" : ""),
-        cap: displayMax ? max : null,
-        adjustInput: (raw, delta, current) =>
-            Math.max(0, Math.min(max, (validLevel(raw, max) ?? current ?? 0) + delta)),
-        controlsClass: "account-row__controls--xl",
-        rowClass: () => joinClasses(renderExtraActions ? "doubler-row" : "", pictures.rowClass()),
-        renderExtraActions,
-        // A line of its tab's Set all, saved through its own write (a cache to clear, a cell's XP to reset).
-        setAll: { refuse: (value) => (value > max ? `max ${max}` : null) },
-    });
-
-/** Jelly Operator account editor backed by current Research and JellyUPG definitions. */
-const JellyTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Jelly Operator" });
+const JellyPage = () => {
     const doublers = useUpgradeDoublers(
         { path: "Spelunk[53]", ownedMethod: "JellyOpDoublersOwned", eligiblePath: "Research[61]" },
-        loading
+        van.state(false)
     );
-    const openTab = van.state(TABS[0].id);
-    const picturesOf = tabPictures(openTab);
-    const upgradePictures = picturesOf("upgrades", { kind: "jelly" });
-    const cellPictures = picturesOf("cells", { kind: "jelly" });
-    const bloodcells = van.state(0);
-    const operationsLeft = van.state(0);
-    const upgradeStates = new Map();
-    const cellStates = new Map();
-    const upgradeList = div();
-    const cellList = div();
-    const reconcileUpgrades = createStaticRowReconciler(upgradeList);
-    const reconcileCells = createStaticRowReconciler(cellList);
+    const doubled = (id) => doublers.selected.val.includes(id);
 
-    const load = async () =>
-        run(async () => {
-            const [rawDefinitions, rawOrder, rawResearch, rawLevel] = await Promise.all([
-                readCList("JellyUPG"),
-                readCList("Research[44]"),
-                gga("Research"),
-                gga("Lv0[20]"),
-                doublers.load(),
-            ]);
-            const definitions = toIndexedArray(rawDefinitions);
-            const order = toIndexedArray(rawOrder);
-            const research = toIndexedArray(rawResearch);
-            const stats = toIndexedArray(research[7]);
-            const levels = toIndexedArray(research[17]);
-            const cellLevels = toIndexedArray(research[16]);
-            const accountLevel = Number(rawLevel) || 0;
+    const read = async ({ held }) => {
+        const [rawDefinitions, rawOrder, rawResearch, rawLevel] = await Promise.all([
+            readCList("JellyUPG"),
+            readCList("Research[44]"),
+            gga("Research"),
+            gga("Lv0[20]"),
+            doublers.load(),
+        ]);
+        const definitions = toIndexedArray(rawDefinitions ?? []);
+        const research = toIndexedArray(rawResearch ?? []);
+        const [stats, cellLevels, levels] = [7, 16, 17].map((index) => toIndexedArray(research[index] ?? []));
+        const researchLevel = Number(rawLevel) || 0;
 
-            bloodcells.val = Number(stats[11]) || 0;
-            operationsLeft.val = Number(stats[10]) || 0;
-
-            const entries = order
-                .map((rawId, orderIndex) => {
-                    const id = Number(rawId);
-                    const definition = toIndexedArray(definitions[id]);
-                    if (!Number.isInteger(id) || !definition.length || !String(definition[0] ?? "").trim()) return null;
-                    const gameCap = Number(definition[1]);
-                    const costMultiplier = Number(definition[2]);
-                    const costBase =
-                        Math.max(0.1, Number(definition[4]) || 1) *
-                        (1 + orderIndex / 7) *
-                        (6 + 5 * orderIndex + orderIndex ** 2) *
-                        Math.pow(1.4 + Math.max(0, orderIndex - 3) / 30, Math.max(0, orderIndex - 4)) *
-                        Math.pow(1.3, Math.max(0, orderIndex - 20));
-                    const safeCap =
-                        costMultiplier > 1
-                            ? Math.max(
-                                  0,
-                                  Math.floor(
-                                      (Math.log(Number.MAX_VALUE) - Math.log(costBase)) / Math.log(costMultiplier)
-                                  ) - 2
-                              )
-                            : Number.MAX_SAFE_INTEGER;
-                    return {
-                        id,
-                        orderIndex,
-                        name: cleanName(definition[0], `Upgrade ${id}`),
-                        bonus: bonusText(definition[5]),
-                        max: gameCap <= 998 ? gameCap : safeCap,
-                        displayMax: gameCap <= 998,
-                        locked:
-                            accountLevel <
-                            15 + 2 * orderIndex + Math.floor(orderIndex / 15) - Math.floor(orderIndex / 11),
-                    };
-                })
-                .filter(Boolean);
-            await Promise.all([
-                upgradePictures.load(entries.map((entry) => `Upg${entry.id}`)),
-                cellPictures.load(CELL_NAMES.map((_, id) => `Unit${id}`)),
-            ]);
-            reconcileUpgrades(
-                entries.map((entry) => `${entry.id}:${entry.name}:${entry.max}:${entry.locked}`).join("|"),
-                () =>
-                    entries.map((entry) =>
-                        LevelRow({
-                            ...entry,
-                            picture: `Upg${entry.id}`,
-                            pictures: upgradePictures,
-                            valueState: getOrCreateState(upgradeStates, entry.id),
-                            renderExtraActions: () =>
-                                UpgradeDoublerButton({
-                                    doublers,
-                                    index: entry.id,
-                                    name: entry.name,
-                                }),
-                            write: async (next) => {
-                                await writeVerified(`Research[17][${entry.id}]`, next);
-                                if (entry.id === 8 || entry.id === 9) await deleteGga("DNSM.h.JellySlotz");
-                                return next;
+        const upgrades = toIndexedArray(rawOrder ?? [])
+            .map((raw, place) => ({ id: Number(raw), place, upgrade: toIndexedArray(definitions[Number(raw)] ?? []) }))
+            .filter(({ id, upgrade }) => Number.isInteger(id) && String(upgrade[0] ?? "").trim())
+            .map(({ id, place, upgrade }) => {
+                const name = cleanName(upgrade[0]);
+                const locked = researchLevel < opensAt(place);
+                const max = realMax(upgrade[1]);
+                return {
+                    id: `upgrade-${id}`,
+                    name: shortOf(name),
+                    full: name,
+                    picture: `jelly:Upg${id}`,
+                    words: upgradeWords(upgrade[5], (level) => level * Number(upgrade[3]) * (doubled(id) ? 2 : 1)),
+                    lines: locked ? [`Locked: the game opens it at Research LV ${opensAt(place)}.`] : [],
+                    mark: () => (doubled(id) ? "×2" : ""),
+                    // A locked one without a level says so in its level's place.
+                    ...(locked && {
+                        note: (level) =>
+                            level ? `Lv ${level.toLocaleString("en-US")}${doubled(id) ? " ×2" : ""}` : "Locked",
+                    }),
+                    // The Rift Guy's is a joke: the game never gives it a level.
+                    ...(max !== 0 && {
+                        fields: [
+                            {
+                                path: `Research[17][${id}]`,
+                                value: Math.max(0, Number(levels[id]) || 0),
+                                max,
+                                limit: max ?? priceLimit(upgrade, place),
+                                ...(SLOT_UPGRADES.includes(id) && { write: writeUpgrade(id) }),
                             },
-                        })
-                    )
-            );
-            for (const entry of entries) getOrCreateState(upgradeStates, entry.id).val = Number(levels[entry.id]) || 0;
-
-            reconcileCells(CELL_NAMES.join("|"), () =>
-                CELL_NAMES.map((name, id) =>
-                    LevelRow({
-                        name,
-                        picture: `Unit${id}`,
-                        pictures: cellPictures,
-                        // Locked until the upgrades own this many cells; nothing shows once it's unlocked.
-                        locked: () =>
-                            id >=
-                            CELL_NAMES.reduce(
-                                (owned, _, upgradeId) => owned + getOrCreateState(upgradeStates, upgradeId).val,
-                                0
-                            ),
-                        valueState: getOrCreateState(cellStates, id),
-                        max: CELL_LEVEL_LIMIT,
-                        write: async (next) => {
-                            let writeError = null;
-                            let cacheError = null;
-                            try {
-                                await writeManyVerified([
-                                    { path: `Research[16][${id}]`, value: next },
-                                    { path: `Research[15][${id}]`, value: 0 },
-                                ]);
-                            } catch (error) {
-                                writeError = error;
-                            }
-                            try {
-                                await deleteGga("DNSM.h.CellLV_tot");
-                            } catch (error) {
-                                cacheError = error;
-                            }
-                            if (writeError) throw new Error("Couldn't save all of it. Refresh.");
-                            if (cacheError) throw new Error("Saved. Totals may be off. Refresh.");
-                            return next;
-                        },
-                    })
-                )
-            );
-            for (let id = 0; id < 9; id++) getOrCreateState(cellStates, id).val = Number(cellLevels[id]) || 0;
-        });
-
-    load();
-
-    const content = {
-        upgrades: div(
-            { class: "field-columns" },
-            AccountSection({
-                title: "Stats",
-                body: [
-                    SimpleNumberRow({
-                        entry: { name: "Bloodcells", path: "Research[7][11]", formatted: true, float: true },
-                        valueState: bloodcells,
+                        ],
+                        switches: doublers.switchesOf(id),
                     }),
-                    SimpleNumberRow({
-                        entry: { name: "Operations left", path: "Research[7][10]" },
-                        valueState: operationsLeft,
-                    }),
-                ],
-            }),
-            AccountSection({
-                title: "Upgrades",
-                note: () => `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`,
-                body: upgradeList,
-            })
-        ),
-        cells: cellList,
-    };
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Jelly Operator",
-        description: "Bloodcells, upgrades and cells. A typed cell level resets that cell's XP.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the Jelly Operator",
-        errorTitle: "Couldn't read the Jelly Operator",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Jelly Operator",
-                page: "w7.jellyoperator",
-                activeId: openTab,
-                tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: content[tab.id] })),
-                setAll: {
-                    word: (n, tab) => (tab === "cells" ? (n === 1 ? "cell" : "cells") : n === 1 ? "line" : "lines"),
-                    placeholder: (tab) => (tab === "cells" ? "Level" : "Value"),
+                };
+            });
+        const opened = () =>
+            CELLS.reduce((sum, _, id) => sum + Number(held(`upgrade-${id}`, `Research[17][${id}]`)), 0);
+        const cells = CELLS.map((name, id) => ({
+            id: `cell-${id}`,
+            name,
+            full: `${name} Cell`,
+            picture: `jelly:Unit${id}`,
+            lines: [
+                "A new level starts its XP at 0.",
+                () => (opened() > id ? "" : "Locked: the upgrades open the cells one after another."),
+            ],
+            note: (level) => (opened() > id || level ? `Lv ${level.toLocaleString("en-US")}` : "Locked"),
+            fields: [
+                {
+                    path: `Research[16][${id}]`,
+                    value: toInt(cellLevels[id], { min: 0 }),
+                    limit: CELL_LEVEL_LIMIT,
+                    write: writeCell(id),
                 },
-            })
-        ),
+            ],
+        }));
+        const stat = (index, name, picture, field) => ({
+            id: `stat-${index}`,
+            name,
+            picture,
+            fields: [
+                {
+                    label: "Amount",
+                    path: `Research[7][${index}]`,
+                    value: Math.max(0, Number(stats[index]) || 0),
+                    ...field,
+                },
+            ],
+        });
+        return [
+            {
+                id: "has",
+                tab: "upgrades",
+                small: true,
+                things: [
+                    stat(11, "Bloodcells", "jelly:Upg23", { running: true }),
+                    stat(10, "Operations left", "town:JellyCube", {}),
+                ],
+            },
+            {
+                id: "upgrades",
+                tab: "upgrades",
+                label: "Upgrades",
+                note: () => `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`,
+                things: upgrades,
+            },
+            {
+                id: "cells",
+                tab: "cells",
+                large: true,
+                columns: [8, 4],
+                word: (n) => (n === 1 ? "cell" : "cells"),
+                things: cells,
+            },
+        ];
+    };
+    return UpgradesPage({
+        title: "Jelly Operator",
+        description: "Bloodcells, upgrades and cells.",
+        page: "w7.jellyoperator",
+        tabs: TABS,
+        word: (n) => (n === 1 ? "upgrade" : "upgrades"),
+        read,
     });
 };
 
 // Its lines, for the menu's search.
 const lines = async () => [
-    ...linesOf(await readCList("JellyUPG"), (upgrade) => [cleanName(upgrade[0]), bonusText(upgrade[5])]),
-    ...CELL_NAMES.map((name) => [name]),
+    ["Bloodcells", "", "upgrades"],
+    ["Operations left", "", "upgrades"],
+    ...linesOf(await readCList("JellyUPG"), (upgrade) => [cleanName(upgrade[0]), bonusText(upgrade[5]), "upgrades"]),
+    ...CELLS.map((name) => [`${name} Cell`, "", "cells"]),
 ];
 
 export default definePage({
@@ -284,5 +215,5 @@ export default definePage({
     keywords: ["Jelly", "Bloodcells", "Upgrades", "Cells"],
     tabs: TABS,
     lines,
-    component: JellyTab,
+    component: JellyPage,
 });
