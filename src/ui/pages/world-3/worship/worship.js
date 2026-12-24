@@ -50,8 +50,8 @@ const WORSHIP_TOTEM_NAMES = [
 ];
 
 const KINDS = [
-    { value: "charge", label: "Charge", words: ["character", "characters"] },
-    { value: "wave", label: "Best wave", words: ["totem", "totems"] },
+    { value: "charge", label: "Charge", words: ["character", "characters"], set: ["charge", "charges"] },
+    { value: "wave", label: "Best wave", words: ["totem", "totems"], set: ["best wave", "best waves"] },
 ];
 // The white figure for a character whose class can't be read (CharacterSelector.js).
 const FIGURE = "1";
@@ -126,6 +126,9 @@ const WorshipTab = () => {
         setAll: {
             word: () => KINDS.find(({ value }) => value === kind.val).label,
             write: save,
+            // It lowers charges and waves, not characters and their levels.
+            isLevel: false,
+            sets: (n) => KINDS.find(({ value }) => value === kind.val).set[n === 1 ? 0 : 1],
             of: (thing) => thing.kind === kind.val,
             pick: div(
                 { class: "tabbed-list__tool-group" },
