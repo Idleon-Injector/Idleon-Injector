@@ -206,7 +206,7 @@ test("none on, a read that fails and no game each say so", async () => {
 });
 
 test("a time over a day old is said in days", async () => {
-    const { ago } = await importRepo("src/ui/components/views/copyShared.js");
+    const { ago } = await importRepo("src/ui/utils/numberFormat.js");
     assert.equal(ago(Date.now() - 23 * HOUR), "23 h ago");
     assert.equal(ago(Date.now() - 25 * HOUR), "1 day ago");
     assert.equal(ago(Date.now() - 50 * HOUR), "2 days ago");

@@ -101,12 +101,18 @@ export const useTiles = (press) => {
 /**
  * A grid of tiles whose pictures stand in the middle of one box of `[width, height]` px each (the same as `pictureIn`'s).
  * Eight to a line, or `per`, and fewer where the boxes would touch; `small` keeps room beside each for its words
- * (PressTile's `small`).
+ * (PressTile's `small`). In a narrow window `longWords` writes all its names a step smaller, so the longest word stays
+ * whole, and `wraps` gives every note two lines, for the ones that don't fit on one.
  */
-export const BoxGrid = ({ box, per = 8, small = false, className = "" }, ...tiles) =>
+export const BoxGrid = ({ box, per = 8, small = false, longWords = false, wraps = false, className = "" }, ...tiles) =>
     PressGrid(
         {
-            className,
+            className: joinClasses(
+                "press-grid--box",
+                longWords && "press-grid--long",
+                wraps && "press-grid--wraps",
+                className
+            ),
             style: () => {
                 const [width, height] = boxOf(box);
                 const cell = small ? width + 112 : Math.max(76, width + 4);

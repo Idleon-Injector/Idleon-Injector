@@ -270,9 +270,7 @@ export const onOther = (what, then) => {
     });
 };
 
-// A name with a long word is written a little smaller where the tiles are narrow, so the word stays whole; the game's
-// longest one gets the place it may break (a soft hyphen).
-const LONG_WORD = /[a-z]{10,}/i;
+// The game's longest word gets the place it may break (a soft hyphen).
 const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo");
 
 /**
@@ -344,7 +342,7 @@ export const PressTile = ({
                 drawn ?? img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
             span(
-                { class: () => joinClasses("press-tile__name", LONG_WORD.test(called()) && "has-long-word") },
+                { class: "press-tile__name" },
                 () => breakable(called()),
                 warning
                     ? span({ class: "press-tile__warning" }, Icons.Warning(), span({ class: "sr-only" }, warning))
@@ -572,8 +570,9 @@ const listenForBack = () => {
  * @param {Node} opts.rest what changes everything shown at once
  * @param {(id: string) => Node} opts.detail
  * @param {() => boolean} [opts.on] whether the page has a right side now (a page's other tab hasn't)
- * @returns {HTMLElement & { forget: () => void }} `forget()` drops the kept details, once the page's things are others,
- *   with what was typed in them; the keys go on in the pressed thing's new ones
+ * @returns {HTMLElement & { forget: (ids?: string[]) => void }} `forget()` drops the kept details, once the page's things
+ *   are others, with what was typed in them; the keys go on in the pressed thing's new ones. With `ids` only theirs (a
+ *   page whose parts are read apart)
  */
 export const PressSide = ({ press, list, name, rest, detail, on = () => true }) => {
     const made = new Map(); // id -> node
@@ -620,18 +619,24 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         },
         true
     );
-    const dropDetails = () => {
-        const typing = press.open.rawVal !== null && made.get(press.open.rawVal)?.contains(document.activeElement);
-        made.forEach((node) => node.remove());
-        made.clear();
+    const dropDetails = (ids = [...made.keys()]) => {
+        const typing = ids.includes(press.open.rawVal) && made.get(press.open.rawVal)?.contains(document.activeElement);
+        for (const id of ids) {
+            made.get(id)?.remove();
+            made.delete(id);
+        }
         dropped.val++;
         if (typing) press.enter();
     };
-    side.forget = () => {
-        dropDetails();
-        press.tiles.clear();
+    side.forget = (ids) => {
+        dropDetails(ids);
+        for (const id of ids ?? [...press.tiles.keys()]) press.tiles.delete(id);
     };
-    if (press.whose) onOther(() => ownerOf(press), dropDetails);
+    if (press.whose)
+        onOther(
+            () => ownerOf(press),
+            () => dropDetails()
+        );
 
     // Closed from inside it, focus goes back to the thing it was about.
     const leave = (back) => {
@@ -753,8 +758,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     grew.observe(stage);
 
     // ---- Tab reaches one tile: the open one, or the one the keys were on last. ----
+    // The tiles as they stand on the page: one part's, made again, are the last in press.tiles.
+    const inOrder = () => {
+        const own = new Set([...press.tiles.values()].map(({ node }) => node));
+        return [...list.querySelectorAll(PRESSED)].filter((node) => own.has(node));
+    };
     const settle = () => {
-        const nodes = [...press.tiles.values()].map(({ node }) => node);
+        const nodes = inOrder();
         const now = nodes.find((node) => node.tabIndex === 0 && visible(node));
         if (!now) nodes.find(visible)?.setAttribute("tabindex", "0");
     };
@@ -767,11 +777,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         if (tile) reach(tile);
     });
     list.addEventListener("keydown", (e) => {
-        if (!e.target.closest?.(PRESSED)) return;
-        moveByKeys(
-            e,
-            [...press.tiles.values()].map(({ node }) => node)
-        );
+        if (e.target.closest?.(PRESSED)) moveByKeys(e, inOrder());
     });
     van.derive(() => {
         void searchHits.val;
