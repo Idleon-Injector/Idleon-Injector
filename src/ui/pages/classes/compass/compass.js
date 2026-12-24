@@ -174,7 +174,6 @@ const read = async () => {
             id: path.id,
             tab: path.id,
             pick: path.label,
-            sets: [{ field: null, label: "Level", typed: true }],
             reset: RESET_ALL,
             things: upgradeThings({
                 upgrades,
