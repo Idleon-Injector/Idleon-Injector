@@ -65,6 +65,7 @@ const files = {
     "assets/data/CookingF1.png": picture("Flame", 13, 16),
     "assets/data/CookingNew.png": picture("New", 60, 30),
     "assets/data/GemP43.png": picture("GemP43", 70, 70),
+    "assets/data/GemP53.png": picture("GemP53", 70, 70),
     "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
     "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
     "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
@@ -498,15 +499,16 @@ test("what Gaming's garden levels comes without the ground it's painted on", () 
     assert.deepEqual([data[3], data[7], data[11]], [255, 0, 0]);
 });
 
-test("the pictures only the automation pages show: a kitchen's upgrades and a gem shop item without one of its own", () => {
-    assert.deepEqual(getGamePictures("page", ["Cooking_x1", "CookingF1", "CookingNew", "GemP43", "GemP44"]), {
-        png: "data:image/png;179x70;Ladle@0,0 Flame@36,0 New@49,0 GemP43@109,0",
+test("the pictures only one page shows: a kitchen's upgrades and a gem shop item without one of its own", () => {
+    assert.deepEqual(getGamePictures("page", ["Cooking_x1", "CookingF1", "CookingNew", "GemP43", "GemP44", "GemP53"]), {
+        png: "data:image/png;249x70;Ladle@0,0 Flame@36,0 New@49,0 GemP43@109,0 GemP53@179,0",
         pictures: [
             { x: 0, width: 36, height: 36 },
             { x: 36, width: 13, height: 16 },
             { x: 49, width: 60, height: 30 },
             { x: 109, width: 70, height: 70 },
             null,
+            { x: 179, width: 70, height: 70 },
         ],
     });
 });
