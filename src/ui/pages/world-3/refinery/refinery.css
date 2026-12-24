@@ -1,4 +1,0 @@
-/* Refinery: one salt per line, its Level and Charge in two columns. */
-.refinery-table {
-    --value-columns: repeat(2, 9.5rem);
-}

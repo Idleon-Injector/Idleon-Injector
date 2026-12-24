@@ -3,7 +3,7 @@
 // read it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressField, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -25,8 +25,12 @@ const byClass = (root, name) => elements(root).filter((node) => classes(node).sp
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
 const button = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
-const findRow = (root, label) =>
-    byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
+const tiles = (root) => byClass(root, "press-tile");
+const tileName = (tile) => text(byClass(tile, "press-tile__name")[0]).trim();
+const hasTiles = (root) => tiles(root).length > 0;
+// The page's first picture, pressed: the row of its level.
+const firstRow = (root) => pressField(root, tileName(tiles(root)[0]));
+const valueIn = (input) => String(input.attributes.value ?? input.value);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
@@ -254,13 +258,13 @@ test("Worship refuses a charge save once another character is in play, and write
     const first = gga.UserInfo[0];
     t.after(() => switchTo(first));
     const other = gga.GetPlayersUsernames.find((name) => name !== first);
-    const root = await openPage("src/ui/pages/world-3/worship/worship.js", (r) => Boolean(findRow(r, other)));
+    const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
     switchTo(other);
     const live = gga.PlayerStuff[0];
     const stored = db[first].h.PlayerStuff[0];
 
     for (const name of [first, other]) {
-        const row = findRow(root, name);
+        const row = await pressField(root, name, "Charge");
         type(inputs(row)[0], 7);
         enter(row, inputs(row)[0]);
         await until(() => saved(row), `${name}'s charge save to end`);
@@ -279,7 +283,7 @@ for (const { page, levels, label } of [
         const before = gga[levels].slice();
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels][0] = 0;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
         gga[levels][0] = 3; // bought in the game
 
         resetAll(root);
@@ -291,7 +295,7 @@ for (const { page, levels, label } of [
         const before = gga[levels].slice();
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels].fill(0, 0, before.length);
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
         gga[levels][1] = 2; // bought in the game
         const writes = watchWrites();
         t.after(writes.restore);
@@ -308,14 +312,14 @@ for (const { page, levels, label } of [
         gga[levels].fill(0, 0, before.length);
         gga[levels][0] = 5;
         gga[levels][1] = 2;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const field = inputs(byClass(root, "account-row")[0])[0];
-        assert.equal(String(field.attributes.value), "5");
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const field = inputs(await firstRow(root))[0];
+        assert.equal(valueIn(field), "5");
         gga[levels][0] = 0; // reset in the game
 
         resetAll(root);
         await until(() => gga[levels][1] === 0, "the reset");
-        await until(() => String(field.attributes.value) === "0", "the skipped row to show 0");
+        await until(() => valueIn(field) === "0", "the skipped row to show 0");
     });
 
     // Review of #207: Reset all's read of the levels answered with the game before a row's save, so the row it skipped
@@ -325,8 +329,8 @@ for (const { page, levels, label } of [
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels].fill(0, 0, before.length);
         gga[levels][1] = 2;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const row = byClass(root, "account-row")[0];
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const row = await firstRow(root);
         const field = inputs(row)[0];
         // Reset all's read answers with the game as it was, but only once released.
         const realFetch = globalThis.fetch;
@@ -354,7 +358,7 @@ for (const { page, levels, label } of [
         release();
         await until(() => gga[levels][1] === 0, "the reset");
         await new Promise((resolve) => setTimeout(resolve, 50));
-        assert.equal(String(field.attributes.value), "4", "the row keeps its save");
+        assert.equal(valueIn(field), "4", "the row keeps its save");
     });
 
     // Review of #207: the read answered with the level from before the row's save, so Reset all wrote 0 over the save.
@@ -364,8 +368,8 @@ for (const { page, levels, label } of [
         gga[levels].fill(0, 0, before.length);
         gga[levels][0] = 2;
         gga[levels][1] = 2;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const row = byClass(root, "account-row")[0];
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const row = await firstRow(root);
         const field = inputs(row)[0];
         const realFetch = globalThis.fetch;
         let release;
@@ -393,22 +397,22 @@ for (const { page, levels, label } of [
         await until(() => gga[levels][1] === 0, "the reset of the other row");
         await new Promise((resolve) => setTimeout(resolve, 50));
         assert.equal(gga[levels][0], 4, "the game keeps the row's save");
-        assert.equal(String(field.attributes.value), "4", "and the row shows it");
+        assert.equal(valueIn(field), "4", "and the row shows it");
     });
 
     test(`${label} shows the game's levels again when Reset all fails`, async (t) => {
         const before = gga[levels].slice();
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels][0] = 0;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const field = inputs(byClass(root, "account-row")[0])[0];
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const field = inputs(await firstRow(root))[0];
         gga[levels][0] = 3; // bought in the game
         const writes = watchWrites({ fail: true });
         t.after(writes.restore);
 
         resetAll(root);
         await until(
-            () => writes.paths.length > 0 && String(field.attributes.value) === "3",
+            () => writes.paths.length > 0 && valueIn(field) === "3",
             "the field to show the game's level again"
         );
     });

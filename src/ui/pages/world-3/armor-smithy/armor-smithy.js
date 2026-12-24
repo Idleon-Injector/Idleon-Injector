@@ -7,33 +7,48 @@
  *   gga.EquipmentOrder[0/1]               - currently equipped parts
  *   gga.OptionsListAccount[379]           - permanently stored/unlocked set keys (comma list)
  *
- * One list of every set in the game's order, each with an Unlocked switch. Unlock all sits in the tray and unlocks the
- * sets the top bar's search shows.
+ * Every set in the game's order as its helmet, dim until it is unlocked. A pressed one shows on the right (PressPage) with
+ * its bonus and its Unlocked switch; with none pressed the same place unlocks the ones the top bar's search shows.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
+import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { FewGrid, roomOf } from "../../../components/views/account/components/PressLevels.js";
+import {
+    ACCOUNT,
+    failedFlip,
+    notSaved,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    PressAllLine,
+    PressFrame,
+    PressList,
+    PressRest,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
 import {
     bonusText,
-    createStaticRowReconciler,
+    getOrCreateState,
     oneAtATime,
     unwrapH,
     useWriteStatus,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
-import { toIndexedArray } from "../../../utils/index.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
 const EQUIP_SETS_PATHS = ["CustomMaps.h.EquipmentSets", "CustomMaps.EquipmentSets"];
 const SET_ORDER_PATHS = ["CustomLists.h.RANDOlist[113]", "CustomLists.RANDOlist[113]"];
@@ -126,6 +141,14 @@ const isSetCompletedNow = (setKey, equipSets, equippedMainSet, equippedExtraSet)
     return partsOn >= partsReq;
 };
 
+// The bonus with the number the game writes there ([3][2]): "{" is the number, "}" the multiplier it makes.
+const givesOf = (text, amount) =>
+    String(text ?? "")
+        .replace("{", amount)
+        .replace("}", 1 + amount / 100)
+        .replace(/[_|]+/g, " ")
+        .trim();
+
 const buildSmithyState = ({ rawEquipSets, rawSetOrder, rawStoredSets, rawEquippedMain, rawEquippedExtra }) => {
     const equipSets = toObject(rawEquipSets);
     const storedSets = uniq(parseStoredSets(rawStoredSets));
@@ -145,6 +168,7 @@ const buildSmithyState = ({ rawEquipSets, rawSetOrder, rawStoredSets, rawEquippe
             setKey,
             displayName: getSetDisplayName(setKey),
             bonus: bonusText(meta[3] ?? ""),
+            gives: givesOf(meta[3], Number(meta[2])),
             // The set's picture: its helmet, the first of its parts.
             helmet: normalizeStringList(unwrapH(toIndexedArray(unwrapH(equipSets?.[setKey]) ?? [])[0]))[0] ?? "",
             completedNow,
@@ -199,69 +223,46 @@ const readWithFallback = async (paths) => {
     throw lastError ?? new Error("Failed to read required game data");
 };
 
-// One set: its name, what it is now in plain words, and an Unlocked switch that stores it in the Smithy or takes it out.
-const SmithyRow = ({ set, isOn, onFlip, pictures }) =>
-    AccountRow({
-        rowClass: () => `smithy-row ${pictures.rowClass()}`,
-        rowProps: { "data-set": set.setKey },
-        info: [pictures.of(set.helmet ?? ""), RowTitles({ bonus: set.bonus, name: set.displayName })],
-        // Worn in full, a set counts in the game even when the Smithy doesn't hold it.
-        badge: set.completedNow ? "Equipped" : set.known ? null : "Not in game",
-        controls: StateSwitch({
-            checked: isOn,
-            words: ["Unlocked", ""],
-            name: `${set.displayName} unlocked`,
-            ownStatus: true,
-            onFlip,
-        }),
-    });
+const ACROSS = [7, 6, 5, 4, 3];
+const setWord = (n) => `armor set${n === 1 ? "" : "s"}`;
 
 const SmithyTab = () => {
     // Changes run one at a time, each from the sets the game holds when its turn comes. A reload waits for them.
     const inTurn = oneAtATime();
     const { loading, error, run } = useAccountLoad({ label: "Smithy", busy: inTurn.busy });
-    const currentStoredSetKeys = van.state([]);
+    const storedKeys = van.state([]);
     const sets = van.state([]);
     const bulk = useWriteStatus();
-    const listNode = div({ class: "account-page-pane" });
-    const reconcileRows = createStaticRowReconciler(listNode);
-    const rowOf = new Map();
-    const pictures = rowPictures({ kind: "item" });
+    const failures = new Map(); // a set's key -> its switch's last failed save
+    const failedOf = ({ setKey }) => getOrCreateState(failures, setKey, null);
+    const isOn = ({ setKey }) => storedKeys.val.includes(setKey);
+    const pictures = van.state(true);
+    const press = usePress({ whose: ACCOUNT });
+    const tiles = useTiles(press);
+    const pictureOf = ({ helmet }) => (helmet ? `item:${helmet}` : "");
 
-    const applySmithyState = async (rawLoadedData) => {
-        const result = buildSmithyState(rawLoadedData);
-        currentStoredSetKeys.val = [...result.storedSetKeys];
-        // Every set in the game's order, then any set the Smithy holds that the game no longer lists.
-        const known = new Set(result.allSets.map((entry) => entry.setKey));
-        const next = [
-            ...result.allSets.map((entry) => ({ ...entry, known: true })),
-            ...result.storedRows.filter((entry) => !known.has(entry.setKey)),
-        ];
-        await pictures.load(result.allSets.map((entry) => entry.helmet).filter(Boolean));
-        reconcileRows(next.map((entry) => `${entry.setKey}:${entry.completedNow ? 1 : 0}`).join("|"), () =>
-            next.map((entry) => {
-                const row = SmithyRow({
-                    set: entry,
-                    pictures,
-                    isOn: () => currentStoredSetKeys.val.includes(entry.setKey),
-                    onFlip: (on) =>
-                        change((stored) =>
-                            on
-                                ? stored.includes(entry.setKey)
-                                    ? stored
-                                    : [...stored, entry.setKey]
-                                : stored.filter((key) => key !== entry.setKey)
-                        ),
-                });
-                rowOf.set(entry.setKey, row);
-                return row;
-            })
-        );
-        sets.val = next;
-    };
+    const setTile = (set) =>
+        PressTile({
+            press,
+            id: set.setKey,
+            name: set.displayName,
+            // Worn in full, a set counts in the game even when the Smithy doesn't hold it. Unlocked is clear and locked
+            // dim, which only a screen reader needs in words, or a page without pictures.
+            note: () =>
+                set.completedNow
+                    ? "Equipped"
+                    : set.known
+                      ? span({ class: "press-said" }, isOn(set) ? "Unlocked" : "Locked")
+                      : "Not in game",
+            art: () => pictureIn(pictureOf(set), roomOf(press, ACROSS).box),
+            search: set.bonus,
+            failed: () => notSaved(failedFlip(failedOf(set), isOn(set))),
+            bare: () => !isOn(set) && !set.completedNow,
+        });
+    const body = div();
 
-    const load = async () => {
-        return run(async () => {
+    const load = () =>
+        run(async () => {
             const [rawEquipSets, rawSetOrder, rawStoredSets, rawEquippedMain, rawEquippedExtra] = await Promise.all([
                 readWithFallback(EQUIP_SETS_PATHS),
                 readWithFallback(SET_ORDER_PATHS),
@@ -269,16 +270,36 @@ const SmithyTab = () => {
                 gga(EQUIPPED_MAIN_PATH),
                 gga(EQUIPPED_EXTRA_PATH),
             ]);
-
-            await applySmithyState({
+            const { allSets, storedRows, storedSetKeys } = buildSmithyState({
                 rawEquipSets,
                 rawSetOrder,
                 rawStoredSets,
                 rawEquippedMain,
                 rawEquippedExtra,
             });
+            // Every set in the game's order, then any set the Smithy holds that the game no longer lists.
+            const known = new Set(allSets.map((entry) => entry.setKey));
+            const next = [
+                ...allSets.map((entry) => ({ ...entry, known: true })),
+                ...storedRows.filter((entry) => !known.has(entry.setKey)),
+            ];
+            // Asked before the grid shows, so no tile gains its picture's room later and moves.
+            await loadArt("item", allSets.map((entry) => entry.helmet).filter(Boolean));
+            pictures.val = allSets.some((entry) => art.get(pictureOf(entry)));
+            storedKeys.val = storedSetKeys;
+            const made = tiles({
+                key: next.map(({ setKey, bonus, completedNow, known: listed }) => [
+                    setKey,
+                    bonus,
+                    completedNow,
+                    listed,
+                ]),
+                side,
+                ids: next.map(({ setKey }) => setKey),
+                make: () => body.replaceChildren(FewGrid({ press, across: ACROSS }, ...next.map(setTile))),
+            });
+            if (made) sets.val = next;
         });
-    };
 
     // Every change starts from the sets the game holds now, so a set the game stored since the page read them is
     // kept. After any outcome the page reads the game again.
@@ -294,51 +315,81 @@ const SmithyTab = () => {
                 await load();
             }
         });
+    const flip = ({ setKey }, on) =>
+        change((stored) =>
+            on ? (stored.includes(setKey) ? stored : [...stored, setKey]) : stored.filter((key) => key !== setKey)
+        );
 
-    // The sets the tools act on: every one, or the ones the top bar's search shows.
-    const shown = () => sets.val.filter((entry) => shownBySearch(rowOf.get(entry.setKey)));
-    const locked = () => shown().filter((entry) => entry.known && !currentStoredSetKeys.val.includes(entry.setKey));
-    const setWord = (n) => `set${n === 1 ? "" : "s"}`;
+    // A pressed set: its bonus and its switch.
+    const detail = (id) => {
+        const set = sets.val.find(({ setKey }) => setKey === id);
+        return div(
+            { class: "press-lines" },
+            PressHead({
+                art: BigPicture(press, pictureOf(set)),
+                name: set.displayName,
+                lines: [set.gives].filter(Boolean),
+            }),
+            PressSwitch({
+                label: "Unlocked",
+                thing: set.displayName,
+                note: () =>
+                    set.completedNow
+                        ? "You wear it in full, so it counts either way."
+                        : set.known
+                          ? ""
+                          : "The game has no set by this name any more.",
+                checked: () => isOn(set),
+                failed: failedOf(set),
+                onFlip: (on) => flip(set, on),
+            })
+        );
+    };
+
+    // ---- Nothing pressed: every set, or the ones the top bar's search shows. ----
+    const shown = () => sets.val.filter(({ setKey }) => shownBySearch(press.tiles.get(setKey)?.node));
+    const locked = () => shown().filter((set) => set.known && !isOn(set));
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: setWord,
+        picture: pictureOf,
+        where: () => `${shown().filter(isOn).length} unlocked`,
+        // Unlocking only adds, so it runs on one press.
+        tools: () => [
+            ActionButton({
+                label: "Unlock all",
+                status: bulk.status,
+                disabled: () => loading.val || Boolean(error.val) || !locked().length,
+                onClick: (e) => {
+                    e.preventDefault();
+                    const keys = locked().map((set) => set.setKey);
+                    return bulk.run(() =>
+                        change((stored) => [...stored, ...keys.filter((key) => !stored.includes(key))])
+                    );
+                },
+            }),
+        ],
+    });
+    const list = PressList({ line: PressAllLine(press, () => `Change all ${shown().length}`), body });
+    const side = PressSide({ press, list, name: "Armor set", rest, detail, on: () => sets.val.length > 0 });
 
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Armor Smithy",
         description: "Armor sets unlocked in the Smithy. A set worn in full counts too.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
+        reads: "the smithy",
+        // Only the player's own Refresh takes back what failed.
+        load: () => {
+            for (const failed of failures.values()) failed.val = null;
+            return load();
+        },
+        busy: inTurn.busy,
         state: { loading, error },
-        loadingText: "Reading the smithy",
-        errorTitle: "Couldn't read the smithy",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                body: listNode,
-                // Unlocking only adds, so it runs on one press.
-                tools: () =>
-                    div(
-                        { class: "tabbed-list__tool-group" },
-                        ActionButton({
-                            label: "Unlock all",
-                            status: bulk.status,
-                            disabled: () => loading.val || !locked().length,
-                            onClick: (e) => {
-                                e.preventDefault();
-                                const keys = locked().map((entry) => entry.setKey);
-                                return bulk.run(() =>
-                                    change((stored) => [...stored, ...keys.filter((key) => !stored.includes(key))])
-                                );
-                            },
-                        })
-                    ),
-                toolsLabel: () => {
-                    const n = shown().length;
-                    const on = shown().filter((entry) => currentStoredSetKeys.val.includes(entry.setKey)).length;
-                    return `${isSearching() ? `${n} matching ${setWord(n)}` : `All ${n} ${setWord(n)}`} · ${on} unlocked`;
-                },
-            })
-        ),
+        pictures,
+        list,
+        side,
     });
 };
 

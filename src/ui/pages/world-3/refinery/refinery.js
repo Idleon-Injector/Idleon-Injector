@@ -6,132 +6,98 @@
  *   gga.Refinery[3..11][1]                    - level
  *   gga.ItemDefinitionsGET.h.Refinery1..9.h.displayName - salt names; the item's picture is the salt's
  *
- * The refinery's three tabs as the game has them (Combustion, Synthesis, Polymerization, three salts each), one salt per
- * line with its Level and Charge in the table's columns. Polymerization needs the "Polymer Refinery" research.
+ * The refinery's three tabs as the game has them (Combustion, Synthesis, Polymerization, three salts each), under each
+ * other. A pressed salt shows on the right with its level and its charge; with none pressed the same place sets every
+ * salt's level (components/PressLevels.js). Polymerization needs the "Polymer Refinery" research.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readGgaEntries } from "../../../services/api.js";
-import { toIndexedArray } from "../../../utils/index.js";
-import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { readGgaEntries } from "../../../services/api.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList } from "../../../components/views/account/tabShared.js";
+import { usePressLevels } from "../../../components/views/account/components/PressLevels.js";
+import { PressHead } from "../../../components/views/account/components/PressPage.js";
+import { PressAmount, BigPicture } from "../../../components/views/account/components/PressParts.js";
 import {
     cleanName,
-    createStaticRowReconciler,
+    createIndexedStateGetter,
     readLevelDefinitions,
     toNum,
+    useWriteStatus,
+    writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, span } = van.tags;
+const { div } = van.tags;
 
 const REFINERY_COUNT = 9;
 const REFINERY_OFFSET = 3;
 // The game's refinery tabs, three salts (chambers) each.
-const TABS = [
-    { id: "combustion", label: "Combustion" },
-    { id: "synthesis", label: "Synthesis" },
-    { id: "polymerization", label: "Polymerization" },
-];
-
-// A salt's two values as the game holds them.
-const saltValues = (raw, gameIndex) => {
-    const salt = toIndexedArray(toIndexedArray(raw)[gameIndex] ?? []);
-    return { level: toNum(salt[1]), charge: toNum(salt[0]) };
-};
-
+const CYCLES = ["Combustion", "Synthesis", "Polymerization"];
 const SALT_KEYS = Array.from({ length: REFINERY_COUNT }, (_, i) => `Refinery${i + 1}`);
 
-const SaltRow = ({ refIndex, name, states, pictures }) => {
-    const gameIndex = refIndex + REFINERY_OFFSET;
-    return ValueTableRow({
-        name,
-        info: [pictures.of(SALT_KEYS[refIndex]), span({ class: "account-row__name" }, name)],
-        fields: [
-            { key: "level", label: "Level", valueState: states.level, paths: [`Refinery[${gameIndex}][1]`] },
-            {
-                key: "charge",
-                label: "Charge",
-                valueState: states.charge,
-                formatted: true,
-                paths: [`Refinery[${gameIndex}][0]`],
-            },
-        ],
-        read: async () => saltValues(await gga("Refinery"), gameIndex),
-        // Set all sets each salt's level; its charge stays its own.
-        setAll: "level",
-    });
-};
+const pathOf = ({ index }, field) => `Refinery[${index + REFINERY_OFFSET}][${field}]`;
+const LEVEL = 1;
+const CHARGE = 0;
 
 const RefineryTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Refinery" });
-    const saltStates = Array.from({ length: REFINERY_COUNT }, () => ({ level: van.state(0), charge: van.state(0) }));
-    const listNodes = TABS.map(() => div());
-    const reconcilers = listNodes.map((node) => createStaticRowReconciler(node));
-    const pictures = rowPictures({ kind: "item" });
+    const bulk = useWriteStatus();
+    const { loading, error, run } = useAccountLoad({ label: "Refinery", busy: () => bulk.status.val === "loading" });
+    const charges = createIndexedStateGetter();
 
-    const load = async () =>
+    const load = () =>
         run(async () => {
-            const refineries = await readLevelDefinitions({
+            const rows = await readLevelDefinitions({
                 levelsPath: "Refinery",
                 readDefinitions: () => readGgaEntries("ItemDefinitionsGET.h", SALT_KEYS, ["displayName"]),
                 selectLevels: (_, levels) => levels.slice(REFINERY_OFFSET, REFINERY_OFFSET + REFINERY_COUNT),
                 selectDefinitions: (nameEntries) => SALT_KEYS.map((key) => nameEntries[key]),
                 mapEntry: ({ rawDefinition, rawLevel, index }) => ({
+                    index,
                     name: cleanName(rawDefinition?.displayName, `Salt ${index + 1}`),
-                    charge: toNum(rawLevel?.[0]),
-                    level: toNum(rawLevel?.[1]),
+                    picture: `item:${SALT_KEYS[index]}`,
+                    charge: toNum(rawLevel?.[CHARGE]),
+                    level: toNum(rawLevel?.[LEVEL]),
+                    max: null,
                 }),
             });
-
-            // Nine in all, so the three tabs' come in one strip.
-            await pictures.load(SALT_KEYS);
-            TABS.forEach((_, tab) => {
-                const salts = refineries.slice(tab * 3, tab * 3 + 3);
-                reconcilers[tab](salts.map((salt) => salt.name).join("|"), () =>
-                    salts.map((salt, i) =>
-                        SaltRow({
-                            refIndex: tab * 3 + i,
-                            name: salt.name,
-                            states: saltStates[tab * 3 + i],
-                            pictures,
-                        })
-                    )
-                );
-            });
-            refineries.forEach((salt, i) => {
-                saltStates[i].level.val = salt.level;
-                saltStates[i].charge.val = salt.charge;
-            });
+            rows.forEach(({ index, charge }) => (charges(index).val = charge));
+            const things = rows.map(({ charge: _, ...salt }) => salt);
+            await salts.show(CYCLES.map((title, i) => ({ title, things: things.slice(i * 3, i * 3 + 3) })));
         });
-
+    const salts = usePressLevels({
+        one: "Salt",
+        word: (n) => `salt${n === 1 ? "" : "s"}`,
+        path: (salt) => pathOf(salt, LEVEL),
+        setAll: { word: "Level" },
+        note: (_, level) => `Level ${level.toLocaleString("en-US")}`,
+        across: [3],
+        state: { loading, error },
+        reload: () => load(),
+        bulk,
+        detail: (salt) => {
+            const field = (label, key, valueState) =>
+                PressAmount({
+                    thing: salt.name,
+                    label,
+                    valueState,
+                    write: (value) => writeVerified(pathOf(salt, key), value),
+                    failure: salts.failures.of(salt.index, label === "Level" ? "" : label),
+                });
+            return div(
+                { class: "press-lines" },
+                PressHead({ art: BigPicture(salts.press, salt.picture), name: salt.name }),
+                field("Level", LEVEL, salts.levels(salt.index)),
+                field("Charge", CHARGE, charges(salt.index))
+            );
+        },
+    });
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return salts.page({
         title: "Refinery",
         description: "Salt levels and charge. Polymerization needs the Polymer Refinery research.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the refinery",
-        errorTitle: "Couldn't read the refinery",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed refinery-table" },
-            TabbedList({
-                name: "Refinery",
-                setAll: { word: (n) => `salt${n === 1 ? "" : "s"}` },
-                tabs: TABS.map((tab, i) => ({
-                    id: tab.id,
-                    label: tab.label,
-                    content: [ValueTableHead({ name: "Salt", columns: ["Level", "Charge"] }), listNodes[i]],
-                })),
-            })
-        ),
+        reads: "the refinery",
+        className: "press-tall-2",
     });
 };
 
@@ -146,7 +112,7 @@ export default definePage({
     world: 3,
     system: "Refinery",
     description: "Refinery salt charge and levels.",
-    keywords: ["Salts", "Polymer"],
+    keywords: ["Salts", "Polymer", "Charge"],
     lines,
     component: RefineryTab,
 });

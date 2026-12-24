@@ -14,6 +14,9 @@
  *   gga.PlayerStuff[0] instead of the PlayerDATABASE entry to avoid snap-back.
  *
  * Max charge (x._customBlock_SkillStats("WorshipChargeMax")) isn't shown: charge saves above it, so it isn't a cap.
+ *
+ * Two kinds of things in one grid: each character's charge, then each totem's best wave. A pressed one shows on the right
+ * with its number; with none pressed the same place sets the charge or the best wave of all (components/PressLevels.js).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
@@ -21,21 +24,19 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { readClasses } from "../../../components/views/account/components/CharacterSelector.js";
+import { usePressLevels } from "../../../components/views/account/components/PressLevels.js";
+import { PressHead } from "../../../components/views/account/components/PressPage.js";
+import { PressAmount, BigPicture } from "../../../components/views/account/components/PressParts.js";
+import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 import {
-    createStaticRowReconciler,
-    getOrCreateState,
     readCharacterInPlay,
     toInt,
+    useWriteStatus,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, span } = van.tags;
+const { div } = van.tags;
 
 const WORSHIP_TOTEM_NAMES = [
     "Goblin Gorefest",
@@ -48,157 +49,117 @@ const WORSHIP_TOTEM_NAMES = [
     "Pufferblob Brawl",
 ];
 
-const WorshipChargeRow = ({ playerName, chargeState, activeCharacterNameRef, writeCharge }) => {
-    const isActiveCharacter = () =>
-        typeof activeCharacterNameRef.val === "string" &&
-        activeCharacterNameRef.val.length > 0 &&
-        activeCharacterNameRef.val === playerName;
-
-    return ClampedLevelRow({
-        valueState: chargeState,
-        max: Infinity,
-        integerMode: "round",
-        invalidFallback: 0,
-        write: async (nextCharge) => writeCharge(playerName, nextCharge),
-        name: playerName,
-        // Max charge isn't a limit here (charge saves above it), so it gets no slash; the row only says which is active.
-        renderBadge: () => (isActiveCharacter() ? "Active" : ""),
-    });
-};
-
-const soulOf = (index) => `Soul${index + 1}`;
-
-const WorshipWaveRow = ({ index, name, waveState, writeWave, pictures }) =>
-    ClampedLevelRow({
-        valueState: waveState,
-        max: Infinity,
-        integerMode: "round",
-        invalidFallback: 0,
-        write: async (nextWave) => writeWave(index, nextWave),
-        renderInfo: () => [pictures.of(soulOf(index)), span({ class: "account-row__name" }, name)],
-        rowClass: pictures.rowClass,
-    });
+const KINDS = [
+    { value: "charge", label: "Charge", words: ["character", "characters"] },
+    { value: "wave", label: "Best wave", words: ["totem", "totems"] },
+];
+// The white figure for a character whose class can't be read (CharacterSelector.js).
+const FIGURE = "1";
+const ACROSS = [5, 4, 3];
 
 const WorshipTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Worship" });
-    const activeCharacterNameRef = van.state(null);
+    const bulk = useWriteStatus();
+    const { loading, error, run } = useAccountLoad({ label: "Worship", busy: () => bulk.status.val === "loading" });
+    const inPlayRef = van.state(null);
+    const kind = van.state(KINDS[0].value);
 
-    const chargeStatesByName = new Map();
-    const waveStatesByIndex = new Map();
-
-    const getChargeState = (playerName) => getOrCreateState(chargeStatesByName, playerName);
-    const getWaveState = (index) => getOrCreateState(waveStatesByIndex, index);
-
-    const writeCharge = async (playerName, nextCharge) => {
+    const writeCharge = async (name, charge) => {
         // PlayerStuff holds the charge of the character in play now, so a save asks the game who that is first.
-        const inPlay = await readCharacterInPlay(activeCharacterNameRef.val);
-        const isActiveCharacter = typeof inPlay === "string" && inPlay.length > 0 && inPlay === playerName;
-
-        const writePath = isActiveCharacter ? "PlayerStuff[0]" : `PlayerDATABASE.h[${playerName}].h.PlayerStuff[0]`;
-
-        return writeVerified(writePath, nextCharge);
+        const inPlay = await readCharacterInPlay(inPlayRef.val);
+        const live = typeof inPlay === "string" && inPlay.length > 0 && inPlay === name;
+        return writeVerified(live ? "PlayerStuff[0]" : `PlayerDATABASE.h[${name}].h.PlayerStuff[0]`, charge);
     };
+    const save = (thing, value) =>
+        thing.kind === "charge" ? writeCharge(thing.name, value) : writeVerified(`TotemInfo[0][${thing.totem}]`, value);
 
-    const writeWave = async (waveIndex, nextWave) => {
-        const writePath = `TotemInfo[0][${waveIndex}]`;
-        return writeVerified(writePath, nextWave);
-    };
-
-    const chargeRowsNode = div();
-    const reconcilePlayerRows = createStaticRowReconciler(chargeRowsNode);
-
-    const reconcileChargeRows = (players) =>
-        reconcilePlayerRows(players.map((player) => player.playerName).join("|"), () =>
-            players.map((player) =>
-                WorshipChargeRow({
-                    playerName: player.playerName,
-                    chargeState: getChargeState(player.playerName),
-                    activeCharacterNameRef,
-                    writeCharge,
-                })
-            )
-        );
-
-    const pictures = rowPictures({ kind: "item" });
-    const waveRowsNode = div(
-        ...WORSHIP_TOTEM_NAMES.map((name, index) =>
-            WorshipWaveRow({
-                index,
-                name,
-                waveState: getWaveState(index),
-                writeWave,
-                pictures,
-            })
-        )
-    );
-
-    const load = async () =>
+    const load = () =>
         run(async () => {
-            const rawNames = await gga("GetPlayersUsernames");
-            const playerNames = toIndexedArray(rawNames ?? []).filter(
+            const names = toIndexedArray((await gga("GetPlayersUsernames")) ?? []).filter(
                 (name) => typeof name === "string" && name.trim().length > 0 && !name.startsWith("__")
             );
-
-            const [playerEntries, activeCharacterName, activeLiveCharge, rawTotemInfo0] = await Promise.all([
-                playerNames.length
-                    ? readGgaEntries("PlayerDATABASE.h", playerNames, ["PlayerStuff"])
-                    : Promise.resolve({}),
+            const [entries, inPlay, liveCharge, rawWaves, classes] = await Promise.all([
+                names.length ? readGgaEntries("PlayerDATABASE.h", names, ["PlayerStuff"]) : {},
                 readCharacterInPlay(),
                 gga("PlayerStuff[0]"),
                 gga("TotemInfo[0]"),
-                pictures.load(WORSHIP_TOTEM_NAMES.map((_, index) => soulOf(index))),
+                // Only a picture and a word under the name: without them the names still say who.
+                readClasses(names).catch(() => ({})),
             ]);
-
-            const nextActiveCharacterName = activeCharacterName;
-            const players = playerNames.map((playerName) => ({ playerName }));
-
-            activeCharacterNameRef.val = nextActiveCharacterName;
-            reconcileChargeRows(players);
-
-            for (const playerName of playerNames) {
-                const playerStuff = toIndexedArray(playerEntries?.[playerName]?.PlayerStuff ?? []);
-                const storedCharge = toInt(playerStuff[0], { min: 0 });
-                const charge =
-                    typeof nextActiveCharacterName === "string" &&
-                    nextActiveCharacterName.length > 0 &&
-                    nextActiveCharacterName === playerName
-                        ? toInt(activeLiveCharge, { min: 0 })
-                        : storedCharge;
-
-                getChargeState(playerName).val = charge;
-            }
-
-            const totemWaves = toIndexedArray(rawTotemInfo0 ?? []);
-            for (let i = 0; i < WORSHIP_TOTEM_NAMES.length; i++) {
-                getWaveState(i).val = toInt(totemWaves[i], { min: 0 });
-            }
+            inPlayRef.val = inPlay;
+            const waves = toIndexedArray(rawWaves ?? []);
+            const charges = names.map((name) => ({
+                index: `charge:${name}`,
+                kind: "charge",
+                name,
+                lines: [classes[name]?.label].filter(Boolean),
+                picture: `class:${classes[name]?.number ?? FIGURE}`,
+                level: toInt(name === inPlay ? liveCharge : toIndexedArray(entries?.[name]?.PlayerStuff ?? [])[0], {
+                    min: 0,
+                }),
+                max: null,
+            }));
+            const totems = WORSHIP_TOTEM_NAMES.map((name, totem) => ({
+                index: `wave:${totem}`,
+                kind: "wave",
+                totem,
+                name,
+                // The soul the totem gives, the game's picture on its panel.
+                picture: `item:Soul${totem + 1}`,
+                level: toInt(waves[totem], { min: 0 }),
+                max: null,
+            }));
+            await worship.show([
+                { title: "Charge", things: charges },
+                { title: "Totems", things: totems },
+            ]);
         });
-
+    const worship = usePressLevels({
+        one: "Worship",
+        word: (n) => KINDS.find(({ value }) => value === kind.val).words[n === 1 ? 0 : 1],
+        // Each saves through its own write: the character in play keeps its charge elsewhere.
+        path: null,
+        across: ACROSS,
+        note: (thing, level) =>
+            thing.kind === "charge"
+                ? `${level.toLocaleString("en-US")} charge`
+                : `Wave ${level.toLocaleString("en-US")}`,
+        setAll: {
+            word: () => KINDS.find(({ value }) => value === kind.val).label,
+            write: save,
+            of: (thing) => thing.kind === kind.val,
+            pick: div(
+                { class: "tabbed-list__tool-group" },
+                StepPicker({
+                    name: "What to set",
+                    steps: KINDS,
+                    picked: () => kind.val,
+                    onPick: (value) => (kind.val = value),
+                })
+            ),
+        },
+        state: { loading, error },
+        reload: () => load(),
+        bulk,
+        detail: (thing) =>
+            div(
+                { class: "press-lines" },
+                PressHead({ art: BigPicture(worship.press, thing.picture), name: thing.name, lines: thing.lines }),
+                PressAmount({
+                    thing: thing.name,
+                    label: thing.kind === "charge" ? "Charge" : "Best wave",
+                    valueState: worship.levels(thing.index),
+                    write: (value) => save(thing, value),
+                    failure: worship.failures.of(thing.index),
+                })
+            ),
+    });
     load();
 
-    // Two kinds of rows in one list, like the Anvil's: each character's charge, then each totem's best wave.
-    const body = div(
-        { class: "account-list account-list--tabbed" },
-        ListPanel({
-            setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
-            className: "field-columns",
-            body: [
-                AccountSection({ title: "Charge", body: chargeRowsNode }),
-                AccountSection({ title: "Totems", body: waveRowsNode }),
-            ],
-        })
-    );
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return worship.page({
         title: "Worship",
         description: "Each character's worship charge and each totem's best wave.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading worship",
-        errorTitle: "Couldn't read worship",
-        initialWrapperClass: "account-list",
-        body,
+        reads: "worship",
+        className: "press-tall-2",
     });
 };
 
