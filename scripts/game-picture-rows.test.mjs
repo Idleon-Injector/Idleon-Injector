@@ -149,7 +149,6 @@ const TABS = [
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
     ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
-    ["src/ui/pages/account/player/2-attire-rack.js", "Outfit bonuses", "item"],
     ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
     ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
     ["src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades", "grimoire"],
@@ -1087,6 +1086,7 @@ for (const [file, kind, page] of [
     ["src/ui/pages/account/task-board/tasks.js", "task", "task-board"],
     ["src/ui/pages/account/event-shop/event-shop.js", "event-shop", "eventshop-page"],
     ["src/ui/pages/account/player/1-levels.js", "class", "levels-page"],
+    ["src/ui/pages/account/player/2-attire-rack.js", "item", "attire-page"],
 ])
     test(`${page}: a picture is asked near the screen, once; without any, no room is kept`, async () => {
         const load = async () => {

@@ -695,6 +695,19 @@
     padding: 0 18px;
     background: var(--c-btn);
 }
+/* Two of them (Own all, Remove all) stand beside each other, and the two answers of their question as well; where the
+   place is too narrow, close under each other. */
+.viewport .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn {
+    grid-column: 1;
+}
+.viewport .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn ~ .account-btn {
+    grid-column: 2;
+    margin-left: 8px;
+}
+.viewport .press-pair .tabbed-list__answer > .account-btn {
+    margin-top: 0;
+    padding: 0 14px;
+}
 @media (hover: hover) {
     .viewport .press-values > .account-row__controls > .account-btn:hover,
     .viewport .press-values--all .tabbed-list__tools-row > .account-btn:hover {
