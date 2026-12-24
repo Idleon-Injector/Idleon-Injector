@@ -59,10 +59,14 @@
 .cheats-rows .system-cheats__row .value-fields {
     flex: 1 1 auto;
 }
+/* What it asks for stays whole beside the arrow of its list. */
+.cheats-rows .system-cheats__row .value-fields .value-fields__choice {
+    min-width: 7rem;
+}
 .cheats-rows .system-cheats__row .value-fields .value-fields__amount {
     flex: 1 1 7rem;
     width: 7rem;
-    min-width: 0;
+    min-width: 5rem;
 }
 
 /* In three columns a command with two fields still fits its line. */

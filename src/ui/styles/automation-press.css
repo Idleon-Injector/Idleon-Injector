@@ -243,8 +243,8 @@
 .viewport .auto-press .auto-settings ~ .tabbed-list__tools .tabbed-list__tools-row:not(.tabbed-list__answer) {
     margin-top: 24px;
 }
-/* A question, and why a press didn't work, stand where the button was: the switch and the settings stay where they are,
-   and a long sheet scrolled down to the button shows them. */
+/* A question stands where the button was: the switch and the settings stay where they are, and a long sheet scrolled
+   down to the button shows it. Why a press didn't work stands once, under the buttons (.auto-notice). */
 .auto-rest__title {
     grid-row: 2;
     grid-column: 2;
@@ -264,8 +264,7 @@
     grid-column: 1 / -1;
     margin-top: 12px;
 }
-.viewport .auto-press .auto-rest .tabbed-list__tools-label.is-question,
-.viewport .auto-press .auto-rest .tabbed-list__tools-label.is-failure {
+.viewport .auto-press .auto-rest .tabbed-list__tools-label.is-question {
     display: block;
 }
 .viewport .auto-press .auto-settings ~ .tabbed-list__tools .tabbed-list__tools-label {
