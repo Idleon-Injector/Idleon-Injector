@@ -13,6 +13,15 @@ import { undoAction } from "./undo.js";
 
 const { span, button } = van.tags;
 
+// An answer can stand where the button that asked stood: a press made before the question stood there this long is the
+// second one of a double press, and no answer. It counts from when it was pressed, as a busy page hears of it late.
+export const ANSWER_AFTER = 400;
+// Nor is a key held down since it asked: only a new press answers.
+export const ignoreHeldKey = (e) => {
+    if (e.repeat && e.key === "Enter") e.preventDefault();
+};
+export const isSecondPress = (event, askedAt) => Boolean(event?.isTrusted) && event.timeStamp - askedAt < ANSWER_AFTER;
+
 /** How long a ✓ stays once nothing (Undo) keeps it. */
 export const SUCCESS_MS = 2400;
 /** How long Undo stays beside a saved field (longer while the pointer or focus is on it). */
@@ -264,7 +273,7 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         const savedFor = subject?.();
         const outcome = await inTurn(() => track(putBack, "undo", "undo"));
         if (ask && !held && subject?.() === savedFor) {
-            startOffer({ ...action, ask });
+            startOffer({ ...action, ask, askedAt: performance.now() });
             return true;
         }
         if (!outcome.ok) return;
@@ -404,9 +413,17 @@ export const SaveState = ({ status, reason, undo = null, className = "" }) => {
                       // The promise is for tests; the browser ignores it.
                       onclick: async (event) => {
                           const { currentTarget: button, detail } = event ?? {};
-                          // Hidden while it ran: a key's press finds the question where it was.
-                          if ((await undo.run()) && detail === 0) setTimeout(() => button.focus());
+                          const { ask, askedAt } = undo.offer.val ?? {};
+                          if (ask && isSecondPress(event, askedAt)) return;
+                          if (!(await undo.run()) || detail !== 0) return;
+                          // Hidden while it ran, so focus was dropped: a key's press finds the question where it was.
+                          // Focus the player took elsewhere meanwhile stays there.
+                          setTimeout(() => {
+                              const at = document.activeElement;
+                              if (!at || at === document.body) button.focus();
+                          });
                       },
+                      onkeydown: ignoreHeldKey,
                       onmouseenter: () => undo.hold("pointer", true),
                       onmouseleave: () => undo.hold("pointer", false),
                       onfocus: () => undo.hold("focus", true),

@@ -83,8 +83,28 @@ const MAYBE_UNDONE = "No answer from the game. It may be undone.";
 const again = (reason) => Object.assign(new Error(reason), { again: true });
 const NOT_REACHED = "Couldn't undo. Try again.";
 /**
- * A number that moved on since its save (the game keeps many moving: Bubba's meat, Orion's feathers): it goes back once
- * the player says so. `ask` is that question for a button, the message says the same where Undo stays Undo.
+ * The amounts the game adds to (or takes from) by itself all the time. Only these ask before they go back over what they
+ * became: anywhere else a new number is another thing (a trap set anew, a chip put in the slot), and Undo refuses.
+ */
+const RUNS_ON = new Set([
+    "OptionsListAccount[253]", // Orion: Feathers
+    "OptionsListAccount[263]", // Orion: Feathers This Run
+    "OptionsListAccount[267]", // Poppy: Bluefin Fish
+    "OptionsListAccount[280]", // Poppy: Lifetime Bluefin
+    "OptionsListAccount[296]", // Poppy: Tartar Fish
+    "OptionsListAccount[454]", // Clam Work: Pearls
+    "Bubba[0][0]", // Bubba: Meat Slices
+    "Bubba[0][1]", // Bubba: Happiness
+    "Bubba[0][4]", // Bubba: Made this run
+    "Bubba[0][9]", // Bubba: Pennies
+    "Bubba[0][10]", // Bubba: Nickels
+    "Bubba[0][11]", // Bubba: Quarters
+    "Bubba[0][12]", // Bubba: Dollars
+]);
+/** Actions the server refused after the player's yes: a write that isn't in History (Search) came later. Asked no more. */
+const refusedAfterYes = new Set();
+/**
+ * A number of RUNS_ON that moved on since its save: it goes back once the player says so. `ask` is that question for a button, the message says the same where Undo stays Undo.
  */
 const movedOn = (before, now) => {
     const back = shortValue(before);
@@ -98,7 +118,7 @@ const isNumber = (value) =>
  * weren't cleared or the stats not worked out again: its entries are undone, so there is nothing to try again); rejects
  * with an Error whose message is the reason, short enough to show beside a field, marked `again` when the next press may
  * work. Nothing is written when a value changed since, so a
- * refused undo leaves the game as it was (and the entry in the log). One number that moved on is asked about first
+ * refused undo leaves the game as it was (and the entry in the log). An amount that runs on by itself (RUNS_ON) is asked about first
  * (the error has `ask`); `moved` is the player's yes. The server refuses it too when one of the values
  * has a newer save, even one that wrote the same (routes/changes.js); it marks what is undone, so an Undo whose answer
  * gets lost is marked as well. Once any old value is back, the page it was made on reads the game again, even when the
@@ -176,7 +196,14 @@ const undoNow = async (id, moved) => {
     const savedLater = actions.some(({ entries }) =>
         entries.some((entry) => !entry.undone && entry.path === only.path && entry.index > only.index)
     );
-    const isRunning = all.length === 1 && !only.unsure && !savedLater && isNumber(only.before) && isNumber(only.after);
+    const isRunning =
+        all.length === 1 &&
+        RUNS_ON.has(only.path) &&
+        !refusedAfterYes.has(id) &&
+        !only.unsure &&
+        !savedLater &&
+        isNumber(only.before) &&
+        isNumber(only.after);
     const goesAnyway = moved && isRunning;
     if (changed.length && isRunning && now[0]?.ok && isNumber(now[0].value)) {
         if (!moved) throw movedOn(only.before, now[0].value);
@@ -237,6 +264,7 @@ const undoNow = async (id, moved) => {
         const changedNow = (error.results ?? [error]).some(
             (result) => (result.error ?? result.message) === "changed since"
         );
+        if (goesAnyway && changedNow) refusedAfterYes.add(id);
         // A value the game kept differently changed it too: the page reads it again.
         const mismatched = (error.results ?? []).some((result) => result.error === "Write mismatch");
         if (kept.size || changedNow || mismatched || (error.unsure && !error.unreachable))

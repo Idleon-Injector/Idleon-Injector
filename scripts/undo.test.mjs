@@ -15,7 +15,7 @@ globalThis.fetch = async (url, options) =>
     String(url).includes("/game/pictures") ? Response.json(null) : fetch(url, options);
 const gga = game.gga;
 const ola = gga.OptionsListAccount;
-const { fetchChanges } = await importRepo("src/ui/services/api.js");
+const { fetchChanges, gga: writeGame } = await importRepo("src/ui/services/api.js");
 const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
 const { writeVerified, writeManyVerified } = await importRepo("src/ui/components/views/account/accountShared.js");
 const { withAction } = await importRepo("src/ui/services/changeLog.js");
@@ -181,24 +181,101 @@ test("a change made on one character goes back to that character while another i
     switchCharacter(first);
 });
 
-test("a number the game moved on is asked about first, and goes back on the second press", async () => {
+test("an undo refused because the game changed the value keeps the entry and says why", async () => {
     const root = await openPage(OWL, rowLoaded(FEATHERS));
     const row = findRow(root, FEATHERS);
-    const before = ola[254];
     await saveRow(row, 31);
     ola[254] = 33; // the game moved on
 
     await clickUndo(row);
-    const [button] = byClass(row, "save-state__undo");
-    await until(() => !button.hidden && text(button) === `Put ${before} back?`, "the question where Undo was");
-    assert.equal(ola[254], 33, "nothing written yet");
+    assert.match(saveState(row), /save-state--error/);
+    assert.match(saveState(row), /save-state--refused/, "the reason pulses");
+    assert.equal(text(byClass(row, "save-state__label")[0]), "changed since: now 33");
+    assert.equal(ola[254], 33, "nothing written");
+    assert.equal((await newest()).entries[0].undone, false, "still in the log, still undoable");
+});
+
+test("feathers that ran on are asked about first, and go back on the second press", async () => {
+    const root = await openPage(OWL, rowLoaded("Feathers"));
+    const row = findRow(root, "Feathers");
+    ola[253] = 40;
+    await saveRow(row, 90);
+    ola[253] = 95; // the game made more
+
+    const asked = (value) => () => undoOffered(row) && text(undoButton(row)) === `Put ${value} back?`;
+    const { before } = (await newest()).entries[0];
+    await clickUndo(row);
+    await until(asked(before), "the question where Undo was");
+    assert.equal(ola[253], 95, "nothing written yet");
     assert.equal((await newest()).entries[0].undone, false, "still in the log, still undoable");
 
-    ola[254] = 36; // and it moves on while she reads
-    await clickUndo(row);
-    assert.equal(ola[254], before, "the old value is back");
+    // The second press of a double click, and a held Enter, landed on the question: no answer.
+    await undoButton(row).listeners.click({ isTrusted: true, timeStamp: performance.now() });
+    let stopped = false;
+    undoButton(row).listeners.keydown({ key: "Enter", repeat: true, preventDefault: () => (stopped = true) });
+    assert.ok(stopped, "a held Enter presses nothing");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(asked(before)(), "it still asks");
+    assert.equal(ola[253], 95);
+
+    ola[253] = 99; // and it runs on while she reads
+    await undoButton(row).listeners.click({ isTrusted: true, timeStamp: performance.now() + 500 });
+    assert.equal(ola[253], before, "the old value is back");
     assert.equal((await newest()).entries[0].undone, true);
-    await until(() => fieldValue(row) === String(before), "the field to show it");
+});
+
+test("Undo's question takes the focus back only when nobody moved it", async () => {
+    const root = await openPage(OWL, rowLoaded("Feathers"));
+    const row = findRow(root, "Feathers");
+    const button = undoButton(row);
+    const press = async (at) => {
+        await saveRow(row, ola[253] + 50);
+        ola[253] += 5;
+        let focused = false;
+        button.focus = () => (focused = true);
+        const done = button.listeners.click({ currentTarget: button, detail: 0 });
+        globalThis.document.activeElement = at;
+        await done;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.match(text(button), /^Put .* back\?$/);
+        return focused;
+    };
+    const held = globalThis.document.activeElement;
+    try {
+        assert.equal(await press(globalThis.document.body), true, "a key's press finds the question where it was");
+        assert.equal(await press(byClass(root, "press-tile")[5]), false, "what the player went to keeps it");
+    } finally {
+        globalThis.document.activeElement = held;
+    }
+});
+
+test("only amounts that run on are asked about: any other number that changed since is refused, a yes or not", async () => {
+    for (const [path, value] of [
+        ["OptionsListAccount[254]", 47],
+        ["ChestQuantity[0]", 12],
+    ]) {
+        const [list, index] = path.split(/[[\]]/);
+        const before = gga[list][index];
+        await withAction({ label: "test" }, () => writeVerified(path, value));
+        const { id } = await newest();
+        gga[list][index] = value + 1;
+        for (const moved of [false, true])
+            await assert.rejects(undoAction(id, { moved }), { message: `changed since: now ${value + 1}` });
+        assert.equal(gga[list][index], value + 1, "nothing written");
+        gga[list][index] = before;
+    }
+});
+
+test("after a newer write that isn't in History the question isn't asked twice", async () => {
+    ola[253] = 100;
+    await withAction({ label: "test" }, () => writeVerified("OptionsListAccount[253]", 700));
+    const { id } = await newest();
+    // Search saves without the log.
+    await writeGame("OptionsListAccount[253]", 720);
+    await assert.rejects(undoAction(id), { ask: "Put 100 back?" });
+    await assert.rejects(undoAction(id, { moved: true }), { message: "changed since" });
+    await assert.rejects(undoAction(id), (error) => error.message === "changed since: now 720" && !error.ask);
+    assert.equal(ola[253], 720);
 });
 
 test("a number still moving as Undo writes goes back once the player said yes", async () => {

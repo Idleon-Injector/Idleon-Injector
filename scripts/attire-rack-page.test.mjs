@@ -301,8 +301,8 @@ test("All off asks in the tray, then turns the cheat off, now and at start", asy
     assert.deepEqual(startup(), ["wide attire"]);
 });
 
-// Seen in the game: with the bonuses off all nine switches stood on, and pressing one gave the other eight.
-test("while the bonuses are off no outfit is given: a flip gives that one alone, Turn on the choice that waits", async () => {
+// Seen in the game: with the bonuses off all nine switches stood on, which none of them was.
+test("while the bonuses are off no outfit is given: a flip joins the choice that waits, Turn on gives it", async () => {
     const off = async (outfits) => {
         fixture.cheatStates.wide.attire = false;
         await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits } } } });
@@ -321,7 +321,7 @@ test("while the bonuses are off no outfit is given: a flip gives that one alone,
     assert.equal(Boolean(attrOf(turnOn(names[3]), "hidden")), false);
     await flipCard(root, names[3]);
     await until(() => pressed(root, names[3]), "the outfit to show on");
-    assert.equal(await savedOutfits(), "EquipmentGown4", "that one alone");
+    assert.equal(await savedOutfits(), "all", "what was chosen before stays");
     assert.equal(fixture.cheatStates.wide.attire, true, "and it is given");
     assert.deepEqual(startup(), ["wide attire"]);
     assert.equal(attrOf(turnOn(names[3]), "hidden"), true, "nothing left to turn on");
@@ -337,6 +337,13 @@ test("while the bonuses are off no outfit is given: a flip gives that one alone,
     await until(() => pressed(root, names[1]) && pressed(root, names[4]), "the chosen ones");
     assert.equal(pressed(root, names[3]), false);
     assert.equal(await savedOutfits(), "EquipmentGown2,EquipmentGown5", "the choice stays as it was");
+
+    await off("EquipmentGown2,EquipmentGown5");
+    await flipCard(root, names[3]);
+    await until(() => pressed(root, names[3]), "the outfit to show on");
+    assert.ok(pressed(root, names[1]) && pressed(root, names[4]), "with the two chosen before");
+    assert.equal(await savedOutfits(), "EquipmentGown2,EquipmentGown4,EquipmentGown5", "added, not replaced");
+    assert.equal(fixture.cheatStates.wide.attire, true);
     await updateSessionConfig({
         cheatConfig: { wide: { attire: { outfits: "EquipmentGown2,EquipmentGown3,EquipmentGown5" } } },
     });

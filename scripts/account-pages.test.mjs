@@ -93,7 +93,7 @@ const openTile = async (root, tile) => {
 // The vault's upgrades are pictures in a grid; what a pressed one says and changes is on the right.
 const openVault = () => openPage(VAULT, "press-tile");
 
-test("upgrade vault: a number that moved on asks on the row the player clicked, through the reload", async () => {
+test("upgrade vault: a refused undo says why on the row the player clicked, through the reload", async () => {
     const root = await openVault();
     const row = await openTile(root, tiles(root)[0]);
     await saveRow(row, 7);
@@ -102,8 +102,7 @@ test("upgrade vault: a number that moved on asks on the row the player clicked, 
     await byClass(row, "save-state__undo")[0].listeners.click({});
     await until(() => String(field(row).attributes.value) === "3", "the reload to show 3");
     assert.equal(await shownRow(root), row, "the row kept its node");
-    const [button] = byClass(row, "save-state__undo");
-    assert.ok(!button.hidden && /^Put \d+ back\?$/.test(text(button)), "the question stands where Undo was");
+    assert.equal(words(row), "changed since: now 3");
 });
 
 test("upgrade vault: Refresh while a save runs keeps that save's result on the row", async () => {
@@ -341,7 +340,7 @@ test("cards: a card that didn't save says so until All to saves it, or a Refresh
 });
 
 // An undo reads the page again, and that read took the card's reason back with the others'.
-test("cards: an undo that asks first still does after the page read again", async () => {
+test("cards: an undo the game refused still says why after the page read again", async () => {
     const cards = gga.Cards[0].h;
     cards.mob0 = 3;
     const root = await openCards();
@@ -351,8 +350,7 @@ test("cards: an undo that asks first still does after the page read again", asyn
     await byClass(row, "save-state__undo")[0].listeners.click({});
     await until(() => field(row).value === "77", "the read after it");
     await new Promise((resolve) => setTimeout(resolve, 200));
-    const [button] = byClass(row, "save-state__undo");
-    assert.ok(!button.hidden && text(button) === "Put 3 back?", "the question stands where Undo was");
+    assert.equal(words(row), "changed since: now 77");
     assert.equal(note(tiles(root)[0]), "77", "the value was saved: its picture shows what the game holds");
 });
 
