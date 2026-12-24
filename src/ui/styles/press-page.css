@@ -425,6 +425,11 @@
 .press-values .number-input-wrapper input {
     font-size: 1.0625rem;
 }
+/* An amount without a max stays between its − and + however long it is ("223,105,035,020,702"). */
+.viewport .press-values.account-row:not(.press-field) .number-input-wrapper:not(.number-input-wrapper--capped) input {
+    min-width: 0;
+    font-size: max(0.6875rem, min(1.0625rem, calc((var(--press-side, 400px) - 156px) * 1.7 / var(--chars, 1))));
+}
 /* A long number stays inside its field: on a phone it is written smaller. */
 @media (max-width: 480px) {
     .viewport .press-page .press-values .number-input-wrapper {
