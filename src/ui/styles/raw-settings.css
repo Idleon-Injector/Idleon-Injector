@@ -241,7 +241,10 @@
     .account-row.raw-row {
         gap: 14px;
     }
+    .raw-row__key {
+        white-space: normal;
+    }
     .raw-row__value {
-        flex-basis: 40%;
+        flex-basis: 32%;
     }
 }

@@ -269,6 +269,12 @@ const captainPicture = (rarity) =>
 const boatPicture = (frame) => (/^\d$/.test(frame) ? spritePicture("Scenery2", "CaptBoat", Number(frame)) : null);
 
 /**
+ * What the Rift unlocks, n in the order of RiftStuff[1], as its sign stands there once it is reached: frame n + 1 of one
+ * animation, whose first frame is the lock (game 146, checked 2026-12-24).
+ */
+const riftBonusPicture = (n) => (/^\d{1,2}$/.test(n) ? spritePicture("Scenery2", "RiftBonus", Number(n) + 1) : null);
+
+/**
  * What the Sushi Station shows from elsewhere: a fire by its colour (Sushi[3][column], "Fire0" to "Fire4": the game shows
  * one of the ten frames from 10 * colour), or one of its signs.
  */
@@ -433,25 +439,14 @@ const clearBar = (pen, { x, width, height }) => {
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
  * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dream", "dot", "page", "town", "royal-statue", "captain",
- * "boat", "clicker" or "background"
+ * "boat", "rift-bonus", "clicker" or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ strip?: HTMLCanvasElement, png?: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function drawGamePictures(kind, names) {
     const known =
-        [
-            "mob",
-            "skull",
-            "dream",
-            "dot",
-            "page",
-            "town",
-            "royal-statue",
-            "captain",
-            "boat",
-            "clicker",
-            "background",
-        ].includes(kind) ||
+        ["mob", "skull", "dream", "dot", "page", "town", "royal-statue", "captain", "boat"].includes(kind) ||
+        ["rift-bonus", "clicker", "background"].includes(kind) ||
         Object.prototype.hasOwnProperty.call(PARTS, kind) ||
         Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
@@ -468,6 +463,7 @@ export function drawGamePictures(kind, names) {
             if (kind === "royal-statue") return royalStatuePicture(name);
             if (kind === "captain") return captainPicture(name);
             if (kind === "boat") return boatPicture(name);
+            if (kind === "rift-bonus") return riftBonusPicture(name);
             if (kind === "clicker") return clickerPicture(name);
             if (kind === "page") return PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null;
             if (kind in PARTS) return partPicture(kind, name);

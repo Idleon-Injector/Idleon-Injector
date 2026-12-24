@@ -356,11 +356,13 @@
     }
 }
 
-/* A cheat's settings float at its row: nothing moves. */
-.home-list .my-cheat.is-open {
+/* A cheat's settings float at its row, here and in the Cheats area: nothing moves. */
+.home-list .my-cheat.is-open,
+.cheats-rows .system-cheats__row.is-open {
     z-index: 6;
 }
-.home-list .my-cheat > .row-detail {
+.home-list .my-cheat > .row-detail,
+.cheats-rows .system-cheats__row > .row-detail {
     position: absolute;
     grid-column: auto;
     z-index: -1; /* its shadow falls under the row's own words */
@@ -375,11 +377,13 @@
     background: var(--c-panel);
     box-shadow: var(--shadow-float);
 }
-.home-list .my-cheat > .row-detail.is-above {
+.home-list .my-cheat > .row-detail.is-above,
+.cheats-rows .system-cheats__row > .row-detail.is-above {
     top: auto;
     bottom: calc(100% + 4px);
 }
-.home-list .my-cheat > .row-detail.is-end {
+.home-list .my-cheat > .row-detail.is-end,
+.cheats-rows .system-cheats__row > .row-detail.is-end {
     right: 0;
     left: auto;
 }

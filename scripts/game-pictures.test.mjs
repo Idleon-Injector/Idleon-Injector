@@ -92,6 +92,7 @@ const files = {
     "assets/graphics/1x/sprite-359-42.png": picture("Raft", 70, 64),
     "assets/graphics/1x/sprite-359-19.png": picture("Captains", 324, 385),
     "assets/graphics/1x/sprite-359-20.png": picture("Boats", 135, 120),
+    "assets/graphics/1x/sprite-359-46.png": picture("RiftBonuses", 160, 156),
     "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
     "assets/graphics/1x/sprite-673-49.png": picture("Fires", 376, 329),
     "assets/data/Sushi12.png": picture("Sushi12", 40, 40),
@@ -171,6 +172,7 @@ const sprites = {
         animation(85, "Owl", 3, 3),
         animation(19, "Captain", 12, 11),
         animation(20, "CaptBoat", 3, 3),
+        animation(46, "RiftBonus", 4, 4),
     ],
     6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3), animation(49, "Charfire", 8, 7)],
 };
@@ -645,6 +647,13 @@ test("a captain by rarity and a boat by the frame its levels give it; no frame p
     assert.deepEqual(getGamePictures("boat", ["5", "9"]), {
         png: "data:image/png;45x40;Boats[90,40]@0,0",
         pictures: [{ x: 0, width: 45, height: 40 }, null],
+    });
+});
+
+test("what the Rift unlocks, each as its sign stands there: never the lock, no frame past the sheet", () => {
+    assert.deepEqual(getGamePictures("rift-bonus", ["0", "13", "15", "-1", "x"]), {
+        png: "data:image/png;80x39;RiftBonuses[40,0]@0,0 RiftBonuses[80,117]@40,0",
+        pictures: [{ x: 0, width: 40, height: 39 }, { x: 40, width: 40, height: 39 }, null, null, null],
     });
 });
 

@@ -1,0 +1,403 @@
+// A page of upgrades (UpgradesPage.js, World 7's): what it says of an upgrade, and what one press for all changes,
+// asks first and leaves alone.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo, loadUi, pressOne, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+
+const { router, game } = await createFakeApi();
+await loadUi(router);
+globalThis.requestAnimationFrame = () => {};
+Object.getPrototypeOf(globalThis.document.createElement("i")).closest ??= () => null;
+const { UpgradesPage, upgradeWords } = await importRepo("src/ui/components/views/account/components/UpgradesPage.js");
+
+const text = (node) =>
+    typeof node === "string" ? node : node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join("");
+const elements = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(elements)] : []);
+const byClass = (root, name) =>
+    elements(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
+const input = (row) => elements(row).find((node) => node.nodeName.toLowerCase() === "input");
+const button = (root, label) =>
+    elements(root).find(
+        (node) => node.nodeName.toLowerCase() === "button" && text(node).trim() === label && !node.attributes.hidden
+    );
+const click = (node) => node.listeners.click({ detail: 1, preventDefault() {}, currentTarget: node });
+const restOf = (root) => byClass(root, "press-values--all")[0];
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+const held = game.gga.Spelunk;
+const [LEVELS, OWNED, BESIDE] = [70, 71, 72]; // rows of a save the game leaves empty
+const word = (n) => (n === 1 ? "upgrade" : "upgrades");
+const upgrade = (i, max, more = {}) => ({
+    id: `u${i}`,
+    name: `Upgrade ${i}`,
+    picture: "",
+    fields: [{ path: `Spelunk[${LEVELS}][${i}]`, value: held[LEVELS][i], max }],
+    ...more,
+});
+const open = async (groups, more = {}) => {
+    let reads = 0;
+    const root = UpgradesPage({
+        title: "Test Upgrades",
+        description: "For a test.",
+        word,
+        read: async () => (reads++, groups()),
+        ...more,
+    });
+    await until(() => byClass(root, "press-tile").length, "the pictures");
+    return { root, rest: restOf(root), reads: () => reads };
+};
+const failWrites = (t, unless = () => false) => {
+    const real = globalThis.fetch;
+    t.after(() => (globalThis.fetch = real));
+    globalThis.fetch = async (url, options) => {
+        if (!String(url).includes("/write") || unless(options)) return real(url, options);
+        return new Response(JSON.stringify({ error: "refused" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+        });
+    };
+};
+
+test("an upgrade says the game's sentence with its number at this level, and only the words where it isn't known", () => {
+    const damage = upgradeWords("+{% Damage. Total Bonus:+$%", (level) => 2.5 * level);
+    assert.equal(damage.now(4), "+10% Damage");
+    assert.doesNotMatch(damage.short, /[{}$]|\d/);
+    assert.doesNotMatch(damage.now(4) + damage.more, /Total Bonus/, "a number nobody can work out isn't said");
+    assert.equal(upgradeWords("}x Pearl gain", (level) => 25 * level).now(2), "1.5x Pearl gain");
+    const linked = upgradeWords("Links all players! Also, }x Divinity EXP!", (level) => 10 * level);
+    assert.deepEqual([linked.now(4), linked.more], ["1.4x Divinity EXP!", "Links all players!"]);
+    assert.doesNotMatch(upgradeWords("+{% Damage").now(4), /[{}]|\d/, "no number without the game's sum");
+    assert.equal(upgradeWords(undefined).now(1), "");
+});
+
+test("Max all raises, brings one above its max down to it, and leaves what has no max or stands beside alone", async () => {
+    [held[LEVELS], held[BESIDE]] = [[3, 99, 7], [5]];
+    const { root, rest } = await open(() => [
+        {
+            id: "stats",
+            small: true,
+            things: [
+                {
+                    id: "tries",
+                    name: "Tries",
+                    picture: "",
+                    fields: [{ path: `Spelunk[${BESIDE}][0]`, value: 5, max: 50 }],
+                },
+            ],
+        },
+        { id: "all", label: "Upgrades", things: [upgrade(0, 50), upgrade(1, 20), upgrade(2, null)] },
+    ]);
+    assert.match(text(rest), /3 upgrades/);
+    click(button(rest, "Max all"));
+    await until(() => held[LEVELS][0] === 50, "the levels to save");
+    await settle();
+    assert.deepEqual([held[LEVELS], held[BESIDE]], [[50, 20, 7], [5]]);
+    assert.match(text(byClass(root, "press-tile")[1]), /50 \/ 50/);
+});
+
+test("Set all asks before it lowers, and its question goes with the group it was asked for", async () => {
+    [held[LEVELS], held[OWNED]] = [[30, 5, 1, 1], [4]];
+    const { rest, root } = await open(
+        () => [
+            { id: "a", tab: "a", label: "First", things: [upgrade(0, null), upgrade(1, null)] },
+            { id: "b", tab: "a", label: "Second", things: [upgrade(2, null), upgrade(3, null)] },
+        ],
+        { tabs: [{ id: "a", label: "A" }] }
+    );
+    const field = input(rest);
+    field.value = "10";
+    field.listeners.input({ target: field });
+    click(button(rest, "Set all"));
+    await until(() => /Lower 1 upgrade to/.test(text(rest)), "the question");
+    assert.deepEqual(held[LEVELS], [30, 5, 1, 1], "nothing is saved yet");
+    const second = byClass(root, "press-choice").find((node) => text(node).includes("Second"));
+    click(second);
+    await until(() => !/Lower 1 upgrade/.test(text(rest)), "the question to go");
+    await settle();
+    assert.deepEqual(held[LEVELS], [30, 5, 1, 1]);
+});
+
+test("one the game never gives a level is a picture and its words, with no field", async () => {
+    held[LEVELS] = [1];
+    const { root } = await open(() => [
+        {
+            id: "all",
+            things: [upgrade(0, 5), { id: "joke", name: "Joke", picture: "", words: upgradeWords("Does nothing") }],
+        },
+    ]);
+    const { one, rows } = await pressOne(root, "Joke");
+    assert.equal(rows.length, 0);
+    assert.match(text(one), /Does nothing/);
+    assert.equal(input(one), undefined);
+});
+
+test("a thing pressed stays open over a read, and closes once the game has it no more", async () => {
+    held[LEVELS] = [1, 2];
+    let gone = false;
+    const { root } = await open(() => [{ id: "all", things: gone ? [upgrade(0, 5)] : [upgrade(0, 5), upgrade(1, 5)] }]);
+    const { rows } = await pressOne(root, "Upgrade 1");
+    held[LEVELS][1] = 4;
+    const refresh = button(root, "Refresh");
+    click(refresh);
+    await until(() => input(rows[0]).attributes.value === "4", "the new level in the same field");
+    gone = true;
+    await until(() => !refresh.attributes.disabled, "the first read");
+    click(refresh);
+    await until(() => byClass(root, "press-tile").length === 1, "the read");
+    await settle();
+    assert.equal(byClass(root, "is-open").length, 0);
+});
+
+test("Unlock all takes only what is off and allowed, and one that stopped shows what the game holds", async (t) => {
+    held[OWNED] = [1, 0, 0];
+    const thing = (i, more = {}) => ({
+        id: `o${i}`,
+        name: `Thing ${i}`,
+        picture: "",
+        on: { label: "Unlocked", off: "Locked", path: `Spelunk[${OWNED}][${i}]`, value: held[OWNED][i] === 1, ...more },
+    });
+    const { root, rest, reads } = await open(() => [
+        {
+            id: "all",
+            label: "Unlocks",
+            flip: { on: "Unlock all", did: "unlocked" },
+            things: [thing(0), thing(1), thing(2, { disabled: () => true })],
+        },
+    ]);
+    assert.match(text(rest), /1 unlocked/);
+    const real = globalThis.fetch;
+    failWrites(t);
+    const before = reads();
+    click(button(rest, "Unlock all"));
+    await until(() => reads() > before, "the page to read again");
+    await settle();
+    assert.deepEqual(held[OWNED], [1, 0, 0]);
+    assert.match(text(rest), /1 unlocked/);
+    globalThis.fetch = real;
+    await until(() => !button(rest, "Unlock all").attributes.disabled, "the button");
+    click(button(rest, "Unlock all"));
+    await until(() => held[OWNED][1] === 1, "the unlock");
+    await settle();
+    assert.deepEqual(held[OWNED], [1, 1, 0]);
+    assert.match(text(byClass(root, "press-tile")[2]), /Locked/);
+});
+
+test("a refused level goes back, and says so on its picture until the player's own Refresh", async (t) => {
+    held[LEVELS] = [3];
+    const { root } = await open(() => [{ id: "all", things: [upgrade(0, 50)] }]);
+    const { tile, rows } = await pressOne(root, "Upgrade 0");
+    const real = globalThis.fetch;
+    failWrites(t);
+    const field = input(rows[0]);
+    field.value = "9";
+    field.listeners.input({ target: field });
+    rows[0].listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
+    await until(() => /Not saved/.test(text(tile)), "the picture to say it");
+    assert.equal(held[LEVELS][0], 3);
+    globalThis.fetch = real;
+    await until(() => !button(root, "Refresh").attributes.disabled, "the save to end");
+    click(button(root, "Refresh"));
+    await until(() => !/Not saved/.test(text(tile)), "it to go");
+});
+
+// Review of #726: what a press started stays with what it was for, whatever is picked or read meanwhile.
+const type = (row, value) => {
+    const field = input(row);
+    field.value = String(value);
+    field.listeners.input({ target: field });
+};
+const enter = (row) => row.listeners.keydown({ key: "Enter", target: input(row), preventDefault() {} });
+const choice = (root, label) => byClass(root, "press-choice").find((node) => text(node).includes(label));
+const tileOf = (root, name) => byClass(root, "press-tile").find((node) => text(node).includes(name));
+const refreshed = async (root, isIn) => {
+    const refresh = button(root, "Refresh");
+    await until(() => !refresh.attributes.disabled, "Refresh to be free");
+    click(refresh);
+    await until(isIn, "the new read");
+    await settle();
+};
+const holdWrites = (t) => {
+    const real = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    t.after(() => (globalThis.fetch = real));
+    globalThis.fetch = async (url, options) => {
+        if (String(url).includes("/write")) await gate;
+        return real(url, options);
+    };
+    return () => {
+        globalThis.fetch = real;
+        release();
+    };
+};
+
+test("every number of a text is the same bonus, as in the game, and no mark is left where it isn't known", () => {
+    const both = "Regenerate Stamina +{%_faster, and get +{ Max Stamina. @ The rate is $/hr";
+    assert.equal(
+        upgradeWords(both, (level) => 5 * level).now(2),
+        "Regenerate Stamina +10% faster, and get +10 Max Stamina"
+    );
+    const also = upgradeWords("}x higher bonuses! Also, -{% Travel Time", (level) => 50 * level);
+    assert.deepEqual([also.now(1), also.also(1)], ["1.5x higher bonuses!", "Also, -50% Travel Time"]);
+    for (const raw of [
+        both,
+        "The Gallery gives +{% higher bonuses, @ and has +} more slots",
+        "}x a! Also, -{% Travel Time",
+    ]) {
+        const words = upgradeWords(raw);
+        assert.doesNotMatch([words.now(3), words.short, words.also(3)].join(" | "), /[{}$]/, raw);
+    }
+});
+
+test("Unlock all is for the group it was pressed on, also when another one is picked while it waits for its turn", async (t) => {
+    held[OWNED] = [0, 0, 0];
+    const asked = [];
+    const thing = (i) => ({
+        id: `o${i}`,
+        name: `Thing ${i}`,
+        picture: "",
+        on: { label: "Unlocked", off: "Locked", path: `Spelunk[${OWNED}][${i}]`, value: held[OWNED][i] === 1 },
+    });
+    const { root, rest } = await open(() => [
+        {
+            id: "a",
+            label: "First",
+            flip: {
+                on: "Unlock all",
+                did: "unlocked",
+                write: async (things) => void asked.push(things.map(({ id }) => id)),
+            },
+            things: [thing(0), thing(1)],
+        },
+        { id: "b", label: "Second", flip: { on: "Unlock all", did: "unlocked" }, things: [thing(2)] },
+    ]);
+    const { switches } = await pressOne(root, "Thing 0");
+    const release = holdWrites(t);
+    switches.Unlocked.box.listeners.change({ target: { checked: true } });
+    await settle();
+    click(button(rest, "Unlock all"));
+    click(choice(root, "Second"));
+    await settle();
+    release();
+    await until(() => asked.length, "the unlock");
+    assert.deepEqual(asked, [["o1"]], "the first is on by now, and the second group wasn't asked for");
+});
+
+test("Max all takes back Not saved where it saved, not on the group picked meanwhile", async (t) => {
+    held[LEVELS] = [3, 4];
+    const { root, rest } = await open(() => [
+        { id: "a", label: "First", things: [upgrade(0, 50)] },
+        { id: "b", label: "Second", things: [upgrade(1, 50)] },
+    ]);
+    const real = globalThis.fetch;
+    failWrites(t);
+    for (const name of ["Upgrade 0", "Upgrade 1"]) {
+        const { rows, tile } = await pressOne(root, name);
+        type(rows[0], 9);
+        enter(rows[0]);
+        await until(() => /Not saved/.test(text(tile)), `${name} to fail`);
+    }
+    globalThis.fetch = real;
+    const release = holdWrites(t);
+    click(button(rest, "Max all"));
+    click(choice(root, "Second"));
+    await settle();
+    release();
+    await until(() => held[LEVELS][0] === 50, "the save");
+    await settle();
+    assert.doesNotMatch(text(tileOf(root, "Upgrade 0")), /Not saved/);
+    assert.match(text(tileOf(root, "Upgrade 1")), /Not saved/);
+    assert.equal(held[LEVELS][1], 4);
+});
+
+test("a Set all question goes with a Refresh: its levels may be others by then", async () => {
+    held[LEVELS] = [30, 5];
+    const { root, rest } = await open(() => [{ id: "a", things: [upgrade(0, null), upgrade(1, null)] }]);
+    type(rest, 10);
+    click(button(rest, "Set all"));
+    await until(() => /Lower 1 upgrade to/.test(text(rest)), "the question");
+    held[LEVELS][1] = 6;
+    await refreshed(root, () => /Lv 6/.test(text(tileOf(root, "Upgrade 1"))));
+    assert.doesNotMatch(text(rest), /Lower 1 upgrade/);
+    assert.deepEqual(held[LEVELS], [30, 6]);
+});
+
+test("the thing a page opens by itself is only opened on its own tab, and stays closed once closed", async () => {
+    held[LEVELS] = [1, 2];
+    let more = false;
+    const { root } = await open(
+        () => [
+            { id: "a", tab: "a", sets: [], things: [upgrade(0, 5), ...(more ? [upgrade(2, 5)] : [])] },
+            { id: "b", tab: "b", things: [upgrade(1, 5)] },
+        ],
+        { tabs: ["a", "b"].map((id) => ({ id, label: id.toUpperCase() })), opens: "u0" }
+    );
+    const isOpen = (name) => /is-open/.test(String(tileOf(root, name).attributes.class));
+    const tab = (label) => elements(root).find((node) => node.attributes.role === "tab" && text(node).trim() === label);
+    assert.ok(isOpen("Upgrade 0"));
+    click(tab("B"));
+    await settle();
+    assert.ok(!isOpen("Upgrade 0"), "another tab closes it");
+    more = true;
+    held[LEVELS][2] = 1;
+    await refreshed(root, () => tileOf(root, "Upgrade 2"));
+    assert.ok(!isOpen("Upgrade 0"), "a read on another tab leaves it closed");
+    click(tab("A"));
+    await settle();
+    assert.ok(isOpen("Upgrade 0"), "nothing else would stand on the right there");
+    click(tileOf(root, "Upgrade 0"));
+    await settle();
+    more = false;
+    await refreshed(root, () => !tileOf(root, "Upgrade 2"));
+    assert.ok(!isOpen("Upgrade 0"), "the player closed it");
+});
+
+test("a thing's own switch that fails says so on its picture until the player's Refresh", async () => {
+    held[LEVELS] = [3];
+    const own = {
+        label: "Doubled",
+        checked: () => false,
+        onFlip: async () => ({ ok: false, error: new Error("No doubler left.") }),
+    };
+    const { root } = await open(() => [{ id: "a", things: [upgrade(0, 50, { switches: [own] })] }]);
+    const { tile, one, switches } = await pressOne(root, "Upgrade 0");
+    const { box } = switches.Doubled;
+    box.listeners.change({ target: { checked: true } });
+    await until(() => /No doubler left/.test(text(one)), "the reason");
+    assert.match(text(tile), /Not saved/);
+    held[LEVELS][0] = 4;
+    await refreshed(root, () => /4 \/ 50/.test(text(tile)));
+    assert.doesNotMatch(text(tile) + text(one), /Not saved|No doubler left/);
+});
+
+test("a read with another bonus or another place for a switch makes the page's things again", async () => {
+    [held[LEVELS], held[OWNED]] = [[5], [0, 0, 0]];
+    let second = false;
+    const { root } = await open(() => [
+        {
+            id: "a",
+            things: [
+                upgrade(0, 50, {
+                    words: upgradeWords("+{% damage", (level) => (second ? 10 : 2) * level),
+                    on: {
+                        label: "Unlocked",
+                        off: "Locked",
+                        path: `Spelunk[${OWNED}][${second ? 2 : 1}]`,
+                        value: false,
+                    },
+                }),
+            ],
+        },
+    ]);
+    assert.match(text((await pressOne(root, "Upgrade 0")).one), /\+10% damage/);
+    second = true;
+    held[LEVELS][0] = 6;
+    await refreshed(root, () => /6 \/ 50/.test(text(byClass(root, "press-tile")[0])));
+    const { one, switches } = await pressOne(root, "Upgrade 0");
+    assert.match(text(one), /\+60% damage/);
+    const { box } = switches.Unlocked;
+    box.listeners.change({ target: { checked: true } });
+    await until(() => held[OWNED][2] === 1, "the switch to save at its new place");
+    assert.equal(held[OWNED][1], 0);
+});
