@@ -935,6 +935,10 @@
     width: 44px;
     height: 44px;
 }
+/* Its cross is bigger than the one beside a grid, and reaches further in. */
+.press-page[data-press-sheet] .press-head__words {
+    padding-right: max(28px, calc(60px - var(--page-pad)));
+}
 @media (max-width: 480px) {
     [data-narrow-tiles] .press-tile__name {
         font-size: 0.75rem;
