@@ -187,6 +187,12 @@
     margin-left: 8px;
     padding: 0 12px;
 }
+/* Unlock all | Lock all: beside each other, with no field between them. */
+.viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-off-all {
+    grid-column: 2 / -1;
+    justify-self: start;
+    margin-left: 8px;
+}
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;
 }

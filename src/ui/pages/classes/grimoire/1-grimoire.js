@@ -8,14 +8,18 @@
  *   gga.Grimoire[n]                - Grimoire upgrade n's level (cList.GrimoireUpg: [0] name, [4] max level, 999999 for
  *                                    none, [9] its line; "Ripped Page" rows are pages still to come)
  *   Summoning("GrimoireUpgBonus")  - what an upgrade gives now
- *   gga.DNSM.h.GrimoireTotLV       - the game's sum of the levels, emptied after a save so the game counts again
  *   gga.OptionsListAccount[329-333] - bones: collected in all, Femur, Ribcage, Cranium, Bovinae
  *   gga.OptionsListAccount[367]    - AFK Bones unlocked (1)
  */
 import { definePage } from "../../../menu/menuModel.js";
-import { deleteGga, gga } from "../../../services/api.js";
+import { gga } from "../../../services/api.js";
 import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
-import { givesNow, readUpgrades, spentThings, upgradeThings } from "../../../components/views/account/masterclassParts.js";
+import {
+    givesNow,
+    readUpgrades,
+    spentThings,
+    upgradeThings,
+} from "../../../components/views/account/masterclassParts.js";
 import { toNum } from "../../../components/views/account/accountShared.js";
 
 const BONES = [
@@ -23,7 +27,7 @@ const BONES = [
     { name: "Ribcage", option: 331, picture: "bone:1_x1" },
     { name: "Cranium", option: 332, picture: "bone:2_x1" },
     { name: "Bovinae", option: 333, picture: "bone:3_x1" },
-    { name: "Bones collected", option: 329, picture: "bone:0_x1" },
+    { name: "Collected", full: "Bones collected", option: 329, picture: "class:14" },
 ];
 const AFK_BONES = 367;
 
@@ -48,7 +52,8 @@ const read = async () => {
                 {
                     id: "afk",
                     name: "AFK Bones",
-                    picture: "bone:2_x1",
+                    picture: "bone:3_x1",
+                    trim: true,
                     on: {
                         label: "Unlocked",
                         off: "Locked",
@@ -68,8 +73,6 @@ const read = async () => {
                 levelsPath: "Grimoire",
                 pictureOf: (n) => `grimoire:${n}`,
             }),
-            // The game counts the levels again once its sum is gone.
-            after: () => deleteGga("DNSM.h.GrimoireTotLV"),
         },
     ];
 };

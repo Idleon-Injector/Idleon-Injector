@@ -129,6 +129,8 @@ export const spentThings = async (spent) => {
     const values = await Promise.all(spent.map(({ option }) => gga(`OptionsListAccount[${option}]`)));
     return spent.map(({ option, ...thing }, i) => ({
         id: `option-${option}`,
+        // What the class collects lies small in its frame.
+        ...(thing.picture.endsWith("_x1") && { trim: true }),
         ...thing,
         fields: [
             {
