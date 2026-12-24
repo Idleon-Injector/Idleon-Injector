@@ -146,8 +146,6 @@ const TABS = [
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
-    ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
-    ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
     ["src/ui/pages/account/player/2-attire-rack.js", "Outfit bonuses", "item"],
     ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Ballot", "ballot"],
     ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Meritocracy", "meritocracy"],

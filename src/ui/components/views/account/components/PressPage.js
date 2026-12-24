@@ -102,6 +102,8 @@ const stackFor = (big) => [big >= 5 ? 128 : 88, boxFor(big)[1]];
 export const bigBox = (press) => boxFor(press.sizes.val.big);
 export const stackBox = (press) => stackFor(press.sizes.val.big);
 
+// What the keys move between: a page's pictures, or the game's own slots (ItemSlot.js).
+const PRESSED = ".press-tile, .item-slot";
 const visible = (node) => node.getClientRects().length > 0;
 
 /**
@@ -662,11 +664,11 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         node.tabIndex = 0;
     };
     list.addEventListener("focusin", (e) => {
-        const tile = e.target.closest?.(".press-tile");
+        const tile = e.target.closest?.(PRESSED);
         if (tile) reach(tile);
     });
     list.addEventListener("keydown", (e) => {
-        if (!e.target.closest?.(".press-tile")) return;
+        if (!e.target.closest?.(PRESSED)) return;
         moveByKeys(
             e,
             [...press.tiles.values()].map(({ node }) => node)

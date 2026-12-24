@@ -24,7 +24,7 @@ const pages = await Promise.all(pageFiles().map(loadPage));
 /** Pages without `lines`, and why. */
 const NO_LINES = {
     "automation pages switch what other pages list": /^automation\./,
-    "the player's own things": /^account\.(player|attire-rack|wardrobe|storage|storage-items)$/,
+    "the player's own things": /^account\.(player|attire-rack|wardrobe|storage-tabs)$/,
     "single numbers and settings, named in the code":
         /^(account\.(orion|poppy)|w4\.(rift|breeding\.arena)|w7\.button)$/,
     "rows named by their place (a kitchen, a printer, a yard slot)":
