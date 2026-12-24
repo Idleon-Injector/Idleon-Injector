@@ -1000,6 +1000,18 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **An automation's settings are on its page** in the Automation section, in that page's rows.
 - **Settings' drawing** is two sliders, Raw settings' a pair of braces.
 
+### Account Options (decided 2026-12-24)
+
+- **A line per slot, all as high:** its number in the game, its name over what it does (cut to one line), its value at
+  the right edge. The picked slot stands beside the list from 1280 px with its whole note, its warning and its field
+  (`detailSide.js`, the field of a pressed picture); in a smaller window it opens under its line. Nothing in the list
+  is edited in place, so nothing moves and no field is hit by accident.
+- **A value that wasn't saved** says so on its line once another slot is picked, and aloud: "Not saved", "Not undone", or
+  "May have saved" and "May be undone" where nobody knows.
+- **A slot the menu's search opens** is picked; a guess it opened stays in the list until Hide AI guesses is flipped.
+- **The side keeps what is being typed** when the window crosses 1280 px, focus and all, and nothing is saved by it. In a
+  field Escape takes the draft back first; without one it goes back to the slot's line.
+
 ### History (decided 2026-12-24)
 
 - **Three lists, one shape:** Changes, Save copies and Config history. From 1280 px the picked line's detail stands

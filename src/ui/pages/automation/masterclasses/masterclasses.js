@@ -194,7 +194,7 @@ const useMasterclass = ({ spec, page, tab, entry, body }) => {
     const currencyThings = (list) =>
         list.map(({ name }, n) =>
             currencyThing({
-                tab,
+                tab: tabOfIts,
                 id: name,
                 name: capital(name),
                 label: spec.title(name),

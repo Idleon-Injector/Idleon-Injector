@@ -105,6 +105,11 @@ const PAGES = [
         name: "Breeding Upgrades",
         file: "world-4/breeding/2-upgrades.js",
         path: "Breeding[",
+        open: async (root) => {
+            const row = await pressField(root, "Dead cells");
+            const input = elements(row).find((node) => node.nodeName === "input");
+            return { row, shown: () => String(attrOf(input, "value") ?? input.value) };
+        },
         values: [7, 4],
         inGame: () => Number(gga.Breeding[3][8]),
     },

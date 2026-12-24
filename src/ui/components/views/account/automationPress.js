@@ -201,6 +201,14 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     page.all = () => (void made.val, [...things.values()]);
     page.detail = (tile) => things.get(tile).detail(page);
 
+    // A thing whose picture follows a setting (a sushi of the tier typed) shows others than its tile was made with.
+    const loadFollowing = () => {
+        void made.val;
+        const now = [...things.values()].filter(({ picture }) => typeof picture === "function");
+        return loadKeys(now.map(({ picture }) => picture()).filter(Boolean));
+    };
+    van.derive(() => void loadFollowing());
+
     /** The first pictures before the tiles show, so none gains its room later; after that they come as they are neared. */
     page.ready = async (keys) => {
         const wanted = keys.filter(Boolean);
@@ -210,7 +218,7 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
             ));
         if (wanted.every((key) => key.startsWith(PLACE)))
             return void van.derive(() => (void picturesReady.val, look()));
-        if (things.size) return void press.again().then(look);
+        if (things.size) return void Promise.all([press.again(), loadFollowing()]).then(look);
         await loadKeys(wanted.slice(0, 40));
         look();
     };

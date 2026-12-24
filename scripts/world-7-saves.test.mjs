@@ -160,7 +160,10 @@ test("Sushi Tools: Refresh during a settings save keeps the typed setting, and t
     const savedTier = async () => (await fetchConfig()).cheatConfig.w7.sushitools.tier;
     const next = (await savedTier()) === 3 ? 4 : 3;
 
+    const start = requests.length;
     type(tier, next);
+    const picture = new RegExp(`game/pictures\\?kind=sushi&names=${next - 1}\\b`);
+    await until(() => requests.slice(start).some((entry) => picture.test(entry)), "its tile to ask for the new sushi");
     const release = hold("/config/save");
     leave(section, tier);
     await tick(); // the click is an event of its own
