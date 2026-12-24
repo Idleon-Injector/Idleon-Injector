@@ -45,7 +45,8 @@ export const usePicked = (label, hint = "") => {
          */
         press: (id, event) => {
             openId.val = !beside.val && openId.val === id ? null : id;
-            if (beside.val && event?.detail === 0) setTimeout(() => open?.detail.querySelector(".history-side__name")?.focus());
+            if (beside.val && event?.detail === 0)
+                setTimeout(() => open?.detail.querySelector(".history-side__name")?.focus());
         },
         /** What an action on a line changed shows beside the list; under the lines nothing opens by itself. */
         show: (id) => beside.val && (openId.val = id),
