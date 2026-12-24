@@ -2,7 +2,7 @@
 // holds, a failed save says why once, on the switch, and a save that waits keeps the click that asked for it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pathsRead, pressDim, pressOne, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pickedOption, pressDim, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -175,9 +175,7 @@ test("account options: a refused on/off save goes back, and says why once (in th
         ola[index] = true;
         const { AccountOptionsTab } = await importRepo("src/ui/components/views/account/AccountOptionsTab.js");
         const root = AccountOptionsTab();
-        const optionRow = () => elements(root).find((node) => node.attributes["data-index"] === index);
-        await until(() => optionRow() && switchOf(optionRow()), "Account Options to load");
-        const row = optionRow();
+        const row = await pickedOption(root, index);
         restore = refuseWrites(ola, index);
         await flip(row, false);
         assert.equal(ola[index], true);
@@ -1074,9 +1072,7 @@ test("account options: an on/off save whose answer was lost shows what the game 
         ola[index] = true;
         const { AccountOptionsTab } = await importRepo("src/ui/components/views/account/AccountOptionsTab.js");
         const root = AccountOptionsTab();
-        const optionRow = () => elements(root).find((node) => node.attributes["data-index"] === index);
-        await until(() => optionRow() && switchOf(optionRow()), "Account Options to load");
-        const row = optionRow();
+        const row = await pickedOption(root, index);
         restore = loseAnswers(`OptionsListAccount[${index}]`);
         await flip(row, false);
         assert.equal(restore.lost(), 1, "the write's answer was lost");

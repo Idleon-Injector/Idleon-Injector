@@ -236,7 +236,7 @@
     gap: 14px 22px;
     justify-content: flex-start;
 }
-/* Three stay on one line ("Both", "Day Market", "Night Market"). */
+/* Three stay on one line ("Both markets", "Day Market", "Night Market"). */
 .viewport .press-values .press-choices.press-jobs.is-three {
     display: grid;
     grid-template-columns: repeat(3, auto);
