@@ -18,6 +18,16 @@
     width: 72px;
     height: 72px;
 }
+/* Over the list where the right side is a sheet. */
+.storage-line {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.storage-line__words {
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
 .storage-page .picture-row {
     margin-bottom: 14px;
 }
@@ -27,9 +37,16 @@
     outline: none;
 }
 /* An empty or a closed slot in the picture's place. */
-.storage-blank {
+.storage-blank,
+.storage-blank > span {
     display: grid;
     place-items: center;
+}
+.storage-blank {
+    width: calc(var(--art-w) * 1px);
+    height: calc(var(--art-h) * 1px);
+}
+.storage-blank > span {
     width: 96px;
     height: 96px;
     border-radius: 14px;
@@ -49,6 +66,10 @@
 .press-field .storage-buttons {
     grid-row: 3;
     grid-column: 1 / -1;
+}
+/* An amount has up to thirteen signs, so its word takes only what it needs. */
+.viewport .storage-page .press-values.press-field {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
 }
 .viewport .press-values.press-field.has-buttons {
     grid-template-rows: 40px 28px auto;
@@ -111,6 +132,11 @@
     width: 100%;
     height: 40px;
     border-radius: 10px;
+}
+/* The caret shows where the typing goes; the ring is for the keyboard only. */
+html:not([data-keyboard]) .viewport .storage-items .pick-in-place__search:focus {
+    outline: none;
+    box-shadow: none;
 }
 .viewport .storage-items .pick-in-place__options {
     height: 420px;

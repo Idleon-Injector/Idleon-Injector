@@ -39,9 +39,9 @@ export function collectBoxes(doc) {
         ).slice(0, 40);
     // Where it is, in the player's words: the row, card or part it lies in.
     const placeOf = (el) => {
-        const holder = el.closest(".account-row, .item-card, .pick-in-place, .tabbed-list__tools, [role=dialog]");
+        const holder = el.closest(".account-row, .field-card, .pick-in-place, .tabbed-list__tools, [role=dialog]");
         const name = holder?.querySelector(
-            ".account-row__bonus, .account-row__name, .item-card__name, .account-row__info"
+            ".account-row__bonus, .account-row__name, .account-row__info"
         );
         return (words(name) || holder?.getAttribute("aria-label") || holder?.classList[0] || "").slice(0, 40);
     };

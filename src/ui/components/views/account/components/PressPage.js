@@ -710,6 +710,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     van.derive(() => {
         const tile = press.sheet.val && press.tiles.get(press.open.val)?.node;
         if (!tile) return;
+        side.scrollTop = 0; // where the last thing was scrolled to is its own
         requestAnimationFrame(() => {
             if (!visible(side) || !scroller) return;
             list.style.setProperty("--press-sheet", `${side.offsetHeight}px`);

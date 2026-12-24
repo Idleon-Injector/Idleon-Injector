@@ -66,9 +66,16 @@ const TABS = [
 ];
 // The game stops an inventory here; chests have no such limit.
 const INVENTORY_CAP = 112;
+const SLOTS_AT_ONCE = 90;
 const MOVED = "It changed in the game. Look again.";
 
-const exact = (n) => Number(n).toLocaleString("en-US");
+/** The whole number; what isn't one yet stays as it was typed. */
+const exact = (n) => {
+    const number = Number(noCommas(String(n)));
+    return Number.isFinite(number) ? number.toLocaleString("en-US") : String(n);
+};
+// Over a slot: whole while it fits.
+const short = (n) => (n < 1e5 ? exact(n) : formatNumber(n));
 const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** A failure as a sentence of its own. */
 const sentence = (error) => {
@@ -76,6 +83,8 @@ const sentence = (error) => {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 };
 const canHover = () => window.matchMedia("(hover: hover)").matches;
+/** What an empty or a closed slot has for a picture. */
+const Blank = (icon) => span({ class: "storage-blank" }, span(icon()));
 // How big a slot's picture is drawn (GamePicture), dials set by eye.
 const PICTURE = { box: 56, size: 48, most: 54 };
 const PHONE_PICTURE = { box: 46, size: 38, most: 44 };
@@ -83,12 +92,12 @@ const PHONE_PICTURE = { box: 46, size: 38, most: 44 };
 const TILE = [72, 72];
 
 const Row = (...buttons) => div({ class: "storage-buttons" }, ...buttons);
-/** What an empty or a closed slot has for a picture. */
-const Blank = (icon) => span({ class: "storage-blank" }, icon());
 
 // Every item that can be put in, read once for both holders; `failed`: that read's reason, until the next try.
 const addable = van.state([]);
 const addableFailed = van.state("");
+// One collator for them all: localeCompare would make one for each of the thousands of compares.
+const { compare: byName } = new Intl.Collator("en", { numeric: true });
 const readAddable = async () => {
     if (addable.val.length) return;
     addableFailed.val = "";
@@ -98,7 +107,7 @@ const readAddable = async () => {
         all.forEach(({ name }) => named.set(name, (named.get(name) ?? 0) + 1));
         addable.val = all
             .map((entry) => ({ ...entry, twin: named.get(entry.name) > 1 }))
-            .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+            .sort((a, b) => byName(a.name, b.name));
     } catch (error) {
         addableFailed.val = sentence(error);
     }
@@ -130,7 +139,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
         const node = ItemSlot({
             item: () => item.val,
             name,
-            amount: () => (amount.val === 1 ? "" : formatNumber(amount.val)),
+            amount: () => (amount.val === 1 ? "" : short(amount.val)),
             picture: () => picture.val,
             state: () => state.val,
             selected: () => press.open.val === idOf(slot),
@@ -188,18 +197,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
             press.tiles.delete(idOf(tiles.length - 1));
             tiles.pop().node.remove();
         }
-        const added = [];
-        while (tiles.length < next.slots.length) {
-            const slot = tiles.length;
-            // What a slot follows ends with its button.
-            if (!made[slot]) buildNodes(() => (made[slot] = Tile(slot)).node);
-            const tile = made[slot];
-            tiles.push(tile);
-            press.tiles.set(idOf(slot), tile.press);
-            press.watch(tile.node, tile.press);
-            added.push(tile.node);
-        }
-        tiles.forEach((tile, slot) => {
+        const fill = (tile, slot) => {
             const [item = "", amount = 0, mark = ""] = next.slots[slot] ?? [];
             // What was said was about what it held.
             if (other) tile.said.val = null;
@@ -207,8 +205,25 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
             tile.amount.val = amount;
             tile.item.val = item;
             tile.state.val = slot >= next.size ? "closed" : next.locked.includes(slot) ? "locked" : "open";
-        });
-        grid.append(...added);
+        };
+        tiles.forEach(fill);
+        // A chest has hundreds of slots: made a part at a time, the menu answers in between.
+        while (tiles.length < next.slots.length) {
+            if (tiles.length) await new Promise((resolve) => setTimeout(resolve));
+            const added = [];
+            while (added.length < SLOTS_AT_ONCE && tiles.length < next.slots.length) {
+                const slot = tiles.length;
+                // What a slot follows ends with its button.
+                if (!made[slot]) buildNodes(() => (made[slot] = Tile(slot)).node);
+                const tile = made[slot];
+                tiles.push(tile);
+                press.tiles.set(idOf(slot), tile.press);
+                press.watch(tile.node, tile.press);
+                fill(tile, slot);
+                added.push(tile.node);
+            }
+            grid.append(...added);
+        }
         void loadArt("item", Object.keys(next.items));
         return next;
     };
@@ -550,10 +565,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
                                   { class: "account-row__controls" },
                                   NumberInput({
                                       value: amount,
-                                      formatter: (shown) =>
-                                          Number.isFinite(Number(noCommas(shown)))
-                                              ? exact(noCommas(shown))
-                                              : String(shown),
+                                      formatter: exact,
                                       parser: (raw) => parseNumber(noCommas(raw)),
                                       onDecrement: step(-1),
                                       onIncrement: step(1),
@@ -843,31 +855,24 @@ const StoragePage = () => {
             ),
             ...body
         );
-    const holderRest = (id, stack, name) => {
-        const { info, used, matching, hasFree, openFirstFree } = holders[id];
-        return Rest({
-            id,
-            stack,
-            name,
-            line: () => {
-                if (!info.val) return "";
-                if (isSearching()) return count(searchHits.val ? matching() : 0, "matching item");
-                return `${used()} of ${info.val.size} slots full`;
-            },
-            body: [
-                Row(
-                    ActionButton({
-                        label: "Add item",
-                        disabled: () => !info.val || !hasFree(),
-                        onClick: (e) => {
-                            e.preventDefault();
-                            openFirstFree();
-                        },
-                    })
-                ),
-            ],
-        });
+    /** How full it is, or what a search leaves of it. */
+    const slotWords = (id) => {
+        const { info, used, matching } = holders[id];
+        if (!info.val) return "";
+        if (isSearching()) return count(searchHits.val ? matching() : 0, "matching item");
+        return `${used()} of ${info.val.size} slots full`;
     };
+    const AddItem = (id) =>
+        ActionButton({
+            label: "Add item",
+            disabled: () => !holders[id].info.val || !holders[id].hasFree(),
+            onClick: (e) => {
+                e.preventDefault();
+                holders[id].openFirstFree();
+            },
+        });
+    const holderRest = (id, stack, name) =>
+        Rest({ id, stack, name, line: () => slotWords(id), body: [Row(AddItem(id))] });
     const useRest = (id, stack, one, extra) => {
         const { bulk, said } = uses[id];
         const shown = () => piecesOf(id).filter(({ node }) => shownBySearch(node));
@@ -950,21 +955,28 @@ const StoragePage = () => {
         })
     );
 
-    const line = (label) => div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, label));
+    // Where the right side is a sheet: what it says with nothing pressed, over the list.
+    const slotsLine = (id) =>
+        div(
+            { class: "press-line storage-line", hidden: () => !press.sheet.val },
+            span({ class: "storage-line__words" }, () => slotWords(id)),
+            AddItem(id)
+        );
+    const usesLine = (label) => div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, label));
     const list = TabbedList({
         name: "Storage",
         page: "account.storage-tabs",
         activeId: openTab,
         onTab: press.close,
         tabs: [
-            { id: "chest", label: "Chest", content: [line("Add item"), holders.chest.grid] },
+            { id: "chest", label: "Chest", content: [slotsLine("chest"), holders.chest.grid] },
             {
                 id: "inventory",
                 label: "Inventory",
-                content: [selectors[0].node, line("Add item"), holders.inventory.grid],
+                content: [selectors[0].node, slotsLine("inventory"), holders.inventory.grid],
             },
-            { id: "bags", label: "Bags", content: [selectors[1].node, line("Use all"), uses.bags.grid] },
-            { id: "chests", label: "Storage chests", content: [line("Use all"), uses.chests.grid] },
+            { id: "bags", label: "Bags", content: [selectors[1].node, usesLine("All bags"), uses.bags.grid] },
+            { id: "chests", label: "Storage chests", content: [usesLine("All chests"), uses.chests.grid] },
         ],
     });
     const detail = (id) => {

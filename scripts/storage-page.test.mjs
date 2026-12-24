@@ -194,7 +194,7 @@ test("the slots show each item with its amount, the player's own locks, and what
     assert.equal(chest.label(1), "Copper Ore, 7, slot 1");
     assert.equal(chest.label(3), "Empty, slot 3");
     assert.equal(chest.label(9), "Empty, slot 9, Not yours yet");
-    assert.equal(text(chest.slot(4)).includes("12.5K"), true);
+    assert.equal(text(chest.slot(4)).includes("12,500"), true);
     assert.equal(bags.label(2), "Oak Logs, 9, slot 2, Locked in the game");
     assert.match(text(root), /3 of 8 slots full/);
 });
