@@ -4,7 +4,7 @@
 // run a dangerous button. On the fake game, through the listeners a player triggers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pathsRead, pressedRow, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressedRow, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -128,15 +128,25 @@ test("task board: a task saved, then another world and back, shows what was save
     await until(() => shown() === "2 / 10", "the saved 2 to show");
 });
 
+const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
+const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
+/** An object's Discovered switch, its picture pressed. */
+const objectSwitch = async (root, id) => (await pressOne(root, id.replace(/_/g, " "))).switches.Discovered.box;
+/** Changes the objects at once instead of the caves. */
+const pickObjects = (root) => click(byClass(root, "press-choice").find((node) => text(node) === "Objects"));
+const cavesShow = (r) => byClass(r, "press-tile").length > 20;
+/** A cave's Biggest haul, its picture pressed. */
+const haulRow = async (root) => {
+    const name = String(gga.CustomLists.h.Spelunky[6][1]).replace(/_/g, " ");
+    return (await pressOne(root, name)).rows["Biggest haul"];
+};
+
 test("caves: an object switched on shows discovered when the read after its save fails", async (t) => {
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
-    const root = await openPage("src/ui/pages/world-7/spelunking/1-caves.js", (r) =>
-        elements(r).some((node) => node.attributes.role === "switch")
-    );
-    const switches = () => elements(root).filter((node) => node.attributes.role === "switch");
-    const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
-    const box = switches().find((node) => !isOn(node));
+    const root = await openPage(CAVES, (r) => byClass(r, "press-tile").length > 20);
+    const off = byClass(root, "press-tile").find((tile) => /Not Discovered$/.test(text(tile)));
+    const box = await objectSwitch(root, text(byClass(off, "press-tile__name")[0]));
     let wrote = false;
     globalThis.fetch = async (url, options) => {
         const path = options?.body ? JSON.parse(options.body).path : null;
@@ -218,20 +228,11 @@ test("task board: a Refresh that reads new stage targets shows them on the task 
     assert.equal(byClass(root, "is-task")[0], row, "the right side kept its node");
 });
 
-const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
-const switchesOf = (root) => elements(root).filter((node) => node.attributes.role === "switch");
-const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
-const switchFor = (root, id) =>
-    byClass(root, "account-row")
-        .filter((row) => text(row).includes(id.replace(/_/g, " ")))
-        .flatMap((row) => switchesOf(row))[0];
-
 test("caves: a biggest haul typed with decimals saves them", async (t) => {
     const kept = gga.Spelunk[2][1];
     t.after(() => (gga.Spelunk[2][1] = kept));
-    const root = await openPage(CAVES, (r) => byClass(r, "value-row").length > 1);
-    const row = byClass(root, "value-row")[1];
-    const haul = inputs(row)[2];
+    const row = await haulRow(await openPage(CAVES, cavesShow));
+    const [haul] = inputs(row);
     type(haul, "12.5");
     enter(row, haul);
     await until(() => settled(row), "the save to end");
@@ -245,8 +246,10 @@ test("caves: Add all pressed while a switch-off still saves discovers that objec
         globalThis.fetch = realFetch;
         gga.Spelunk[6] = kept;
     });
-    const root = await openPage(CAVES, (r) => switchesOf(r).length > 3);
+    const root = await openPage(CAVES, cavesShow);
     const id = kept[0];
+    const box = await objectSwitch(root, id);
+    pickObjects(root);
     let release;
     const gate = new Promise((resolve) => (release = resolve));
     let held = false;
@@ -261,7 +264,7 @@ test("caves: Add all pressed while a switch-off still saves discovers that objec
         }
         return realFetch(url, options);
     };
-    switchFor(root, id).listeners.change({ target: { checked: false } });
+    box.listeners.change({ target: { checked: false } });
     await until(() => held, "the switch-off's write to start");
     click(button(root, "Add all"));
     release();
@@ -270,28 +273,28 @@ test("caves: Add all pressed while a switch-off still saves discovers that objec
     assert.ok(gga.Spelunk[6].includes(id), "Add all discovered it again");
 });
 
-test("caves: an unknown object that leaves the list and comes back gets a working row", async (t) => {
+test("caves: an unknown object that leaves the list and comes back gets a working switch", async (t) => {
     const kept = [...gga.Spelunk[6]];
     t.after(() => (gga.Spelunk[6] = kept));
     const unknown = "Mystery_Rock";
     gga.Spelunk[6] = [...kept, unknown];
-    const root = await openPage(CAVES, (r) => Boolean(switchFor(r, unknown)));
-    const oldRow = byClass(root, "account-row").find((row) => text(row).includes("Mystery Rock"));
-    switchFor(root, unknown).listeners.change({ target: { checked: false } });
+    const root = await openPage(CAVES, cavesShow);
+    const shows = () => byClass(root, "press-tile").some((tile) => text(tile).includes("Mystery Rock"));
+    (await objectSwitch(root, unknown)).listeners.change({ target: { checked: false } });
     await until(() => !gga.Spelunk[6].includes(unknown), "the unknown object to go");
-    await until(() => !byClass(root, "account-row").includes(oldRow), "its row to leave the page");
-    // Off the page, the browser calls its nodes disconnected, so VanJS drops their bindings at the next change.
-    elements(oldRow).forEach((node) => (node.isConnected = false));
+    click(button(root, "Refresh"));
+    await until(() => !shows(), "its picture to leave the page");
     const other = kept[1];
-    switchFor(root, other).listeners.change({ target: { checked: false } });
+    (await objectSwitch(root, other)).listeners.change({ target: { checked: false } });
     await until(() => !gga.Spelunk[6].includes(other), "another change");
-    await wait(50);
     // An undo in History puts it back; Refresh reads it.
     gga.Spelunk[6] = [...gga.Spelunk[6], unknown];
     click(button(root, "Refresh"));
-    await until(() => Boolean(switchFor(root, unknown)), "the unknown object to show again");
-    await wait(50);
-    assert.ok(isOn(switchFor(root, unknown)), "its switch shows it discovered");
+    await until(shows, "the unknown object to show again");
+    const again = await objectSwitch(root, unknown);
+    assert.ok(isOn(again), "its switch shows it discovered");
+    again.listeners.change({ target: { checked: false } });
+    await until(() => !gga.Spelunk[6].includes(unknown), "it to work again");
 });
 
 // CodeRabbit on #322: − and + on a decimal field keep its decimals.
@@ -299,39 +302,23 @@ test("caves: + and − on a biggest haul with decimals keep them", async (t) => 
     const kept = gga.Spelunk[2][1];
     t.after(() => (gga.Spelunk[2][1] = kept));
     gga.Spelunk[2][1] = 12.5;
-    const root = await openPage(CAVES, (r) => byClass(r, "value-row").length > 1);
-    const row = byClass(root, "value-row")[1];
-    const haul = () => inputs(row)[2];
-    await until(() => haul().value === "12.50", "the haul to show 12.50");
-    const wrapper = byClass(row, "number-input-wrapper").find((node) => elements(node).includes(haul()));
-    click(elements(wrapper).find((node) => node.attributes["aria-label"] === "Raise"));
-    await until(() => haul().value === "13.50", "+ to give 13.50");
+    const row = await haulRow(await openPage(CAVES, cavesShow));
+    const [haul] = inputs(row);
+    await until(() => Number(haul.value) === 12.5, "the haul to show 12.5");
+    click(elements(row).find((node) => node.attributes["aria-label"] === "Raise"));
+    await until(() => Number(haul.value) === 13.5, "+ to give 13.5");
 });
 
-// CodeRabbit on #322: with every object discovered, Add all is pressable while a switch-off still saves.
-test("caves: Add all can be pressed while a switch-off saves, even with nothing missing", async (t) => {
+test("caves: with every object discovered Add all has nothing to do, and it is there again once one is off", async (t) => {
     const kept = [...gga.Spelunk[6]];
-    const realFetch = globalThis.fetch;
-    t.after(() => {
-        globalThis.fetch = realFetch;
-        gga.Spelunk[6] = kept;
-    });
+    t.after(() => (gga.Spelunk[6] = kept));
     gga.Spelunk[6] = gga.CustomLists.h.SpelunkRocks.flatMap((cave) => cave.slice(0, -1).map((object) => object[0]));
-    const root = await openPage(CAVES, (r) => switchesOf(r).length > 3);
-    await until(() => attrOf(button(root, "Add all"), "disabled"), "Add all to have nothing to add");
-    let release;
-    const gate = new Promise((resolve) => (release = resolve));
-    let writes = 0;
-    globalThis.fetch = async (url, options) => {
-        if (String(url).endsWith("/gga/write") && writes++ === 0) await gate;
-        return realFetch(url, options);
-    };
+    const root = await openPage(CAVES, cavesShow);
+    pickObjects(root);
+    await until(() => button(root, "Add all") && attrOf(button(root, "Add all"), "disabled"), "nothing to add");
     const id = gga.Spelunk[6][0];
-    switchFor(root, id).listeners.change({ target: { checked: false } });
-    await until(() => !attrOf(button(root, "Add all"), "disabled"), "Add all to be pressable while it saves");
+    (await objectSwitch(root, id)).listeners.change({ target: { checked: false } });
+    await until(() => !attrOf(button(root, "Add all"), "disabled"), "Add all once one is off");
     click(button(root, "Add all"));
-    release();
-    await until(() => writes === 2, "the switch-off, then Add all, to write");
-    await wait(100);
-    assert.ok(gga.Spelunk[6].includes(id), "Add all discovered it again");
+    await until(() => gga.Spelunk[6].includes(id), "Add all to discover it again");
 });
