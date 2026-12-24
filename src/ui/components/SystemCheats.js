@@ -597,8 +597,9 @@ export const SystemCheats = (page, content) => {
             return shown();
         }
         // The column stands at the same place on every page, a narrower page's too (PageFrame).
-        const listEnd = box.closest(".pages-frame")?.style.getPropertyValue("--list-end");
-        const taken = Math.max(header.offsetWidth, parseFloat(listEnd) || 0);
+        const listEnd = parseFloat(box.closest(".pages-frame")?.style.getPropertyValue("--list-end")) || 0;
+        // A page that has a right side on another of its tabs (`slot`) is as wide as the bar: its list ends there too.
+        const taken = slot && listEnd ? listEnd : Math.max(header.offsetWidth, listEnd);
         const room = box.clientWidth - taken - SIDE.gap;
         side.val = room >= SIDE.min;
         if (side.val) {
