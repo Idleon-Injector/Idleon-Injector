@@ -96,9 +96,16 @@
 .viewport .press-grid--words .press-tile.is-bare {
     background: var(--c-panel-dim);
 }
-.press-grid--words .press-tile__art,
-.press-grid--words .press-tile:not(.is-failed) .press-tile__note {
+.press-grid--words .press-tile__art {
     display: none;
+}
+/* Lit or dim says it; a screen reader still hears it. */
+.press-grid--words .press-tile:not(.is-failed) .press-tile__note {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }
 .press-grid--words .is-bare .press-tile__name {
     font-weight: 450;
@@ -255,6 +262,14 @@
 .viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-lowering {
     grid-column: 2;
     margin-left: 8px;
+}
+/* Reset all, where a number for all stands: under Set all, whose line keeps its end free for Undo all. */
+.viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-under {
+    grid-row: 5;
+    grid-column: 2 / -1;
+    height: 32px;
+    margin: 8px 0 0;
+    padding: 0 14px;
 }
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;
