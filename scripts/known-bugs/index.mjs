@@ -568,6 +568,9 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
         }
         style = { setProperty() {} };
         // No layout in Node: every box is empty, at the top.
+        getClientRects() {
+            return [];
+        }
         getBoundingClientRect() {
             return { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 };
         }
