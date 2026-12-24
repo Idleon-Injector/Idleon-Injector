@@ -4,5 +4,5 @@
     display: block;
 }
 .kitchen-levels__level {
-    color: var(--c-text);
+    color: var(--c-text-main);
 }
