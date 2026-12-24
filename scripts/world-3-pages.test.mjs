@@ -1318,7 +1318,7 @@ for (const [page, held, meanwhile] of [
     ["world-3/equinox/equinox.js", /DreamChallenge/, /"gga\.Dream"/],
     ["world-3/prayers/prayers.js", /PlayerDATABASE/, /MonsterDefinitionsGET/],
     ["world-3/hat-rack/hat-rack.js", /ItemDefinitionsGET/, /Spelunk\[46\]/],
-    ["world-2/killroy/killroy.js", /"gga\.CustomLists\.h\.Tome"/, /DeathNoteMobs/],
+    ["world-2/killroy/killroy.js", /DeathNoteMobs/, /KRbest/],
     ["world-1/pets/pets.js", /CompanionDB/, /petTokens/],
 ]) {
     test(`${page}: a read that doesn't need another one's answer doesn't wait for it`, async () => {

@@ -161,23 +161,27 @@ test("bribes: a refused save says why once, short, on the switch, and a later bu
 });
 
 const KILLROY = "src/ui/pages/world-2/killroy/killroy.js";
+/** Killroy's shop pressed: the page, and the line of its airhorn switch. */
+const openAirhorn = async () => {
+    const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Shop"));
+    return { root, row: byClass(await opened(root, "Shop"), "press-switch")[0] };
+};
 
 test("killroy: a save the game doesn't keep says why on the switch, and the next flip clears it", async () => {
     let restore = () => {};
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { row } = await openAirhorn();
         restore = refuseWrites(ola, 115);
         await flip(row, true);
         restore();
         restore = () => {};
         assert.equal(ola[115], 0);
-        assert.equal(wordsOf(row), "game kept old value");
+        assert.equal(whyNot(row), "game kept old value");
         assert.equal(switchOf(row).checked, false, "the switch shows what the game holds");
         await flip(row, true);
         assert.equal(ola[115], 1);
-        assert.equal(wordsOf(row), "On", "a save that lands clears the reason");
+        assert.equal(whyNot(row), "", "a save that lands clears the reason");
     } finally {
         restore();
         ola[115] = 0;
@@ -238,13 +242,30 @@ test("event shop: a switch flipped while another row saves still saves", async (
     }
 });
 
+/** Weekly Bosses with the right side of each skin in `keys` ("UI_c"). */
+const openLockedSkins = async (keys) => {
+    const tileNames = (root) => byClass(root, "press-tile__name").map(text);
+    const root = await openPage(
+        "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
+        (root) => pageRead(root) && tileNames(root).length > 4
+    );
+    // After the trophies and the game's own bar: the skins, in the order of their keys.
+    const skins = Object.keys(game.gga.WeeklyBoss.h).filter((key) => key.startsWith("UI_"));
+    const rows = [];
+    for (const key of keys) rows.push(await opened(root, tileNames(root)[2 + skins.indexOf(key)]));
+    return { root, rows };
+};
+
 test("weekly bosses: a skin switch flipped while another skin saves still saves", async () => {
     const weekly = game.gga.WeeklyBoss.h;
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     try {
-        // A locked skin's switch says nothing; an unlocked one says so.
-        await twoFlipsLand("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", "", "Unlocked", () =>
-            locked.slice(0, 2).every((key) => Number(weekly[key]) === 1)
+        const { rows } = await openLockedSkins(locked.slice(0, 2));
+        await flipBothWhileFirstSaves(...rows);
+        await until(() => rows.every(shown), "both skins to show their saves");
+        assert.ok(
+            locked.slice(0, 2).every((key) => Number(weekly[key]) === 1),
+            "the game holds both"
         );
     } finally {
         for (const key of locked) weekly[key] = 0;
@@ -395,14 +416,12 @@ test("killroy: while a later flip waits, the box shows that flip, not the state 
     const writes = holdEachWrite();
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { row } = await openAirhorn();
         const save = flip(row, true);
         await until(() => writes.held() === 1, "the On save to reach the game");
         void flip(row, false); // asked for while On saves
         writes.next(); // On lands
         await until(() => writes.held() === 2, "the Off save to reach the game");
-        assert.equal(wordsOf(row), "On", "the words say what the game holds");
         assert.equal(shown(row), false, "the box shows the Off still to come");
         writes.all();
         await save;
@@ -418,28 +437,27 @@ test("killroy: an old failure goes once the game holds something else, and stays
     let restore = () => {};
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { root, row } = await openAirhorn();
         restore = refuseWrites(ola, 115);
         await flip(row, true);
         restore();
         restore = () => {};
-        assert.equal(wordsOf(row), "game kept old value");
+        assert.equal(whyNot(row), "game kept old value");
         const refresh = buttonNamed(root, "Refresh");
         ola[115] = 1; // changed elsewhere (in the game, or a bulk action)
         await click(refresh);
-        await until(() => wordsOf(row) === "On", "the switch to show the new state");
+        await until(() => shown(row) === true, "the switch to show the new state");
         ola[115] = 0; // and back
         await click(refresh);
-        await until(() => wordsOf(row) !== "On", "the second refresh");
-        assert.equal(wordsOf(row), "", "the old failure stays gone (off says nothing)");
+        await until(() => shown(row) === false, "the second refresh");
+        assert.equal(whyNot(row), "", "the old failure stays gone");
     } finally {
         restore();
         ola[115] = 0;
     }
 });
 
-test("islands (the shared toggle row): the switch reads out saving and saved", async () => {
+test("islands: the switch reads out saving and saved", async () => {
     const writes = holdEachWrite();
     const before = ola[169];
     try {
@@ -447,8 +465,8 @@ test("islands (the shared toggle row): the switch reads out saving and saved", a
             "src/ui/pages/world-2/islands/islands.js",
             (root) => pageRead(root) && rowNamed(root, "Trash Island")
         );
-        const row = rowNamed(root, "Trash Island");
-        const save = flip(row, wordsOf(row) !== "Unlocked");
+        const row = await opened(root, "Trash Island");
+        const save = flip(row, !shown(row));
         await until(() => writes.held() === 1, "the save to reach the game");
         await until(() => switchStatusOf(row) === "Saving…", "the switch to say it is saving");
         writes.all();
@@ -1072,16 +1090,15 @@ test("killroy: a failed flip the player already took back isn't said", async () 
     let restore = () => {};
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { row } = await openAirhorn();
         restore = refuseWrites(ola, 115);
         const save = flip(row, true);
         await until(() => writes.held() === 1, "On to reach the game");
         void flip(row, false); // taken back while On saves; the game keeps Off
         writes.all();
         await save;
-        await until(() => ["", "game kept old value"].includes(wordsOf(row)), "the save to end");
-        assert.equal(wordsOf(row), "", "the game holds what was asked last (off says nothing)");
+        await until(() => shown(row) === false, "the save to end");
+        assert.equal(whyNot(row), "", "the game holds what was asked last");
     } finally {
         writes.all();
         restore();
@@ -1277,11 +1294,11 @@ test("weekly bosses: a skin flipped while trophies save waits and saves", async 
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     const trophies = ola[188];
     try {
-        const root = await openPage(
-            "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
-            (root) => pageRead(root) && byClass(root, "state-switch").length > 1
-        );
-        const trophyRow = rowNamed(root, "Trophies");
+        const {
+            root,
+            rows: [skin],
+        } = await openLockedSkins(locked.slice(0, 1));
+        const trophyRow = byClass(await opened(root, "Trophies"), "press-field")[0];
         const field = elements(trophyRow).find((node) => node.nodeName === "input");
         const requests = watchRequests(
             (url, body) => url.includes("/write") && body.includes("OptionsListAccount[188]")
@@ -1290,7 +1307,6 @@ test("weekly bosses: a skin flipped while trophies save waits and saves", async 
         field.listeners.input({ target: field });
         trophyRow.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
         await until(requests.held, "the trophy write to reach the game");
-        const skin = byClass(root, "account-row").find((row) => switchOf(row) && !switchOf(row).checked);
         const flipped = requests.track(flip(skin, true));
         requests.release();
         await flipped;
@@ -1405,11 +1421,9 @@ test("weekly bosses: a skin switch reads out saving and saved", async () => {
     const weekly = game.gga.WeeklyBoss.h;
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     try {
-        const root = await openPage(
-            "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
-            (root) => pageRead(root) && byClass(root, "state-switch").length > 1
-        );
-        const row = byClass(root, "account-row").find((row) => switchOf(row) && !switchOf(row).checked);
+        const {
+            rows: [row],
+        } = await openLockedSkins(locked.slice(0, 1));
         const save = flip(row, true);
         await until(() => writes.held() === 1, "the save to reach the game");
         await until(() => switchStatusOf(row) === "Saving…", "the switch to say it is saving");

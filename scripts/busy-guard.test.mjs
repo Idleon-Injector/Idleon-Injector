@@ -244,9 +244,9 @@ test("Bubbles: a reload asked for while two Prisma switches save waits for both,
     const before = ola[384];
     t.after(() => (ola[384] = before));
     ola[384] = "0";
-    const root = await openPage("src/ui/pages/world-2/alchemy/1-bubbles.js", (r) => switchRows(r, "").length > 2);
+    const root = await openPage("src/ui/pages/world-2/alchemy/1-bubbles.js", (r) => tileNames(r).length > 2);
     // The orange cauldron's first three bubbles: codes _0, _1 and _2.
-    const [first, second, third] = switchRows(root, "");
+    const [first, second, third] = await pressAll(root, tileNames(root).slice(0, 3));
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -254,25 +254,23 @@ test("Bubbles: a reload asked for while two Prisma switches save waits for both,
         afterWrites: () => (ola[384] += ",_2"),
         pageReads: ["gga.CauldronInfo"],
     });
-    await until(() => wordsOf(third) === "Prisma", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.ok(
         ["_0", "_1"].every((code) => String(ola[384]).split(",").includes(code)),
         "both flips landed"
     );
-    assert.equal(wordsOf(first), "Prisma");
-    assert.equal(wordsOf(second), "Prisma");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Islands: a reload asked for while two island switches save waits for both, then reads", async (t) => {
     const before = ola[169];
     t.after(() => (ola[169] = before));
     ola[169] = "";
-    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => findRow(r, "Crystal Island"));
-    const [first, second, third] = ["Trash Island", "Rando Island", "Crystal Island"].map((name) =>
-        findRow(root, name)
-    );
+    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => pressedRow(r, "Crystal Island"));
+    const [first, second, third] = await pressAll(root, ["Trash Island", "Rando Island", "Crystal Island"]);
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -280,26 +278,30 @@ test("Islands: a reload asked for while two island switches save waits for both,
         afterWrites: () => (ola[169] += "b"),
         pageReads: ["gga.OptionsListAccount"],
     });
-    await until(() => wordsOf(third) === "Unlocked", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.ok(
         ["_", "a"].every((token) => String(ola[169]).includes(token)),
         "both flips landed"
     );
-    assert.equal(wordsOf(first), "Unlocked");
-    assert.equal(wordsOf(second), "Unlocked");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Weekly Bosses: a reload asked for while two skin switches save waits for both, then reads", async (t) => {
     const weekly = gga.WeeklyBoss.h;
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     t.after(() => locked.forEach((key) => (weekly[key] = 0)));
-    const root = await openPage(
-        "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
-        (r) => switchRows(r, "").length > 2
+    assert.ok(locked.length > 2, "three locked skins in the fake game");
+    const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (r) => tileNames(r).length > 4);
+    // After the trophies and the game's own bar: the skins, whose keys are in the same order.
+    const skins = Object.keys(weekly).filter((key) => key.startsWith("UI_"));
+    const names = tileNames(root).slice(2);
+    const [first, second, third] = await pressAll(
+        root,
+        locked.slice(0, 3).map((key) => names[skins.indexOf(key)])
     );
-    const [first, second, third] = switchRows(root, "");
     let landed = 0;
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
@@ -311,7 +313,7 @@ test("Weekly Bosses: a reload asked for while two skin switches save waits for b
         },
         pageReads: ["gga.WeeklyBoss"],
     });
-    await until(() => wordsOf(third) === "Unlocked", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.equal(landed, 2, "both flips landed");

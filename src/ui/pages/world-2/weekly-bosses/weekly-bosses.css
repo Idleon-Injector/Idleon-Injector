@@ -1,0 +1,5 @@
+/* A skin is a wide piece of the bar: as many to a line as fit whole, one on a phone. */
+.viewport .weekly-page .skins {
+    grid-template-columns: repeat(auto-fill, minmax(278px, 1fr));
+    margin-top: 20px;
+}

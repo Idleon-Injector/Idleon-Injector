@@ -1,5 +1,5 @@
 /**
- * W2 - Post Office Tab
+ * World 2 › Post Office: the points, and the boxes they go into.
  *
  * Box upgrades:
  *   PostOfficeInfo[3][i][0] -> points spent in upgrade i (the character in play's own)
@@ -8,298 +8,328 @@
  * points (OLA 347) + Bonus boxes (OLA 131) + the vials' box points (DNSM AlchVials BoxPoints), less what the boxes hold.
  * The page works the points left out itself and shows them beside the title, like the Anvil.
  *
- * One list like the Anvil's: the points, then the boxes. Max all and Reset all in the tray act on the boxes the top
- * bar's search shows; Reset asks first.
+ * Every box is its own picture; the pressed one's level is changed on the right. With none pressed: Set all, Max all and
+ * Reset all (asks first) for the boxes the top bar's search shows.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { AmountLeft, RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { AmountLeft } from "../../../components/views/account/components/AccountPageChrome.js";
 import {
-    NO_CHARACTER,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressAmount,
+    PressFrame,
+    PressLevel,
+    PressList,
+    PressPart,
+    PressRest,
+    SetAllLevels,
+    useFailures,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
+import {
     cleanName,
+    linesOf,
+    NO_CHARACTER,
     readCharacterInPlay,
     runBulkSet,
     toInt,
     useWriteStatus,
     writeVerified,
-    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, span } = van.tags;
+const { div } = van.tags;
 
-const PointsRow = ({ label, valueState, writePath }) =>
-    EditableNumberRow({
-        valueState,
-        normalize: (rawValue) => {
-            const nextValue = Math.max(0, Math.round(Number(rawValue)));
-            return Number.isNaN(nextValue) ? null : nextValue;
-        },
-        write: async (nextValue) => {
-            await writeVerified(writePath, nextValue);
-            return nextValue;
-        },
-        renderInfo: () => span({ class: "account-row__name" }, label),
-        adjustInput: (rawValue, delta, currentValue) => {
-            const base = Number(rawValue);
-            const next = Number.isFinite(base) ? base : Number(currentValue ?? 0);
-            return Math.max(0, next + delta);
-        },
-        inputMode: "int",
-        setAll: { path: writePath },
-    });
-
-const BoxRow = ({ box, getCharacter, pictures }) =>
-    ClampedLevelRow({
-        valueState: box.current,
-        max: () => box.cap.val,
-        integerMode: "round",
-        write: async (nextValue) => {
-            const path = `PostOfficeInfo[3][${box.index}][0]`;
-            // The boxes are the character in play's own: the game writes only while that is still the one read.
-            await writeVerified(path, nextValue, { character: getCharacter() });
-            return nextValue;
-        },
-        renderInfo: () => [pictures.of(String(box.index)), span({ class: "account-row__name" }, () => box.name.val)],
-        rowClass: pictures.rowClass,
-    });
+const POINTS = "points";
+const POINTS_PICTURE = "item:DeliveryBox";
+const POINTS_BOX = [40, 40];
+const BOX = [88, 76];
+const boxWord = (n) => `box${n === 1 ? "" : "es"}`;
+const count = (raw) => toInt(raw ?? 0, { min: 0 });
 
 const PostOfficeTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Post Office" });
-    const boxComplete = van.state(0);
-    const boxStreak = van.state(0);
-    const opt347 = van.state(0);
-    const opt131 = van.state(0);
-    const boxPoints = van.state(0);
-    const boxCount = van.state(0);
-    const boxStates = [];
-    let boxDefsLoaded = false;
-    let boxRowCount = -1;
-    const pictures = rowPictures({ kind: "post-box", box: 56, size: 48 });
-    // The character the page read: its saves go to it only while it is in play, and none go before a read.
-    let character;
+    const pictures = van.state(true);
+    // Whose boxes the page shows: saves go to them only while they are in play, and none go before a read.
+    const character = van.state("");
     const getCharacter = () => {
-        if (character === undefined) throw new Error(NO_CHARACTER);
-        return character;
+        if (!character.val) throw new Error(NO_CHARACTER);
+        return character.val;
+    };
+    const press = usePress({ whose: () => character.val });
+    const failures = useFailures(press);
+    const tiles = useTiles(press);
+    const sources = [
+        { label: "Delivery complete", path: "CurrenciesOwned.h.DeliveryBoxComplete", state: van.state(0) },
+        { label: "Delivery streak", path: "CurrenciesOwned.h.DeliveryBoxStreak", state: van.state(0) },
+        { label: "Bonus points", path: "OptionsListAccount[347]", state: van.state(0) },
+        { label: "Bonus boxes", path: "OptionsListAccount[131]", state: van.state(0) },
+    ];
+    const vialPoints = van.state(0);
+    // Every box: its number, name, most level and level.
+    const boxes = van.state([]);
+
+    // Points left follows the values as they save (a value is set once its save is read back).
+    const pointsTotal = () => count(sources.reduce((sum, { state }) => sum + state.val, vialPoints.val));
+    const pointsLeft = () => pointsTotal() - count(boxes.val.reduce((sum, { valueState }) => sum + valueState.val, 0));
+
+    // ---- The tiles ----
+    const boxTile = (box) =>
+        PressTile({
+            press,
+            id: box.id,
+            name: box.name,
+            note: () => `${box.valueState.val.toLocaleString("en-US")} / ${box.max.toLocaleString("en-US")}`,
+            art: () => pictureIn(box.picture, BOX),
+            failed: () => failures.on(box.id),
+            bare: () => box.valueState.val === 0,
+        });
+    const pointsTile = PressTile({
+        press,
+        id: POINTS,
+        name: "Points",
+        note: () => pointsTotal().toLocaleString("en-US"),
+        art: () => pictureIn(POINTS_PICTURE, POINTS_BOX),
+        search: sources.map(({ label }) => label).join(" "),
+        failed: () => failures.on(POINTS),
+        small: true,
+    });
+    const grid = BoxGrid({ box: BOX });
+    const shown = () => boxes.val.filter(({ id }) => shownBySearch(press.tiles.get(id)?.node));
+    const list = PressList({
+        line: PressAllLine(press, () => `Change all ${shown().length} ${boxWord(shown().length)}`),
+        body: [
+            BoxGrid({ box: POINTS_BOX, small: true }, pointsTile),
+            PressPart(
+                {
+                    title: "Boxes",
+                    note: () => character.val,
+                    hidden: () => boxes.val.length > 0 && !shown().length,
+                },
+                grid
+            ),
+        ],
+    });
+
+    // ---- A pressed one ----
+    const detail = (id) => {
+        if (id === POINTS)
+            return div(
+                { class: "press-lines" },
+                PressHead({
+                    art: BigPicture(press, POINTS_PICTURE),
+                    name: "Points",
+                    lines: [
+                        () => `${pointsLeft().toLocaleString("en-US")} left for the boxes`,
+                        () =>
+                            vialPoints.val ? `${vialPoints.val.toLocaleString("en-US")} more come from a vial.` : "",
+                    ],
+                }),
+                ...sources.map(({ label, path, state }) =>
+                    PressAmount({
+                        thing: "Points",
+                        label,
+                        valueState: state,
+                        write: (value) => writeVerified(path, value).then(() => value),
+                        failure: failures.of(POINTS, label),
+                    })
+                )
+            );
+        const box = boxes.val.find((each) => each.id === id);
+        // The boxes are the character's own: the game writes only while that is still the one the tile was read of.
+        const own = getCharacter();
+        return PressLevel({
+            valueState: box.valueState,
+            max: box.max,
+            integerMode: "round",
+            write: (value) => writeVerified(box.path, value, { character: own }).then(() => value),
+            failure: failures.of(id),
+            art: BigPicture(press, box.picture),
+            name: box.name,
+            lines: [() => `${pointsLeft().toLocaleString("en-US")} points left`],
+        });
     };
 
-    const ensureBoxStateCount = (count) => {
-        while (boxStates.length < count) {
-            boxStates.push({
-                index: boxStates.length,
-                name: van.state(""),
-                cap: van.state(0),
-                current: van.state(0),
-                row: null,
-            });
-        }
-    };
-
-    // Points left follows the rows' values as they save (a row's value is set once its save is read back).
-    const spentPoints = () => {
-        let spent = 0;
-        for (let index = 0; index < boxCount.val; index++) spent += Number(boxStates[index]?.current.val ?? 0);
-        return toInt(spent, { min: 0 });
-    };
-    const pointsLeft = () =>
-        toInt(boxComplete.val + boxStreak.val + opt347.val + opt131.val + boxPoints.val, { min: 0 }) - spentPoints();
+    // ---- Nothing pressed: the boxes, or the ones the top bar's search shows ----
     const bulk = useWriteStatus();
-    const boxesListNode = div({ class: "account-page-pane" });
-
-    const load = async ({ forceDefinitions = false } = {}) =>
-        run(async () => {
-            const loadedCharacter = await readCharacterInPlay();
-            const reads = [
-                gga("PostOfficeInfo[3]"),
-                gga("CurrenciesOwned"),
-                readGgaEntries("OptionsListAccount", ["131", "347"]),
-                gga("DNSM.h.AlchVials.h.BoxPoints"),
-            ];
-
-            if (!boxDefsLoaded || forceDefinitions) {
-                reads.push(readCList("PostOffUpgradeInfo"));
-            }
-
-            const [rawUpgrades, rawCurrencies, rawOpts, rawBoxPts, rawBoxDefs = null] = await Promise.all(reads);
-            // Still the same character once the reads are in, so an edit saves for the one whose values it shows.
-            await readCharacterInPlay(loadedCharacter);
-            character = loadedCharacter;
-
-            if (!boxDefsLoaded || forceDefinitions) {
-                const boxDefs = toIndexedArray(rawBoxDefs ?? []);
-                ensureBoxStateCount(boxDefs.length);
-                boxCount.val = boxDefs.length;
-
-                for (let index = 0; index < boxDefs.length; index++) {
-                    const defRow = toIndexedArray(boxDefs[index] ?? []);
-                    const cap = Math.floor(Number(defRow[15]));
-                    const box = boxStates[index];
-
-                    box.name.val = cleanName(defRow[0], `Box ${index + 1}`);
-                    box.cap.val = Number.isFinite(cap) ? Math.max(0, cap) : 0;
-                }
-
-                boxDefsLoaded = true;
-            }
-
-            const upgrades = toIndexedArray(rawUpgrades ?? []);
-            for (let index = 0; index < boxCount.val; index++) {
-                const upgRow = toIndexedArray(upgrades[index] ?? []);
-                boxStates[index].current.val = Number(upgRow[0] ?? 0);
-            }
-
-            const currencies = rawCurrencies?.h ?? rawCurrencies ?? {};
-            boxComplete.val = toInt(currencies.DeliveryBoxComplete ?? 0, { min: 0 });
-            boxStreak.val = toInt(currencies.DeliveryBoxStreak ?? 0, { min: 0 });
-            opt347.val = toInt(rawOpts?.["347"] ?? 0, { min: 0 });
-            opt131.val = toInt(rawOpts?.["131"] ?? 0, { min: 0 });
-            boxPoints.val = toInt(rawBoxPts ?? 0, { min: 0 });
-
-            // Last: while the pictures are on their way, the rows already show this character's values.
-            await pictures.load(boxStates.slice(0, boxCount.val).map((box) => String(box.index)));
-            if (boxRowCount !== boxCount.val) {
-                boxesListNode.replaceChildren(
-                    ...boxStates
-                        .slice(0, boxCount.val)
-                        .map((box) => (box.row = BoxRow({ box, getCharacter, pictures })))
-                );
-                boxRowCount = boxCount.val;
-            }
-        });
-
-    // The boxes the tools act on: every one, or the ones the top bar's search shows.
-    const shownBoxes = () => boxStates.slice(0, boxCount.val).filter((box) => shownBySearch(box.row));
-    const boxWord = (n) => `box${n === 1 ? "" : "es"}`;
-
-    const writeBoxes = (boxes, getNextValue, forCharacter) =>
-        bulk.run(() =>
-            runBulkSet({
-                character: forCharacter ?? getCharacter(),
-                shownCharacter: () => character,
-                entries: boxes,
-                getTargetValue: getNextValue,
-                getValueState: (box) => box.current,
-                getPath: (box) => `PostOfficeInfo[3][${box.index}][0]`,
-            })
+    const saved = (result, all) => {
+        if (result?.ok) for (const { id } of all) failures.of(id).val = "";
+    };
+    const writeBoxes = async (all, valueOf, own) =>
+        saved(
+            await bulk.run(() =>
+                runBulkSet({
+                    character: own,
+                    shownCharacter: () => character.val,
+                    entries: all,
+                    getTargetValue: valueOf,
+                    getValueState: ({ valueState }) => valueState,
+                    getPath: ({ path }) => path,
+                })
+            ),
+            all
         );
-
-    // Max all only raises, so it runs on one press; Reset takes points out of boxes, so it asks first.
-    const tools = (_activeId, ask) => {
-        const resetAll = ActionButton({
-            label: "Reset all",
-            status: bulk.status,
-            variant: "danger",
-            disabled: () => shownBoxes().every((box) => Number(box.current.val) === 0),
-            onClick: (e) => {
-                e.preventDefault();
-                const boxes = shownBoxes().filter((box) => Number(box.current.val) > 0);
-                // The answer resets the boxes of the character asked about: the game refuses it once another is in
-                // play, even if the page has read that one meanwhile.
-                const asked = character;
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: boxWord,
+        picture: ({ picture }) => picture,
+        where: () => `${shown().filter(({ valueState, max }) => valueState.val >= max).length} at max`,
+        busy: () => bulk.status.val === "loading",
+        fieldWord: "Level",
+        tools: (ask) => {
+            const filled = () => shown().filter(({ valueState }) => valueState.val > 0);
+            // Reset takes points out of boxes, so it asks first. The answer is for the character asked about: the game
+            // refuses it once another one is in play.
+            const askReset = () => {
+                const named = filled();
+                const n = named.length;
+                if (!n) return;
+                const own = getCharacter();
                 ask({
-                    question: `Reset ${boxes.length} ${boxWord(boxes.length)} to 0?`,
-                    confirmLabel: boxes.length === 1 ? "Reset it" : "Reset them",
+                    question: `Reset ${n} ${boxWord(n)} to 0?`,
+                    confirmLabel: n === 1 ? "Reset it" : "Reset them",
                     from: resetAll,
-                    onConfirm: () => writeBoxes(boxes, () => 0, asked),
+                    lowers: () => filled().map(({ id }) => id),
+                    again: askReset,
+                    onConfirm: () => writeBoxes(named, () => 0, own),
                 });
-            },
-        });
-        return div(
-            { class: "tabbed-list__tool-group" },
-            ActionButton({
-                label: "Max all",
+            };
+            const resetAll = ActionButton({
+                label: "Reset all",
                 status: bulk.status,
-                disabled: () => shownBoxes().every((box) => Number(box.current.val) === box.cap.val),
+                variant: "danger",
+                disabled: () => loading.val || !filled().length,
                 onClick: (e) => {
                     e.preventDefault();
-                    void writeBoxes(shownBoxes(), (box) => box.cap.val);
+                    askReset();
                 },
-            }),
-            resetAll
-        );
-    };
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Post Office",
-        description: "Delivery points and box upgrades. Points count only with the Post Office open.",
-        total: AmountLeft({ value: pointsLeft }),
-        actions: RefreshButton({
-            onRefresh: () => load({ forceDefinitions: true }),
-            disabled: () => loading.val,
-        }),
-        state: { loading, error },
-        loadingText: "Reading the post office",
-        errorTitle: "Couldn't read the post office",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                className: "field-columns",
-                body: [
-                    AccountSection({
-                        title: "Points",
-                        body: [
-                            PointsRow({
-                                label: "Delivery complete",
-                                valueState: boxComplete,
-                                writePath: "CurrenciesOwned.h.DeliveryBoxComplete",
-                            }),
-                            PointsRow({
-                                label: "Delivery streak",
-                                valueState: boxStreak,
-                                writePath: "CurrenciesOwned.h.DeliveryBoxStreak",
-                            }),
-                            PointsRow({
-                                label: "Bonus points",
-                                valueState: opt347,
-                                writePath: "OptionsListAccount[347]",
-                            }),
-                            PointsRow({
-                                label: "Bonus boxes",
-                                valueState: opt131,
-                                writePath: "OptionsListAccount[131]",
-                            }),
-                        ],
-                    }),
-                    AccountSection({ title: "Boxes", body: boxesListNode }),
-                ],
-                tools,
-                // Set all acts on every line, the points too, so the tray counts lines. The boxes are the character
-                // in play's own: a Refresh that read another one while it asks makes it ask again. Points and boxes
-                // go in one write for that character, so a game that switched refuses all of it, not just the boxes.
-                setAll: {
-                    word: (n) => (n === 1 ? "line" : "lines"),
-                    placeholder: "Value",
+            });
+            return [
+                SetAllLevels({
+                    press,
+                    ask,
                     bulk,
-                    askedFor: () => character,
+                    lines: shown,
+                    word: boxWord,
+                    disabled: () => !shown().length,
                     write: (plan) =>
                         runBulkSet({
                             character: getCharacter(),
-                            shownCharacter: () => character,
+                            shownCharacter: () => character.val,
                             entries: plan,
-                            getTargetValue: (step) => step.value,
-                            getValueState: (step) => step.line.valueState,
-                            getPath: ({ line }) =>
-                                line.path ??
-                                `PostOfficeInfo[3][${boxStates.find((box) => box.row === line.row).index}][0]`,
+                            getTargetValue: ({ value }) => value,
+                            getValueState: ({ line }) => line.valueState,
+                            getPath: ({ line }) => line.path,
                         }),
+                    onDone: saved,
+                }),
+                div(
+                    { class: "press-buttons" },
+                    ActionButton({
+                        label: "Max all",
+                        status: bulk.status,
+                        disabled: () => loading.val || shown().every(({ valueState, max }) => valueState.val === max),
+                        onClick: (e) => {
+                            e.preventDefault();
+                            return writeBoxes(shown(), ({ max }) => max, getCharacter());
+                        },
+                    }),
+                    resetAll
+                ),
+            ];
+        },
+    });
+    const side = PressSide({ press, list, name: "Post Office box", rest, detail });
+
+    // ---- Reading ----
+    const load = () =>
+        run(async () => {
+            const active = await readCharacterInPlay();
+            const [levels, rawCurrencies, options, fromVials, definitions] = await Promise.all([
+                gga("PostOfficeInfo[3]").then((raw) => toIndexedArray(raw ?? [])),
+                gga("CurrenciesOwned"),
+                readGgaEntries("OptionsListAccount", ["131", "347"]),
+                gga("DNSM.h.AlchVials.h.BoxPoints"),
+                readCList("PostOffUpgradeInfo").then((raw) => toIndexedArray(raw ?? [])),
+            ]);
+            const all = definitions.map((raw, index) => {
+                const row = toIndexedArray(raw ?? []);
+                return {
+                    index,
+                    name: cleanName(row[0], `Box ${index + 1}`),
+                    max: count(Math.floor(Number(row[15]))),
+                    level: Number(toIndexedArray(levels[index] ?? [])[0] ?? 0),
+                };
+            });
+            // Still the same character once the reads are in, so an edit saves for the one whose values it shows.
+            await readCharacterInPlay(active);
+            const currencies = rawCurrencies?.h ?? rawCurrencies ?? {};
+            [currencies.DeliveryBoxComplete, currencies.DeliveryBoxStreak, options["347"], options["131"]].forEach(
+                (held, i) => (sources[i].state.val = count(held))
+            );
+            vialPoints.val = count(fromVials);
+            character.val = active;
+            const known = new Map(boxes.val.map((box) => [box.index, box]));
+            for (const { index, level } of all) if (known.has(index)) known.get(index).valueState.val = level;
+            // The values first: while a missing picture is on its way, the boxes already show this character's levels.
+            await Promise.all([
+                loadArt("item", ["DeliveryBox"]),
+                loadArt(
+                    "post-box",
+                    all.map(({ index }) => String(index))
+                ),
+            ]);
+            pictures.val = all.some(({ index }) => art.get(`post-box:${index}`));
+            tiles({
+                key: all.map(({ name, max }) => [name, max]),
+                side,
+                ids: [POINTS, ...all.map(({ index }) => String(index))],
+                make: () => {
+                    boxes.val = all.map(({ level, ...each }) => ({
+                        ...each,
+                        id: String(each.index),
+                        picture: `post-box:${each.index}`,
+                        path: `PostOfficeInfo[3][${each.index}][0]`,
+                        valueState: known.get(each.index)?.valueState ?? van.state(level),
+                    }));
+                    grid.replaceChildren(...boxes.val.map(boxTile));
                 },
-            })
-        ),
+            });
+        });
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        failures.clear();
+        return load();
+    };
+    load();
+
+    return PressFrame({
+        title: "Post Office",
+        description: "Delivery points and box upgrades. Points count only with the Post Office open.",
+        total: AmountLeft({ value: pointsLeft }),
+        reads: "the post office",
+        load: refresh,
+        busy: () => bulk.status.val === "loading",
+        state: { loading, error },
+        pictures,
+        list,
+        side,
     });
 };
 
