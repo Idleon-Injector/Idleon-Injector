@@ -97,6 +97,28 @@ export const pictureIn = (key, [width, height], scale = null) => {
     });
 };
 
+/**
+ * Several of the game's pictures over one another as one, the way the game draws them (a vial's item in its bottle):
+ * `layers` are [key, left, top] on `size` px of the game, the lowest first; then as pictureIn. One that hasn't come is
+ * left out; without the first there is no picture.
+ */
+export const layersIn = (layers, size, [width, height], scale = null) => {
+    const come = layers.filter(([key]) => art.get(key));
+    if (come.length < layers.length) void artReady.val;
+    if (come[0] !== layers[0]) return NOTHING;
+    const step = scale ?? stepFor(size, width, height);
+    return paintAt(`${come.join("+")}|${step}`, width, height, () => {
+        const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
+        const pen = box.getContext("2d", { willReadFrequently: true });
+        const [x, y] = [Math.floor((box.width - size[0]) / 2), Math.floor((box.height - size[1]) / 2)];
+        for (const [key, left, top] of come) {
+            const pic = art.get(key);
+            pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, x + left, y + top, pic.width, pic.height);
+        }
+        return box;
+    });
+};
+
 const boxFor = (big) => (big >= 5 ? [170, 190] : big === 4 ? [130, 190] : [112, 150]);
 const stackFor = (big) => [big >= 5 ? 128 : 88, boxFor(big)[1]];
 /** The right side's box for such a picture, and the narrower one where three stand behind one another (`press-boxed`). */
@@ -248,6 +270,9 @@ export const onOther = (what, then) => {
     });
 };
 
+// The game's longest word gets the place it may break (a soft hyphen).
+const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo");
+
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
  * the tile is near the screen. `search` adds words the top bar's search finds it by.
@@ -285,6 +310,7 @@ export const PressTile = ({
     hidden = null,
 }) => {
     const near = van.state(false);
+    const called = () => (typeof name === "function" ? name() : name);
     // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
     // press on All to changes hundreds.
     let last = NOTHING;
@@ -303,7 +329,7 @@ export const PressTile = ({
                         bare() && "is-bare"
                     ),
                 "aria-pressed": () => String(press.open.val === id),
-                "data-search": () => `${typeof name === "function" ? name() : name} ${search}`,
+                "data-search": () => `${called()} ${search}`,
                 tabindex: "-1",
                 onclick: (e) => {
                     press.toggle(id);
@@ -317,7 +343,7 @@ export const PressTile = ({
             ),
             span(
                 { class: "press-tile__name" },
-                name,
+                () => breakable(called()),
                 warning
                     ? span({ class: "press-tile__warning" }, Icons.Warning(), span({ class: "sr-only" }, warning))
                     : null
@@ -381,9 +407,11 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
  * @param {(id: *, button: HTMLElement) => *} opts.onPick
  * @param {boolean} [opts.again] whether a press on the picked one counts too (a pick that failed is tried again)
  * @param {(id: *) => boolean} [opts.disabled]
+ * @param {number[]} [opts.box] the pictures' `[width, height]` px, where no part around them says it
  */
 export const PressChoices = ({
     name,
+    box = null,
     options,
     picked,
     on = null,
@@ -414,6 +442,7 @@ export const PressChoices = ({
     return div(
         {
             class: joinClasses("press-choices", className),
+            style: box ? `--art-w: ${box[0]}; --art-h: ${box[1]}` : null,
             role: "group",
             "aria-label": name,
             onkeydown: (e) => moveByKeys(e, buttons),

@@ -258,10 +258,9 @@ game's.
   links back.
 - **A first tab never repeats its entry's name.**
 - **Search keeps the old names** (Owl, Kangaroo, Liquid, Pay 2 Win), as extra words on the page that holds them now.
-- **Cauldrons has a tab per cauldron** (Lumi, 2026-11-23), like Bubbles: Power, Quicc, High-IQ and Kazam hold each
-  cauldron's Pay 2 Win upgrades; Liquids holds the four liquids and their Pay 2 Win upgrades with the Draconic count;
-  Vials and player holds the Pay 2 Win upgrades that belong to no cauldron. Each tab's tray has Max all; Liquids
-  also has Set all for the liquids' amounts.
+- **Cauldrons is one page of cauldrons** (3.1; it had a tab per cauldron, Lumi, 2026-11-23): the four brewing ones, the
+  liquid ones and the draconic count, then Vials and Player, each its picture with its upgrades on the right. With nothing
+  pressed: Max all upgrades, and Set all for the liquids' amounts.
 - **The search is one list** (Lumi, 2026-12-22, from the clickable concept): it searches everything from any page, and
   its answers hang under the field, as wide as it is, on the menu's one floating surface, the best first with no groups.
   An answer is its page's picture, a name, and a small muted line that says where it is (a cheat: its command); a cheat
@@ -396,8 +395,8 @@ each pack a card: its picture, then its name and switch under it on one line.
 
 ## Lists with tabs
 
-Decided one point at a time on the Stamps page of concept finish-2 (2026-11-21). A system's parts
-(Stamps: Combat, Skills, Misc) are tabs on one list, built with `TabbedList` in
+Decided one point at a time on the Stamps page of concept finish-2 (2026-11-21); Stamps itself shows pictures since
+3.1 (What you press shows on the right). A system's parts are tabs on one list, built with `TabbedList` in
 `src/ui/components/views/account/tabShared.js`. This is the baseline: a page uses `TabbedList` and gives it its tabs,
 its rows and its tools, instead of writing its own tabs, tools or CSS.
 
@@ -460,6 +459,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 ### Tables (decided on Statues, 2026-11-21)
 
+Statues itself shows pictures since 3.1; Meals, Captains, Caves and the automation lists stay tables.
+
 - **A thing with several values is one line,** like a table: its name, then each value in its own column (Statues:
   Level, Deposited, Tier, Flair). The column names are said once, in a head that stays at the top of the list while
   it scrolls; the fields keep their names for screen readers. Where the name and the columns don't fit side by side (a
@@ -506,8 +507,10 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals, World 3's buildings, salts, atoms, armor sets, prayers, talents, traps and dream upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
-number of several, everything at once), `components/PressLevels.js` (a whole page of things with one level each) and `styles/press-page.css`.
+goals, all of World 1 and World 2, World 3's buildings, salts, atoms, armor sets, prayers, talents, traps and dream
+upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+number of several, everything at once), `components/PressLevels.js` (a whole page of things with one level each) and
+`styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -606,10 +609,23 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   that line. _test (press-levels)_
 - **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
   another page has its one button.
+- **A thing without a picture of its own shows the game's nearest one,** and never the same one everywhere: a bribe is the
+  letter its sender uses, open once paid, and the letters stand in the game's sets.
+- **A step picker on the right is its pictures** (`PressPick`): a statue's Stone, Gold, Onyx and Zenith are the
+  statue in that metal, the one it has lit. A pet's Off | Normal | Pets+ keeps its words: they are no pictures.
+- **A picture never touches the next one:** `BoxGrid` puts eight to a line (`per` for fewer, bigger ones: five cauldrons,
+  three islands) and fewer where their boxes don't fit; a picture whose pixels are two of the screen's each is drawn at half
+  in a narrow window (vials, cauldrons). A `small` tile keeps room beside it for its words. In a narrow window a name
+  never breaks inside a word: a grid with a long one writes all its names a step smaller (`longWords`), never one of them.
+  Notes stay on one line; where they can't, each has room for two from the start (`wraps`), so a save moves nothing.
+- **Who did it is a row of faces** (a star sign's characters): the character's class picture and name, pressed on and off,
+  never a list that opens under a row.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
   the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 
 ### Picks with states (decided on Pets, 2026-11-21)
+
+Pets itself shows pictures since 3.1, with the same picks on the right; a list of picks still follows these.
 
 - **A thing with a few states is one step picker,** not a card click plus small letter buttons: a pet's tier is Off |
   Normal | Pets+. Off picked is quiet; the strongest pick (Pets+) is "what is on", in lavender. A separate saved
@@ -649,9 +665,8 @@ pieces, and new pages start from them.
 - **Tools act on the open tab** (Unlock all on World 1's star signs only), and a tool that takes away asks in the tray.
   A whole-account side effect that only fits "everything" goes: Star Signs' Reset clears the tab and recounts the
   star points, and no longer re-locks the unlocked star signs (Lumi's pick).
-- **A row that holds a list** (a star sign's players) opens in place under the row: the row's name is its opener (a
-  button with `aria-expanded`), one row is open at a time, and the row keeps a switch for the quick path (Unlocked:
-  fills it with the players it needs, off clears it). What opens spans the whole row; on a phone the row folds.
+- **A row that holds a list** opens in place under the row: the row's name is its opener (a button with
+  `aria-expanded`), one row is open at a time. What opens spans the whole row; on a phone the row folds.
 - **Taking one thing out of a row's list saves at once** (× on a player), with Undo in the row's save state. No
   "Click again" and no popup.
 - **A switch's word names the state that matters:** "Owned" when on, "Locked" while it can't be had yet, nothing
