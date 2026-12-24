@@ -3,7 +3,16 @@
 // test: two edits, the second queued behind the first, then a reload asked for while the first still writes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pressDim, pressedRow, pressOne, until } from "./known-bugs/index.mjs";
+import {
+    importRepo,
+    loadUi,
+    pressDim,
+    pressedRow,
+    pressOne,
+    until,
+    pressField,
+    pressNamed,
+} from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -334,8 +343,15 @@ test("Construction Buildings: a reload asked for while two level edits save wait
     const count = 27; // TowerInfo[i + 27] is building i's pending copy
     for (const i of [0, 1, 2]) gga.TowerInfo[i] = gga.TowerInfo[i + count] = 3;
     const names = [0, 1, 2].map((i) => gga.CustomLists.h.TowerInfo[i][0].replace(/_/g, " "));
-    const root = await openPage("src/ui/pages/world-3/construction/1-buildings.js", (r) => findRow(r, names[2]));
-    const [first, second, third] = names.map((name) => findRow(root, name));
+    const root = await openPage(
+        "src/ui/pages/world-3/construction/1-buildings.js",
+        (r) => byClass(r, "press-tile").length > 2
+    );
+    const [first, second, third] = [
+        await pressField(root, names[0]),
+        await pressField(root, names[1]),
+        await pressField(root, names[2]),
+    ];
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => commit(first, 10),
@@ -357,17 +373,18 @@ test("Armor Smithy: a reload asked for while two set switches save waits for bot
     ola[379] = "0";
     const root = await openPage(
         "src/ui/pages/world-3/armor-smithy/armor-smithy.js",
-        (r) => switchRows(r, "").length > 1
+        (r) => byClass(r, "press-tile").length > 1
     );
-    const [first, second] = switchRows(root, "");
+    const [first, second] = [await pressNamed(root, "Copper Set"), await pressNamed(root, "Iron Set")];
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
         second: () => flip(second, true),
         pageReads: ["gga.OptionsListAccount[379]"],
     });
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.equal(ola[379], `0,${first.attributes["data-set"]},${second.attributes["data-set"]}`, "both flips landed");
-    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+    assert.equal(ola[379], "0,COPPER_SET,IRON_SET", "both flips landed");
+    const dim = () => byClass(root, "press-tile").filter((tile) => byClass(tile, "is-bare").includes(tile));
+    await until(() => dim().length === byClass(root, "press-tile").length - 2, "both pictures to show it");
 });
 
 test("Slab: a reload asked for while two item switches save waits for both", async (t) => {

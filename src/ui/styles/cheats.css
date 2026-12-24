@@ -65,6 +65,15 @@
     min-width: 0;
 }
 
+/* In three columns a command with two fields still fits its line. */
+.cheats-rows[data-columns="3"] .system-cheats__row--value > .account-row__info.account-row__info {
+    flex-basis: 8.25rem;
+}
+.cheats-rows[data-columns="3"] .system-cheats__row .value-fields.value-fields > * {
+    flex-basis: 5.5rem;
+    width: 5.5rem;
+}
+
 /* Value Search's Load more (search/sections.js) */
 .load-more-btn {
     width: 100%;

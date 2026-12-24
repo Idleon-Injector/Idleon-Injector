@@ -7,7 +7,7 @@ import { GamePicture, loadPictures } from "./GamePicture.js";
 import { PictureRow, ROW_PICTURE } from "./PictureRow.js";
 
 /** Each character's class by its name: its number (its picture's name) and what it's called. */
-const readClasses = async (roster) => {
+export const readClasses = async (roster) => {
     const [classNames, entries] = await Promise.all([
         readCList("ClassNames"),
         readGgaEntries("PlayerDATABASE.h", roster, ["CharacterClass"]),

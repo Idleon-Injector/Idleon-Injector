@@ -3,13 +3,15 @@
 // waits for a read: it goes out at once.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { holdsControls, importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, pressField, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
 await loadUi(router);
 holdsControls(); // the numbers look for the list they stand in
 globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+// A page of pictures looks which of its tiles shows, a frame later.
+Object.getPrototypeOf(globalThis.document.createElement("div")).getClientRects ??= () => [];
 const { turnLimit } = await importRepo("src/ui/services/changeLog.js");
 const { gga } = game;
 
@@ -91,6 +93,11 @@ const PAGES = [
         name: "Salt Lick",
         file: "world-3/salt-lick/salt-lick.js",
         path: "SaltLick",
+        open: async (root) => {
+            const row = await pressField(root, "Printer Samples");
+            const input = elements(row).find((node) => node.nodeName === "input");
+            return { row, shown: () => String(attrOf(input, "value") ?? input.value) };
+        },
         values: [3, 2],
         inGame: () => Number(gga.SaltLick[0]),
     },
