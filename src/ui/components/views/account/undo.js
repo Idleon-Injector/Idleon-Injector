@@ -82,23 +82,54 @@ const MAYBE_UNDONE = "No answer from the game. It may be undone.";
 /** A refusal that says nothing about the values: pressing Undo again may work (`again`). */
 const again = (reason) => Object.assign(new Error(reason), { again: true });
 const NOT_REACHED = "Couldn't undo. Try again.";
+/**
+ * The amounts the game adds to (or takes from) by itself all the time. Only these ask before they go back over what they
+ * became: anywhere else a new number is another thing (a trap set anew, a chip put in the slot), and Undo refuses.
+ */
+const RUNS_ON = new Set([
+    "OptionsListAccount[253]", // Orion: Feathers
+    "OptionsListAccount[263]", // Orion: Feathers This Run
+    "OptionsListAccount[267]", // Poppy: Bluefin Fish
+    "OptionsListAccount[280]", // Poppy: Lifetime Bluefin
+    "OptionsListAccount[296]", // Poppy: Tartar Fish
+    "OptionsListAccount[454]", // Clam Work: Pearls
+    "Bubba[0][0]", // Bubba: Meat Slices
+    "Bubba[0][1]", // Bubba: Happiness
+    "Bubba[0][4]", // Bubba: Made this run
+    "Bubba[0][9]", // Bubba: Pennies
+    "Bubba[0][10]", // Bubba: Nickels
+    "Bubba[0][11]", // Bubba: Quarters
+    "Bubba[0][12]", // Bubba: Dollars
+]);
+/** Actions the server refused after the player's yes: a write that isn't in History (Search) came later. Asked no more. */
+const refusedAfterYes = new Set();
+/**
+ * A number of RUNS_ON that moved on since its save: it goes back once the player says so. `ask` is that question for a button, the message says the same where Undo stays Undo.
+ */
+const movedOn = (before, now) => {
+    const back = shortValue(before);
+    return Object.assign(again(`now ${shortValue(now)}. Undo again to put ${back} back`), { ask: `Put ${back} back?` });
+};
+const isNumber = (value) =>
+    typeof value === "number" || (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
 
 /**
  * Undo every entry of the action not undone yet. Resolves to the action (with `warning` when the cached totals
  * weren't cleared or the stats not worked out again: its entries are undone, so there is nothing to try again); rejects
  * with an Error whose message is the reason, short enough to show beside a field, marked `again` when the next press may
  * work. Nothing is written when a value changed since, so a
- * refused undo leaves the game as it was (and the entry in the log). The server refuses it too when one of the values
+ * refused undo leaves the game as it was (and the entry in the log). An amount that runs on by itself (RUNS_ON) is asked about first
+ * (the error has `ask`); `moved` is the player's yes. The server refuses it too when one of the values
  * has a newer save, even one that wrote the same (routes/changes.js); it marks what is undone, so an Undo whose answer
  * gets lost is marked as well. Once any old value is back, the page it was made on reads the game again, even when the
  * rest is refused.
  */
-export const undoAction = (id) =>
-    undoNow(id).catch((error) => {
+export const undoAction = (id, { moved = false } = {}) =>
+    undoNow(id, moved).catch((error) => {
         throw error.noAnswer ? again(NOT_REACHED) : error;
     });
 
-const undoNow = async (id) => {
+const undoNow = async (id, moved) => {
     const { actions } = await fetchChanges();
     const action = actions.find((entry) => entry.id === id);
     if (!action) throw new Error("no longer in History");
@@ -160,8 +191,25 @@ const undoNow = async (id) => {
     );
     // A value that moved on: the page reads the game again, so its rows show what the game holds now.
     if (changed.length) reloadPlaceOf(action);
-    if (changed.length === 1 && all.length === 1) throw new Error(`changed since: now ${shortValue(now[0].value)}`);
-    if (changed.length) throw new Error(`${changed.length} of ${all.length} changed since`);
+    const [only] = all;
+    // A newer save of it isn't the game's doing, and the server never puts an older value over one.
+    const savedLater = actions.some(({ entries }) =>
+        entries.some((entry) => !entry.undone && entry.path === only.path && entry.index > only.index)
+    );
+    const isRunning =
+        all.length === 1 &&
+        RUNS_ON.has(only.path) &&
+        !refusedAfterYes.has(id) &&
+        !only.unsure &&
+        !savedLater &&
+        isNumber(only.before) &&
+        isNumber(only.after);
+    const goesAnyway = moved && isRunning;
+    if (changed.length && isRunning && now[0]?.ok && isNumber(now[0].value)) {
+        if (!moved) throw movedOn(only.before, now[0].value);
+    } else if (changed.length === 1 && all.length === 1)
+        throw new Error(`changed since: now ${shortValue(now[0].value)}`);
+    else if (changed.length) throw new Error(`${changed.length} of ${all.length} changed since`);
 
     // A thing only one place may hold (a chip) stays away while another place has it.
     const unless = todo.flatMap((entry) => entry.unless ?? []);
@@ -177,7 +225,7 @@ const undoNow = async (id) => {
         if (last.get(todo[i].path) !== i) return;
         const { before } = todo[first.get(todo[i].path)];
         const write = writes.find((entry) => entry.path === path);
-        if (!write) writes.push({ path, value: before, ...(!todo[i].runs && { expect: now[i].value }) });
+        if (!write) writes.push({ path, value: before, ...(!todo[i].runs && !goesAnyway && { expect: now[i].value }) });
         else if (todo[i].live) write.value = before;
     });
     // A value of something that moves (a cog's stat, saved by its spot) goes back only while that thing is still there.
@@ -213,10 +261,13 @@ const undoNow = async (id) => {
             (error.results ?? []).filter((result) => result.ok).map((result) => result.path.replace(/^gga\./, ""))
         );
         for (const { path } of still) kept.delete(path); // a check, not a value put back
-        const moved = (error.results ?? [error]).some((result) => (result.error ?? result.message) === "changed since");
+        const changedNow = (error.results ?? [error]).some(
+            (result) => (result.error ?? result.message) === "changed since"
+        );
+        if (goesAnyway && changedNow) refusedAfterYes.add(id);
         // A value the game kept differently changed it too: the page reads it again.
         const mismatched = (error.results ?? []).some((result) => result.error === "Write mismatch");
-        if (kept.size || moved || mismatched || (error.unsure && !error.unreachable))
+        if (kept.size || changedNow || mismatched || (error.unsure && !error.unreachable))
             reloadPlaceOf(action, error.after);
         changesVersion.val++;
         if (error.noAnswer) throw error;
@@ -230,7 +281,7 @@ const undoNow = async (id) => {
                 ? error.message || "not undone"
                 : missed < writes.length
                   ? `${missed} of ${writes.length} not undone`
-                  : moved
+                  : changedNow
                     ? "changed since"
                     : "game kept the value"
         );

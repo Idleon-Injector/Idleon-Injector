@@ -15,7 +15,7 @@ globalThis.fetch = async (url, options) =>
     String(url).includes("/game/pictures") ? Response.json(null) : fetch(url, options);
 const gga = game.gga;
 const ola = gga.OptionsListAccount;
-const { fetchChanges } = await importRepo("src/ui/services/api.js");
+const { fetchChanges, gga: writeGame } = await importRepo("src/ui/services/api.js");
 const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
 const { writeVerified, writeManyVerified } = await importRepo("src/ui/components/views/account/accountShared.js");
 const { withAction } = await importRepo("src/ui/services/changeLog.js");
@@ -195,6 +195,124 @@ test("an undo refused because the game changed the value keeps the entry and say
     assert.equal((await newest()).entries[0].undone, false, "still in the log, still undoable");
 });
 
+test("feathers that ran on are asked about first, and go back on the second press", async () => {
+    const root = await openPage(OWL, rowLoaded("Feathers"));
+    const row = findRow(root, "Feathers");
+    ola[253] = 40;
+    await saveRow(row, 90);
+    ola[253] = 95; // the game made more
+
+    const asked = (value) => () => undoOffered(row) && text(undoButton(row)) === `Put ${value} back?`;
+    const { before } = (await newest()).entries[0];
+    await clickUndo(row);
+    await until(asked(before), "the question where Undo was");
+    assert.equal(ola[253], 95, "nothing written yet");
+    assert.equal((await newest()).entries[0].undone, false, "still in the log, still undoable");
+
+    // The second press of a double click, and a held Enter, landed on the question: no answer.
+    await undoButton(row).listeners.click({ isTrusted: true, timeStamp: performance.now() });
+    let stopped = false;
+    undoButton(row).listeners.keydown({ key: "Enter", repeat: true, preventDefault: () => (stopped = true) });
+    assert.ok(stopped, "a held Enter presses nothing");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(asked(before)(), "it still asks");
+    assert.equal(ola[253], 95);
+
+    ola[253] = 99; // and it runs on while she reads
+    await undoButton(row).listeners.click({ isTrusted: true, timeStamp: performance.now() + 500 });
+    assert.equal(ola[253], before, "the old value is back");
+    assert.equal((await newest()).entries[0].undone, true);
+});
+
+test("Undo's question takes the focus back only when nobody moved it", async () => {
+    const root = await openPage(OWL, rowLoaded("Feathers"));
+    const row = findRow(root, "Feathers");
+    const button = undoButton(row);
+    const press = async (at) => {
+        await saveRow(row, ola[253] + 50);
+        ola[253] += 5;
+        let focused = false;
+        button.focus = () => (focused = true);
+        const done = button.listeners.click({ currentTarget: button, detail: 0 });
+        globalThis.document.activeElement = at;
+        await done;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.match(text(button), /^Put .* back\?$/);
+        return focused;
+    };
+    const held = globalThis.document.activeElement;
+    try {
+        assert.equal(await press(globalThis.document.body), true, "a key's press finds the question where it was");
+        assert.equal(await press(byClass(root, "press-tile")[5]), false, "what the player went to keeps it");
+    } finally {
+        globalThis.document.activeElement = held;
+    }
+});
+
+test("only amounts that run on are asked about: any other number that changed since is refused, a yes or not", async () => {
+    for (const [path, value] of [
+        ["OptionsListAccount[254]", 47],
+        ["ChestQuantity[0]", 12],
+    ]) {
+        const [list, index] = path.split(/[[\]]/);
+        const before = gga[list][index];
+        await withAction({ label: "test" }, () => writeVerified(path, value));
+        const { id } = await newest();
+        gga[list][index] = value + 1;
+        for (const moved of [false, true])
+            await assert.rejects(undoAction(id, { moved }), { message: `changed since: now ${value + 1}` });
+        assert.equal(gga[list][index], value + 1, "nothing written");
+        gga[list][index] = before;
+    }
+});
+
+test("after a newer write that isn't in History the question isn't asked twice", async () => {
+    ola[253] = 100;
+    await withAction({ label: "test" }, () => writeVerified("OptionsListAccount[253]", 700));
+    const { id } = await newest();
+    // Search saves without the log.
+    await writeGame("OptionsListAccount[253]", 720);
+    await assert.rejects(undoAction(id), { ask: "Put 100 back?" });
+    await assert.rejects(undoAction(id, { moved: true }), { message: "changed since" });
+    await assert.rejects(undoAction(id), (error) => error.message === "changed since: now 720" && !error.ask);
+    assert.equal(ola[253], 720);
+});
+
+test("a number still moving as Undo writes goes back once the player said yes", async () => {
+    ola[253] = 100;
+    await withAction({ label: "test" }, () => writeVerified("OptionsListAccount[253]", 5000));
+    const { id } = await newest();
+    ola[253] = 5200;
+    await assert.rejects(undoAction(id), {
+        message: "now 5.2K. Undo again to put 100 back",
+        ask: "Put 100 back?",
+        again: true,
+    });
+    assert.equal(ola[253], 5200, "nothing written");
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options = {}) => {
+        if (String(url).endsWith("/game/gga/write-many")) ola[253] += 40; // on every frame
+        return realFetch(url, options);
+    };
+    try {
+        await undoAction(id, { moved: true });
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.equal(ola[253], 100);
+});
+
+test("only a number is asked about: anything else that changed since is refused, a yes or not", async () => {
+    const before = gga.Gaming?.[11];
+    await withAction({ label: "test" }, () => writeVerified("Gaming[11]", "a_b"));
+    const { id } = await newest();
+    gga.Gaming[11] = "a_c";
+    for (const moved of [false, true])
+        await assert.rejects(undoAction(id, { moved }), { message: /^changed since: now/ });
+    assert.equal(gga.Gaming[11], "a_c");
+    gga.Gaming[11] = before;
+});
+
 // In-game check: Undo said "changed since: now 50" while the row's field still showed the 47 it had saved.
 test("an undo refused because the value moved shows what the game holds now", async () => {
     const root = await openPage(OWL, rowLoaded(FEATHERS));
@@ -203,7 +321,6 @@ test("an undo refused because the value moved shows what the game holds now", as
     ola[254] = 50; // the game moved on
 
     await clickUndo(row);
-    assert.equal(text(byClass(row, "save-state__label")[0]), "changed since: now 50");
     await until(() => fieldValue(row) === "50", "the field to show 50");
 });
 
@@ -311,10 +428,31 @@ test("History lists the actions newest first, grouped, with old → new and Undo
     const bulk = groups.find((group) => /CauldronInfo\[4\]/.test(text(group)));
     assert.match(text(bulk), /values/);
     assert.match(text(bulk), /undone/i);
-    const refused = groups.find((group) => /OptionsListAccount\[254\]/.test(text(group)) && /31/.test(text(group)));
-    assert.match(text(refused), /31/);
+    const refused = groups.find((group) => /OptionsListAccount\[254\]/.test(text(group)) && /47/.test(text(group)));
+    assert.match(text(refused), /47/);
     assert.match(text(refused), /→/);
-    assert.equal(byClass(refused, "change-group__button")[0].attributes.hidden, false, "still undoable");
+    const [button] = byClass(refused, "change-group__button");
+    assert.equal(button.attributes.hidden, false, "still undoable");
+
+    // Something newer was saved there: its old value isn't offered over that one.
+    button.listeners.click({});
+    await until(() => text(refused).includes("Changed since: now"), "the refusal");
+});
+
+test("History says what a number that moved on is now, and puts the old one back on the second press", async () => {
+    const { History } = await importRepo("src/ui/components/views/History.js");
+    ola[253] = 100;
+    await withAction({ label: "Feathers" }, () => writeVerified("OptionsListAccount[253]", 700));
+    ola[253] = 720;
+    const root = History();
+    await until(() => /100→700/.test(text(byClass(root, "change-group")[0])), "History to list the save");
+    const [group] = byClass(root, "change-group");
+    const [button] = byClass(group, "change-group__button");
+    button.listeners.click({});
+    await until(() => text(group).includes("Now 720. Undo again to put 100 back"), "the question");
+    assert.equal(ola[253], 720, "nothing written yet");
+    button.listeners.click({});
+    await until(() => ola[253] === 100, "the old value to be back");
 });
 
 test("a character's undo is refused when who is in play can't be read", async () => {

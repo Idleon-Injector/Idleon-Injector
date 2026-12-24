@@ -21,8 +21,10 @@ export const CHEAT_NAMES = {
     "wide giant": { label: "Always giant mobs" },
     "wide plunderous": { label: "Always plunderous mobs" },
     "wide autoboss": { label: "Reload beaten boss maps" },
-    // Run by the Attire Rack page (no row in the Cheats area); Home lists it while it is on.
+    // Run by their pages (no row in the Cheats area); Home lists them while they are on.
     "wide attire": { label: "Attire Rack bonuses" },
+    "wide votebonus": { label: "Weekly bonuses" },
+    "w7 sushitools": { label: "Sushi automation" },
 
     // Multipliers
     "multiply damage": { label: "Damage", hint: "times" },
@@ -55,6 +57,7 @@ export const CHEAT_NAMES = {
     "unlock revive": { label: "Unlimited revives" },
     "wide storagecap": { label: "No storage stack cap" },
     "wide gembuylimit": { label: "Gem shop buy limit", hint: "number" },
+    "wide dungeonx20": { label: "Dungeon runs ×20" },
     "wide mtx": { label: "Free gem shop" },
     "wide guild": { label: "Free guild upgrades" },
     "wide quest": { label: "Quests need no items" },
@@ -100,6 +103,8 @@ export const CHEAT_NAMES = {
     "wide bigmodel": { label: "Player model size", hint: "size" },
 
     // Tools
+    cogs: { label: "Arrange cogs", hint: "build, flaggy or exp" },
+    giftmissed: { label: "Missed Daily Gifts" },
     noob: { label: "Kill your character" },
     update: { label: "Update the injector" },
     "wide autoparty": { label: "Party with players nearby" },
@@ -138,6 +143,7 @@ export const cheatName = ({ value, message = "" }) => {
         .replace(/^!danger!\s*/i, "")
         .split(/\.\s|\s\(|;/)[0]
         .replace(/\.$/, "")
+        .replace(/\|/g, " ") // the game's line break in an item's name
         .trim();
     return { label: words ? words.charAt(0).toUpperCase() + words.slice(1) : value };
 };
