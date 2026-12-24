@@ -275,6 +275,33 @@ test("Worship refuses a charge save once another character is in play, and write
     assert.equal(db[first].h.PlayerStuff[0], stored, `${first}'s stored charge is untouched`);
 });
 
+test("Worship: another character in play by the time a charge saves keeps its own charge", async (t) => {
+    const first = gga.UserInfo[0];
+    const own = structuredClone(gga.PlayerStuff);
+    const realFetch = globalThis.fetch;
+    let switched = false;
+    globalThis.fetch = async (url, options) => {
+        if (!switched && /\/write/.test(String(url)) && String(options?.body).includes("PlayerStuff")) {
+            switched = true;
+            gga.UserInfo[0] = gga.GetPlayersUsernames.find((name) => name !== first);
+            gga.PlayerStuff = [12, ...own.slice(1)];
+        }
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        gga.UserInfo[0] = first;
+        gga.PlayerStuff = own;
+    });
+    const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
+    const row = await pressField(root, first, "Charge");
+    type(inputs(row)[0], 777);
+    enter(row, inputs(row)[0]);
+    await until(() => saved(row), "the save to end");
+    assert.match(text(row), /Character changed\. Refresh\./);
+    assert.equal(gga.PlayerStuff[0], 12, "the one in play keeps its charge");
+});
+
 test("Worship's Set all asks about charges and waves, not about characters' levels", async () => {
     const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
     const tray = byClass(root, "tabbed-list__tools")[0];

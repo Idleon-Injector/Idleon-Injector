@@ -67,7 +67,10 @@ const WorshipTab = () => {
         // PlayerStuff holds the charge of the character in play now, so a save asks the game who that is first.
         const inPlay = await readCharacterInPlay(inPlayRef.val);
         const live = typeof inPlay === "string" && inPlay.length > 0 && inPlay === name;
-        return writeVerified(live ? "PlayerStuff[0]" : `PlayerDATABASE.h[${name}].h.PlayerStuff[0]`, charge);
+        // The game checks again that they are still in play as it writes.
+        return live
+            ? writeVerified("PlayerStuff[0]", charge, { character: inPlay })
+            : writeVerified(`PlayerDATABASE.h[${name}].h.PlayerStuff[0]`, charge);
     };
     const save = (thing, value) =>
         thing.kind === "charge" ? writeCharge(thing.name, value) : writeVerified(`TotemInfo[0][${thing.totem}]`, value);
