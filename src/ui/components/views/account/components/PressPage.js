@@ -18,7 +18,7 @@ import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
-import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved } from "../autoSave.js";
+import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 
@@ -525,9 +525,12 @@ export const PressSwitch = ({
     if (action) row.append(action);
     return row;
 };
-/** What a picture says of a save that failed (its reason): "Not saved", unless nobody knows. "" for no reason. */
-export const notSaved = (reason, words = "Not saved") =>
-    !reason ? "" : isMaybeSaved(reason) ? "May have saved" : words;
+/** What a picture or a line says of a save or undo that failed: `words`, unless nobody knows. "" for no reason. */
+export const notSaved = (reason, words = "Not saved") => {
+    if (!reason) return "";
+    if (isMaybeUndone(reason)) return "May be undone";
+    return isMaybeSaved(reason) ? "May have saved" : words;
+};
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
 export const failedFlip = ({ val: record }, on) =>
     record && !record.gone && record.on === Boolean(on) ? record.reason : "";
