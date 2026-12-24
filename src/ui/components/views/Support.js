@@ -405,49 +405,58 @@ export const Support = () => {
             div(
                 { class: "account-sub-tab-pane active history-pane support-page" },
                 AccountTabHeader({ title: "Support", description: "Something broke? lumbot can look at it." }),
-                SaveCheck(),
                 div(
-                    { class: "tabbed-list no-tabs is-short support-steps" },
+                    { class: "support-parts" },
                     div(
-                        { class: "tabbed-list__body" },
-                        Step(
-                            1,
-                            "Copy the report",
-                            "Nothing private in it.",
-                            Said({ said: copySaid.said, className: "support-said" }),
-                            copyButton
-                        ),
-                        Step(
-                            2,
-                            "Open Discord",
-                            "Go to #ask-lumbot.",
-                            Said({ said: openSaid.said, className: "support-said" }),
-                            discord
-                        ),
-                        Step(
-                            3,
-                            "Paste it in your lumbot thread",
-                            "Add what went wrong.",
-                            kbd({ class: "menu-bar__kbd support-kbd" }, "Ctrl V")
-                        )
-                    )
-                ),
-                div({ class: "support-peek-line" }, toggle),
-                div({ id: "support-report-text", class: "support-report", hidden: () => !open.val }, () =>
-                    text.val
-                        ? pre({ class: "support-report__text", tabindex: "0", "aria-label": "The report" }, text.val)
-                        : div(
-                              { class: "support-report__wait", role: "status" },
-                              building.val ? "Reading your save…" : "Couldn't make the report. Try again."
-                          )
-                ),
-                dl(
-                    { class: "support-keys" },
-                    ...KEYS.map(([what, key]) =>
+                        { class: "support-help" },
+                        SaveCheck(),
                         div(
-                            { class: "support-keys__row" },
-                            dt(what),
-                            dd(kbd({ class: "menu-bar__kbd support-kbd" }, key))
+                            { class: "tabbed-list no-tabs is-short support-steps" },
+                            div(
+                                { class: "tabbed-list__body" },
+                                Step(
+                                    1,
+                                    "Copy the report",
+                                    "Nothing private in it.",
+                                    Said({ said: copySaid.said, className: "support-said" }),
+                                    copyButton
+                                ),
+                                Step(
+                                    2,
+                                    "Open Discord",
+                                    "Go to #ask-lumbot.",
+                                    Said({ said: openSaid.said, className: "support-said" }),
+                                    discord
+                                ),
+                                Step(
+                                    3,
+                                    "Paste it in your lumbot thread",
+                                    "Add what went wrong.",
+                                    kbd({ class: "menu-bar__kbd support-kbd" }, "Ctrl V")
+                                )
+                            )
+                        ),
+                        div({ class: "support-peek-line" }, toggle),
+                        div({ id: "support-report-text", class: "support-report", hidden: () => !open.val }, () =>
+                            text.val
+                                ? pre(
+                                      { class: "support-report__text", tabindex: "0", "aria-label": "The report" },
+                                      text.val
+                                  )
+                                : div(
+                                      { class: "support-report__wait", role: "status" },
+                                      building.val ? "Reading your save…" : "Couldn't make the report. Try again."
+                                  )
+                        )
+                    ),
+                    dl(
+                        { class: "support-keys" },
+                        ...KEYS.map(([what, key]) =>
+                            div(
+                                { class: "support-keys__row" },
+                                dt(what),
+                                dd(kbd({ class: "menu-bar__kbd support-kbd" }, key))
+                            )
                         )
                     )
                 )

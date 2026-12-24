@@ -138,18 +138,19 @@
    the row keeps its height. */
 @media (hover: hover) and (min-width: 601px) {
     .is-folded .system-cheats__said,
-    .cheats-rows .system-cheats__row:not(.system-cheats__row--value) .system-cheats__said,
-    .cheats-rows .system-cheats__said:not(.said--failed) {
+    .cheats-rows .system-cheats__said {
         grid-column: 1;
         align-items: flex-start;
         margin-top: -1.35em;
     }
-    .is-folded .system-cheats__said::before,
-    .cheats-rows .system-cheats__row:not(.system-cheats__row--value) .system-cheats__said::before,
-    .cheats-rows .system-cheats__said:not(.said--failed)::before {
+    .is-folded .system-cheats__said::before {
         content: attr(data-command);
         flex: none;
         margin-right: 12px;
+        visibility: hidden;
+    }
+    /* In the Cheats area a field leaves no room after the command: the answer takes its place, as on Home. */
+    .cheats-rows .is-said > .account-row__info .account-row__name {
         visibility: hidden;
     }
 }

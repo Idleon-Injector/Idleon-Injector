@@ -284,10 +284,10 @@ test("on a level above its max, + leaves it and − takes one off", async () => 
     const cap = Number(game.gga.CustomLists.h.SaltLicks[0][4]);
     game.gga.SaltLick[0] = cap + 5;
     const root = await openPage("src/ui/pages/world-3/salt-lick/salt-lick.js", (page) => {
-        const row = byClass(page, "account-row")[0];
+        const row = pressedRow(page, "Printer Samples");
         return row && inputs(row)[0]?.attributes.value === String(cap + 5);
     });
-    const row = byClass(root, "account-row")[0];
+    const row = pressedRow(root, "Printer Samples");
     const [input] = inputs(row);
     const step = (label) =>
         elements(row)

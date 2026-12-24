@@ -255,16 +255,11 @@ export const PAGE_PARTS = {
         ["Samples", ""],
         ["Printing", ""],
     ],
-    "w3.refinery": [["Charge", ""]],
     "w3.traps": [
         ["Qty", ""],
         ["Rare", ""],
         ["Finish", ""],
         ["Finish all", ""],
-    ],
-    "w3.worship": [
-        ["Charge", ""],
-        ["Totems", ""],
     ],
     "w4.breeding.arena": [
         ["Best round", ""],
