@@ -608,7 +608,9 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   statue in that metal, the one it has lit. A pet's Off | Normal | Pets+ keeps its words: they are no pictures.
 - **A picture never touches the next one:** `BoxGrid` puts eight to a line (`per` for fewer, bigger ones: five cauldrons,
   three islands) and fewer where their boxes don't fit; a picture whose pixels are two of the screen's each is drawn at half
-  in a narrow window (vials, cauldrons). A `small` tile keeps room beside it for its words.
+  in a narrow window (vials, cauldrons). A `small` tile keeps room beside it for its words. In a narrow window a name
+  never breaks inside a word: a grid with a long one writes all its names a step smaller (`longWords`), never one of them.
+  Notes stay on one line; where they can't, each has room for two from the start (`wraps`), so a save moves nothing.
 - **Who did it is a row of faces** (a star sign's characters): the character's class picture and name, pressed on and off,
   never a list that opens under a row.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and

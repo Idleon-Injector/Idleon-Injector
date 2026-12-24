@@ -270,9 +270,7 @@ export const onOther = (what, then) => {
     });
 };
 
-// A name with a long word is written a little smaller where the tiles are narrow, so the word stays whole; the game's
-// longest one gets the place it may break (a soft hyphen).
-const LONG_WORD = /[a-z]{10,}/i;
+// The game's longest word gets the place it may break (a soft hyphen).
 const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo");
 
 /**
@@ -344,7 +342,7 @@ export const PressTile = ({
                 drawn ?? img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
             span(
-                { class: () => joinClasses("press-tile__name", LONG_WORD.test(called()) && "has-long-word") },
+                { class: "press-tile__name" },
                 () => breakable(called()),
                 warning
                     ? span({ class: "press-tile__warning" }, Icons.Warning(), span({ class: "sr-only" }, warning))
