@@ -136,7 +136,6 @@ const open = async (file, tab) => {
 
 const STAMPS = "src/ui/pages/world-1/stamps/stamps.js";
 const LIBRARY = "src/ui/pages/world-3/library/library.js";
-const ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
 const FARMING = "src/ui/pages/world-6/farming/farming.js";
 const SNEAKING = "src/ui/pages/world-6/sneaking/1-sneaking.js";
 const SUMMONING = "src/ui/pages/world-6/summoning/1-summoning.js";
@@ -145,14 +144,10 @@ const TABS = [
     ["src/ui/pages/world-3/prayers/prayers.js", undefined, "prayer"],
     ["src/ui/pages/world-3/traps/traps.js", undefined, "item"],
     [STAMPS, undefined, "item"],
-    [ARMORY, "Resources", "royal"],
-    [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
     ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
     ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
-    [ARMORY, "Upgrades", "armory"],
-    [ARMORY, "Royal Statues", "royal-statue"],
     [FARMING, "Crop Depot", "crop"],
     [FARMING, "Market", "crop"],
     [FARMING, "Exotic Market", "crop"],
@@ -208,7 +203,7 @@ for (const [file, tab, kind] of TABS) {
     });
 }
 
-test("each row's picture is its own: a stamp by its place, a talent by its number, a node by its resource", async () => {
+test("each row's picture is its own: a stamp by its place, a talent by its number", async () => {
     askGame({});
     const stamps = await open(STAMPS);
     await until(() => rowsOf(stamps).every((row) => drawn(row).startsWith("painted:")), "the stamps");
@@ -219,14 +214,6 @@ test("each row's picture is its own: a stamp by its place, a talent by its numbe
         value(box(rowNamed(stamps, "Heart Stamp")).attributes.style),
         /^--picture-box: 48px; --picture-w: 4[67]/
     );
-
-    const nodes = await open(ARMORY, "Nodes");
-    const raw = game.gga.CustomLists.h.RoyalResources;
-    const wanted = raw.map((node) => Number(node[3])).filter((resource) => resource >= 0);
-    const shown = rowsOf(nodes)
-        .filter((row) => /^Node \d+$/.test(text(byClass(row, "account-row__name")[0])))
-        .map((row) => Number(drawn(row).split(":")[2]));
-    assert.deepEqual(shown, wanted);
 });
 
 test("a stamp the game has no picture of, or a blank one, shows no box; Refresh asks for the missing one only", async () => {

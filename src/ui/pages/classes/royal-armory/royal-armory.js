@@ -157,6 +157,7 @@ const resourceGroups = async ({ held }) => {
                                 path: `RoyalG[4][${i}]`,
                                 value: collectedOf(collected[i]),
                                 running: true,
+                                min: EMPTY,
                                 says: (value) => (Number(value) === EMPTY ? "Empty" : fullText(value)),
                             },
                         ],

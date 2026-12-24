@@ -45,7 +45,7 @@ const COMMAND = 5;
 const TYPES = [
     { value: 0, label: "Depot", full: "Resource Depot" },
     { value: 1, label: "Camp", full: "Support Camp" },
-    { value: 2, label: "Savage" },
+    { value: 2, label: "Savage", full: "Savage" },
 ];
 const SLOT_KINDS = [
     { value: 1, label: "Locked" },
@@ -274,7 +274,7 @@ export const useOutposts = () => {
             bare: () => false,
             note: () => `Barracks ${barracks()}`,
             search: "Outpost built",
-            lines: [() => TYPES.find(({ value }) => value === held(shown.id, "type"))?.full ?? "Outpost"],
+            lines: [() => TYPES.find(({ value }) => value === held(shown.id, "type"))?.full ?? ""],
             fields: [
                 { ...level(0, "Barracks"), write: (next) => writeBarracks(mapId, slots, next) },
                 level(1, "Logistics"),
@@ -362,7 +362,7 @@ export const useOutposts = () => {
                 PressRun({
                     thing: shown.name,
                     label: "Build an outpost here",
-                    note: () => "Without the kills",
+                    note: () => "No kills needed",
                     button: "Build",
                     failure: failureOf(shown.id, "build"),
                     run: async () => {

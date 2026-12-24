@@ -369,7 +369,10 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
             { class: "press-head__words" },
             // A long character name breaks at its underscores.
             h2(
-                { class: "press-head__name account-row__name" },
+                {
+                    class: "press-head__name account-row__name",
+                    style: `--longest: ${Math.max(1, ...name.split(/[\s_-]+/).map((word) => word.length))}`,
+                },
                 ...name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
             ),
             warning ? p({ class: "press-head__line is-warning" }, warning) : null,

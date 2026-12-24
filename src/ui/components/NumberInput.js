@@ -96,12 +96,11 @@ const Cap = (cap, formatter, inputRef, value) => {
         span({ id, class: "sr-only" }, () => `of ${text()}`)
     );
     const over = () => overCap(value.val, cap);
+    // A cap of five digits or more takes the room of the − and + where a field is narrow (press-page.css).
     const wrapperClass = () =>
         !text()
             ? "number-input-wrapper"
-            : over()
-              ? "number-input-wrapper number-input-wrapper--capped number-input-wrapper--over-max"
-              : "number-input-wrapper number-input-wrapper--capped";
+            : `number-input-wrapper number-input-wrapper--capped${text().length > 4 ? " has-long-cap" : ""}${over() ? " number-input-wrapper--over-max" : ""}`;
     return { node, inputAttrs: { "aria-describedby": id, title: () => (over() ? "over max" : "") }, wrapperClass };
 };
 

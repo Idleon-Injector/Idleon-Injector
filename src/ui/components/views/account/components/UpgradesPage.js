@@ -816,7 +816,7 @@ export const UpgradesPage = ({
             })
         );
     // What only this page changes at once (the units on every outpost), in the place of the tools above.
-    const toolsHost = div({ class: "press-steps-all", hidden: () => !job()?.group.tools });
+    const toolsHost = div({ class: "press-steps-all is-tools", hidden: () => !job()?.group.tools });
     const jobPicker = () => {
         const all = jobs();
         if (all.length < 2) return span({ hidden: true });
@@ -953,6 +953,7 @@ export const UpgradesPage = ({
             // Each group's first ones stand on the right as well, however far down its tiles are. The page waits for the
             // open tab's only.
             const firstOf = (group) => [
+                ...(group.picture ? [group.picture] : []),
                 ...group.things.slice(0, 3).map(pictureOf),
                 ...group.things.map((thing) => thing.instead).filter(Boolean),
             ];

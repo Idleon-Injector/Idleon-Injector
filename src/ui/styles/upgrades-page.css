@@ -171,6 +171,10 @@
 }
 
 /* ---- Everything at once ---- */
+/* What a group brings of its own takes the side's whole width. */
+.press-steps-all.is-tools {
+    justify-self: stretch;
+}
 .press-steps-all {
     grid-column: 1 / -1;
     justify-self: start;

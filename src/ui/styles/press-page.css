@@ -291,7 +291,17 @@
 }
 .press-head .press-head__name {
     margin: 0;
-    font-size: var(--press-name);
+    /* A long word ("Straightaway") gets smaller until it fits, so it never breaks inside. */
+    font-size: max(
+        0.9375rem,
+        min(
+            var(--press-name),
+            calc(
+                (var(--press-side, 400px) - var(--press-box-w, 128) * 1px - var(--press-head-gap) - 28px) /
+                    (var(--longest, 1) * 0.6)
+            )
+        )
+    );
     font-weight: 650;
     line-height: 1.23;
     letter-spacing: -0.02em;
@@ -556,6 +566,12 @@
     grid-template-columns: clamp(76px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr);
     align-items: center;
 }
+.press-steps > .press-field__word {
+    padding-right: 8px;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    color: var(--c-text-muted);
+}
 .press-steps .step-picker {
     justify-self: start;
     flex-wrap: wrap;
@@ -603,10 +619,12 @@
 }
 /* On a narrow side a long number takes the room of its − and + (as in a tile, number-input.css), on a small phone any. */
 .viewport [data-press-tight="long"] .press-field .number-input-wrapper[data-signs="most"],
+.viewport [data-press-tight="long"] .press-field .number-input-wrapper.has-long-cap,
 .viewport [data-press-tight="all"] .press-field .number-input-wrapper {
     --room: calc(var(--press-side, 400px) - 166px);
 }
 .viewport [data-press-tight="long"] .press-field .number-input-wrapper[data-signs="most"] > .number-input-btn,
+.viewport [data-press-tight="long"] .press-field .number-input-wrapper.has-long-cap > .number-input-btn,
 .viewport [data-press-tight="all"] .press-field .number-input-wrapper > .number-input-btn {
     display: none;
 }

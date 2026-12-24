@@ -35,6 +35,15 @@
     overflow: hidden;
     clip-path: inset(50%);
 }
+/* Five kinds on one line. */
+.viewport .outpost-slots .press-steps .step-picker {
+    flex-wrap: nowrap;
+    justify-self: stretch;
+}
+.viewport .outpost-slots .step-picker .step-picker__step {
+    padding: 0 4px;
+    font-size: 0.8125rem;
+}
 .outpost-slots .press-steps .press-pick__said {
     grid-column: 1;
 }
