@@ -71,7 +71,7 @@ import {
     useTiles,
 } from "./PressParts.js";
 
-const { div, h2, img, span } = van.tags;
+const { div, h2, h3, img, span } = van.tags;
 
 /** A number under a picture: in full below 100,000, shortened above it (3.48T), as on Cards. */
 export const amountText = (n) => (n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n));
@@ -128,7 +128,7 @@ const BOXES = { tile: [80, 76], large: [128, 112], small: [52, 50], dropped: [60
 /** What a picture needs of the grid's width before its line holds that many (a group's own `columns`). */
 const OWN_COLUMN = 92;
 /** A group's picture on the right, where the group to change is picked: as many stand on one line, up to five. */
-const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
+const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [76, 66] : n === 4 ? [66, 66] : [56, 66]);
 
 /**
  * @param {object} opts
@@ -138,8 +138,10 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  * @param {string} [opts.what] what a pressed one is, for assistive technology ("Trade")
  * @param {{ id: string, label: string }[]} [opts.tabs] a group's `tab` names the one it stands on
  * @param {(n: number) => string} opts.word what the things are ("upgrades"), where a group doesn't say its own
- * @param {(ctx: { held: (id: string, key?: string) => * }) => Promise<Group[]>} opts.read `held(id, key)`: what a
- *   thing's field (or its switch, "on") holds now, for a line that follows it
+ * @param {(ctx: { held: (id: string, key?: string) => *, inTurn, reload, failureOf }) => Promise<Group[]>} opts.read
+ *   `held(id, key)`: what a thing's field (or its switch, "on") holds now, for a line that follows it; `inTurn(task)` runs
+ *   what a page's own nodes save, in turn with the rest; `reload()` reads the page again; `failureOf(id, name)` is the
+ *   state for why it failed, which the tile says too
  * @param {() => *} [opts.total] what the game makes of it all, beside the title
  * @param {string} [opts.opens] the thing that is open from the start, on a page with nothing to change at once
  * @param {(things: Thing[]) => Promise<Array<[string, string]>>} [opts.gives] what things give now where only the game can work it out:
@@ -156,7 +158,7 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *     it is then the last pick, called `pick`);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
- *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
+ *   `words`: its things have no pictures in the game: tiles of their names alone ("levels": and their level); `picture` stands for them on the right;
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
  *   `job`: groups with the same { id, label } are changed together (what each cave holds); with `each` every one of them
  *     can also be changed by itself (all medallions, or a world's);
@@ -164,7 +166,10 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *     [] for none, "*" for every field of a thing (`word` says what those are); `typed`: a number for all of them also
  *     where each has its own max. One for a field with `steps` gives all the same step (AllToTool), asking first where it
  *     lowers one; `after()` runs once they are saved, and until it worked (`behind()`) a step they all have can be pressed
- *     again;
+ *     again. `to`: [{ label: "Refill all", value }, { label: "Empty all", verb: "Empty", value }]: two buttons in a
+ *     number's place, the second asks first;
+ *   `tools`: { node(ask, { bulk, unread }), where?() } in the place of all of these, for what only this page changes at
+ *     once, and `where` its line under the count;
  *   `reset`: { label: "Reset all", verb: "Reset", to: "to 0" }, a second button that takes its numbers to 0, asking first;
  *   `flip`: { on: "Unlock all", did: "unlocked", label?, disabled?(), write?(things, on) } for things with `on`: turns all
  *     of them on. `write` resolves to the ones that took. `off`: { label: "Lock all", verb: "Lock" }: a second button turns
@@ -183,7 +188,9 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) };
  *   `switches`: more switches, as PressSwitch takes them (without `thing`);
  *   `more()`: what only this page has, as nodes under its fields (a captain's Remove).
- * A Field is { key?, label?, about?, path, value, min?, max?, limit?, running?, steps?, write?(next) }: `min` 0 when not
+ * A Field is { key?, label?, about?, under?, path, value, min?, max?, limit?, running?, says?, steps?, write?(next) };
+ * the ones `under` a word stand two to a line with that word over them, at the end; `says(value)` is what its box shows
+ * where the bare number means nothing (-1, "Empty"). `min` 0 when not
  * given, `max` null for none, `limit` the most the save can take where the game has no max (it only refuses more), `about` a
  * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
@@ -373,9 +380,18 @@ export const UpgradesPage = ({
         if (group.job) {
             const all = groups.val.filter((other) => other.job?.id === group.job.id);
             const { id, label } = group.job;
-            const set = group.flip ? undefined : sets[0];
+            const things = all.flatMap((each) => each.things);
+            const own = group.flip || group.tools ? [] : sets;
             if (all[0] === group)
-                together.push({ id, group, things: all.flatMap((each) => each.things), label, ...(set && { set }) });
+                together.push(
+                    ...(own.length ? own : [undefined]).map((set, i) => ({
+                        id: i ? `${id}|${set.field}` : id,
+                        group,
+                        things,
+                        label: own.length > 1 ? set.label : label,
+                        ...(set && { set }),
+                    }))
+                );
             if (!group.job.each) return together;
         }
         return [
@@ -459,7 +475,8 @@ export const UpgradesPage = ({
                     group.large && "press-grid--large",
                     group.columns && "press-grid--own",
                     group.board && "press-grid--board",
-                    group.words && "press-grid--words"
+                    group.words && "press-grid--words",
+                    group.words === "levels" && "has-levels"
                 ),
                 style: () => {
                     if (group.board) return `--columns: ${group.board}`;
@@ -577,7 +594,7 @@ export const UpgradesPage = ({
                 inputMode: field.running ? "float" : "int",
                 inputProps: {
                     "aria-label": `${named} ${label.toLowerCase()}`,
-                    formatter: fullText,
+                    formatter: field.says ?? fullText,
                     parser: (text) => largeParser(noCommas(text)),
                 },
                 adjustInput: (raw, delta, current) => {
@@ -619,11 +636,22 @@ export const UpgradesPage = ({
             { class: "press-lines" },
             PressHead(headOf(thing)),
             thing.on ? onSwitch(thing) : null,
-            ...fields.map((field) => numberRow(thing, field, false)),
+            ...fields.filter(({ under }) => !under).map((field) => numberRow(thing, field, false)),
             ...switches.map((own) =>
                 PressSwitch({ thing: thing.full ?? thing.name, failed: flipOf(thing, own), ...own })
             ),
-            ...more
+            ...more,
+            ...[...new Set(fields.map(({ under }) => under))]
+                .filter(Boolean)
+                .map((under) =>
+                    div(
+                        { class: "press-under" },
+                        h3({ class: "press-under__title" }, under),
+                        ...fields
+                            .filter((field) => field.under === under)
+                            .map((field) => numberRow(thing, field, false))
+                    )
+                )
         );
     };
 
@@ -718,14 +746,16 @@ export const UpgradesPage = ({
     // The second button, which takes away: the picked group's numbers to 0, or its switches off. It asks first.
     const lowerOf = () => {
         const { group, set } = job() ?? {};
-        return (set ? !stepsOf(set) && group.reset : group?.flip?.off) || null;
+        return (set ? (set.to?.[1] ?? (!stepsOf(set) && group.reset)) : group?.flip?.off) || null;
     };
-    const lowering = () => (job()?.set ? linesNow().filter(({ valueState }) => valueState.val > 0) : flipping(false));
-    const lowerAll = (entries) => {
+    const raiseOf = () => job()?.set?.to?.[0] ?? null;
+    const awayFrom = (value) => linesNow().filter(({ valueState }) => valueState.val !== value);
+    const lowering = () => (job()?.set ? awayFrom(lowerOf()?.value ?? 0) : flipping(false));
+    const lowerAll = (entries, value) => {
         if (!entries[0]?.thing) return flipAll(false, entries);
         const task = async () => {
             if (unread()) return { cancelled: true };
-            await writeLines(entries.map((line) => ({ line, value: 0 })));
+            await writeLines(entries.map((line) => ({ line, value })));
         };
         return bulk.run(task).then((result) => saidAll(result, entries));
     };
@@ -739,7 +769,7 @@ export const UpgradesPage = ({
             buttonProps: { hidden: () => !lowerOf() },
             onClick: (e) => {
                 e.preventDefault();
-                const { verb, to = "" } = lowerOf();
+                const { verb, to = "", value = 0 } = lowerOf();
                 // The ones the question counts are the ones changed, also when more come meanwhile.
                 const entries = lowering();
                 const n = entries.length;
@@ -747,7 +777,7 @@ export const UpgradesPage = ({
                     question: `${[verb, n, (job().set?.word ?? word)(n), to].filter(Boolean).join(" ")}?`,
                     confirmLabel: n === 1 ? `${verb} it` : `${verb} them`,
                     from: button,
-                    onConfirm: () => lowerAll(entries),
+                    onConfirm: () => lowerAll(entries, value),
                 });
             },
         });
@@ -785,13 +815,15 @@ export const UpgradesPage = ({
                 },
             })
         );
+    // What only this page changes at once (the units on every outpost), in the place of the tools above.
+    const toolsHost = div({ class: "press-steps-all", hidden: () => !job()?.group.tools });
     const jobPicker = () => {
         const all = jobs();
         if (all.length < 2) return span({ hidden: true });
         const box = choiceBox(all.length);
         return PressChoices({
             name: "Change all of",
-            className: `press-jobs ${all.length < 4 ? "" : "is-many"}`,
+            className: `press-jobs ${all.length < 3 ? "" : all.length === 3 ? "is-three" : "is-many"}`,
             options: all.map(({ id, group, things: own, label }, i) => {
                 // Two picks of one group show two of its things.
                 const nth = all.slice(0, i).filter((other) => other.group === group).length;
@@ -811,6 +843,7 @@ export const UpgradesPage = ({
     const count = () => {
         const { group, set } = job() ?? {};
         if (!group) return "";
+        if (group.tools) return group.tools.where?.() ?? "";
         if (!set) return `${now().filter((thing) => onOf(thing).val).length} ${group.flip.did}`;
         const lines = capped();
         return lines.length
@@ -843,7 +876,7 @@ export const UpgradesPage = ({
             });
             // Typing one number for all is for things without a max; the others have Max all.
             const typed = () => {
-                const lines = linesNow().filter(({ field }) => !field.steps);
+                const lines = job()?.set?.to ? [] : linesNow().filter(({ field }) => !field.steps);
                 return lines.length > 0 && (Boolean(job()?.set?.typed) || lines.some(({ max }) => max === null));
             };
             van.derive(() => (amount.hidden = !typed()));
@@ -866,17 +899,21 @@ export const UpgradesPage = ({
                     },
                 }),
                 ActionButton({
-                    label: () => job()?.group.flip?.on ?? "",
+                    label: () => raiseOf()?.label ?? job()?.group.flip?.on ?? "",
                     status: bulk.status,
-                    disabled: () => unread() || !flipping(true).length || Boolean(job()?.group.flip?.disabled?.()),
-                    buttonProps: { hidden: () => Boolean(job()?.set) || !job()?.group.flip },
+                    disabled: () =>
+                        unread() ||
+                        !(raiseOf() ? awayFrom(raiseOf().value) : flipping(true)).length ||
+                        Boolean(!raiseOf() && job()?.group.flip?.disabled?.()),
+                    buttonProps: { hidden: () => (job()?.set ? !raiseOf() : !job()?.group.flip) },
                     onClick: (e) => {
                         e.preventDefault();
-                        return flipAll(true);
+                        return raiseOf() ? lowerAll(awayFrom(raiseOf().value), raiseOf().value) : flipAll(true);
                     },
                 }),
                 LowerAll(ask, typed),
                 stepsHost,
+                toolsHost,
             ];
         },
     });
@@ -904,7 +941,9 @@ export const UpgradesPage = ({
         // What a question asked about (a max, a level to lower) may be another after the read.
         rest.drop();
         return run(async () => {
-            const found = (await read({ held })).filter((group) => group.things.length);
+            const found = (await read({ held, inTurn, reload: load, failureOf: failures.of })).filter(
+                (group) => group.things.length
+            );
             // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.
             const looks = found.flatMap((group) => group.things.flatMap((thing) => thing.looks ?? []));
             const names = found.flatMap((group) => [
@@ -962,6 +1001,14 @@ export const UpgradesPage = ({
                             .flatMap(jobsOf)
                             .filter((of) => of.set && stepsOf(of.set, of))
                             .map(StepsForAll)
+                    )
+                );
+                toolsHost.replaceChildren(
+                    ...buildNodes(() =>
+                        found
+                            .map(({ tools }) => tools)
+                            .filter((tools, i, all) => tools && all.indexOf(tools) === i)
+                            .map((tools) => tools.node((question) => askRest(question), { bulk, unread }))
                     )
                 );
                 if (isFirst) openOwn();

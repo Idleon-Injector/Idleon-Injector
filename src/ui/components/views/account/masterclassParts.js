@@ -87,6 +87,9 @@ export const readUpgrades = async ({
         });
 };
 
+/** Each world's portal, for a map nothing is fought on (a town). */
+export const WORLD_PORTALS = ["green", "orange", "blue", "purple", "red", "w6", "w7"].map((name) => `town:${name}`);
+
 /** The upgrades' second button (a group's `reset`). */
 export const RESET_ALL = { label: "Reset all", verb: "Reset", to: "to 0" };
 
