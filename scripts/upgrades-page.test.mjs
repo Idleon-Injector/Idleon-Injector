@@ -1,6 +1,7 @@
 // A page of upgrades (UpgradesPage.js, World 7's): what it says of an upgrade, and what one press for all changes,
 // asks first and leaves alone.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { importRepo, loadUi, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -730,4 +731,213 @@ test("a pick with its own picture has it asked for with the first ones, however 
         },
     ]);
     assert.deepEqual(asked.filter((name) => /^spice:/.test(name)).sort(), ["spice:7", "spice:8"]);
+});
+
+const at = (i) => `Spelunk[${LEVELS}][${i}]`;
+const NONE_ONE = [
+    { value: -1, label: "None" },
+    { value: 1, label: "Loot" },
+];
+const starsOf = (root, label) =>
+    elements(root).find(
+        (each) => /radio|button/.test(each.attributes.role ?? each.nodeName) && text(each).trim() === label
+    );
+
+test("a number under 0 can be typed for all where they go that low", async () => {
+    held[LEVELS] = [5, 7];
+    const low = (i) => upgrade(i, null, { fields: [{ path: at(i), value: held[LEVELS][i], min: -1 }] });
+    const { rest } = await open(() => [{ id: "all", things: [low(0), low(1)] }]);
+    type(rest, "-1");
+    click(button(rest, "Set all"));
+    await until(() => /Lower 2 upgrades to level -1\?/.test(text(rest)), "the question");
+    click(yesOf(rest));
+    await until(() => held[LEVELS].every((n) => n === -1), "both at -1");
+});
+
+test("a max that is Infinity for now is none: Max all leaves that one alone", async () => {
+    held[LEVELS] = [3, 4];
+    const { root, rest } = await open(() => [{ id: "all", things: [upgrade(0, () => Infinity), upgrade(1, 10)] }]);
+    assert.doesNotMatch(text(tileOf(root, "Upgrade 0")), /∞/);
+    click(button(rest, "Max all"));
+    await until(() => held[LEVELS][1] === 10, "the one with a max");
+    await settle();
+    assert.equal(held[LEVELS][0], 3);
+});
+
+test("a max that follows a field listed after it counts from the first read, and where there was none", async () => {
+    held[LEVELS] = [3, 2];
+    const { root } = await open(null, {
+        read: async ({ held: now }) => [
+            {
+                id: "all",
+                things: [
+                    upgrade(0, null, {
+                        fields: [
+                            {
+                                key: "amount",
+                                label: "Amount",
+                                path: at(0),
+                                value: held[LEVELS][0],
+                                max: () => (now("u0", "rarity") ? 10 * now("u0", "rarity") : null),
+                            },
+                            { key: "rarity", label: "Rarity", path: at(1), value: held[LEVELS][1] },
+                        ],
+                    }),
+                ],
+            },
+        ],
+    });
+    assert.match(text(tileOf(root, "Upgrade 0")), /3 \/ 20/);
+    const { rows } = await pressOne(root, "Upgrade 0");
+    type(rows[0], "999");
+    enter(rows[0]);
+    await settle();
+    assert.equal(held[LEVELS][0], 3);
+    assert.match(text(rows[0]), /max 20/);
+});
+
+test("Lock all counts only the switches it may turn, and is off when none is left", async () => {
+    held[LEVELS] = [1, 1, 1];
+    const lock = (i) => ({
+        id: `u${i}`,
+        name: `Upgrade ${i}`,
+        picture: "",
+        on: { label: "Unlocked", off: "Locked", path: at(i), value: true, disabled: () => i > 0 },
+    });
+    const { rest } = await open(() => [
+        {
+            id: "all",
+            flip: { on: "Unlock all", did: "unlocked", off: { label: "Lock all", verb: "Lock" } },
+            things: [lock(0), lock(1), lock(2)],
+        },
+    ]);
+    click(button(rest, "Lock all"));
+    await until(() => /Lock 1 upgrade\?/.test(text(rest)), "the question");
+    click(yesOf(rest));
+    await until(() => held[LEVELS][0] === 0, "the lock");
+    await until(() => button(rest, "Lock all").attributes.disabled, "nothing left to lock");
+});
+
+test("two quick picks save one after the other, and the game ends on the last", async (t) => {
+    held[LEVELS] = [0];
+    const steps = [0, 1, 2].map((value) => ({ value, label: ["None", "One", "Two"][value] }));
+    const { root } = await open(() => [
+        { id: "all", things: [upgrade(0, null, { fields: [{ label: "Stars", path: at(0), value: 0, steps }] })] },
+    ]);
+    const { one } = await pressOne(root, "Upgrade 0");
+    const real = globalThis.fetch;
+    t.after(() => (globalThis.fetch = real));
+    let [running, most, first] = [0, 0, true];
+    globalThis.fetch = async (url, options) => {
+        if (!String(url).includes("/write")) return real(url, options);
+        most = Math.max(most, ++running);
+        if (first) await new Promise((resolve) => ((first = false), setTimeout(resolve, 60)));
+        return real(url, options).finally(() => running--);
+    };
+    click(starsOf(one, "One"));
+    click(starsOf(one, "Two"));
+    await until(() => held[LEVELS][0] === 2, "the last pick");
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    assert.deepEqual([held[LEVELS][0], most], [2, 1]);
+});
+
+test("Reset all goes to the least a number can be, and leaves picks alone, as a number for all does", async () => {
+    held[LEVELS] = [5, 1, 1, 4];
+    const both = (i, more) => ({
+        id: `u${i}`,
+        name: `Upgrade ${i}`,
+        picture: "",
+        fields: [
+            { key: "n", label: "Level", path: at(i), value: held[LEVELS][i], min: 1 },
+            ...(more ? [{ key: "p", label: "Pick", path: at(2), value: 1, steps: NONE_ONE }] : []),
+        ],
+    });
+    const { rest } = await open(() => [
+        {
+            id: "all",
+            sets: [{ field: "*", label: "All" }],
+            reset: { label: "Reset all", verb: "Reset" },
+            things: [both(0, true), both(1), both(3)],
+        },
+    ]);
+    click(button(rest, "Reset all"));
+    await until(() => /Reset 2 upgrades\?/.test(text(rest)), "the question, without the one at its least");
+    click(yesOf(rest));
+    await until(() => held[LEVELS][0] === 1 && held[LEVELS][3] === 1, "both at 1");
+    assert.deepEqual(held[LEVELS], [1, 1, 1, 1]);
+    type(rest, "50");
+    click(button(rest, "Set all"));
+    await until(() => held[LEVELS][0] === 50, "the number for all");
+    await settle();
+    assert.deepEqual(held[LEVELS], [50, 50, 1, 50]);
+});
+
+test("a pick without a key has its All to, asks with its set's word, and its tile says the step", async () => {
+    held[LEVELS] = [1, -1];
+    const pick = (i) =>
+        upgrade(i, null, { fields: [{ label: "Bonus", path: at(i), value: held[LEVELS][i], steps: NONE_ONE }] });
+    const { root, rest } = await open(() => [{ id: "all", things: [pick(0), pick(1)] }]);
+    assert.match(text(tileOf(root, "Upgrade 0")), /Loot/);
+    assert.match(text(tileOf(root, "Upgrade 1")), /None/);
+    assert.match(String(tileOf(root, "Upgrade 1").attributes.class), /is-bare/);
+    click(starsOf(rest, "None"));
+    await until(() => /Lower 1 upgrade to None\?/.test(text(rest)), "the question");
+
+    const named = await open(() => [
+        { id: "all", sets: [{ field: null, label: "Bonus", word: () => "colour" }], things: [pick(0), pick(1)] },
+    ]);
+    click(starsOf(named.rest, "None"));
+    await until(() => /Lower 1 colour to None\?/.test(text(named.rest)), "the set's own word");
+});
+
+test("a picture that follows a level is asked for at the level read, before the tiles show", async (t) => {
+    const helper = game.page.getGamePictures;
+    t.after(() => (game.page.getGamePictures = helper));
+    const asked = [];
+    game.page.getGamePictures = (kind, names) => (asked.push(...names.map((name) => `${kind}:${name}`)), null);
+    held[LEVELS] = [5];
+    await open(null, {
+        read: async ({ held: now }) => [
+            { id: "all", things: [upgrade(0, 9, { picture: () => `spice:${now("u0", at(0))}`, looks: [] })] },
+        ],
+    });
+    assert.deepEqual([asked.includes("spice:5"), asked.includes("spice:0")], [true, false]);
+});
+
+test("steps that change with a read are made again", async () => {
+    held[LEVELS] = [1];
+    let steps = [...NONE_ONE];
+    const { root, rest } = await open(() => [
+        { id: "all", things: [upgrade(0, null, { fields: [{ label: "Bonus", path: at(0), value: 1, steps }] })] },
+    ]);
+    assert.equal(starsOf(rest, "More"), undefined);
+    steps = [...steps, { value: 2, label: "More" }];
+    click(button(root, "Refresh"));
+    await until(() => starsOf(rest, "More"), "the new step");
+});
+
+test("on a page of names a screen reader still hears the level", async () => {
+    const css = await readFile(new URL("../src/ui/styles/upgrades-page.css", import.meta.url), "utf8");
+    const rules = css.match(/[^{}]*press-grid--words[^{}]*press-tile__note[^{}]*\{[^}]*\}/g) ?? [];
+    assert.ok(rules.length);
+    for (const rule of rules) assert.doesNotMatch(rule, /display:\s*none/);
+});
+
+test("a number whose save failed takes what a switch saved after it, and its Not saved goes", async (t) => {
+    const { root, rest } = await doors();
+    const count = await pressOne(root, "Count");
+    const field = count.rows?.[0] ?? count.one;
+    const real = globalThis.fetch;
+    failWrites(t);
+    type(field, "3");
+    enter(field);
+    await until(() => /Not saved/.test(text(tileOf(root, "Count"))), "the number not saved");
+    globalThis.fetch = real;
+    await turnDoor(root, "Door 5", true);
+    await until(() => openDoors(root) === 2, "the doors to open");
+    assert.doesNotMatch(text(tileOf(root, "Count")), /Not saved/);
+    const again = await pressOne(root, "Count");
+    assert.equal(String(input(again.rows?.[0] ?? again.one).value), "5");
+    assert.equal(held[BESIDE][0], 5);
+    assert.ok(rest);
 });

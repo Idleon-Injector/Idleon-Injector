@@ -17,29 +17,26 @@
  * Computed:
  *   p._customBlock_WorkbenchStuff("maxBookLv", 0, 0)             — global max book level cap
  *
- * The game's talent pages are tabs: the class path to the character in play, then the special talents. Max books sits
- * in the tray and acts on the open tab's talents the top bar's search shows; the special talents have no book cap.
+ * The game's talent pages are a row of pictures: the class path to the character in play, then the special talents. The
+ * picked page's talents are tiles; a pressed one's max level shows on the right, and with none pressed Max books sets the
+ * ones the top bar's search shows to the book cap. The special talents have no book cap: there it is Set all.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed, gga, readCList } from "../../../services/api.js";
+import { art } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { GamePicture, loadPictures, pictureRow } from "../../../components/views/account/components/GamePicture.js";
-import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { TabbedList } from "../../../components/views/account/tabShared.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { GamePicture } from "../../../components/views/account/components/GamePicture.js";
+import { PictureRow, ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
+import { LevelNote, loadPictures, usePressLevels } from "../../../components/views/account/components/PressLevels.js";
+import { SetAllLevels } from "../../../components/views/account/components/PressParts.js";
 import {
     CHARACTER_CHANGED,
     NO_CHARACTER,
     bonusText,
-    createStaticRowReconciler,
-    getOrCreateState,
     normalCase,
     readCharacterInPlay,
     runBulkSet,
@@ -48,7 +45,9 @@ import {
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+// A class's talents five to a line, as on the game's own page; the special ones are many.
+const ACROSS = [5, 4, 3];
+const SPECIAL_ACROSS = [7, 6, 5, 4, 3];
 
 const LIBRARY_CLASS_PARENT_OFFSETS = [null, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7];
 const SPECIAL_TALENT_ORDER_START = 615;
@@ -84,42 +83,6 @@ const getBlockedLibraryTalentIds = (rawBlockedList) => {
     return out;
 };
 
-/**
- * The field is the talent's max level (SkillLevelsMAX); its cap is the book cap, what Max books sets it to, so a row
- * reads "150 / 200". Special talents have no book cap and show the value alone. The talent's own points aren't shown.
- */
-const TalentRow = ({
-    talentId,
-    talentName,
-    talentBonus,
-    maxState,
-    maxBookLvState,
-    isSpecial,
-    character,
-    checkCharacter,
-    pictures,
-}) =>
-    ClampedLevelRow({
-        valueState: maxState,
-        // The character the rows were read for, kept by the save even when it waits behind another: it refuses once
-        // another is in play, and the game checks again as it writes.
-        write: async (nextLevel) => {
-            await checkCharacter(character);
-            await writeManyVerified([{ path: `SkillLevelsMAX[${talentId}]`, value: nextLevel }], { character });
-            return nextLevel;
-        },
-        max: isSpecial ? Infinity : () => maxBookLvState.val,
-        integerMode: isSpecial ? "floor" : null,
-        renderInfo: () => [
-            GamePicture({ kind: "talent", name: String(talentId), shown: pictures, box: 42, size: 42 }),
-            RowTitles({ bonus: talentBonus, name: talentName }),
-        ],
-        // A max level of -1 is a talent the character hasn't unlocked: "Locked" stands where its field would be.
-        renderBadge: () => (maxState.val === -1 ? "Locked" : ""),
-        unset: -1,
-        rowClass: () => `talent-row ${pictureRow(pictures)}`,
-    });
-
 const buildStaticMeta = async () => {
     const [rawTalentOrder, rawTalentIconNames, rawClassNames, rawBlockedLibraryTalents, rawTalentDescriptions] =
         await Promise.all([
@@ -140,17 +103,23 @@ const buildStaticMeta = async () => {
 };
 
 /** The talent pages of a class: one per class on its path, then the special talents. */
+const SPECIAL = "special";
+const talentWord = (n) => `talent${n === 1 ? "" : "s"}`;
 const talentGroups = (meta, classId) => {
     const nameOf = (id) => normalCase(meta.classNames[id] ?? "") || `Class ${id}`;
     const talentOf = (talentId) => ({
         talentId,
-        talentName: normalCase(meta.talentIconNames[talentId] ?? "") || `Talent ${talentId}`,
+        name: normalCase(meta.talentIconNames[talentId] ?? "") || `Talent ${talentId}`,
         // What a talent does, in the game's words: the first line of its description, without the number.
-        talentBonus: bonusText(toIndexedArray(toIndexedArray(meta.talentDescriptions[talentId] ?? [])[0] ?? [])[0]),
+        lines: [bonusText(toIndexedArray(toIndexedArray(meta.talentDescriptions[talentId] ?? [])[0] ?? [])[0])].filter(
+            Boolean
+        ),
+        picture: `talent:${talentId}`,
     });
     const pages = getLibraryClassPageIds(classId).map((pageId) => ({
-        classId: pageId,
-        className: nameOf(pageId),
+        id: String(pageId),
+        title: nameOf(pageId),
+        picture: `class:${pageId}`,
         talents: meta.talentOrder
             .slice(15 * (pageId - 1), 15 * pageId)
             .filter((id) => id !== null && id !== undefined)
@@ -159,160 +128,125 @@ const talentGroups = (meta, classId) => {
             .filter((id) => !meta.blockedLibraryTalentIds.has(id))
             .map(talentOf),
     }));
-    const special = {
-        classId: "special",
-        className: "Special",
-        isSpecial: true,
-        talents: meta.talentOrder
-            .slice(SPECIAL_TALENT_ORDER_START)
-            .filter((id) => meta.talentDescriptions[id][0][0] !== "_")
-            .map(talentOf),
-    };
+    const talents = meta.talentOrder
+        .slice(SPECIAL_TALENT_ORDER_START)
+        .filter((id) => meta.talentDescriptions[id][0][0] !== "_")
+        .map(talentOf);
+    // The game's special page has no picture of its own: its first talent stands for it.
+    const special = { id: SPECIAL, title: "Special", picture: talents[0]?.picture ?? "", talents };
     return [...pages, special].filter((group) => group.talents.length > 0);
 };
 
 const LibraryTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Library" });
-    const { status: bulkStatus, run: runBulk } = useWriteStatus();
-    const activeClassNameState = van.state("");
-    const maxBookLvState = van.state(null);
-    const pictures = van.state(false);
-    const maxStates = new Map();
-    const availablePointsStates = new Map();
-    const listNode = div({ class: "account-list account-list--tabbed" });
-    // Each talent's row and each tab's talents, so Max books acts on the open tab's talents the search shows.
-    const rowOf = new Map();
-    let groupsShown = [];
-
+    const bulk = useWriteStatus();
+    const { loading, error, run } = useAccountLoad({ label: "Library", busy: () => bulk.status.val === "loading" });
+    const className = van.state("");
+    const bookCap = van.state(0);
+    const pages = van.state([]);
+    const picked = van.state("");
+    const classPictures = van.state(false);
+    // Each class page's points not spent yet, by its place on the path.
+    const pointsLeft = van.state({});
     let staticMeta = null;
-    let loadedCharacter = null;
+    const isSpecial = () => picked.val === SPECIAL;
 
-    // SkillLevelsMAX is the live copy of whoever is in play: a save goes there only while that is still the
-    // character the page shows.
-    // The character is taken before the read: a Refresh that ends meanwhile doesn't make the rows the new one's.
-    const checkCharacter = async (shown = loadedCharacter) => {
-        if (String(await gga("UserInfo[0]")) !== shown) {
-            throw new Error(CHARACTER_CHANGED);
-        }
+    // SkillLevelsMAX is the live copy of whoever is in play: a save goes there only while that is still the character the
+    // talents were read for, and the game checks again as it writes.
+    const checkCharacter = async (character) => {
+        if (String(await gga("UserInfo[0]")) !== character) throw new Error(CHARACTER_CHANGED);
     };
+    const save = async ({ character, talentId }, level) => {
+        await checkCharacter(character);
+        await writeManyVerified([{ path: pathOf({ talentId }), value: level }], { character });
+        return level;
+    };
+    const pathOf = ({ talentId }) => `SkillLevelsMAX[${talentId}]`;
 
-    // Each character has its own: a save that lands for one after a Refresh to another stays on its own rows.
-    const getMaxState = (character, talentId) => getOrCreateState(maxStates, `${character}:${talentId}`);
-    const getAvailablePointsState = (classId) => getOrCreateState(availablePointsStates, classId);
-
-    const rowReconciler = createStaticRowReconciler(listNode);
-
-    const doMaxAll = async (talentIds) => {
-        const cap = toNum(maxBookLvState.val, 0);
-        if (!talentIds.length || cap <= 0) return;
-
-        // The character the rows were read for: the game checks it again as it writes.
-        const character = loadedCharacter;
-        await runBulk(async () => {
-            try {
-                await checkCharacter(character);
-            } catch (caughtError) {
-                // The page shows who is in play now.
-                await load();
-                throw caughtError;
-            }
+    const isKnown = ({ index }) => library.levels(index).val !== -1;
+    // The shown talents Max books can set: not a locked one.
+    const books = () => (isSpecial() ? [] : library.shown().filter(isKnown));
+    const maxBooks = async () => {
+        const talents = books();
+        if (!talents.length) return;
+        const [{ character }] = talents;
+        const result = await bulk.run(async () => {
+            await checkCharacter(character);
             await runBulkSet({
                 character,
-                entries: talentIds,
-                getTargetValue: () => cap,
-                getValueState: (talentId) => getMaxState(character, talentId),
-                getPath: (talentId) => `SkillLevelsMAX[${talentId}]`,
+                entries: talents,
+                getTargetValue: ({ max }) => max,
+                getValueState: ({ index }) => library.levels(index),
+                getPath: pathOf,
                 shouldWrite: ({ currentValue, targetValue }) => toNum(currentValue) !== targetValue,
             });
+            for (const { index } of talents) library.failures.of(index).val = "";
         });
+        // Some of it may have landed, or another character is in play: the page shows what the game holds.
+        if (!result.ok && !result.cancelled) await load();
     };
 
-    // The open tab's talents Max books can set: books, not the special talents, only those the search shows, and not
-    // a locked one (left alone, like Set all leaves a line that isn't set).
-    const booksShown = (tabId) => {
-        const group = groupsShown.find((entry) => String(entry.classId) === tabId);
-        if (!group || group.isSpecial) return [];
-        return group.talents
-            .filter(
-                (talent) =>
-                    getMaxState(loadedCharacter, talent.talentId).val !== -1 &&
-                    shownBySearch(rowOf.get(talent.talentId))
-            )
-            .map((talent) => talent.talentId);
-    };
-    const talentWord = (n) => `book${n === 1 ? "" : "s"}`;
-
-    const reconcileRows = ({ activeClassName, maxBookLv, groups }) => {
-        activeClassNameState.val = activeClassName;
-        maxBookLvState.val = maxBookLv;
-        groupsShown = groups;
-
-        // Another character gets new rows, so a save still waiting in the old ones stays with the old character.
-        rowReconciler(
-            loadedCharacter +
-                "||" +
-                groups
-                    .map((group) =>
-                        [group.classId, group.className, ...group.talents.map((talent) => talent.talentId)].join("|")
-                    )
-                    .join("||"),
-            () => {
-                const isSpecialTab = (tabId) =>
-                    groups.some((group) => String(group.classId) === tabId && group.isSpecial);
-                return TabbedList({
-                    // Named for the class, so another class's page doesn't come back on a tab it hasn't got.
-                    name: `Library ${activeClassName}`,
-                    tabs: groups.map((group) => ({
-                        id: String(group.classId),
-                        label: group.className,
-                        content: div(
-                            { class: "account-page-pane" },
-                            ...group.talents.map((talent) => {
-                                const row = TalentRow({
-                                    talentId: talent.talentId,
-                                    talentName: talent.talentName,
-                                    talentBonus: talent.talentBonus,
-                                    maxState: getMaxState(loadedCharacter, talent.talentId),
-                                    maxBookLvState,
-                                    isSpecial: group.isSpecial,
-                                    character: loadedCharacter,
-                                    checkCharacter,
-                                    pictures,
-                                });
-                                rowOf.set(talent.talentId, row);
-                                return row;
-                            })
-                        ),
+    const unread = () => loading.val || Boolean(error.val);
+    const tools = (ask, press) => {
+        const max = ActionButton({
+            label: "Max books",
+            status: bulk.status,
+            disabled: () => unread() || !books().length,
+            onClick: (e) => {
+                e.preventDefault();
+                return maxBooks();
+            },
+        });
+        const setAll = SetAllLevels({
+            press,
+            ask,
+            word: talentWord,
+            bulk,
+            disabled: () => unread() || !library.shown().some(isKnown),
+            // A locked talent stays locked: a level would unlock it.
+            lines: () =>
+                library
+                    .shown()
+                    .filter(isKnown)
+                    .map((talent) => ({
+                        index: talent.index,
+                        valueState: library.levels(talent.index),
+                        max: null,
+                        path: null,
+                        write: (value) => save(talent, value),
                     })),
-                    toolsOn: (tabId) => !isSpecialTab(tabId),
-                    // The special talents have no max: their tab has Set all, and its tray says what that acts on.
-                    setAll: { word: (n) => `talent${n === 1 ? "" : "s"}` },
-                    toolsLabel: (activeId) => {
-                        if (isSpecialTab(activeId.val)) return "";
-                        const n = booksShown(activeId.val).length;
-                        const left = getAvailablePointsState(activeId.val).val;
-                        const books = isSearching() ? `${n} matching ${talentWord(n)}` : `All ${n} ${talentWord(n)}`;
-                        return `${books} · ${toNum(left) < 0 ? "−" + Math.abs(left) : left} points left`;
-                    },
-                    tools: (activeId) =>
-                        div(
-                            { class: "tabbed-list__tool-group", hidden: () => isSpecialTab(activeId.val) },
-                            ActionButton({
-                                label: "Max books",
-                                status: bulkStatus,
-                                disabled: () => loading.val || !booksShown(activeId.val).length,
-                                onClick: (e) => {
-                                    e.preventDefault();
-                                    return doMaxAll(booksShown(activeId.val));
-                                },
-                            })
-                        ),
-                });
-            }
-        );
+        });
+        van.derive(() => {
+            max.hidden = isSpecial();
+            setAll.hidden = !isSpecial();
+        });
+        return [max, setAll];
     };
+    const library = usePressLevels({
+        one: "Talent",
+        word: talentWord,
+        across: ACROSS,
+        state: { loading, error },
+        reload: () => load(),
+        bulk,
+        part: { page: "w3.library", picked },
+        whose: ([talent]) => `${talent?.character}|${picked.val}`,
+        tools,
+        acts: isKnown,
+        fieldWord: () => (isSpecial() ? "Level" : ""),
+        // A max level of -1 is a talent the character hasn't unlocked.
+        note: ({ max }, level) => (level === -1 ? "Locked" : LevelNote(level, max)),
+        row: (talent) => ({
+            write: (level) => save(talent, level),
+            writePath: undefined,
+            max: talent.max ?? Infinity,
+            integerMode: talent.max === null ? "floor" : null,
+            // A locked one has no number yet; its picture says Locked.
+            inputProps: { placeholder: () => (library.levels(talent.index).val === -1 ? "–" : "") },
+            unset: -1,
+        }),
+    });
 
-    const load = async () =>
+    const load = () =>
         run(async () => {
             const [meta, rawUserInfo, rawCharClass, rawSkillLevelsMAX, rawMaxBookLv, rawTalentDL2] = await Promise.all([
                 staticMeta ?? buildStaticMeta(),
@@ -328,42 +262,68 @@ const LibraryTab = () => {
             const classId = toNum(rawCharClass);
             if (!classId) throw new Error(NO_CHARACTER);
 
-            const maxBookLv = Math.max(1, toNum(rawMaxBookLv));
-            const skillLevelsMAX = toIndexedArray(rawSkillLevelsMAX ?? []);
-            const talentDL2 = toIndexedArray(rawTalentDL2 ?? []);
-            const activeClassName = normalCase(staticMeta.classNames[classId] ?? "") || `Class ${classId}`;
-            const groups = talentGroups(staticMeta, classId);
-            groups.forEach(({ classId: pageId, isSpecial, talents }, groupIndex) => {
-                if (!isSpecial) getAvailablePointsState(String(pageId)).val = toNum(talentDL2[groupIndex]);
-                talents.forEach(({ talentId }) => {
-                    getMaxState(character, talentId).val = toNum(skillLevelsMAX[talentId]);
-                });
-            });
+            const cap = Math.max(1, toNum(rawMaxBookLv));
+            const levels = toIndexedArray(rawSkillLevelsMAX ?? []);
+            const points = toIndexedArray(rawTalentDL2 ?? []);
+            const groups = talentGroups(meta, classId);
+            await loadPictures(groups.map(({ picture }) => picture));
+            classPictures.val = groups.some(({ picture }) => art.get(picture));
 
-            await loadPictures(
-                "talent",
-                groups.flatMap((group) => group.talents.map((talent) => String(talent.talentId))),
-                pictures
+            className.val = normalCase(meta.classNames[classId] ?? "") || `Class ${classId}`;
+            bookCap.val = cap;
+            pointsLeft.val = Object.fromEntries(
+                groups.map(({ id }, i) => [id, id === SPECIAL ? null : toNum(points[i])])
             );
-
-            // Only now do the rows show this character; a Refresh that failed leaves them, and saves, with the last.
-            loadedCharacter = character;
-            reconcileRows({ activeClassName, maxBookLv, groups });
+            const shape = groups.map(({ id, title, picture }) => ({ id, title, picture }));
+            if (JSON.stringify(shape) !== JSON.stringify(pages.val)) pages.val = shape;
+            if (!groups.some(({ id }) => id === picked.val)) picked.val = groups[0].id;
+            await library.show(
+                groups.map(({ id, title, talents }) => ({
+                    id,
+                    title,
+                    across: id === SPECIAL ? SPECIAL_ACROSS : ACROSS,
+                    things: talents.map((talent) => ({
+                        ...talent,
+                        // Another character has its own: a save that lands late stays on its own tiles.
+                        index: `${character}:${talent.talentId}`,
+                        character,
+                        level: toNum(levels[talent.talentId]),
+                        max: id === SPECIAL ? null : cap,
+                    })),
+                }))
+            );
         });
-
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    const left = (id) => {
+        const n = pointsLeft.val[id];
+        return typeof n === "number"
+            ? `${n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("en-US")} talent points left`
+            : "";
+    };
+    return library.page({
         title: "Library",
         description: () =>
-            `Talent max levels for the ${activeClassNameState.val || "character"} in play. Max books sets them to the book cap${maxBookLvState.val ? ` (${maxBookLvState.val})` : ""}.`,
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the library",
-        errorTitle: "Couldn't read the library",
-        initialWrapperClass: "account-list",
-        body: listNode,
+            `Talent max levels for the ${className.val || "character"} in play. Max books sets them to the book cap${bookCap.val ? ` (${bookCap.val})` : ""}.`,
+        reads: "the library",
+        toolbar: PictureRow({
+            name: "Talent page",
+            // A bulk save goes on to its end on the page it was pressed on.
+            busy: () => bulk.status.val === "loading",
+            options: () =>
+                pages.val.map(({ id, title, picture }) => {
+                    const [kind, name] = picture.split(":");
+                    return {
+                        id,
+                        label: title,
+                        note: () => library.matching(id),
+                        art: GamePicture({ kind, name, shown: classPictures, ...ROW_PICTURE }),
+                    };
+                }),
+            picked: () => picked.val,
+            onPick: (id) => (picked.val = id),
+            info: () => left(picked.val),
+        }),
     });
 };
 
@@ -372,7 +332,7 @@ const lines = async () => {
     const [meta, classId] = await Promise.all([buildStaticMeta(), gga("CharacterClass").then(toNum)]);
     return classId
         ? talentGroups(meta, classId).flatMap(({ talents }) =>
-              talents.map(({ talentName, talentBonus }) => [talentName, talentBonus])
+              talents.map(({ name, lines: [bonus = ""] }) => [name, bonus])
           )
         : [];
 };
