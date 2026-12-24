@@ -505,7 +505,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
+goals). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+number of several, everything at once) and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -557,8 +558,10 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   level and money): small tiles on a line of their own over the grid. Set all never touches them.
 - **What is risky to change says so twice:** a small amber "!" after its name at rest (`warning`), and pressed the words
   in amber under its big name. Main level is the only one.
-- **A page about one character forgets what was typed when another is picked** (`side.forget()`, Set all's `askedFor`):
-  the pressed thing stays open with the new character's number, and an open question goes with its character.
+- **A page says whose things it shows** (`usePress`'s `whose`: the picked character, or `ACCOUNT`), and once they are
+  another's, what belongs to the last one goes by itself: a half-typed number, an open question, a number typed for Set
+  all, why a save failed. The pressed thing stays open with the new character's number.
+- **A field taken off the page saves nothing** (`autoSave.js`): only Enter, leaving it or its buttons do.
 - **A page of a few groups shows them all under each other,** each with its name and the game's own number to a line;
   with nothing pressed the right side picks which group Set all changes (`ClickerPage.js`). A thing the game draws and
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.

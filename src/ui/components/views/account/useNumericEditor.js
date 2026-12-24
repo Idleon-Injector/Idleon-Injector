@@ -30,6 +30,7 @@ export const useNumericEditor = ({
         reason: editor.reason,
         handlers: editor.handlers,
         cancel: editor.cancel,
+        failedBefore: editor.failedBefore,
         run: editor.run,
         undo: editor.undo,
         isDisabled: editor.isDisabled,

@@ -6,7 +6,7 @@
  * a window has none (a phone, a narrow window) it is a sheet over the page's foot, closed with the cross, by swiping it
  * down or by going back. A thing with more than one number or switch has them under each other (`press-lines`, PressSwitch).
  *
- *     const press = usePress({ want: (names) => loadArt("card", names) });
+ *     const press = usePress({ want: (names) => loadArt("card", names), whose: ACCOUNT });
  *     grid.append(PressTile({ press, id: "slimeG", name: "Slime", note: () => amount.val, picture: "A4", art: () => url }));
  *     body: div({ class: "account-list" }, list, PressSide({ press, list, name: "Card", rest, detail: (id) => node }))
  *
@@ -140,8 +140,14 @@ export const moveByKeys = (e, items) => {
  * (PressTile's `picture`) and resolves once they are in or can't come, so a page of hundreds asks for and paints only
  * what is looked at. `sideWidth(width, gap)`: how wide the right side is beside the list, for a page whose pictures need
  * more than the usual (Bundles' banners).
+ *
+ * `whose()` says whose things the page shows now: the picked character's name, or ACCOUNT for the whole account's.
+ * PressParts.js asks for it. Once it is another's, what was typed, asked or said about the last one goes: a half-typed
+ * number is dropped, an open question too, a failed save is said with its own character only, and what a pressed thing
+ * shows is made again.
  */
-export const usePress = ({ want = () => {}, sideWidth = null } = {}) => {
+export const ACCOUNT = () => "account";
+export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {}) => {
     /** The pressed thing's id, null for none. */
     const open = van.state(null);
     /** The sheet for everything at once, opened by its own button (PressAll): beside the page it always shows. */
@@ -188,6 +194,7 @@ export const usePress = ({ want = () => {}, sideWidth = null } = {}) => {
         narrow,
         tiles,
         made,
+        whose,
         close,
         /** What scrolls the list, once it's on screen. */
         scroller: null,
@@ -207,13 +214,12 @@ export const usePress = ({ want = () => {}, sideWidth = null } = {}) => {
         /** Look for the tiles near `scroller`'s part on screen. */
         lookIn: (scroller) => {
             observer?.disconnect();
+            // One that stands over the list (the uses over the Stamps' tabs) is always on screen.
+            const isNear = ({ target, isIntersecting }) => isIntersecting || !scroller.contains(target);
             observer = new IntersectionObserver(
                 (entries) => {
-                    for (const { target, isIntersecting } of entries)
-                        if (!isIntersecting) byNode.get(target).near.val = false;
-                    const came = entries
-                        .filter((entry) => entry.isIntersecting)
-                        .map(({ target }) => byNode.get(target));
+                    for (const entry of entries) if (!isNear(entry)) byNode.get(entry.target).near.val = false;
+                    const came = entries.filter(isNear).map(({ target }) => byNode.get(target));
                     void bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
                 },
                 { root: scroller, rootMargin: "500px 0px" }
@@ -221,6 +227,25 @@ export const usePress = ({ want = () => {}, sideWidth = null } = {}) => {
             for (const { node } of tiles.values()) observer.observe(node);
         },
     };
+};
+
+/** Whose things the page shows now (usePress' `whose`), null while nobody is in play. */
+export const ownerOf = (press) => {
+    try {
+        return press.whose();
+    } catch {
+        return null;
+    }
+};
+/** Runs `then` each time `what()` is another than before. */
+export const onOther = (what, then) => {
+    let was = what();
+    van.derive(() => {
+        const now = what();
+        if (now === was) return;
+        was = now;
+        then();
+    });
 };
 
 /**
@@ -234,6 +259,7 @@ export const usePress = ({ want = () => {}, sideWidth = null } = {}) => {
  * @param {*} [opts.note]
  * @param {string} [opts.picture] its picture's name, for `want`
  * @param {() => string} opts.art
+ * @param {Node} [opts.drawn] in `art`'s place where a picture draws itself (MonsterPicture: a pet that moves)
  * @param {() => string} [opts.failed] what is wrong with it in two or three words (notSaved), "" for nothing: said in
  *   the note's place, so a save that failed after another thing was pressed isn't lost. The page takes it back once the
  *   tools for everything saved it, or on the player's own Refresh (not on every read: an undo reads too)
@@ -248,7 +274,8 @@ export const PressTile = ({
     name,
     note = null,
     picture = "",
-    art,
+    art = () => NOTHING,
+    drawn = null,
     search = "",
     failed = () => "",
     bare = () => false,
@@ -283,7 +310,7 @@ export const PressTile = ({
             },
             span(
                 { class: "press-tile__art", "aria-hidden": "true" },
-                img({ alt: "", src: () => (near.val ? (last = art()) : last) })
+                drawn ?? img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
             span(
                 { class: "press-tile__name" },
@@ -511,7 +538,8 @@ const listenForBack = () => {
  * @param {Node} opts.rest what changes everything shown at once
  * @param {(id: string) => Node} opts.detail
  * @param {() => boolean} [opts.on] whether the page has a right side now (a page's other tab hasn't)
- * @returns {HTMLElement & { forget: () => void }} `forget()` drops the kept details, once the page's things are others
+ * @returns {HTMLElement & { forget: () => void }} `forget()` drops the kept details, once the page's things are others,
+ *   with what was typed in them; the keys go on in the pressed thing's new ones
  */
 export const PressSide = ({ press, list, name, rest, detail, on = () => true }) => {
     const made = new Map(); // id -> node
@@ -558,12 +586,18 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         },
         true
     );
-    side.forget = () => {
+    const dropDetails = () => {
+        const typing = press.open.rawVal !== null && made.get(press.open.rawVal)?.contains(document.activeElement);
         made.forEach((node) => node.remove());
         made.clear();
-        press.tiles.clear();
         dropped.val++;
+        if (typing) press.enter();
     };
+    side.forget = () => {
+        dropDetails();
+        press.tiles.clear();
+    };
+    if (press.whose) onOther(() => ownerOf(press), dropDetails);
 
     // Closed from inside it, focus goes back to the thing it was about.
     const leave = (back) => {

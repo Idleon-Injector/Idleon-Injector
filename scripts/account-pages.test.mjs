@@ -776,7 +776,7 @@ test("press page: a tile's picture is asked for and painted once it comes near t
         const page = usePress({ want: (names) => wanted.push(...names) });
         const tile = (id) => PressTile({ press: page, id, name: id, picture: `${id}.png`, art: () => `art:${id}` });
         const [near, far] = [tile("near"), tile("far")];
-        page.lookIn({});
+        page.lookIn({ contains: () => true });
         const src = (node) => String(elements(node).find(({ nodeName }) => nodeName === "img").attributes.src);
         see([
             { target: near, isIntersecting: true },

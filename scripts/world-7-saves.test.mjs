@@ -163,6 +163,7 @@ test("Sushi Tools: Refresh during a settings save keeps the typed setting, and t
     type(tier, next);
     const release = hold("/config/save");
     leave(section, tier);
+    await tick(); // the click is an event of its own
     await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
     release();
     // Each setting says its own save on its row.
