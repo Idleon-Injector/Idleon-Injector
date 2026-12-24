@@ -2,6 +2,8 @@
 import { fakeName, h, level, list } from "./helpers.mjs";
 import { PLAYERS } from "./shared.mjs";
 import {
+    ARENA_BONUSES,
+    ARENA_ROUNDS,
     CHIPS,
     JEWELS,
     MASTERY_COEFFICIENTS,
@@ -10,6 +12,7 @@ import {
     PET_NAMES,
     PET_STATS,
     PET_UPGRADES,
+    RIFT_UNLOCKS,
     TOME,
     TOME_ORDER,
 } from "./world-4-game.mjs";
@@ -59,6 +62,7 @@ const computed = {
         TotalEggCapacity: EGGS,
         FenceYardSlots: 8,
         PetUpgMaxLV: (_, i) => [5, 10, 25, 50, 100][(i + 2) % 5],
+        PetUpgBONUS: (i) => 2.5 * (i + 1),
     },
     // Cooking › Automation: kitchen k's slot s pays with spice 2k + s; meals share one max level.
     _customBlock_CookingR: {
@@ -146,6 +150,10 @@ export default () => ({
                 JewelDesc: JEWELS,
                 Tome: TOME,
                 NinjaInfo: { 32: TOME_ORDER },
+                LabMainBonusDESC: ARENA_BONUSES,
+                RANDOlist: ARENA_ROUNDS,
+                // Each unlock: where its sign stands, then its name.
+                RiftStuff: { 1: RIFT_UNLOCKS.flatMap((name) => ["0", "0", name, "Filler", "Filler"]) },
             },
         },
     },

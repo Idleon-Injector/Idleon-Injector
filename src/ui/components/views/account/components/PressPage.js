@@ -18,7 +18,7 @@ import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses } from "../accountShared.js";
-import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved } from "../autoSave.js";
+import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 
@@ -502,10 +502,11 @@ export const PressSwitch = ({
     if (action) row.append(action);
     return row;
 };
-/** What a picture says of a save that failed (its reason): "Not saved", unless nobody knows. "" for no reason. */
+/** What a picture or a line says of a save or undo that failed: `words`, unless nobody knows. "" for no reason. */
 export const notSaved = (reason, words = "Not saved") => {
     // It did save, and only what comes after it didn't: the right side says what.
     if (!reason || /^saved\b/i.test(reason)) return "";
+    if (isMaybeUndone(reason)) return "May be undone";
     if (isMaybeSaved(reason)) return "May have saved";
     return /^some changes/i.test(reason) ? "Check it" : words;
 };

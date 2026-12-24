@@ -656,10 +656,29 @@ export const ASSUMPTIONS = [
         expected: ["Breeder", "Shiny"],
     },
     {
-        where: "src/ui/pages/world-4/breeding/5-territory.js (TERRITORY_COUNT)",
-        what: "rows of cList.TerritoryInfo when TERRITORY_COUNT (26) was set",
+        where: "src/ui/pages/world-4/breeding/5-territory.js (TERRITORIES)",
+        what: "rows of cList.TerritoryInfo when the page had 26 territories, one per spice",
         actual: (game) => readList(game, "TerritoryInfo").length,
         expected: 29,
+    },
+    {
+        where: "src/ui/pages/world-4/breeding/6-arena.js (ARENAS' pictures)",
+        what: "how many bonuses the Mob Arena and the Crucible have (cList.LabMainBonusDESC, RANDOlist[53] and [115])",
+        actual: (game) => [
+            readList(game, "LabMainBonusDESC").length,
+            readList(game, "RANDOlist")[53].length,
+            readList(game, "RANDOlist")[115].length,
+        ],
+        expected: [32, 16, 16],
+    },
+    {
+        where: "src/ui/pages/world-4/rift/rift.js (GIVES, needOf)",
+        what: "the names of what the Rift unlocks, every fifth of cList.RiftStuff[1] from the third on",
+        actual: (game) => readList(game, "RiftStuff")[1].filter((_, i) => i % 5 === 2),
+        expected: (src) =>
+            [...src("src/ui/pages/world-4/rift/rift.js").matchAll(/^ {4}"([^"]+)": "/gm)].map((m) =>
+                m[1].replace(/ /g, "_")
+            ),
     },
     {
         where: "src/ui/pages/world-5/sailing/sailing.js (CAPTAIN_LOOKS, BOAT_LOOKS), src/cheats/helpers/gamePictures.js (captainPicture)",

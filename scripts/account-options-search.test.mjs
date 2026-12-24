@@ -169,6 +169,37 @@ test("with Hide AI guesses on, the page keeps a guessed slot the search picked, 
     assert.ok(slots().includes(40), "a guess the search picks while the switch is on shows");
 });
 
+test("a slot is a line; its field is drawn once it is picked, here or by the menu's search", async () => {
+    store.data.accountOptions = Array.from({ length: 50 }, (_, i) => i);
+    pickedSlot.val = null;
+    const { AccountOptionsTab } = await importRepo("src/ui/components/views/account/AccountOptionsTab.js");
+    const root = AccountOptionsTab();
+    await settle();
+    const has = (node, name) =>
+        String(node.attributes?.class ?? "")
+            .split(" ")
+            .includes(name);
+    const rows = () => find(root, (node) => node.attributes?.["data-index"] !== undefined);
+    const drawn = () => rows().filter((row) => find(row, (node) => has(node, "option-item")).length);
+    const open = () => rows().filter((row) => has(row, "is-open"));
+    assert.equal(rows().length, 50);
+    assert.equal(drawn().length, 0, "no field before one is picked");
+    // The line cuts a long note short; the page's search reads all of it.
+    assert.ok(rows()[0].attributes["data-search"].includes(SCHEMA[0].description));
+
+    pickedSlot.val = 7;
+    await settle();
+    assert.deepEqual(open(), [rows()[7]], "the slot the search went to is open");
+    assert.equal(drawn().length, 1);
+    find(rows()[3], (node) => has(node, "option-row__head"))[0].listeners.click({});
+    await settle();
+    assert.deepEqual(open(), [rows()[3]]);
+    pickedSlot.val = 7;
+    await settle();
+    assert.deepEqual(open(), [rows()[7]], "searched again, it opens again");
+    pickedSlot.val = null;
+});
+
 // Game v145: the Crystal Skull drop needs riftBonus 12 (Rift[0] >= 65, Rift 65 cleared), and the Drop Rate and Research
 // EXP bonuses are (skulls - 19)% and 3 x (skulls - 39)%, so the 20th and 40th skulls already count.
 test("v145: the Celestial Skulls slots say when they unlock and from which skull each bonus counts", () => {
