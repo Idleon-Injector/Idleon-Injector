@@ -109,11 +109,11 @@ const visible = (node) => node.getClientRects().length > 0;
 
 /**
  * Arrow keys move through pictures laid out in lines: Left and Right one, Up and Down to the nearest one in the next
- * line, Home and End to the ends. They only move; Enter or Space presses.
+ * line, Home and End to the ends, past what can't be pressed now. They only move; Enter or Space presses.
  */
 export const moveByKeys = (e, items) => {
     if (e.altKey || e.ctrlKey || e.metaKey || !/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) return;
-    const shown = items.filter(visible);
+    const shown = items.filter((item) => visible(item) && !item.disabled);
     const at = shown.indexOf(e.target);
     if (at < 0) return;
     e.preventDefault();
@@ -392,14 +392,14 @@ export const PressChoices = ({
 
 /**
  * One switch of a pressed thing on a line of its own (`press-lines`): its word, a line under it for what it means, and
- * the switch at the end. Why a flip failed takes that line, so nothing under it moves.
+ * the switch at the end. Why a flip failed stands over that line, which keeps its room, so nothing under it moves.
  *
  * @param {object} opts
  * @param {string} opts.label
  * @param {string} opts.thing whose switch it is, for History and assistive technology ("Mining")
  * @param {() => string} [opts.note] what it means or why it can't be changed now
  * @param {Node} [opts.action] a button at the end of that line, for what the switch waits for ("Turn on"): its room is
- *   kept while it is hidden
+ *   kept while it is hidden. The keys come to the switch first
  * @param {() => boolean} opts.checked as `StateSwitch` takes it, and `onFlip`, `disabled`
  * @param {object} [opts.failed] the switch's last failed save (a van.state(null)), when its tile says it too
  */
@@ -414,16 +414,18 @@ export const PressSwitch = ({
 }) => {
     const reason = () => failedFlip(failed, checked());
     const row = AccountRow({
-        rowClass: "press-switch",
+        rowClass: joinClasses("press-switch", action && "has-action"),
         info: [
             span({ class: "press-switch__word" }, label),
             div(
-                { class: joinClasses("press-switch__line", action && "has-action") },
+                { class: "press-switch__line" },
                 p(
-                    { class: () => joinClasses("press-switch__note", reason() && "is-failed") },
-                    () => reason() || note()
-                ),
-                action
+                    {
+                        class: () => joinClasses("press-switch__note", reason() && "is-failed"),
+                        "data-note": () => (reason() ? note() : ""),
+                    },
+                    span(() => reason() || note())
+                )
             ),
         ],
         controls: StateSwitch({
@@ -436,6 +438,7 @@ export const PressSwitch = ({
         }),
     });
     row.setAttribute("data-change-label", `${thing} · ${label}`);
+    if (action) row.append(action);
     return row;
 };
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
@@ -594,7 +597,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             // The open one stands last and stays, however many before it say why they failed.
             if (made.size <= KEPT || old === id) break;
             // One that still saves says how that went, and one that failed why.
-            if (was.querySelector(".is-saving, .is-save-failed")) continue;
+            if (was.querySelector(".is-saving, .is-save-failed, .state-switch.is-failed")) continue;
             was.remove();
             made.delete(old);
             unfollow(old);
@@ -639,6 +642,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             box.style.setProperty("--press-name", roomy ? "1.625rem" : "1.375rem");
             box.style.setProperty("--press-head-gap", roomy ? "24px" : "18px");
             box.toggleAttribute("data-press-sheet", sheet);
+            // Which numbers take the room of their − and + (press-page.css).
+            box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
             press.sheet.val = sheet;
             press.sizes.val = sizes;
