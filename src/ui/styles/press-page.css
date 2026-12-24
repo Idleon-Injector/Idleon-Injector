@@ -425,6 +425,11 @@
 .press-values .number-input-wrapper input {
     font-size: 1.0625rem;
 }
+/* An amount without a max stays between its − and + however long it is ("223,105,035,020,702"). */
+.viewport .press-values.account-row:not(.press-field) .number-input-wrapper:not(.number-input-wrapper--capped) input {
+    min-width: 0;
+    font-size: max(0.6875rem, min(1.0625rem, calc((var(--press-side, 400px) - 156px) * 1.7 / var(--chars, 1))));
+}
 /* A long number stays inside its field: on a phone it is written smaller. */
 @media (max-width: 480px) {
     .viewport .press-page .press-values .number-input-wrapper {
@@ -548,6 +553,20 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
     color: var(--c-danger-soft-text);
+}
+
+/* A pick out of a few words on a line of its own, its word where a number's stands. */
+.press-steps {
+    display: grid;
+    grid-template-columns: clamp(76px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr);
+    align-items: center;
+}
+.press-steps .step-picker {
+    justify-self: start;
+    flex-wrap: wrap;
+}
+.press-steps .press-pick__said {
+    grid-column: 2;
 }
 
 /* A number on a line of its own: its word, the field, Max, and under it the line for what a save says. */
