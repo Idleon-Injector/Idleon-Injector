@@ -602,3 +602,37 @@ test("a tab that is a page of its own loads with the page, and Refresh reads it 
     await until(() => loads === 2, "its second read");
     assert.equal(byClass(root, "press-tile").length, 1, "the other tab's things are there");
 });
+
+test("a tab of its own that can't be read says so there, and the other tabs work on", async () => {
+    held[LEVELS] = [1];
+    let broken = true;
+    const content = globalThis.document.createElement("hr");
+    const load = async () => {
+        if (broken) throw new Error("The field is gone");
+    };
+    const { root } = await open(() => [{ id: "a", tab: "things", things: [upgrade(0, 10)] }], {
+        title: "Test Broken Part",
+        tabs: [
+            { id: "own", label: "Own", part: { content, load } },
+            { id: "things", label: "Things" },
+        ],
+    });
+    const refresh = button(root, "Refresh");
+    const read = () => until(() => !refresh.attributes.disabled, "the read");
+    await read();
+    assert.match(text(root), /Couldn't read OwnThe field is gone/);
+    assert.equal(content.hidden, true);
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Things")
+        .listeners.click({});
+    const rest = byClass(root, "press-values--all")[0];
+    await until(() => button(rest, "Max all") && !button(rest, "Max all").attributes.disabled, "Max all to be on");
+    click(button(rest, "Max all"));
+    await until(() => held[LEVELS][0] === 10, "the other tab to save");
+    await read();
+
+    broken = false;
+    click(refresh);
+    await until(() => !/Couldn't read Own/.test(text(root)), "the next read to clear it");
+    assert.equal(content.hidden, false);
+});
