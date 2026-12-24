@@ -552,7 +552,18 @@ export const ASSUMPTIONS = [
         expected: 10,
     },
     {
-        where: "src/ui/pages/world-7/research/observations.js (OBSERVATION_COUNT)",
+        where: "src/ui/pages/world-7/legend-talents/legend-talents.js (LATER)",
+        what: "the Legend Talents a Menagerie unlock names, and that unlock's number",
+        actual: (game) => {
+            const code = game.replace(/\n/g, "");
+            const named = [...code.matchAll(/LegendTalents\[(\d+)\]\[0\]="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`);
+            const unlock = /"UnlockOwned",(\d+),0\)&&\([^;]{0,80}LegendTalents\[/.exec(code)?.[1];
+            return [...named, unlock];
+        },
+        expected: ["40 Minehead_My_Beloved", "41 Two_Time_Jelly_Operation", "14"],
+    },
+    {
+        where: "src/ui/pages/world-7/research/observations.js (OBSERVATIONS)",
         what: "research observations (cList.Occurrences)",
         actual: (game) => readList(game, "Occurrences").length,
         expected: 80,
