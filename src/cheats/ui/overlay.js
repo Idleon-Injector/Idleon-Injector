@@ -73,14 +73,14 @@ function readBar() {
         return { height: bar.offsetHeight, left: right, right: buttons.getBoundingClientRect().left, style };
     }
     // Only the Steam game's page has this; full screen keeps the window's X in a corner of its own.
-    return window.electronApi && !document.getElementById("menuBar2") ? false : null;
+    return document.querySelector("#app iframe") && !document.getElementById("menuBar2") ? false : null;
 }
 
 /** Puts the strip where it belongs now: in the bar, or hanging where there is none. False for a bar it doesn't know. */
 function placeStrip() {
     const bar = readBar();
     if (bar === false) return false;
-    const width = window.innerWidth;
+    const { clientWidth: width, clientHeight: height } = uiContainer;
     const root = document.documentElement;
     uiContainer.classList.toggle("is-in-bar", !!bar);
     root.classList.toggle("cheat-ui-in-bar", !!bar);
@@ -96,7 +96,7 @@ function placeStrip() {
     const corner = document.getElementById("menuBar2")?.offsetWidth ?? 0;
     const at = strip.place({
         width,
-        height: window.innerHeight,
+        height,
         inBar: !!bar,
         top: bar ? bar.height : 28,
         left: bar ? bar.left : 0,
@@ -205,7 +205,7 @@ export function injectWebUI() {
     }
     follow();
     if (!strip) return;
-    window.addEventListener("resize", follow);
+    new ResizeObserver(follow).observe(uiContainer);
     onCheatNews(follow);
     // Its font comes with the bar's own; the widths are measured again with it.
     document.fonts?.ready.then(follow);

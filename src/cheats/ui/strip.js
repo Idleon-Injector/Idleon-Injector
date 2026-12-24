@@ -247,9 +247,9 @@ export function createStrip(container, { toggleMenu, openAt }) {
     /* ---------- the tray ---------- */
     // The game under the bar is a page of its own, whose presses and keys this one doesn't hear.
     const gamePages = () => {
-        const pages = [window];
+        const pages = [document];
         for (const frame of document.querySelectorAll("#app iframe"))
-            if (frame.contentDocument) pages.push(frame.contentWindow);
+            if (frame.contentDocument) pages.push(frame.contentDocument);
         return pages;
     };
     const pressedElsewhere = ({ target }) => {
@@ -322,7 +322,7 @@ export function createStrip(container, { toggleMenu, openAt }) {
     const place = (next = room) => {
         const { width, left, right, inBar } = next;
         const kept = room && { density: room.density, inBar: room.inBar };
-        room = { ...next, density: window.devicePixelRatio || 1 };
+        room = { ...next, density: devicePixelRatio || 1 };
         room.place = ["left", "right"].includes(cheatConfig.barPlace) ? cheatConfig.barPlace : "middle";
         const onlySign = width < LINE_ROOM.below || typedNumber(cheatConfig.barPins) !== null;
         const lineRoom = inBar ? (onlySign ? LINE_ROOM.sign : LINE_ROOM.words) + 16 : 0;
