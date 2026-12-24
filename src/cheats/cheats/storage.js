@@ -1,13 +1,14 @@
 /**
  * Inventory bags and storage chests: use one without the item, or switch it off again (#527, see
- * helpers/storageSlots.js), and change what the chest or an inventory holds: add an item, or empty, undo and fill one
- * slot. Both commands have the same. A bag or slot is the character in play's, or the one named last
+ * helpers/storageSlots.js), and change what the chest or an inventory holds: add an item, or empty, undo, fill and change
+ * one slot. Both commands have the same. A bag or slot is the character in play's, or the one named last
  * (`bags on InvBag5 Name`, `bags add StoneW1 5 Name`): Account > Storage names the character it shows.
  */
 
 import { defineCheat } from "../core/registration.js";
 import {
     addStorageItem,
+    changeSlotItem,
     dropStorageItem,
     fillSlot,
     removeSlotItem,
@@ -117,6 +118,20 @@ for (const { name, one, example, all } of STORAGE) {
                     if (!item) throw new Error(`Say which slot and item, like ${name} fill 5 StoneW1 10`);
                     const to = fillSlot(name, Number(slot) - 1, item, Number(amount), character.join(" ") || undefined);
                     return `Added ${Number(amount).toLocaleString("en-US")} ${to.name} to ${to.where}.`;
+                },
+            },
+            {
+                name: "change",
+                message: `Put another item in the place of the one in a slot of ${place}. Usage: ${name} change [slot] [item] [new item] [amount]${whose}`,
+                needsParam: true,
+                fn: ([, slot, item, next, amount = "1", ...character]) => {
+                    if (!next)
+                        throw new Error(
+                            `Say which slot, what's in it and what goes in, like ${name} change 5 StoneW1 Copper 10`
+                        );
+                    const of = character.join(" ") || undefined;
+                    const to = changeSlotItem(name, Number(slot) - 1, item, next, Number(amount), of);
+                    return `${to.from} changed to ${Number(amount).toLocaleString("en-US")} ${to.name} in ${to.where}. ${name} undo puts it back.`;
                 },
             },
             {

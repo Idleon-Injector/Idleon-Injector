@@ -15,6 +15,7 @@ const files = {
     "assets/data/CardsB3.png": picture("B3", 28, 36),
     "assets/data/CardsBlank.png": picture("Blank", 28, 36),
     "assets/data/CardsBorder2.png": picture("Border2", 31, 43),
+    "assets/data/CardSet0.png": picture("Set0", 28, 36),
     // In the game's files but not loaded.
     "assets/data/CardsC9.png": null,
     "assets/data/EquipmentHats38.png": picture("Hats38", 36, 36),
@@ -77,6 +78,7 @@ const files = {
     "assets/data/CaveRock_0.png": picture("Rock_0", 28, 14),
     "assets/data/MenaIconO0.png": picture("Unlock0", 44, 55),
     "assets/data/MenaIconP0.png": picture("Boost0", 42, 55),
+    "assets/data/BubbaHappyIcon2.png": picture("Happy2", 88, 58),
     "assets/data/ClassIcons49.png": picture("Saw", 38, 36),
     "assets/data/DG_Gift0.png": picture("Gift", 77, 72),
     "assets/data/6bg.png": picture("World1", 1200, 674),
@@ -88,6 +90,9 @@ const files = {
     "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
     "assets/graphics/1x/sprite-673-49.png": picture("Fires", 376, 329),
     "assets/data/Sushi12.png": picture("Sushi12", 40, 40),
+    "assets/data/Cog1B2.png": picture("Cog1B2", 36, 36),
+    "assets/data/SummMob7.png": picture("SummMob7", 70, 66),
+    "assets/graphics/1x/sprite-84-7.png": picture("Scripticus", 207, 156),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -140,7 +145,7 @@ const animation = (id, name, across, down) => ({
     getDown: () => down,
 });
 const sprites = {
-    840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2)],
+    840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2), animation(7, "Scripticus", 3, 3)],
     3590: [
         animation(42, "Raft", 1, 1),
         animation(85, "Owl", 3, 3),
@@ -222,6 +227,7 @@ globalThis.document = {
                             i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
                         ),
                     },
+                clearRect: (x, y, width, height) => drawn.push(`-${width}x${height}@${x},${y}`),
                 putImageData: (pixels, x, y) => drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`),
             }),
             toDataURL(type) {
@@ -246,6 +252,11 @@ test("cards side by side in one strip, each name's place in it, null for one the
     assert.deepEqual(getGamePictures("card-frame", ["2"]), {
         png: "data:image/png;31x43;Border2@0,0",
         pictures: [{ x: 0, width: 31, height: 43 }],
+    });
+    // A card region by its own picture, the one file whose name goes on differently (CardSet, not CardsSet).
+    assert.deepEqual(getGamePictures("card-set", ["0", "99"]), {
+        png: "data:image/png;28x36;Set0@0,0",
+        pictures: [{ x: 0, width: 28, height: 36 }, null],
     });
 });
 
@@ -353,6 +364,19 @@ test("World 3's and 6's pictures, each by the number its own screen draws it wit
     }
 });
 
+test("what stands for a cheat on Home: a cog, a unit of the summoning battle, and Scripticus as he stands in town", () => {
+    for (const [kind, name, label, width, height] of [
+        ["cog", "1B2", "Cog1B2", 36, 36],
+        ["summon-unit", "7", "SummMob7", 70, 66],
+        ["town", "Scripticus", "Scripticus", 69, 52],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
 test("a Royal Statue is its own frame of the statues' sheet", () => {
     assert.deepEqual(getGamePictures("royal-statue", ["0", "4", "9", "10", "x"]), {
         png: "data:image/png;260x170;Statues@0,0 Statues[130,170]@130,0",
@@ -451,6 +475,13 @@ test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object a
     }
 });
 
+test("Bubba's happy face comes without the word above it", () => {
+    assert.deepEqual(getGamePictures("bubba", ["HappyIcon2"]), {
+        png: "data:image/png;88x46;Happy2[0,12]@0,0",
+        pictures: [{ x: 0, width: 88, height: 46 }],
+    });
+});
+
 test("a villager comes without its name, and a Menagerie unlock without its page's", () => {
     assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 56, height: 64 }]);
     assert.deepEqual(getGamePictures("menagerie", ["IconO0"]).pictures, [{ x: 0, width: 44, height: 46 }]);
@@ -480,6 +511,80 @@ test("the Sushi Station's fires by their colour and its signs, beside its own fi
         assert.equal(getGamePictures("sushi", ["Fuel"]), null, "a font the game doesn't have");
     } finally {
         fonts[223] = font;
+    }
+});
+
+test("a clicker's upgrades are letters without their tile's shade; what it makes is a letter or a square", () => {
+    // Orion's first two, the Tar Pit's last, Bubba's first and his button's sign.
+    for (const [id, letters] of [
+        [652, [0xe7, 0xea, 0x3061, 0x60]],
+        [739, [0x5f, 0x74]],
+        [336, [0xed, 0x8482]],
+        [726, [0x26]],
+    ])
+        fonts[id] = {
+            font: {
+                _glyphs: { h: Object.fromEntries(letters.map((letter, i) => [letter, { tileID: i }])) },
+                _tileset: {
+                    __bitmapData: { image: { buffer: { __srcImage: { label: `font${id}` } } } },
+                    __data: letters.map((_, i) => ({ x: 10 * i, y: 0, width: 24, height: 2 })),
+                },
+            },
+        };
+    // The shade's colour (off by a few), the picture's own, and nothing.
+    const [shade, bronze, nothing] = [
+        [118, 54, 50, 255],
+        [238, 181, 118, 255],
+        [0, 0, 0, 0],
+    ];
+    tiled = { data: Uint8ClampedArray.from([shade, bronze, nothing].flat()) };
+    try {
+        assert.deepEqual(
+            getGamePictures("clicker", ["Orion1", "Orion9", "Bubba0", "ResetPoints", "Nobody3", "toString"]),
+            {
+                png: "data:image/png;68x2;font652[10,0]@0,0 font739@24,0 font652[30,0]@48,0 0,255,0@0,0",
+                pictures: [
+                    { x: 0, width: 24, height: 2 },
+                    null, // no such upgrade
+                    { x: 24, width: 24, height: 2 },
+                    { x: 48, width: 20, height: 2 }, // the button's sign, not its word
+                    null,
+                    null,
+                ],
+            }
+        );
+        tiled = null;
+        assert.equal(getGamePictures("clicker", ["TarPit7", "Feathers"]).pictures.length, 2);
+        assert.equal(getGamePictures("clicker", ["ShinyFeathers"]), null, "a file the game hasn't loaded");
+
+        // Bubba's meat and the hand that pats him.
+        assert.equal(
+            getGamePictures("clicker", ["MeatSlices", "Pats"]).png,
+            "data:image/png;48x2;font336[10,0]@0,0 font726@24,0"
+        );
+
+        // The red line down the end of Bubba's 21st stays out.
+        fonts[739].font._tileset.__data[1].width = 58;
+        assert.equal(getGamePictures("clicker", ["Bubba20"]).pictures[0].width, 57);
+
+        // Only the bar goes from the shiny fish, not what has a colour of it; only the ground from the feathers.
+        files["assets/data/RooBars2.png"] = { width: 79, height: 21, buffer: { __srcImage: { label: "bars" } } };
+        assert.equal(
+            getGamePictures("clicker", ["ShinyBar"]).png,
+            "data:image/png;21x21;bars[58,0]@0,0 -1x1@0,7 -1x1@0,8 -2x1@0,9 -2x1@0,10 -3x1@0,11 -4x1@0,12 -5x1@0,13"
+        );
+        files["assets/data/OwlBG.png"] = { width: 613, height: 465, buffer: { __srcImage: { label: "owl" } } };
+        // Its outline, black, beside the ground's colour (off by a few).
+        tiled = { data: Uint8ClampedArray.from([0, 0, 0, 255, 53, 31, 28, 255]) };
+        assert.equal(
+            getGamePictures("clicker", ["ShinyFeathers"]).png,
+            "data:image/png;20x20;owl[463,429]@0,0 255,0@0,0"
+        );
+    } finally {
+        tiled = null;
+        delete files["assets/data/RooBars2.png"];
+        delete files["assets/data/OwlBG.png"];
+        for (const id of [652, 739, 336, 726]) delete fonts[id];
     }
 });
 

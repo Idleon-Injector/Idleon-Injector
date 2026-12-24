@@ -88,6 +88,17 @@ test("a stat the rack already refilled comes from the game's cache", () => {
     assert.equal(gameCalls("_customBlock_TotalStats") - before, 1);
 });
 
+test("the choice of outfits is read once per change, not on every stat the game asks for", () => {
+    let read = 0;
+    const choice = { toString: () => (read++, "EquipmentGown2") };
+    choose(choice);
+    assert.equal(totalStats("STR"), 112);
+    for (let i = 0; i < 20; i++) totalStats("STR");
+    assert.equal(read, 1);
+    choose("all");
+    assert.equal(totalStats("STR"), 123);
+});
+
 test("the research grid bonus raises the outfits' bonuses", () => {
     game.returns._customBlock_ResearchStuff = 50;
     assert.equal(totalStats("STR"), 123);

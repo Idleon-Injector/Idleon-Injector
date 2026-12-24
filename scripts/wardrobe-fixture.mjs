@@ -77,6 +77,27 @@ export const wardrobeDefinitions = () => ({
     StonePremWIS: stone("Premium_Stone", "Main_Stat,3"),
 });
 
+/** Every item the ready-made loadouts name, for a page that shows all of them: the ones above, and a plain one for the rest. */
+export const everyLoadoutsItems = (presets) => {
+    const types = [
+        ...["aHelmet", "aWeapon", "aShirt", "aPendant", "aPants", "aRing", "aShoes", "aRing", "", "aKeychain", ""],
+        ...["aKeychain", "", "aChatRingMTX", "", "aGown"],
+    ];
+    const tools = ["aPick", "aHatchet", "aFishingRod", "aBugNet", "aTrap", "aSkull", "aDNAgun"];
+    const items = {};
+    const add = (id, make) => (items[id] ??= make(id.replace(/^Equipment/, "")));
+    for (const { weapons, equipment, tools: held, food: foods, obols } of presets) {
+        for (const [Class, id] of Object.entries(weapons))
+            add(id, (name) => item(name, "aWeapon", { Class: Class.toUpperCase() }));
+        equipment.forEach((id, slot) => add(id, (name) => item(name, types[slot])));
+        held.forEach((id, slot) => add(id, (name) => item(name, tools[slot])));
+        foods.forEach((id) => add(id, food));
+        for (const [shape, id] of Object.entries(obols)) add(id, (name) => obol(name, shape, 0));
+    }
+    for (const word of ["Weapon", "Keep", "BestTool", "PortalRing"]) delete items[word];
+    return { ...items, ...wardrobeDefinitions() };
+};
+
 const CARDS = ["w7b7", "babaMummy", "w7b9", "wolfB", "w6d2", "Boss6A", "mini6a", "w7a12", "frogP"];
 const CARD_NAMES = [
     "Ancient_Golem",

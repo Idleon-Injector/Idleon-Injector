@@ -2,7 +2,8 @@
  * General pages: tasks, achievements, merit shop, cards, upgrade vault, bubba, event shop, masterclasses, attire rack,
  * wardrobe.
  */
-import { wardrobeComputed, wardrobeDefinitions } from "../../wardrobe-fixture.mjs";
+import { importRepo } from "../../known-bugs/index.mjs";
+import { everyLoadoutsItems, wardrobeComputed } from "../../wardrobe-fixture.mjs";
 import { fakeName, h, level, list, upgradeDefs, upgradeLevels } from "./helpers.mjs";
 import { MAPS, MONSTERS, PLAYERS } from "./shared.mjs";
 import { PREMIUM_HATS } from "./world-3-game.mjs";
@@ -18,6 +19,8 @@ import {
     MERITOCRACY,
     UPGRADE_VAULT,
 } from "./account-game.mjs";
+
+const { wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
 
 const WORLDS = 7;
 const TASKS = 8;
@@ -42,14 +45,19 @@ const bubbaUnlock = (i) => (i < 22 ? 0 : 10 ** (i - 16));
 // Ballot & Meritocracy: the Ballot menu, whose field 36 is this week's winner.
 const BALLOT_MENU = { _GenINFO: Object.assign([], { 36: 2 }) };
 const ballotMenu = () => BALLOT_MENU;
+// The player actor: its field 58 is the furthest world the character in play reached.
+const player = (name) => (name === "ActorEvents_201" ? { _GenINFO: list(59, () => 8) } : null);
 
 // Attire Rack: outfits (EquipmentGown1..), their stats and bonuses, and the attire slot (row 0, slot 15).
-const OUTFITS = 8;
+const OUTFITS = 9;
 const outfit = (i) =>
     h({
         displayName: `${fakeName(i + 50)}_Robe`,
         Type: "PREMIUM_GOWN",
         typeGen: "aGown",
+        Class: "ALL",
+        lvReqToEquip: 1,
+        Upgrade_Slots_Left: 0,
         STR: i % 3 === 0 ? 0 : i + 2,
         AGI: i % 2 ? 3 : 0,
         WIS: i % 4 === 1 ? 5 : 0,
@@ -82,6 +90,7 @@ const WORN_CARDS = [MONSTERS[0], MONSTERS[3], "B", "B", "B", "B", "B", "B"];
 const stone = (displayName, Effect) => h({ displayName, typeGen: "dStone", Trigger: 1, Effect });
 // One function for every build of the data, so two builds compare equal.
 const statCaches = () => ({ _GenINFO: { 45: h({}) } });
+const obolStats = () => ({ _ScrollCircleINFO: { 43: ["Weapon_Power", "STR"].map((stat) => [stat, 0, 0, 0]) } });
 const wardrobePlayer = () => ({ CardEquip: WORN_CARDS.slice(), CardPreset: [WORN_CARDS.slice()], CSetEq: h({}) });
 
 // Storage: the bags each character used (the gem shop's and the anniversary one are everyone's) and the chests, as
@@ -99,6 +108,13 @@ const inventory = (seed) => {
     const used = bagsUsed(seed);
     const [InventoryOrder, ItemQuantity, ItemMap] = slots(112, sizeOf(16, used), 12);
     return { InvBagsUsed: used, InventoryOrder, ItemQuantity, ItemMap };
+};
+// The chest as a grown account has it: full stacks in the first slots, the last ones not opened yet.
+const FULL_STACK = 1050000000;
+const chest = () => {
+    const [ChestOrder, , ChestMap] = slots(72, 60, 20);
+    const ChestQuantity = ChestOrder.map((item, i) => (i < 10 ? FULL_STACK : item.startsWith("item") ? 10 * i : 0));
+    return { ChestOrder, ChestQuantity, ChestMap, ChestSlotsOwned: 60 };
 };
 const storageItem =
     (type) =>
@@ -191,15 +207,20 @@ export default () => ({
         KillsLeft2Advance: { 100: [0, 0], 150: [0, 0] },
         ItemDefinitionsGET: h({
             ...Object.fromEntries([...BAGS.map(storageItem("INVENTORY_")), ...CHESTS.map(storageItem("STORAGE_"))]),
+            ...Object.fromEntries(
+                Object.entries(everyLoadoutsItems(wardrobePresets)).filter(([id]) => !id.startsWith("EquipmentGown"))
+            ),
             ...Object.fromEntries(list(OUTFITS + 1, (i) => [`EquipmentGown${i}`, outfit(i)])),
-            ...wardrobeDefinitions(),
-            // The loadout's outfit, kept off the Attire Rack's cards (an outfit is typeGen aGown) so that page stays as
-            // its shots and tests know it.
-            EquipmentGown9: h({ ...wardrobeDefinitions().EquipmentGown9.h, typeGen: "aWardrobeOutfit" }),
-            StoneW9: stone("Weapon_Upgrade|Stone_IX", "Weapon_Power,9.Main_Stat,9"),
-            StoneA8: stone("Armor_Upgrade|Stone_VIII", "Defence,16.Main_Stat,9"),
-            StoneT8: stone("Tool_Upgrade|Stone_VIII", "Weapon_Power,9.Main_Stat,9"),
-            StonePremSTR: stone("Premium_Stone", "Main_Stat,3"),
+            ...Object.fromEntries(
+                list(9, (i) => [
+                    [`StoneW${i + 1}`, stone(`Weapon_Upgrade|Stone_${i + 1}`, "Weapon_Power,9.Main_Stat,9")],
+                    [`StoneA${i + 1}`, stone(`Armor_Upgrade|Stone_${i + 1}`, "Defence,16.Main_Stat,9")],
+                    [`StoneT${i + 1}`, stone(`Tool_Upgrade|Stone_${i + 1}`, "Weapon_Power,9.Main_Stat,9")],
+                ]).flat()
+            ),
+            ...Object.fromEntries(
+                ["STR", "AGI", "WIS", "LUK"].map((stat) => [`StonePrem${stat}`, stone("Premium_Stone", "Main_Stat,3")])
+            ),
         }),
         PlayerDATABASE: h(
             Object.fromEntries(
@@ -210,6 +231,8 @@ export default () => ({
             )
         ),
         ...inventory(0),
+        InventorySlotsOwned: sizeOf(16, bagsUsed(0)),
+        ...chest(),
         InvStorageUsed: usedSlots(CHESTS, 12),
         // The live copy of the character in play (world-3.mjs sets its EquipmentOrder).
         EquipmentQuantity: [...attireSlot(WORN[0]).EquipmentQuantity.slice(0, 2), [25000, 800, ...list(14, () => 0)]],
@@ -220,15 +243,15 @@ export default () => ({
         Money: 48250000,
         CurrentMap: 0,
         ObolEquippedOrder: [
-            ["ObolBronzePop", "Blank", "Blank", "LockedSparkle"],
-            ["Blank", "Blank", "LockedHexagon", "LockedSparkle"],
+            ["ObolBronzePop", "Blank", "Blank", "ObolLockedSparkle"],
+            ["Blank", "Blank", "ObolLockedHexagon", "ObolLockedSparkle"],
         ],
         ObolEquippedMap: [list(4, () => h({})), list(4, () => h({}))],
         // The game's stat caches, ready once Cards was opened.
-        // Ballot & Meritocracy: the Ballot menu (25) holds this week's winner in field 36.
+        // Ballot & Meritocracy: the Ballot menu (25) holds this week's winner in field 36, the player (3) its worlds.
         PixelHelperActor: Object.assign(
-            list(7, (i) => (i === 6 ? { behaviors: { getBehavior: statCaches } } : {})),
-            { 25: { behaviors: { getBehavior: ballotMenu } } }
+            list(7, (i) => (i % 6 ? {} : { behaviors: { getBehavior: i ? statCaches : obolStats } })),
+            { 3: { behaviors: { getBehavior: player } }, 25: { behaviors: { getBehavior: ballotMenu } } }
         ),
         // [0] progress and [1] stages done per world's tasks, [2] merit shop purchases per world.
         Tasks: [
@@ -297,21 +320,50 @@ export default () => ({
                 ShopNames: SHOP_MAPS.map((_, shop) => shopItems(shop)),
                 MTXinfo: gemShopList(),
                 ShopLocations: SHOP_MAPS.map(String),
-                // Per world: [name, ..., stage targets from [5] on].
+                // Per world: [name, what it asks ({ the stage's target, } its name), names, ..., stage targets from [5] on].
                 TaskDescriptions: list(WORLDS, (w) =>
-                    list(TASKS, (i) => [`${fakeName(i + w)}_Task`, "0", "0", "0", "0", "10", "100", "1000", "5000"])
+                    list(TASKS, (i) => [
+                        `${fakeName(i + w)}_Task`,
+                        i % 4 === 3 ? "Collect_{_}s_while_away." : "Do_the_thing_{_times._Easy_enough!",
+                        i % 4 === 3 ? "Leaf|Stick|Rock|Log" : "Blank420q",
+                        "5",
+                        "1|0|Well_done",
+                        // Ten stages, as every task of the game has but one.
+                        ..."10,100,1000,5000,10000,20000,50000,100000,200000,500000".split(","),
+                    ])
                 ),
-                // Per world: [description, more description, ..., [5] max purchases].
-                TaskShopDesc: list(WORLDS, (w) =>
-                    list(MERITS, (i) => [`+{%_${fakeName(i + w)}`, "for_all_characters", "0", "0", "0", "5"])
-                ),
+                // Per world: [description, its second line, ..., [5] max purchases, cost, .., .., turns, picture, per
+                // purchase]; the last row is one the game doesn't sell yet.
+                TaskShopDesc: list(WORLDS, (w) => [
+                    ...list(MERITS, (i) => [
+                        `+{%_${fakeName(i + w)}`,
+                        "for_all_characters._So_handy!",
+                        ..."0,0,0,5,1,bonusGiven,BonusPerLv,Blank420q,TaskSa1,2".split(","),
+                    ]),
+                    "IDK_YET,Descline2,1,3,6,5,cost,bonusGiven,BonusPerLv,Blank420q,Blank,0".split(","),
+                ]),
+                // Per world, 70 a world: [name, needed, what it asks, what it gives]. Every fifth takes 50.
                 RegAchieves: list(WORLDS * ACHIEVEMENTS, (i) =>
-                    i % ACHIEVEMENTS >= 20 ? ["FILLERZZZ_ACH"] : [`${fakeName(i)}_Hunter`, "Do_the_thing", "1"]
+                    i % ACHIEVEMENTS >= 20
+                        ? ["FILLERZZZ_ACH", "20", "-", "*STEAM_EXCLUSIVE_&*30_gems"]
+                        : [
+                              `${fakeName(i)}_Hunter`,
+                              i % 5 === 1 ? "50" : "1",
+                              i % 7 === 3 ? "SECRET_ACHIEVEMENT_-----_Do_the_thing..." : "Do_the_thing_well.",
+                              i % 2 ? "{5%_Mining_EXP_&for_all_characters" : "*STEAM_EXCLUSIVE_&*2_'1hr_time_candy'",
+                          ]
                 ),
-                AchieveOrderingz: list(WORLDS, () => []),
+                // The order each world shows them in, ended by a 70 that stands for nothing; World 7 has none yet.
+                AchieveOrderingz: list(WORLDS - 1, () => list(ACHIEVEMENTS + 1, (i) => (i < 2 ? 1 - i : i))),
                 // Per region: [monster, ?, base cards needed].
                 CardStuff: list(CARD_REGIONS.length, (r) =>
-                    list(2, (i) => [MONSTERS[r * 2 + i] ?? "Blank", CARD_REGIONS[r] + i, String(5 + r * 3)])
+                    list(2, (i) => [
+                        MONSTERS[r * 2 + i] ?? "Blank",
+                        CARD_REGIONS[r] + i,
+                        String(5 + r * 3),
+                        i ? "+{%_Total_HP" : "+{_Base_WIS",
+                        "2",
+                    ])
                 ),
                 // Wardrobe: gear and tool kinds, the crafted items, card set bonuses and obol slot shapes.
                 EquiptypeGens: [
@@ -319,6 +371,7 @@ export default () => ({
                     ["aPick", "aHatchet", "aFishingRod", "aBugNet", "aTrap", "aSkull"],
                 ],
                 ItemToCraftNAME: [["EquipmentShirts36", "EquipmentPants27"]],
+                ItemToCraftEXP: [[120, 0]],
                 CardSets: list(CARD_REGIONS.length, (r) => [`{%_${fakeName(r + 9)}_Set`, "6"]),
                 ObolShapes: ["Circle", "Square", "Hexagon", "Sparkle"],
                 ObolXYcoords: [list(4, (i) => [0, 0, String(i)]), list(4, (i) => [0, 0, String(i)])],
@@ -386,6 +439,8 @@ export default () => ({
             UpgCost: bubbaCost,
             MeatProdREQ: bubbaUnlock,
         },
+        // The most of one kind a character carries in a slot.
+        _customBlock_MaxCapacity: { MATERIAL: FULL_STACK },
         ...wardrobeComputed(),
     },
     cheatStates: { wide: { attire: true } },

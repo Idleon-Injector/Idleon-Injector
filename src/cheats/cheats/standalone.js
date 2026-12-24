@@ -10,12 +10,20 @@
 
 import { defineCheat } from "../core/registration.js";
 import { cheatState, cheatConfig } from "../core/state.js";
-import { firebase, itemDefs, monsterDefs, events, gga, cList } from "../core/globals.js";
+import { firebase, itemDefs, monsterDefs, events, gga } from "../core/globals.js";
 import { deepCopy } from "../utils/deepCopy.js";
 import { dropAmount, dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
-import { bundleSlots, freeInventorySlots, outfitBundles, unbuyBundle } from "../helpers/bundles.js";
+import {
+    bundleSlots,
+    freeInventorySlots,
+    noteGivenHere,
+    outfitBundles,
+    returnBundle,
+    unbuyBundle,
+} from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
+import { ownEventShop } from "../helpers/eventShop.js";
 import { redeemGiftCode } from "../helpers/dailyGifts.js";
 
 // The OG-drop function that we all love
@@ -294,16 +302,7 @@ defineCheat({
         {
             name: "eventshop",
             message: "unlocks all eventshop items",
-            fn: () => {
-                // the array is name, cost, name
-                const length = cList.NinjaInfo[39].length / 2;
-                let eventshopstring = "";
-                for (let num = 0; num < length; num++) {
-                    eventshopstring += gga.Number2Letter[num];
-                }
-                gga.OptionsListAccount[311] = eventshopstring;
-                return `Unlocked ${length} event shop items!`;
-            },
+            fn: () => ownEventShop(),
         },
         {
             name: "achievements",
@@ -474,6 +473,8 @@ defineCheat({
         // The pack's items go to the character in play; at character select there is none (each command of a Buy
         // all asks again, as the page only checks once before it starts).
         characterInPlay();
+        // Its items were handed out when it was received the first time.
+        if (returnBundle(code)) return `${code} is back. Its items were given before.`;
         // Packs sent but not given yet (the game takes its message queue on its next frame, later while it's
         // paused, so a Buy all can send several first) will take their slots and put their outfit on before this one.
         const queued = firebase.messageQueue
@@ -491,6 +492,7 @@ defineCheat({
             throw new Error("Take off the outfit first, or it's lost.");
 
         firebase.addToMessageQueue("SERVER_CODE", "SERVER_ITEM_BUNDLE", code);
+        noteGivenHere(code);
         return `${code} has been sent!`;
     },
 });

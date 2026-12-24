@@ -158,9 +158,28 @@ export function functions(t) {
 export function packSlots(t) {
     const out = new Map();
     const re =
-        /"(b[a-z]n_\w+)"==[\w$]+\[2\]\?1!=[\w$]+\.engine\.getGameAttribute\("BundlesReceived"\)\.h\.\1&&(?:(\d+)<=[\w$]+\._customBlock_OpenInvSpace\(\))?/g;
+        /"(b[a-z]n_\w+)"==[\w$]+\[2\]\?1!=[\w$]+\.engine\.getGameAttribute\("BundlesReceived"\)\.h\.\1&&\(?(?:(\d+)<=[\w$]+\._customBlock_OpenInvSpace\(\))?/g;
     for (const m of t.replace(/\n/g, "").matchAll(re)) out.set(m[1], Number(m[2] ?? 0));
     return out;
+}
+
+// The items each gem shop pack gives, { item: amount }: what it hands over (GiveItem), and what a starter pack puts on
+// the character in play (EquipmentOrder[0][12], its cape, and [15], its outfit). A pack without items has none.
+export function packItems(t) {
+    const flat = t.replace(/\n/g, "");
+    const pack = /"(b[a-z]n_\w+)"==[\w$]+\[2\]\?1!=[\w$]+\.engine\.getGameAttribute\("BundlesReceived"\)/g;
+    return new Map(
+        [...flat.matchAll(pack)].map(({ 1: code, index }) => {
+            // It is marked as received last.
+            const from = flat.slice(index, index + 5000);
+            const part = from.slice(0, from.search(new RegExp(`"BundlesReceived"\\)\\.h\\.${code}=\\s*1`)));
+            const items = {};
+            for (const [, item, amount] of part.matchAll(/_customBlock_GiveItem\("(\w+)",\s*(\d+)/g))
+                items[item] = (items[item] ?? 0) + Number(amount);
+            for (const [, item] of part.matchAll(/"EquipmentOrder"\)\[0\]\[1[25]\]=\s*"(\w+)"/g)) items[item] = 1;
+            return [code, items];
+        })
+    );
 }
 
 // The code around each place that reads OptionsListAccount[i], by index, with the minifier's names replaced, so the
