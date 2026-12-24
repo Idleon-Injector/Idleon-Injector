@@ -278,6 +278,58 @@ test("Worship refuses a charge save once another character is in play, and write
     assert.equal(db[first].h.PlayerStuff[0], stored, `${first}'s stored charge is untouched`);
 });
 
+test("Worship: another character in play by the time a charge saves keeps its own charge", async (t) => {
+    const first = gga.UserInfo[0];
+    const own = structuredClone(gga.PlayerStuff);
+    const realFetch = globalThis.fetch;
+    let switched = false;
+    globalThis.fetch = async (url, options) => {
+        if (!switched && /\/write/.test(String(url)) && String(options?.body).includes("PlayerStuff")) {
+            switched = true;
+            gga.UserInfo[0] = gga.GetPlayersUsernames.find((name) => name !== first);
+            gga.PlayerStuff = [12, ...own.slice(1)];
+        }
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        gga.UserInfo[0] = first;
+        gga.PlayerStuff = own;
+    });
+    const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
+    const row = await pressField(root, first, "Charge");
+    type(inputs(row)[0], 777);
+    enter(row, inputs(row)[0]);
+    await until(() => saved(row), "the save to end");
+    assert.match(text(row), /Character changed\. Refresh\./);
+    assert.equal(gga.PlayerStuff[0], 12, "the one in play keeps its charge");
+});
+
+test("Worship's Set all asks about charges and waves, not about characters' levels", async () => {
+    const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
+    const tray = byClass(root, "tabbed-list__tools")[0];
+    const question = () => text(byClass(tray, "tabbed-list__tools-label")[0]);
+    for (const [kind, asked] of [
+        ["Charge", /^Lower \d+ charges to 0\?$/],
+        ["Best wave", /^Lower \d+ best waves to 0\?$/],
+    ]) {
+        button(root, kind).listeners.click({ preventDefault() {}, currentTarget: button(root, kind) });
+        type(inputs(byClass(tray, "account-setall-row")[0])[0], 0);
+        const press = button(tray, "Set all");
+        press.listeners.click({ preventDefault() {}, currentTarget: press });
+        await until(() => asked.test(question()), `the question about ${kind}, not "${question()}"`);
+        button(tray, "Cancel").listeners.click({ preventDefault() {}, currentTarget: button(tray, "Cancel") });
+    }
+});
+
+test("Atom Collider: a pressed atom's sentence has its number in it", async () => {
+    const root = await openPage("src/ui/pages/world-3/atom-collider/atom-collider.js", hasTiles);
+    const tile = tiles(root).find((node) => tileName(node).startsWith("Carbon"));
+    await pressField(root, tileName(tile));
+    const level = Number(gga.Atoms[5]);
+    assert.match(text(root), new RegExp(`get \\+${2 * level} max levels`));
+});
+
 for (const { page, levels, label } of [
     { page: "salt-lick/salt-lick.js", levels: "SaltLick", label: "Salt Lick" },
     { page: "atom-collider/atom-collider.js", levels: "Atoms", label: "Atom Collider" },

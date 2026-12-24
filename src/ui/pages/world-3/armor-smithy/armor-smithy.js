@@ -41,6 +41,7 @@ import {
 } from "../../../components/views/account/components/PressParts.js";
 import {
     bonusText,
+    buildNodes,
     getOrCreateState,
     oneAtATime,
     unwrapH,
@@ -296,7 +297,8 @@ const SmithyTab = () => {
                 ]),
                 side,
                 ids: next.map(({ setKey }) => setKey),
-                make: () => body.replaceChildren(FewGrid({ press, across: ACROSS }, ...next.map(setTile))),
+                make: () =>
+                    body.replaceChildren(...buildNodes(() => FewGrid({ press, across: ACROSS }, ...next.map(setTile)))),
             });
             if (made) sets.val = next;
         });

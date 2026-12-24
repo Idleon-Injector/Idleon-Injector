@@ -50,8 +50,8 @@ const WORSHIP_TOTEM_NAMES = [
 ];
 
 const KINDS = [
-    { value: "charge", label: "Charge", words: ["character", "characters"] },
-    { value: "wave", label: "Best wave", words: ["totem", "totems"] },
+    { value: "charge", label: "Charge", words: ["character", "characters"], set: ["charge", "charges"] },
+    { value: "wave", label: "Best wave", words: ["totem", "totems"], set: ["best wave", "best waves"] },
 ];
 // The white figure for a character whose class can't be read (CharacterSelector.js).
 const FIGURE = "1";
@@ -67,7 +67,10 @@ const WorshipTab = () => {
         // PlayerStuff holds the charge of the character in play now, so a save asks the game who that is first.
         const inPlay = await readCharacterInPlay(inPlayRef.val);
         const live = typeof inPlay === "string" && inPlay.length > 0 && inPlay === name;
-        return writeVerified(live ? "PlayerStuff[0]" : `PlayerDATABASE.h[${name}].h.PlayerStuff[0]`, charge);
+        // The game checks again that they are still in play as it writes.
+        return live
+            ? writeVerified("PlayerStuff[0]", charge, { character: inPlay })
+            : writeVerified(`PlayerDATABASE.h[${name}].h.PlayerStuff[0]`, charge);
     };
     const save = (thing, value) =>
         thing.kind === "charge" ? writeCharge(thing.name, value) : writeVerified(`TotemInfo[0][${thing.totem}]`, value);
@@ -126,6 +129,9 @@ const WorshipTab = () => {
         setAll: {
             word: () => KINDS.find(({ value }) => value === kind.val).label,
             write: save,
+            // It lowers charges and waves, not characters and their levels.
+            isLevel: false,
+            sets: (n) => KINDS.find(({ value }) => value === kind.val).set[n === 1 ? 0 : 1],
             of: (thing) => thing.kind === kind.val,
             pick: div(
                 { class: "tabbed-list__tool-group" },

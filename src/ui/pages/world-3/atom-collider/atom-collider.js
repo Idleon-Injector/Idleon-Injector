@@ -4,7 +4,7 @@
  * Data sources:
  *   gga.Atoms[b]          - current level of atom b
  *   cList.AtomInfo[b][0]  - "Hydrogen_-_Stamp_Decreaser": the atom, then its bonus
- *   cList.AtomInfo[b][5]  - what it does, in the game's words
+ *   cList.AtomInfo[b][4]  - what one level adds; [5] what it does, in the game's words
  *   Atom<b>               - its picture
  *
  * Max level is computed via:
@@ -47,8 +47,9 @@ const AtomColliderTab = () => {
                 definitionsPath: "AtomInfo",
                 mapEntry: ({ definition, rawLevel, index }) => {
                     const { name, bonus } = atomTitles(definition[0], index);
-                    const says = bonusText(definition[5]);
-                    return { index, name, lines: [bonus, says].filter(Boolean), level: toNum(rawLevel) };
+                    const gives = { text: definition[5], each: toNum(definition[4]) };
+                    const lines = [bonus, bonusText(definition[5])].filter(Boolean);
+                    return { index, name, bonus, gives, lines, level: toNum(rawLevel) };
                 },
             });
             const maxes = await readComputedMany(
@@ -71,6 +72,9 @@ const AtomColliderTab = () => {
         across: [6, 5, 4, 3],
         state: { loading, error },
         reload: () => load(),
+        // The number the Collider itself writes there: so much with every level.
+        linesAt: ({ bonus, gives: { text, each } }, level) =>
+            [bonus, bonusText(text, Math.round(level * each))].filter(Boolean),
         bulk,
     });
     load();
