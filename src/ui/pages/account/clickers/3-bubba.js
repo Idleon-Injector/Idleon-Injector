@@ -100,6 +100,8 @@ const loadPictures = () => {
     return Promise.all(Object.entries(byKind).map(([kind, names]) => loadArt(kind, names)));
 };
 const SIGN = [64, 46];
+// The happiest face has its bubbles all around it.
+const FACE = [88, 46];
 const CHOICE = [76, 46];
 const GIFT = [70, 70];
 
@@ -355,7 +357,8 @@ const BubbaTab = () => {
         smoked: () => [[wide() ? 116 : 87, 70], 1.5],
     };
     const tileArt = (thing, part) => {
-        const [box, scale] = boxed[part]();
+        const [room, scale] = boxed[part]();
+        const box = thing.id === "happiness" ? FACE : room;
         const picture = art.get(thing.picture());
         // The Smoker stands among the meats with its upgrade's picture, drawn as large as up there.
         const own = part === "smoked" && /:Bubba/.test(thing.picture()) ? boxed.level()[1] : scale;

@@ -10,6 +10,9 @@
     width: 64px;
     height: 46px;
 }
+.bubba-values .press-tile:nth-child(2) .press-tile__art img {
+    width: 88px;
+}
 .bubba-part .press-grid {
     grid-template-columns: repeat(auto-fill, minmax(max(90px, calc((100% - 7 * 2px) / 8)), 1fr));
     padding: 0 2px;
