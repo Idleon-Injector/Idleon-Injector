@@ -10,6 +10,8 @@ const API_BASE = "/api";
 
 /** How long a request waits for the server's answer before it fails like any other failed request. Tests lower it. */
 export const requestLimit = { timeoutMs: 10000 };
+/** How many requests wait for their answer right now, saves among them. */
+export const running = { requests: 0 };
 
 /**
  * Generic internal request helper
@@ -22,10 +24,13 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
     // Clean endpoint to prevent double slashes when joining with API_BASE
     const cleanEndpoint = endpoint.startsWith("/") ? endpoint.slice(1) : endpoint;
     const url = `${API_BASE}/${cleanEndpoint}`;
-    const controller = new AbortController();
-    let timer = null;
     // Reads are the GETs and the POSTs that only read (gga/read-many, computed/read, ...).
     const isRead = !options.method || options.method === "GET" || /\/read(-\w+)?$/.test(cleanEndpoint);
+    // Whatever may change the game goes after the reads that were asked for before it.
+    if (!isRead) sendReads();
+    const controller = new AbortController();
+    let timer = null;
+    running.requests++;
     /** What a request says that got no answer, in place of the browser's own words ("Failed to fetch"). */
     const noAnswer = (props) =>
         Object.assign(new Error(isRead ? "Couldn't load. Try again." : "Couldn't save. Try again."), {
@@ -74,6 +79,7 @@ async function _request(endpoint, options = {}, { timeoutMs = requestLimit.timeo
         throw isCut ? noAnswer({ cause: error }) : error;
     } finally {
         clearTimeout(timer);
+        running.requests--;
         answer.catch(() => {}); // the aborted request's own rejection, once the race is over
     }
 }
@@ -107,8 +113,9 @@ export async function fetchMobFrames(key) {
 }
 
 /**
- * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2; "item": StampA1; "talent": 10; "royal": 3;
- * "skull": 0 to 7, the Death Note's; "dot": the world map's, open; "page" and "town": the pages' own pictures, ClassIcons49, Doggy; "background": a
+ * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2; "card-set": 0; "item": StampA1; "talent": 10;
+ * "royal": 3; "skull": 0 to 7, the Death Note's; "dot": the world map's, open; "page" and "town": the pages' own
+ * pictures, ClassIcons49, Doggy; "background": a
  * world's or its map, one at a time, 6bg, UImap1) from the running game's files, side by side: `{ png, pictures }`, each name's
  * `{ x, width, height }` in the strip or null; null with no game or no picture.
  */
@@ -206,6 +213,17 @@ export const inConfigTurn = (task) => {
     return run;
 };
 
+let configRead = null;
+/** The config, read in its turn; askers share the read that's on its way, unless a save was asked for after it. */
+export const readConfigInTurn = () => {
+    if (configRead?.turn === configTurn) return configRead.run;
+    const run = inConfigTurn(fetchConfig);
+    const read = (configRead = { run, turn: configTurn });
+    const done = () => read === configRead && (configRead = null);
+    run.then(done, done);
+    return run;
+};
+
 /**
  * Save the part of the config a page changed, in its turn. `change(config)` gets the config as it is now and returns
  * (or resolves to) only what changes, like `{ cheatConfig: { w7: { sushitools } }, startupCheats }`: the server
@@ -282,18 +300,70 @@ export async function searchGga(query, keys, options = null) {
     );
 }
 
+const readAlone = async (path) => {
+    const data = await _request("/game/gga/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path }),
+    });
+    return data.value;
+};
+
+/** The most paths one request asks the game for: it reads them in one go, between two of its frames. */
+export const MOST_READS = 40;
+// The reads asked for in this tick: each path with everyone who waits for it. Null when none are.
+let waitingReads = null;
+
+/** Send what is waiting now, instead of at the end of the tick. */
+const sendReads = () => {
+    if (!waitingReads) return;
+    const asked = [...waitingReads];
+    waitingReads = null;
+    for (let i = 0; i < asked.length; i += MOST_READS) void sendTogether(asked.slice(i, i + MOST_READS));
+};
+
+const sendTogether = async (asked) => {
+    const read = new Map();
+    try {
+        if (asked.length > 1)
+            for (const result of await readGgaMany(asked.map(([path]) => path))) read.set(result.path, result);
+    } catch (error) {
+        // No answer in time, or no injector: asking again for each path would only wait again.
+        if (!error.status) return asked.forEach(([, askers]) => askers.forEach(({ reject }) => reject(error)));
+    }
+    for (const [path, askers] of asked) {
+        // Each gets a value of its own: a page may change what it was given.
+        const give = (value) =>
+            askers.forEach(({ resolve }, i) =>
+                resolve(i && value && typeof value === "object" ? JSON.parse(JSON.stringify(value)) : value)
+            );
+        // One that couldn't be read asks alone, so it fails by itself and with the reason a single read gives.
+        if (read.get(path)?.ok) give(read.get(path).value);
+        else readAlone(path).then(give, (error) => askers.forEach(({ reject }) => reject(error)));
+    }
+};
+
+/**
+ * Read one path. The reads of one tick go to the game as one request: a browser sends only six at a time, so a page
+ * with twenty loaded in waves. Nothing is kept: a read asked for after a write reads the game after it.
+ */
+const readTogether = (path) =>
+    new Promise((resolve, reject) => {
+        if (!waitingReads) {
+            waitingReads = new Map();
+            queueMicrotask(sendReads);
+        }
+        if (!waitingReads.has(path)) waitingReads.set(path, []);
+        waitingReads.get(path).push({ resolve, reject });
+    });
+
 /**
  * Read a value from cList (gga.CustomLists.h) by dot/bracket path.
  * @param {string} path - e.g. "Tome[27]" or "RANDOlist[16]"
  * @returns {Promise<any>} The resolved value (unwrapped from { value } envelope)
  */
 export async function readCList(path) {
-    const data = await _request("/game/gga/read", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: `gga.CustomLists.h.${path}` }),
-    });
-    return data.value;
+    return readTogether(`gga.CustomLists.h.${path}`);
 }
 
 /**
@@ -440,14 +510,7 @@ export async function gga(path, value, { change } = {}) {
     const ggaPath = `gga.${path}`;
     const isWrite = arguments.length >= 2;
 
-    if (!isWrite) {
-        const data = await _request("/game/gga/read", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ path: ggaPath }),
-        });
-        return data.value;
-    }
+    if (!isWrite) return readTogether(ggaPath);
 
     // The game reads the value back in the same call as the write, before a game tick can change it (#78).
     // A write that didn't reach the game rejects with why; false is only the game keeping another value.

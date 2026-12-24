@@ -124,8 +124,8 @@
     overflow-y: auto;
 }
 
-/* On a phone a pet folds: its bonus and name, then the tier picker, then its token. */
-@media (max-width: 760px) {
+/* On a phone, and up to 1023px with the sidebar, a pet folds: its bonus and name, then the tier picker, then its token. */
+@media (max-width: 1023px) {
     .viewport .tabbed-list .pet-row {
         grid-template-columns: minmax(0, 1fr);
         row-gap: 10px;

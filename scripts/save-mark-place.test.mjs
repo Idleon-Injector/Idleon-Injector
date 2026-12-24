@@ -19,10 +19,6 @@ const rowOf = ({ info = [10, 40], small = [34, 16], mark = 22 }) => {
     const row = {
         low: false,
         children: [],
-        style: {
-            getPropertyValue: (name) => style[name] ?? "",
-            setProperty: (name, value) => (style[name] = value),
-        },
         toggleAttribute: (name, on) => (row.low = on),
         classList: { toggle: (name, on) => (row.oneLine = on) },
         querySelector: () =>
@@ -30,6 +26,10 @@ const rowOf = ({ info = [10, 40], small = [34, 16], mark = 22 }) => {
                 ? null
                 : {
                       closest: () => row,
+                      style: {
+                          getPropertyValue: (name) => style[name] ?? "",
+                          setProperty: (name, value) => (style[name] = value),
+                      },
                       // Where the browser draws it: its place in the row, moved by the drop it already has.
                       getBoundingClientRect: () => box(mark + (parseFloat(style["--mark-drop"]) || 0), 14)(),
                   },
@@ -58,7 +58,7 @@ test("a row without a small line, without a mark, or with its mark under the wor
     for (const at of [{ small: null }, { small: [0, 0] }, { mark: null }, { mark: 60 }]) {
         const { row, drop } = rowOf(at);
         assert.equal(row.low, false, JSON.stringify(at));
-        assert.equal(drop(), "", JSON.stringify(at));
+        assert.equal(drop() ?? "", "", JSON.stringify(at));
     }
 });
 

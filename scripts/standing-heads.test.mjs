@@ -73,8 +73,8 @@ class Box {
     closest(selector) {
         return this.matches(selector) ? this : (this.parentElement?.closest(selector) ?? null);
     }
-    querySelectorAll(selector) {
-        return this.all().filter((box) => box.kind === selector || (selector === "[data-stands]" && box.stands));
+    getElementsByClassName(name) {
+        return this.all().filter((box) => box.kind === `.${name}`);
     }
     setAttribute(name) {
         this.attrs.add(name);
@@ -99,7 +99,7 @@ const scrollTo = (box, at) => {
     box.scrollTop = at;
     standHeads(box);
 };
-const standing = (box) => box.querySelectorAll("[data-stands]");
+const standing = (box) => box.all().filter((one) => one.stands);
 
 test("a table's names stand once their own place is past the top, and no row moves", () => {
     const head = names();

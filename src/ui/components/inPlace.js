@@ -13,6 +13,10 @@ import { hideTooltip, showTooltip } from "./Tooltip.js";
 
 const { span } = van.tags;
 
+// One end handler per animation, so replaying one that never ends (less motion asked for, the page left midway) doesn't add
+// another each time.
+const ends = {};
+
 /**
  * Play a one-shot animation again (`data-confirmed`, `data-refused`), even when it is already on; the attribute
  * comes off when the animation ends. An attribute, not a class, so a VanJS class binding can't wipe it midway.
@@ -23,12 +27,12 @@ export const replay = (el, name) => {
     el.removeAttribute(attribute);
     void el.offsetWidth; // restart the animation
     el.setAttribute(attribute, "");
-    const done = (e) => {
-        if (e.target !== el) return; // a child's own animation
-        el.removeAttribute(attribute);
-        el.removeEventListener("animationend", done);
+    ends[name] ??= ({ target, currentTarget }) => {
+        if (target !== currentTarget) return; // a child's own animation
+        target.removeAttribute(attribute);
+        target.removeEventListener("animationend", ends[name]);
     };
-    el.addEventListener("animationend", done);
+    el.addEventListener("animationend", ends[name]);
 };
 
 /**

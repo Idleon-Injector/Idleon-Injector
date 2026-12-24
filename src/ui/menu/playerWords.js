@@ -12,9 +12,10 @@
 export const PLAYER_WORDS = {
     "Account › Player › Levels": ["Character level", "Level up", "Class level", "Skill level", "Coins", "EXP"],
     "Account › Player › Wardrobe": ["Best gear", "Gear sets", "Outfits"],
+    "Account › Player › Wardrobe › Make it perfect": ["Perfect Equipped"],
     "Account › Bundles": ["Gem packs", "Shop packs"],
-    "Account › Bags & Chests › Bags": ["Inventory space", "Bag slots", "Carry bags"],
-    "Account › Bags & Chests › Chests": ["Chest space", "Storage slots"],
+    "Account › Storage › Bags": ["Inventory space", "Bag slots", "Carry bags"],
+    "Account › Storage › Storage chests": ["Chest space", "Storage slots"],
     "Account › Clickers › Bubba": ["Megaflesh", "Seal"],
     "Account › Event Shop": ["Event points", "Event upgrades"],
     "Account › Daily Gifts": ["Giftmas", "Gift box"],
@@ -88,6 +89,9 @@ export const PLAYER_WORDS = {
 
     "injectorConfig.webUiOnNetwork": ["Phone", "Mobile", "Tablet", "Wifi", "LAN"],
     "cheatConfig.ingameUI": ["Overlay", "In-game menu"],
+    "cheatConfig.barPlace": ["Move the button", "Top bar", "Title bar"],
+    "cheatConfig.barPins": ["Pinned cheats", "Quick cheats", "Top bar"],
+    "cheatConfig.barColor": ["Top bar", "Title bar", "Color", "Black bar"],
     "cheatConfig.fpsLimit": ["Frame rate", "Lag", "Performance"],
 };
 

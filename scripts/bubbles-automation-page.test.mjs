@@ -13,10 +13,11 @@ import { automationTabKit } from "./automation-tab-kit.mjs";
 
 const kit = await automationTabKit();
 const { text, byClass, byTag, sent, fileSent, selected, status, until } = kit;
+const { allRowsMade } = await importRepo("src/ui/components/views/account/rowSlices.js");
 const tab = (await importRepo("src/ui/pages/automation/alchemy/alchemy.js")).default.component();
 const row = (name, root = tab) => kit.row(root, name);
 const notes = (name) => [...byClass(row(name), "automation-pick__detail")[0].childNodes].map(text);
-await until(() => row("Copper Spark"), "the tab to load");
+await until(() => row("Copper Spark") && allRowsMade(), "the tab to load");
 
 test("Alchemy's tabs are Bubbles, Cauldrons, Vials and Sigils; its automation is in the Automation section", async () => {
     const { listPageFiles } = createRequire(import.meta.url)("../src/modules/server/routes/pages.js");

@@ -10,6 +10,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { setIfChanged } from "../../../utils/index.js";
 import { Said } from "../../../components/inPlace.js";
 import { createStaticRowReconciler, getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
@@ -78,12 +79,16 @@ const VaultAutomationTab = () => {
             const data = await readComputed("automation", "vault");
             await pictures.load(data.upgrades.map(({ id }) => String(id)));
             picks.sync(automation.vault);
-            stats.val = { coins: data.coins, total: data.total };
-            for (const upgrade of data.upgrades) getOrCreateState(upgrades, String(upgrade.id), null).val = upgrade;
+            setIfChanged(stats, { coins: data.coins, total: data.total });
+            for (const upgrade of data.upgrades)
+                setIfChanged(getOrCreateState(upgrades, String(upgrade.id), null), upgrade);
             reconcile(data.upgrades.map(({ id, name }) => `${id}:${name}`).join("|"), () =>
                 data.upgrades.map(({ id, name }) => UpgradeRow(String(id), name))
             );
-            ids.val = data.upgrades.map(({ id }) => String(id));
+            setIfChanged(
+                ids,
+                data.upgrades.map(({ id }) => String(id))
+            );
         },
     });
     const [automation] = tab.entries;

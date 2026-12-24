@@ -17,7 +17,6 @@ import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
 import { fetchConfig, inConfigTurn } from "../services/api.js";
-import { hasPicture } from "../services/pagePictures.js";
 import { hasStrength } from "../config/strengthWords.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
 import { cheatOf, entriesOf } from "../menu/cheatIndex.js";
@@ -169,8 +168,7 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
  * What a press did, or why it couldn't, is said under the command. Before the controls come its Autostart and its pin,
  * on a touch screen behind the row's "…". Shared with the Cheats area (views/Cheats.js), where a `dangerous` cheat's Run
  * asks "Click again" first, and with Home's lists: On leaves out the pin (`pin`), Pinned hears its press (`onPin`), and
- * both add their own classes (`rowClass`) and the picture of the cheat's page (`art`, "" for one without: its room
- * stays, so the names line up). As an `answer` of the menu's search it has its control alone: its name is a button that
+ * both add their own classes (`rowClass`) and the cheat's picture (`art`, from menu/cheatPictures.js). As an `answer` of the menu's search it has its control alone: its name is a button that
  * leads to the cheat (the answer hears the press), the line under it says where it is (`where`) and gives way to what a
  * press did, and a value the words named is `picked` already.
  */
@@ -289,7 +287,7 @@ export const CheatRow = (
                 buttons && "has-more",
                 fields && "system-cheats__row--value",
                 field && "system-cheats__row--field",
-                art !== null && "has-art",
+                said.val && "is-said",
                 isOpen() && "is-open",
                 // Starts by itself but is off now: its Autostart stays in sight.
                 autostarts(cheat.cheat) && !store.isCheatOn(cheat.cheat) && "is-waiting",
@@ -335,8 +333,13 @@ export const CheatRow = (
             ),
     });
     const [info, controls] = row.children;
-    if (art !== null) row.insertBefore(span({ class: "row-art" }, hasPicture(art) ? PagePicture(art, 44) : null), info);
-    if (pin) row.insertBefore(PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin), controls);
+    if (art) row.insertBefore(span({ class: "row-art" }, PagePicture(art.picture, 42, art.drawing)), info);
+    // With a picture (Home) it stands beside Autostart, in the words' column.
+    if (pin)
+        (art ? info : row).insertBefore(
+            PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin),
+            art ? null : controls
+        );
     if (buttons) row.append(buttons.button);
     if (opens && !drill && !answer)
         row.append(
@@ -358,15 +361,15 @@ let shownFocus = 0;
 /**
  * The cheats' config, read on `load()`, with the pins and the startup list it holds; a failed read sets `loadFailed` until
  * one works. It waits for the saves asked for before it. Only the newest read's answer counts, so an older one that ends
- * last can't put back old numbers or a failure that no longer holds.
+ * last can't put back old numbers or a failure that no longer holds. `ask` reads the file: Home shares the pins' read.
  */
-export const useCheatsConfig = () => {
+export const useCheatsConfig = (ask = () => inConfigTurn(fetchConfig)) => {
     const config = van.state(null);
     const loadFailed = van.state(false);
     let reads = 0;
     const load = () => {
         const read = ++reads;
-        return inConfigTurn(fetchConfig).then(
+        return ask().then(
             (file) => {
                 if (read !== reads) return;
                 config.val = file;
@@ -523,10 +526,9 @@ export const SystemCheats = (page, content) => {
             store.app.activeTab !== VIEWS.PAGES.id || (store.app.menuPage && store.app.menuPage !== page.id);
         if (!n || n === shownFocus || !hit || (hit.tab && hit.tab !== page.tab) || elsewhere) return;
         shownFocus = n;
-        // Once the panel is in the page (a page the hit opens places it a frame or two later): VanJS drops the bindings
-        // of a panel that isn't in the page yet when a state changes.
+        // Once the panel has its place (on a page the hit opens, a frame or two later) and is seen.
         const show = () => {
-            if (!panel.isConnected) return (showWhenPlaced = show);
+            if (panel.hidden) return (showWhenPlaced = show);
             open.val = true;
             const row = rows.querySelector(`[data-cheat="${CSS.escape(cheat)}"]`);
             // A setting the search found opens its cheat's strength and shows it there.
@@ -570,12 +572,30 @@ export const SystemCheats = (page, content) => {
         const elsewhere = store.app.menuPage && store.app.menuPage !== page.id;
         if (searchHits.val && openId.rawVal && !side.rawVal && !elsewhere) openId.val = null;
     });
+    const shown = () => {
+        panel.hidden = false;
+        if (showWhenPlaced) {
+            const show = showWhenPlaced;
+            showWhenPlaced = null;
+            show();
+        }
+        return true;
+    };
     const place = () => {
         const box = content.parentElement;
         const header = content.querySelector(".account-tab-header");
         if (!box || !header || !box.clientWidth) return false;
         watcher.observe(box);
         watcher.observe(header);
+        // A page whose right side is taken (PressPage.js) has room for them under what stands there.
+        const slot = content.querySelector("[data-cheats-slot]");
+        if (slot) watcher.observe(slot);
+        if (slot?.clientWidth) {
+            side.val = true;
+            narrow.val = slot.clientWidth < DEEP.narrow;
+            if (panel.parentElement !== slot) slot.append(panel);
+            return shown();
+        }
         // The column stands at the same place on every page, a narrower page's too (PageFrame).
         const listEnd = box.closest(".pages-frame")?.style.getPropertyValue("--list-end");
         const taken = Math.max(header.offsetWidth, parseFloat(listEnd) || 0);
@@ -595,16 +615,15 @@ export const SystemCheats = (page, content) => {
             narrow.val = box.clientWidth < DEEP.narrow + 2 * DEEP.edge;
             if (panel.previousElementSibling !== header) header.after(panel);
         }
-        if (showWhenPlaced && panel.isConnected) {
-            const show = showWhenPlaced;
-            showWhenPlaced = null;
-            show();
-        }
-        return true;
+        return shown();
     };
     // The page's header may come a frame or two after the page itself. A page not on screen by then (left at once, or
     // the menu hidden) stops asking every frame and is placed when it shows: its content grows from nothing.
     let frames = 60;
+    // It waits in the page, not outside the document: VanJS drops what follows a state on a node that is outside it when
+    // it cleans up (once a second), and the button then took every press and never opened.
+    panel.hidden = true;
+    content.append(panel);
     const tryPlace = () => place() || (--frames ? requestAnimationFrame(tryPlace) : watcher.observe(content));
     requestAnimationFrame(tryPlace);
     return panel;

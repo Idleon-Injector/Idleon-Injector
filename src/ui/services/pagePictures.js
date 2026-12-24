@@ -1,7 +1,8 @@
 /**
  * The pages' own pictures: a place's sign from the player's running game (a world's portal, the townsperson or machine
  * of a system), cut out and scaled once per size and kept while the menu is open. Every picture has its light: the
- * colour it throws on its page.
+ * colour it throws on its page. A name with a kind ("item:Quest21") is that picture of the game itself, as the cheats
+ * wear them (menu/cheatPictures.js).
  */
 
 import van from "../vendor/van-1.6.0.js";
@@ -168,28 +169,57 @@ const PICTURES = {
     "Royal Armory": { page: "ClassIcons16", light: "#6994be" },
     Shops: { item: "Quest52", light: "#d6b851" },
     "Gem shop": { item: "PremiumGem", light: "#51c6d6" },
+    "Item drops": { item: "Grasslands1", light: "#52c46f" },
     Fountain: { item: "PureWater", light: "#51c5d6" },
     Cogs: { item: "Quest57", light: "#b9936e" },
 };
 
 const placeOf = (name) => {
     const own = SAME[name] ?? name;
-    return own in PICTURES ? own : null;
+    return own in PICTURES || own.includes(":") ? own : null;
 };
 /** Whether the game has a picture for a place. */
 export const hasPicture = (name) => placeOf(name) !== null;
 /** The colour a place throws on its page, "" for a place without one. */
 export const lightOf = (name) => LIGHTS[name] ?? PICTURES[placeOf(name)]?.light ?? "";
 
-const kindOf = (name) => ["town", "page", "item", "card"].find((kind) => PICTURES[name][kind]);
-const keyOf = (name) => `${kindOf(name)}:${PICTURES[name][kindOf(name)]}`;
+// A place's kind and name in the game; a picture named by them is its own.
+const partsOf = (name) => {
+    if (!(name in PICTURES)) return name.split(":");
+    const kind = ["town", "page", "item", "card"].find((one) => PICTURES[name][one]);
+    return [kind, PICTURES[name][kind]];
+};
+const keyOf = (name) => partsOf(name).join(":");
 const artOf = (name) => art.get(keyOf(name));
+
+/** A place's picture for the strip in the game's bar (scripts/strip-pins.mjs): its "kind:name", and what of it to show. */
+export const gamePictureOf = (name) => {
+    const own = placeOf(name);
+    if (!own) return null;
+    const { box, whole, oval } = PICTURES[own] ?? {};
+    return { picture: keyOf(own), ...(box && { box }), ...((whole || oval) && { whole: true }) };
+};
 
 const makeCanvas = (width, height) => {
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(width));
     canvas.height = Math.max(1, Math.round(height));
     return canvas;
+};
+
+// For a canvas whose pixels are read: kept off the graphics card, where each read takes 3 to 5 ms (measured 2026-12-23).
+const READ = { willReadFrequently: true };
+
+/** Whether a picture has every pixel four times, as the game keeps most of its items. */
+const isDoubled = ({ data, width, height }) => {
+    if (width % 2 || height % 2) return false;
+    const pixels = new Uint32Array(data.buffer);
+    for (let y = 0; y < height; y += 2)
+        for (let at = y * width; at < (y + 1) * width; at += 2) {
+            const one = pixels[at];
+            if (one !== pixels[at + 1] || one !== pixels[at + width] || one !== pixels[at + width + 1]) return false;
+        }
+    return true;
 };
 
 /** Only the largest connected part of a picture stays. */
@@ -258,17 +288,26 @@ const trimmed = (canvas) => {
     return { canvas: out, solid };
 };
 
+// Known for the places (`half`); for a picture by its kind and name, read from it.
+const doubled = (name) => {
+    if (name in PICTURES) return false;
+    const { image, x, width, height } = artOf(name);
+    const pen = makeCanvas(width, height).getContext("2d");
+    pen.drawImage(image, -x, 0);
+    return isDoubled(pen.getImageData(0, 0, width, height));
+};
+
 // Each place's picture cut out ({ canvas, solid }), null where the game has none.
 const cuts = new Map();
 const cutOut = (name) => {
     if (cuts.get(name)) return cuts.get(name);
     const { image, x: from, width, height } = artOf(name);
-    const { box, half, whole, rim, outline, draw, keep, oval } = PICTURES[name];
+    const { box, half = doubled(name), whole, rim, outline, draw, keep, oval } = PICTURES[name] ?? {};
     const room = rim ? 1 : 0;
     const [left, top, right, bottom] = box ?? [0, 0, width, height];
     const scale = half ? 0.5 : 1;
     const canvas = makeCanvas((right - left) * scale + room * 2, (bottom - top) * scale + room * 2);
-    const pen = canvas.getContext("2d");
+    const pen = canvas.getContext("2d", READ);
     pen.imageSmoothingEnabled = false;
     if (outline) {
         pen.beginPath();
@@ -311,7 +350,7 @@ const cutPortal = () => {
     const seventh = artOf("World 7");
     if (stencil || !seventh) return stencil;
     const canvas = makeCanvas(seventh.width, seventh.height);
-    const pen = canvas.getContext("2d");
+    const pen = canvas.getContext("2d", READ);
     pen.drawImage(seventh.image, -seventh.x, 0);
     const pixels = pen.getImageData(0, 0, canvas.width, canvas.height);
     largestPart(pixels);
@@ -333,7 +372,7 @@ const scaleTo = (name, pixels) => {
     const cut = cutOut(name);
     if (!cut) return null;
     const { canvas, solid } = cut;
-    const { tall, oval } = PICTURES[name];
+    const { tall, oval } = PICTURES[name] ?? {};
     const side = tall || oval || canvas.width < canvas.height * 0.6 ? pixels * 1.15 : pixels;
     let scale = Math.min(side / Math.max(canvas.width, canvas.height), Math.sqrt((0.66 * pixels * pixels) / solid));
     if (scale >= 1 && scale < 1.35) scale = 1;
@@ -359,11 +398,10 @@ const scaleTo = (name, pixels) => {
 export const pagePicture = (name, size) => {
     const own = placeOf(name);
     if (!own || !artOf(own)) return null;
-    const density = Math.min(3, window.devicePixelRatio || 1);
-    const picture = scaleTo(own, Math.round(size * density));
+    const picture = scaleTo(own, pixelsOf(size));
     if (!picture) return null;
     const canvas = makeCanvas(picture.width, picture.height);
-    canvas.style.width = `${picture.width / density}px`;
+    canvas.style.width = `${picture.width / Math.min(3, window.devicePixelRatio || 1)}px`;
     canvas.getContext("2d").drawImage(picture, 0, 0);
     return canvas;
 };
@@ -375,53 +413,108 @@ export const picturesReady = van.state(0);
 export const idle = (fn) =>
     window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 1000 }) : setTimeout(fn, 50);
 
-/** Asks the game for places' pictures, a kind at a time, and cuts each one while the menu has nothing else to do. */
-const load = async (names) => {
+// The sizes each picture is shown at, in pixels, so it is scaled before it shows, not all of them as they show.
+const sizes = new Map();
+const pixelsOf = (size) => Math.round(size * Math.min(3, window.devicePixelRatio || 1));
+
+// Pictures to cut in the menu's idle moments: as many in each as it has room for, and on a busy or slow machine for
+// WORK_MS at least. What a page waits for goes before the rest.
+const WORK_MS = 8;
+const [soon, later] = [[], []];
+let cutting = false;
+const cutSome = (deadline) => {
+    const until = performance.now() + WORK_MS;
+    while (soon.length || later.length) {
+        (soon.shift() ?? later.shift())();
+        if (performance.now() >= until && !(deadline?.timeRemaining() > 4)) break;
+    }
+    cutting = soon.length + later.length > 0;
+    if (cutting) idle(cutSome);
+};
+const cut = (name, line) =>
+    new Promise((done) => {
+        line.push(() => {
+            try {
+                if (artOf(name)) for (const pixels of sizes.get(name) ?? []) scaleTo(name, pixels);
+                if (artOf(name)) cutOut(name);
+            } catch (error) {
+                console.error(`The picture of ${name} can't be cut:`, error);
+            }
+            done();
+        });
+        if (!cutting) idle(cutSome);
+        cutting = true;
+    });
+
+/** Asks the game for places' pictures, every kind at once, and cuts them; they show together once all are in. */
+const load = async (names, line) => {
     const kinds = new Map();
     for (const name of names) {
-        const kind = kindOf(name);
-        kinds.set(kind, [...(kinds.get(kind) ?? []), PICTURES[name][kind]]);
+        const [kind, own] = partsOf(name);
+        kinds.set(kind, [...(kinds.get(kind) ?? []), own]);
     }
-    for (const [kind, list] of kinds) await loadArt(kind, list);
-    for (const name of names)
-        await new Promise((done) =>
-            idle(() => {
-                if (artOf(name)) cutOut(name);
-                done();
-            })
-        );
-    picturesReady.val++;
-    return names.some(artOf);
+    await Promise.all([...kinds].map(([kind, list]) => loadArt(kind, list)));
+    const come = names.filter(artOf);
+    await Promise.all(come.map((name) => cut(name, line)));
+    if (come.length) picturesReady.val++;
 };
 
-// A menu opened before the game is up asks again, at growing intervals, then leaves its line icons.
+// What the game doesn't have yet (it isn't up, no character is in) is asked again, at growing intervals, then its line
+// icon stays.
 const AGAIN = [3000, 8000, 20000, 60000];
 const wanted = new Set();
-let asking = null;
+const lacking = new Set();
+let gathering = false;
+let loading = 0;
+let again = null;
 let tries = 0;
+
 const ask = async () => {
-    // Everything the sidebar's list and the page ask for in one go, once the page's own reads are on their way.
+    // Everything the sidebar's list and the page ask for in one go, once the page's own reads are on their way. What is
+    // wanted after that is its own ask: it doesn't wait for this one's pictures.
     await new Promise(idle);
     const names = [...wanted];
     wanted.clear();
+    gathering = false;
     // A portal is cut with World 7's.
-    if (names.some((name) => PICTURES[name].oval)) names.push("World 7");
-    const some = await load([...new Set(names)]);
-    asking = null;
-    if (wanted.size) return (asking = ask());
-    if (!some) {
-        for (const name of names) wanted.add(name);
-        if (tries < AGAIN.length) setTimeout(() => (asking ??= ask()), AGAIN[tries++]);
-        return;
-    }
+    if (names.some((name) => PICTURES[name]?.oval)) names.push("World 7");
+    loading++;
+    await load([...new Set(names)], soon);
+    loading--;
+    const missing = names.filter((name) => !artOf(name));
+    for (const name of missing) lacking.add(name);
+    if (missing.length && !again && tries < AGAIN.length) again = setTimeout(askForLacking, AGAIN[tries++]);
+    if (missing.length === names.length || loading) return;
     // The rest while nothing else goes on, so the next list opens with its pictures in.
     const rest = Object.keys(PICTURES).filter((name) => !art.has(keyOf(name)));
-    if (rest.length) idle(() => load(rest));
+    if (rest.length) idle(() => load(rest, later));
 };
-/** Asks for a place's picture, once; `picturesReady` ticks when it's in. */
-export const wantPicture = (name) => {
+const gather = () => {
+    if (!gathering) ask();
+    gathering = true;
+};
+const askForLacking = () => {
+    clearTimeout(again);
+    again = null;
+    if (!lacking.size) return;
+    for (const name of lacking) wanted.add(name);
+    lacking.clear();
+    gather();
+};
+
+/** Asks for a place's picture, once, shown in a box `size` points wide; `picturesReady` ticks when it's in. */
+export const wantPicture = (name, size) => {
     const own = placeOf(name);
-    if (!own || artOf(own)) return;
+    if (!own) return;
+    sizes.set(own, (sizes.get(own) ?? new Set()).add(pixelsOf(size)));
+    if (artOf(own) || (again && lacking.has(own))) return;
     wanted.add(own);
-    asking ??= ask();
+    gather();
+    if (!again) askForLacking(); // no wait for it runs any more, so it comes along
+};
+
+/** The game is back: what it didn't have is asked for again. */
+export const askAgain = () => {
+    tries = 0;
+    askForLacking();
 };

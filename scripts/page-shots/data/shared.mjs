@@ -24,6 +24,12 @@ export const MONSTERS = list(30, (i) => `mob${i}`);
 export const MAPS = list(350, (i) => i).filter((i) => i % 50 < 6);
 const isMap = (i) => i % 50 < 6;
 const mapMob = (map) => MONSTERS[(Math.floor(map / 50) * 4 + (map % 50)) % MONSTERS.length];
+// The way back, then where a map's portals lead: a town's to the next world and to its first map, a map's to the next.
+const mapLinks = (i) => {
+    if (!isMap(i)) return [];
+    const to = i % 50 === 0 ? [i + 50, i + 1] : i % 50 < 5 ? [i + 1] : [];
+    return [i - 1, ...to].map((map) => ["0", `Map${map}`]);
+};
 const MAP_WORDS = [
     ["Grassy", "Sandy", "Icy", "Starry", "Smoky", "Misty", "Coral"],
     ["Meadow", "Path", "Hollow", "Ridge", "Cave", "Shore"],
@@ -83,6 +89,7 @@ const player = (seed) =>
         Money: 1234567 * (seed + 1),
         CharacterClass: CLASSES[seed],
         Prayers: list(12, (slot) => (slot < 2 ? slot * 2 + seed : -1)),
+        NPCdialogue: h({}),
         // Kills still needed on each map, never more than the map's portal needs (MapDetails).
         KillsLeft2Advance: list(350, (map) => [Math.max(0, 10 + (map % 50) * 5 - ((map * 7 + seed * 3) % 12)), 0]),
         // [map, x, progress, critter, qty, trap type, time to finish, exp, rare chance]; map -1 = empty. Every other
@@ -123,6 +130,8 @@ export default () => ({
                 ])
             )
         ),
+        // How many characters a map's first portal wants to have it open.
+        CustomMaps: h({ MapMulticharReq: h({ 3: 2 }) }),
         CustomLists: h({
             ClassNames: CLASS_NAMES,
             SkillNames: ["Blank", "Mining", "Smithing", "Chopping", "Fishing", "Alchemy", "Catching"],
@@ -132,8 +141,13 @@ export default () => ({
             // Scene names; no character is in one (the fake engine's scene has no name), so automations wait.
             MapName: list(350, (i) => `Map${i}`),
             MapAFKtarget: list(350, (i) => (isMap(i) ? mapMob(i) : "Nothing")),
-            // [0][0]: the map's kill requirement base.
-            MapDetails: list(350, (i) => [[String(10 + (i % 50) * 5), "0", "0"]]),
+            // [0][0]: the map's kill requirement base; [2]: where its dot is on the world's map, far off when it has none.
+            MapDetails: list(350, (i) => [
+                [String(10 + (i % 50) * 5), "0", "0"],
+                [],
+                isMap(i) ? [String(90 + (i % 50) * 130), String(150 + (i % 2) * 120)] : ["9999", "9999"],
+            ]),
+            SceneTransitions: list(350, mapLinks),
             // The monsters of each world, in Death Note order.
             DeathNoteMobs: list(7, (w) => list(4, (i) => MONSTERS[(w * 4 + i) % MONSTERS.length])),
         }),

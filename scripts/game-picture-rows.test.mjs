@@ -2,7 +2,7 @@
 // in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -37,6 +37,8 @@ const rowsOf = (root) => {
     const closed = new Set(byClass(root, "account-page-pane--hidden").flatMap((pane) => byClass(pane, "account-row")));
     return allRowsOf(root).filter((row) => !closed.has(row));
 };
+// The items and the card beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
+const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57", "A0"]);
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
@@ -50,12 +52,13 @@ const real = {
     image: globalThis.Image,
     fetch: globalThis.fetch,
 };
-const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => {
+const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = null }) => {
     const asked = [];
     const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
-        if (kind === "page" || kind === "town") return null; // the pages' own pictures, beside their titles
-        asked.push([kind, ...names]);
+        if (kind === "page" || (kind === "town" && !names.some((name) => town.includes(name)))) return null; // the pages' own pictures, beside their titles
+        // The menu asks for its own whenever it has a moment, in the middle of any test.
+        if (!names.every((name) => MENU.has(name))) asked.push([kind, ...names]);
         if (!pictures) return null;
         const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
         strips.set(
@@ -80,12 +83,26 @@ const askGame = ({ pictures = true, missing = [], blank = [], gate = null }) => 
     globalThis.document.createElement = (name) => {
         const node = real.create(name);
         if (name !== "canvas") return node;
+        // The menu's own pictures are cut in between, nameless and never blank.
+        // A strip is read whole (`strip`: its things, 10 px each) and cut up, then painted on one sheet and cut up again
+        // (`things`: what stands where on it, by its left edge).
+        let strip = null;
+        const things = {};
         node.getContext = () => ({
-            drawImage: (source, sx) => (node.thing = source.thing ?? strips.get(source.src)[sx / 10]),
+            drawImage: (source, x, ...rest) => {
+                const cutOut = rest.length > 3 && strips.get(source.src)?.[x / 10]; // one picture straight out of a strip
+                if (!cutOut && strips.has(source.src)) strip = strips.get(source.src).slice(-x / 10);
+                node.thing = cutOut || source.thing;
+                things[rest.length === 3 ? x : 0] = node.thing;
+            },
             getImageData: (x, y, w, h) => ({
-                data: new Uint8ClampedArray(w * h * 4).fill(blank.includes(node.thing.split(":")[1]) ? 0 : 255),
+                data: new Uint8ClampedArray(w * h * 4).map((_, i) =>
+                    blank.includes(strip?.[Math.floor(((i >> 2) % w) / 10)]?.split(":")[1]) ? 0 : 255
+                ),
+                strip,
+                things,
             }),
-            putImageData: () => {},
+            putImageData: (pixels, x) => (node.thing = pixels.strip?.[Math.floor(-x / 10)] ?? pixels.things[-x]),
             clearRect: () => {},
         });
         node.toDataURL = () => `painted:${node.thing}`;
@@ -130,15 +147,6 @@ const TABS = [
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
-    ["src/ui/pages/account/upgrade-vault/upgrade-vault.js", undefined, "vault"],
-    ["src/ui/pages/account/event-shop/event-shop.js", undefined, "event-shop"],
-    ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
-    ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
-    ["src/ui/pages/account/player/1-levels.js", undefined, "class"],
-    ["src/ui/pages/account/player/2-attire-rack.js", "Outfit bonuses", "item"],
-    ["src/ui/pages/account/task-board/tasks.js", "Achievements", "task"],
-    ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Ballot", "ballot"],
-    ["src/ui/pages/account/ballot-meritocracy/ballot-meritocracy.js", "Meritocracy", "meritocracy"],
     ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
     ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
     ["src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades", "grimoire"],
@@ -182,8 +190,12 @@ for (const [file, tab, kind] of TABS) {
         const seen = askGame({ pictures: false });
         const root = await open(file, tab);
         assert.equal(rowsOf(root).filter(shows).length, 0);
-        // Stamps' own picture, beside its title, is a stamp too, asked on its own.
-        const strips = () => seen.filter(([k, ...names]) => k === kind && names.length > 1).length;
+        // The menu's own pictures (Stamps' is a stamp, Bundles' an item) are asked beside it, and again while missing.
+        const strips = () =>
+            seen.filter(
+                ([k, ...names]) =>
+                    k === kind && !names.every((name) => MENU.has(name)) && !(k === "class" && names[0] === "1")
+            ).length;
         await until(() => strips() > 0, "the strip");
         assert.equal(strips(), 1);
         assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
@@ -381,44 +393,52 @@ test("Compass: each medallion shows its monster, asked once its tab opens", asyn
     await until(() => painted().length === ids.length, "their stills");
 });
 
-test("Bubba: a die shows the side it is on, a gift slot the gift in it, and None none", async () => {
-    const save = game.gga.Bubba;
-    const [gift, die, blank] = [save[0][2], save[4][0], save[4][1]];
-    try {
-        [save[0][2], save[4][0], save[4][1]] = [3, 7, 0];
-        askGame({});
-        const dice = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Dice");
-        await until(() => drawn(rowNamed(dice, "Die 1")) === "painted:bubba:Dice7", "the die");
-        assert.ok(shows(rowNamed(dice, "Die 2")) && drawn(rowNamed(dice, "Die 2")).startsWith("data:image/gif"));
-        const gifts = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Gifts");
-        await until(() => drawn(rowNamed(gifts, "Gift slot 1")) === "painted:bubba:Gift2", "the gift");
-        const meat = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Meat");
-        await until(() => drawn(rowNamed(meat, "Smoked Meat 5")) === "painted:bubba:Smokedmeat4", "the meat");
-        assert.equal(rowNamed(meat, "Pennies"), undefined, "a coin has no picture and no box");
-    } finally {
-        [save[0][2], save[4][0], save[4][1]] = [gift, die, blank];
-    }
-});
-
-test("Poppy: the shiny fish and the Spiral upgrades have theirs, the rest stay as they were", async () => {
+test("Bubba: every upgrade, mood, gift, side of a die and meat asks for its own", async () => {
     const asked = askGame({});
-    const root = await open("src/ui/pages/account/clickers/2-poppy.js", "Poppy");
-    await until(() => drawn(rowNamed(root, "Spiral Upgrade 5")) === "painted:poppy:Reset4", "the last one");
-    assert.equal(drawn(rowNamed(root, "Yellow Shiny Fish")), "painted:poppy:FishS0");
-    assert.equal(rowNamed(root, "Tasty Fishbait"), undefined);
-    assert.equal(asked.filter(([kind]) => kind === "poppy").length, 1);
+    const bubba = (await importRepo("src/ui/pages/account/clickers/3-bubba.js")).default.component();
+    const names = (kind) => asked.filter(([each]) => each === kind).flatMap(([, ...each]) => each);
+    await until(() => byClass(bubba, "press-tile").length > 0 && names("bubba").includes("Dice20"), "Bubba");
+    for (let i = 0; i < 28; i++) assert.ok(names("clicker").includes(`Bubba${i}`), `Bubba${i}`);
+    for (const [name, count] of [
+        ["HappyIcon", 5],
+        ["Gift", 6],
+        ["Smokedmeat", 5],
+    ])
+        for (let i = 0; i < count; i++) assert.ok(names("bubba").includes(name + i), name + i);
 });
 
-test("Levels: the class beside the main level, the skill's icon beside its own", async () => {
-    askGame({});
-    const root = await open("src/ui/pages/account/player/1-levels.js");
-    await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), "every picture");
-    assert.equal(drawn(rowNamed(root, "Main level")), `painted:class:${game.gga.CharacterClass}`);
-    assert.equal(
-        drawn(rowNamed(root, "Mining level")),
-        `painted:class:${42 + game.gga.CustomLists.h.SkillNames.indexOf("Mining")}`
+test("Orion and Poppy: every upgrade, fish and Spiral asks for its own, and each kind once", async () => {
+    const asked = askGame({});
+    const poppy = (await importRepo("src/ui/pages/account/clickers/2-poppy.js")).default.component();
+    const names = (kind) => asked.filter(([each]) => each === kind).flatMap(([, ...each]) => each);
+    await until(() => byClass(poppy, "press-tile").length > 0 && names("poppy").includes("Reset4"), "Poppy");
+    for (let i = 0; i < 12; i++) assert.ok(names("clicker").includes(`Poppy${i}`), `Poppy${i}`);
+    for (let i = 0; i < 8; i++) assert.ok(names("clicker").includes(`TarPit${i}`), `TarPit${i}`);
+    assert.deepEqual(
+        names("poppy").sort(),
+        [0, 1, 2, 3, 4, 5].map((i) => `FishS${i}`).concat([0, 1, 2, 3, 4].map((i) => `Reset${i}`))
     );
-    assert.equal(rowNamed(root, "Money"), undefined);
+    const orion = (await importRepo("src/ui/pages/account/clickers/1-orion.js")).default.component();
+    await until(() => byClass(orion, "press-tile").length > 0 && names("clicker").includes("Orion8"), "Orion");
+    for (let i = 0; i < 9; i++) assert.ok(names("clicker").includes(`Orion${i}`), `Orion${i}`);
+});
+
+test("Levels: the class for the main level and the skill's icon for its own, big on the right", async () => {
+    askGame({});
+    const root = (await importRepo("src/ui/pages/account/player/1-levels.js")).default.component();
+    for (const [name, picture] of [
+        ["Main level", game.gga.CharacterClass],
+        ["Mining level", 42 + game.gga.CustomLists.h.SkillNames.indexOf("Mining")],
+    ]) {
+        const drawn = () => {
+            const row = pressedRow(root, name);
+            return row && value(elements(row).find(({ nodeName }) => nodeName === "img").attributes.src);
+        };
+        await until(
+            () => drawn() === `painted:class:${picture}`,
+            () => `${name}'s picture (${drawn()})`
+        );
+    }
 });
 
 test("Worlds 3 and 6: each row's picture is its own thing's, by the place the game draws it from", async () => {
@@ -843,9 +863,11 @@ for (const [file, tabs] of WORLDS) {
         const asked = askGame({});
         const root = (await importRepo(page)).default.component();
         await until(() => allRowsOf(root).length > 0, "the rows");
-        // The menu asks for a mob of its own now and then.
+        // The menu asks for a mob of its own now and then, and Caverns for its row of caverns.
         const names = () =>
-            asked.flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)));
+            asked
+                .flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)))
+                .filter((name) => !(file.endsWith("caverns.js") && name.startsWith("hole:POI")));
         for (const [i, [tab, wanted, name, picture]] of tabs.entries()) {
             if (i) {
                 asked.length = 0;
@@ -889,14 +911,20 @@ test("Caverns and Villagers opened on a tab without pictures: the next tab has i
         ["world-5/hole/1-villagers.js", "Measurer", "Opals", 18],
     ]) {
         // The page is built again on the tab it was left on.
+        askGame({});
         const before = (await importRepo(`src/ui/pages/${file}`)).default.component();
-        await until(() => allRowsOf(before).length > 0, "the rows");
-        // Its own pictures asked for first, so they don't count as the next page's.
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await until(() => allRowsOf(before).length > 0 && allRowsOf(before).every(shows), "the rows");
+        // Its own pictures are in first, so they don't count as the next page's.
+        await until(() => rowsOf(before).every((row) => drawn(row).startsWith("painted:")), "its own pictures");
         click(button(before, tab));
         art.clear();
         const asked = askGame({});
-        const holes = () => asked.filter(([kind]) => kind === "hole").flatMap(([, ...names]) => names);
+        // Not the row of caverns' own.
+        const holes = () =>
+            asked
+                .filter(([kind]) => kind === "hole")
+                .flatMap(([, ...names]) => names)
+                .filter((name) => !(file.endsWith("caverns.js") && name.startsWith("POI")));
         const root = (await importRepo(`src/ui/pages/${file}`)).default.component();
         await until(() => holes().length > 0, `${tab}: whether the game hands pictures over`);
         await until(() => allRowsOf(root).length > 0 && allRowsOf(root).every(shows), "every tab's boxes");
@@ -1016,4 +1044,68 @@ test("Lore: a boss that didn't come shows after Refresh", async () => {
     askGame({});
     click(button(root, "Refresh"));
     await until(() => hidden() === 0, "its picture");
+});
+
+test("a strip's pictures are painted together, each its own; at another size only the one that's asked", async () => {
+    askGame({ missing: ["Own2"], blank: ["Own3"] });
+    const { GamePicture, loadPictures } = await importRepo("src/ui/components/views/account/components/GamePicture.js");
+    let painted = 0;
+    const make = globalThis.document.createElement;
+    globalThis.document.createElement = (name) => {
+        const node = make(name);
+        const url = node.toDataURL;
+        if (url) node.toDataURL = () => (painted++, url());
+        return node;
+    };
+    const shown = { val: false };
+    await loadPictures("item", ["Own0", "Own1", "Own2", "Own3", "Own4"], shown);
+    const src = (name, size) =>
+        value(
+            byClass(GamePicture({ kind: "item", name, shown, box: 100, size }), "game-picture__art")[0].attributes.src
+        );
+    assert.equal(src("Own4", 40), "painted:item:Own4");
+    assert.equal(painted, 3, "the three with something on them");
+    assert.equal(src("Own0", 40), "painted:item:Own0");
+    assert.equal(src("Own1", 40), "painted:item:Own1");
+    assert.ok(!src("Own2", 40).startsWith("painted:") && !src("Own3", 40).startsWith("painted:"));
+    assert.equal(painted, 3);
+    assert.equal(src("Own4", 96), "painted:item:Own4");
+    assert.equal(painted, 4);
+});
+
+// The pages that show what is pressed on the right: their things are pictures in a grid, asked as they come near.
+for (const [file, kind, page] of [
+    ["src/ui/pages/account/upgrade-vault/upgrade-vault.js", "vault", "vault-page"],
+    ["src/ui/pages/account/task-board/tasks.js", "task", "task-board"],
+    ["src/ui/pages/account/event-shop/event-shop.js", "event-shop", "eventshop-page"],
+    ["src/ui/pages/account/player/1-levels.js", "class", "levels-page"],
+    ["src/ui/pages/account/player/2-attire-rack.js", "item", "attire-page"],
+])
+    test(`${page}: a picture is asked near the screen, once; without any, no room is kept`, async () => {
+        const load = async () => {
+            const root = (await importRepo(file)).default.component();
+            await until(() => byClass(root, "press-tile").length > 0, "the grid");
+            return root;
+        };
+        const roomKept = (root) => !byClass(root, "no-pictures").length;
+        askGame({ pictures: false });
+        assert.ok(!roomKept(await load()));
+        art.clear();
+        const asked = askGame({});
+        const root = await load();
+        await until(() => roomKept(root), "the pictures");
+        const names = asked.filter(([of]) => of === kind).flatMap(([, ...batch]) => batch);
+        assert.ok(names.length <= 40, "only what the first screen shows");
+        assert.equal(new Set(names).size, names.length, "each asked once");
+    });
+
+test("task board: each world's keeper at the game's own size, its portal where the game has none for it", async () => {
+    art.clear();
+    askGame({ town: ["Desert_Davey"], missing: ["Grasslands_Gary", "Lava_Larry"] });
+    const root = (await importRepo("src/ui/pages/account/task-board/tasks.js")).default.component();
+    const keepers = () => byClass(root, "task-board-keeper");
+    const drawn = (node) => elements(node).filter(({ nodeName }) => nodeName === "img");
+    await until(() => drawn(keepers()[1]).length === 1, "the keepers");
+    assert.equal(drawn(keepers()[1])[0].attributes.width, 10);
+    assert.equal(byClass(keepers()[4], "page-picture").length, 1, "Lava Larry's world keeps its portal");
 });

@@ -317,6 +317,8 @@ export const ValueTableRow = ({
                                     },
                                     inputProps: {
                                         "aria-label": `${name} ${field.label.toLowerCase()}`,
+                                        // No number to show (an Empty node's amount), but one can be typed.
+                                        ...(field.toDraft ? { placeholder: "–" } : {}),
                                         ...(field.max !== undefined
                                             ? { cap: () => (maxOf(field) < Infinity ? maxOf(field) : null) }
                                             : {}),

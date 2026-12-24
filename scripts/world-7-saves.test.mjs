@@ -9,7 +9,7 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 const { router, game } = await createFakeApi();
 const { requests } = await loadUi(router);
 // The caves page keeps its scroll place on the next frame.
-globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+globalThis.requestAnimationFrame = () => {};
 // Sushi Tools polls the game's status while it is open; that timer may not keep the test alive.
 const setIntervalReal = globalThis.setInterval;
 globalThis.setInterval = (...args) => setIntervalReal(...args).unref();

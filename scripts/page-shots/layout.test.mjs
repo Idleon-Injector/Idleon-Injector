@@ -51,6 +51,19 @@ test("a line without Max's room breaks the fields' column", () => {
     );
 });
 
+test("a list's digits end on one line, whatever cap comes after them, in a row's field and in a table's column", () => {
+    const at = (end) => ({ ...field(600, 764), digits: { left: end - 30, right: end, top: 4, bottom: 32 } });
+    const rows = (end) => list(row("Fun Gifts", { field: at(706) }), row("Open Gift", { field: at(end) }));
+    assert.deepEqual(layoutBreaks(rows(706), rows(706)), []);
+    assert.ok(layoutBreaks(rows(732), rows(732)).some((b) => b.startsWith("the digits don't line up")));
+    const cells = (end) => [
+        { ...field(600, 764), field: at(706) },
+        { ...field(800, 964), field: at(end) },
+    ];
+    const table = (end) => list(row("1st Slice", { cells: cells(906) }), row("Happi Boi", { cells: cells(end) }));
+    assert.ok(layoutBreaks(table(932), table(932)).some((b) => b.startsWith("column 2's digits don't line up")));
+});
+
 test("rows in two columns line up within their own column", () => {
     const pair = (off = 0) =>
         list(
@@ -105,22 +118,6 @@ test("controls that overlap each other or the name are breaks", () => {
         breaks.some((b) => b.startsWith(`"Book Stamp": its name's lines run into each other`)),
         breaks.join("\n")
     );
-});
-
-test("a field that moves when the row's controls show is a break", () => {
-    const shown = fine();
-    shown[0].rows[2].field = field(560, 764); // a picker beside it got wider
-    const breaks = layoutBreaks(fine(), shown);
-    assert.ok(breaks.includes(`"Book Stamp": its field moves when the row's controls show`), breaks.join("\n"));
-});
-
-test("a field that drops when the row's controls show is a break; a pixel of rounding isn't", () => {
-    const shown = fine();
-    const down = (b, by) => ({ ...b, top: b.top + by, bottom: b.bottom + by });
-    const drop = (f, by) => ({ ...down(f, by), steppers: f.steppers.map((s) => down(s, by)) });
-    shown[0].rows[0].field = drop(shown[0].rows[0].field, 20); // the controls wrapped under it
-    shown[0].rows[1].field = drop(shown[0].rows[1].field, 1);
-    assert.deepEqual(layoutBreaks(fine(), shown), [`"Heart Stamp": its field moves when the row's controls show`]);
 });
 
 test("opening rows' arrows, switches and a table's columns each line up", () => {

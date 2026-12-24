@@ -15,13 +15,13 @@ import { RowTitles } from "./components/AccountRow.js";
 import { ActionButton } from "./components/ActionButton.js";
 import { tabPictures } from "./components/GamePicture.js";
 import { PersistentAccountListPage } from "./components/PersistentAccountListPage.js";
+import { rowsInSlices } from "./rowSlices.js";
 import { TabbedList, loadParts, toolsPerTab } from "./tabShared.js";
 import {
     bonusText,
     cleanName,
     createIndexedStateGetter,
     normalCase,
-    createStaticRowReconciler,
     oneAtATime,
     runBulkSet,
     toInt,
@@ -56,8 +56,15 @@ const upgradeBonus = (line) => {
 /**
  * A masterclass's upgrades (see UpgradesPart for the options), in the game's order, its placeholders left out.
  */
-export const readUpgrades = async ({ definitions, maxAt = 4, orderPath = null, only = () => true }) => {
-    const [rawDefs, rawOrder] = await Promise.all([readCList(definitions), orderPath ? readCList(orderPath) : null]);
+export const readUpgrades = async ({
+    definitions,
+    maxAt = 4,
+    orderPath = null,
+    only = () => true,
+    share = (_key, read) => read(),
+}) => {
+    const readList = (path) => share(`CustomLists.h.${path}`, () => readCList(path));
+    const [rawDefs, rawOrder] = await Promise.all([readList(definitions), orderPath ? readList(orderPath) : null]);
     const defs = toIndexedArray(rawDefs ?? []).map((raw) => toIndexedArray(raw ?? []));
     const order = rawOrder ? toIndexedArray(rawOrder).map(Number) : defs.map((_, n) => n);
     return order
@@ -105,6 +112,8 @@ export const readCompassPictures = async () => {
  * @param {object} [opts.pictures] the tab's pictures, one an upgrade (tabPictures)
  * @param {() => Promise<(n: number) => string>} [opts.pictureNames] reads which picture upgrade n has, where it isn't n's
  *   own (the Compass)
+ * @param {(container: HTMLElement) => Function} opts.rowsOf the list's rows, made in slices (rowsInSlices)
+ * @param {(key: *, read: () => Promise) => Promise} opts.share one read for every part that asks in the same load
  * @param {[string, string]} opts.words what the tray's line counts ("upgrade", "upgrades")
  * @param {(upgrade: object) => *} [opts.afterSave] after a level saved, or a refused save that changed it (a cache the
  *   game rebuilds from it)
@@ -122,6 +131,8 @@ export const UpgradesPart = ({
     only = () => true,
     pictures = null,
     pictureNames = async () => String,
+    rowsOf,
+    share,
     words,
     afterSave = null,
     afterBulk = null,
@@ -133,7 +144,7 @@ export const UpgradesPart = ({
     const upgrades = van.state([]);
     const rowOf = new Map();
     const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
+    const reconcileRows = rowsOf(listNode);
     const pathOf = (upgrade) => `${levelsPath}[${upgrade.n}]`;
     // The levels the game holds now, or null when they can't be read (a read with no value included).
     const readLevels = () =>
@@ -238,14 +249,14 @@ export const UpgradesPart = ({
         busy: () => bulk.status.val === "loading" || saves.busy(),
         load: async () => {
             const [rawLevels, next, pictureOf] = await Promise.all([
-                gga(levelsPath),
-                readUpgrades({ definitions, maxAt, orderPath, only }),
-                pictureNames(),
+                share(levelsPath, () => gga(levelsPath)),
+                readUpgrades({ definitions, maxAt, orderPath, only, share }),
+                share(pictureNames, pictureNames),
             ]);
             await pictures?.load(next.map((upgrade) => pictureOf(upgrade.n)));
             const levels = toIndexedArray(rawLevels ?? []);
             reconcileRows(next.map((upgrade) => `${upgrade.n}:${upgrade.raw}:${upgrade.max}`).join("|"), () =>
-                next.map((upgrade) => UpgradeRow(upgrade, pictureOf(upgrade.n)))
+                next.map((upgrade) => () => UpgradeRow(upgrade, pictureOf(upgrade.n)))
             );
             // The level the game holds, above the max too (the game counts it all): Max all lowers it.
             next.forEach((upgrade) => (getLevel(upgrade.n).val = toInt(levels[upgrade.n], { min: 0 })));
@@ -294,7 +305,8 @@ export const UpgradesPart = ({
 
 /**
  * A masterclass page: one sidebar entry, the game's screens as `tabs` ({ id, label, part }), each part built with
- * `{ pending, reload, bulk, pictures }` (`pictures(opts)`: the tab's rowPictures, asked for while it's open). One read of the game fills every tab. A tab with a line without a max has Set all in
+ * `{ pending, reload, bulk, pictures, rowsOf, share }` (`pictures(opts)`: the tab's rowPictures, asked for while it's open;
+ * `rowsOf(container)`: a list's rows, made in slices; `share(key, read)`: a read the page's other parts ask for too, made once a load). One read of the game fills every tab. A tab with a line without a max has Set all in
  * its tray; it shares `bulk` with the tabs' own tools, so one bulk write runs at a time. `automation` links the page's
  * automation beside the title ({ page, tab }).
  */
@@ -302,9 +314,16 @@ export const MasterclassPage = ({ name, page, description, tabs, wrap = false, a
     const parts = new Map();
     const activeId = van.state(tabs[0].id);
     const picturesOf = tabPictures(activeId);
+    const rowsOf = rowsInSlices(activeId);
     const bulk = useWriteStatus();
     const busy = () => bulk.status.val === "loading" || [...parts.values()].some((part) => part.busy?.());
     const own = useAccountLoad({ label: name, busy });
+    // What this load has read so far: the Compass's five paths are one list in the game, so it's asked for once.
+    let shared = new Map();
+    const share = (key, read) => {
+        if (!shared.has(key)) shared.set(key, read());
+        return shared.get(key);
+    };
     for (const tab of tabs)
         parts.set(
             tab.id,
@@ -313,12 +332,18 @@ export const MasterclassPage = ({ name, page, description, tabs, wrap = false, a
                 reload: () => load(),
                 bulk,
                 pictures: (opts) => picturesOf(tab.id, opts),
+                rowsOf: (container) => rowsOf(tab.id, container),
+                share,
             })
         );
     const { loading, error } = own;
     // After a read that failed, what the tabs show may be old: their tools wait for one that works.
     const pending = () => loading.val || Boolean(error.val);
-    const load = () => own.run(() => loadParts(parts));
+    const load = () =>
+        own.run(() => {
+            shared = new Map();
+            return loadParts(parts);
+        });
 
     load();
 

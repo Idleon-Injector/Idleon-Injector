@@ -7,6 +7,7 @@
  * on anything else; Undo puts back all of an action's values at once.
  */
 import van from "../vendor/van-1.6.0.js";
+import vanX from "../vendor/van-x-0.6.3.js";
 import { VIEWS } from "../state/constants.js";
 import { AREAS, pageTitle } from "../menu/menuModel.js";
 import { menuTree } from "../menu/pageRegistry.js";
@@ -64,23 +65,32 @@ export const isLiveCharacterPath = async (path, active) => {
 // The menu's state (store.app), from startChangeLog; pages load without the app in tests.
 let app = null;
 
-/** Where the player is: the view, the page id (Pages view) and the name History shows. */
-export const currentPlace = () => {
-    if (!app) return { view: "", page: "", name: "" };
-    const view = app.activeTab;
+/**
+ * Where the player is: the view, the page id (Pages view) and the name History shows. `menu` is the state it reads:
+ * the binding this is called in follows it.
+ */
+export const currentPlace = (menu = app) => {
+    if (!menu) return { view: "", page: "", name: "" };
+    const view = menu.activeTab;
     if (view !== VIEWS.PAGES.id) {
         const tab = AREAS.flatMap((area) => area.tabs || [area]).find((entry) => VIEWS[entry.view].id === view);
         return { view, page: "", name: tab ? tab.label : "" };
     }
-    const world = (menuTree.val || []).find((entry) => entry.id === app.menuWorld);
+    const world = (menuTree.val || []).find((entry) => entry.id === menu.menuWorld);
     const systems = world ? world.systems : [];
     const pages = systems.flatMap((system) => system.pages);
-    const page = pages.find((entry) => entry.id === app.menuPage) || pages[0];
+    const page = pages.find((entry) => entry.id === menu.menuPage) || pages[0];
     if (!page) return { view, page: "", name: "" };
     const system = systems.find((entry) => entry.pages.includes(page));
     const title = pageTitle(page, system);
     return { view, page: page.id, name: title === system.name ? title : `${system.name} · ${title}` };
 };
+
+/**
+ * currentPlace for a row as it is made. A page can draw its rows in a binding, and one that follows the menu would draw
+ * them all again, drafts gone, each time another page opens.
+ */
+export const placeMadeOn = () => currentPlace(vanX.raw(app));
 
 let actionCount = 0;
 // Set while a deferred write runs as if asked for now (captureGesture): the page it was asked for on.
@@ -149,12 +159,16 @@ export const gestureTarget = () => gesture.target;
 
 /**
  * A switch, a row's toggle (Omni Jade, 2×), a field's − / +, a step picker (a tier) or a pick from a list (a dropdown,
- * a pick in place) undoes itself: flipping again, pressing the other one or picking the old one puts it back. Its save
+ * a pick in place, a picture on the right of a page of pictures) undoes itself: flipping again, pressing the other one or picking the old one puts it back. Its save
  * offers no row Undo; History still has it with its own Undo (Lumi, #81). A row with a switch and fields follows the
  * control that saved it.
  */
 export const undoesItself = (control) =>
-    Boolean(control?.closest?.(".toggle-switch, .row-toggle, .number-input-btn, .step-picker, select, .pick-in-place"));
+    Boolean(
+        control?.closest?.(
+            ".toggle-switch, .row-toggle, .number-input-btn, .step-picker, .press-choices:not(.is-for-all) button, select, .pick-in-place"
+        )
+    );
 
 /**
  * Keep what asked for a write, for a write that runs later (one waiting its turn): `inGesture(fn)` runs `fn` as if
@@ -212,6 +226,7 @@ export const withAction = ({ label = "", kind = "bulk", anchor = null } = {}, fn
     }
     const action = newAction(label || gesture.label, kind, anchor || gesture.target);
     open.add(action);
+    action.over = new Promise((resolve) => (action.end = resolve));
     action.holds = 1;
     current = action;
     try {
@@ -227,6 +242,7 @@ const keepOpen = (action, fn) => {
     const done = () => {
         if (--action.holds > 0) return;
         open.delete(action);
+        action.end();
         if (action.kind !== "row" && action.entries > 0) lastBulkAction.val = { action };
     };
     let result;
@@ -238,6 +254,34 @@ const keepOpen = (action, fn) => {
     }
     Promise.resolve(result).then(done, done);
     return result;
+};
+
+/** Refresh waits no longer than this for the page's saves: one the game never answers doesn't hold it. */
+export const turnLimit = { waitMs: 3000 };
+const isHere = (place) => {
+    const here = currentPlace();
+    return place.view === here.view && place.page === here.page;
+};
+const atMost = async (promise, ms) => {
+    let timer;
+    await Promise.race([promise, new Promise((resolve) => (timer = setTimeout(resolve, ms)))]);
+    clearTimeout(timer);
+};
+
+/**
+ * Null when nothing saves on the open page, else a promise for when its saves ended. Only for what the player presses
+ * (Refresh): pages load inside their own saves, and such a load would wait for itself.
+ */
+export const savesOver = () => {
+    const running = () => [...open].filter((action) => isHere(action.place));
+    if (!running().length) return null;
+    const end = performance.now() + turnLimit.waitMs;
+    return (async () => {
+        let left;
+        // A save that waited its turn behind another starts when that one ends.
+        while (running().length && (left = end - performance.now()) > 0)
+            await atMost(Promise.all(running().map((action) => action.over)), left);
+    })();
 };
 
 /**
@@ -310,6 +354,8 @@ export const startChange = (rawPaths) => {
                     slot: saved ? `${saved.field}${saved.rest}` : (live && savedPlaceOf(path)) || path,
                     hasBefore: Boolean(owned && read?.ok && read.value !== undefined),
                     before: read?.ok ? read.value : undefined,
+                    // Read, but the game has nothing there: a write can say what that counts as (`missing`).
+                    absent: Boolean(owned && read?.ok && read.value === undefined),
                     character: saved ? saved.name : live ? active : null,
                     live,
                 });

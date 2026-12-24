@@ -178,6 +178,30 @@ test("Nametag 6 (the game's EquipmentNametag6b) has its row", async () => {
     assert.equal(input(row).attributes.value, "3");
 });
 
+// Every item the game has is most of a megabyte: a page asks for its own.
+const readsWholeItemTable = async (task) => {
+    const realFetch = globalThis.fetch;
+    const bodies = [];
+    globalThis.fetch = (url, options) => (bodies.push(String(options?.body ?? "")), realFetch(url, options));
+    try {
+        await task();
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.ok(
+        bodies.some((body) => body.includes("ItemDefinitionsGET.h")),
+        "the page reads its items"
+    );
+    return bodies.some((body) => /"path":"gga\.ItemDefinitionsGET\.h"/.test(body));
+};
+
+for (const page of ["1-trophy.js", "2-nametag.js"])
+    test(`Gallery reads only its own items (${page})`, async () => {
+        const open = () =>
+            openPage(`src/ui/pages/world-7/gallery/${page}`, (root) => byClass(root, "account-row").length);
+        assert.equal(await readsWholeItemTable(open), false);
+    });
+
 test("Legend Talents Refresh picks up a raised max level", async (t) => {
     const thingies = fixture.computed._customBlock_Thingies;
     const maxLevel = thingies.LegendTalent_MaxLV;
@@ -207,13 +231,27 @@ test("Legend Talents Refresh picks up a raised max level", async (t) => {
     assert.equal(gga.Spelunk[18][index], 15);
 });
 
+// Bubba is a page of pictures: the level's row stands on the right once its upgrade is pressed.
+const bubbaRow = async () => {
+    const name = String(gga.CustomLists.h.BubbaUpg[1][0]).replace(/_/g, " ");
+    const tileOf = (root) =>
+        byClass(root, "press-tile").find((tile) => text(byClass(tile, "press-tile__name")[0]) === name);
+    const page = await openPage("src/ui/pages/account/clickers/3-bubba.js", (root) => Boolean(tileOf(root)));
+    const tile = tileOf(page);
+    tile.listeners.click({ preventDefault() {}, currentTarget: tile, detail: 1 });
+    const rows = () =>
+        byClass(page, "press-side__one")
+            .filter((side) => side.attributes.hidden === false)
+            .flatMap((side) => byClass(side, "press-field"));
+    await until(() => rows().length === 2, "the upgrade's level and free levels");
+    return rows()[0];
+};
+
 test("Undo of a Bubba upgrade level clears the game's cached upgrade total", async () => {
     const total = gameCache("Bubba_LVzAll", () =>
         gga.Bubba[1].reduce((sum, level, i) => sum + Number(level) + Number(gga.Bubba[2][i]), 0)
     );
-    const name = String(gga.CustomLists.h.BubbaUpg[1][0]).replace(/_/g, " ");
-    const page = await openPage("src/ui/pages/account/clickers/3-bubba.js", (root) => Boolean(findRow(root, name)));
-    const row = findRow(page, name);
+    const row = await bubbaRow();
     const before = gga.Bubba[1][1];
 
     await saveRow(row, before + 1);
@@ -315,12 +353,6 @@ const failDeletes = (failing) => {
     return { deletes, restore: () => (game.runtime.evaluate = evaluate) };
 };
 
-const bubbaRow = async () => {
-    const name = String(gga.CustomLists.h.BubbaUpg[1][0]).replace(/_/g, " ");
-    const page = await openPage("src/ui/pages/account/clickers/3-bubba.js", (root) => Boolean(findRow(root, name)));
-    return findRow(page, name);
-};
-
 test("an Undo whose cache clean-up works says nothing more beside the ✓", async () => {
     const row = await bubbaRow();
     const before = gga.Bubba[1][1];
@@ -352,7 +384,7 @@ test("an Undo whose cache clean-up fails shows the values undone with a warning,
     assert.equal(stateOf(row), "success", "the undo landed");
     assert.equal(text(byClass(row, "save-state__label")[0]), TOTALS);
     assert.match(classes(row), /is-undo-warned/, "the badge steps aside for the words");
-    await until(() => String(input(row).attributes.value) === String(before), "the row to show the old level");
+    await until(() => String(input(row).value) === String(before), "the row to show the old level");
     assert.equal(gga.DNSM.h.Bubba_LVzAll, 999, "the cache stayed");
     const { actions } = await (await importRepo("src/ui/services/api.js")).fetchChanges();
     const undone = actions.find((action) => action.entries.some((entry) => entry.path === "Bubba[1][1]"));

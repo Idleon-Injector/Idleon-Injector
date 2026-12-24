@@ -22,9 +22,11 @@ export const loadPages = async () => {
     try {
         const { modules, styles } = await fetchPageFiles();
         for (const href of styles) {
-            document.head.appendChild(van.tags.link({ rel: "stylesheet", href: `/pages/${href}` }));
+            document.head.appendChild(
+                van.tags.link({ rel: "stylesheet", href: new URL(`../pages/${href}`, import.meta.url).href })
+            );
         }
-        const results = await Promise.allSettled(modules.map((file) => import(`/pages/${file}`)));
+        const results = await Promise.allSettled(modules.map((file) => import(`../pages/${file}`)));
         const pages = [];
         const failed = [];
         results.forEach((result, i) => {

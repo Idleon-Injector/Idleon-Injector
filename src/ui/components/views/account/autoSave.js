@@ -20,6 +20,9 @@ export const UNDO_MS = 10000;
 /** The row's confirm-in-place wash after an undo (Luminate's menu spec: 800 ms). */
 const WASH_MS = 800;
 
+/** Whether a failed save's reason leaves open if it saved (NO_ANSWER, mayHaveSaved). */
+export const isMaybeSaved = (reason) => /may have saved/i.test(reason);
+
 /** Short reason for a failed save, shown next to the field. */
 export const saveFailureReason = (error) => {
     const message = String(error?.message ?? error ?? "");

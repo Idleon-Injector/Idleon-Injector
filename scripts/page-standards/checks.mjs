@@ -229,14 +229,9 @@ export function pageBreaks(node, page, title) {
     if (heading && words(heading) !== title)
         breaks.push(`Title: the page says "${words(heading)}", its sidebar entry "${title}"`);
 
-    // Search: a page's declared tabs are its real tabs (or its pick's parts: Caverns); a limited gem shop buy is found by
+    // Search: a page's declared tabs are its real tabs (or its row of pictures: Caverns, the Map); a limited gem shop buy is found by
     // the shop's words.
-    const tabLabels = [
-        ...tabsOf(node),
-        ...elements(node)
-            .filter((el) => classes(el).includes("tabbed-list__pick"))
-            .flatMap((pick) => elements(pick).filter((el) => attr(el, "role") === "option")),
-    ].map(words);
+    const tabLabels = [...tabsOf(node), ...byClass(node, "picture-row__name")].map(words);
     for (const tab of page.tabs ?? [])
         if (!tabLabels.some((label) => label.startsWith(tab.label)))
             breaks.push(`Search: definePage names a tab "${tab.label}" the page doesn't have`);
@@ -261,10 +256,15 @@ export function pageBreaks(node, page, title) {
         if (/^(set|save|apply|ok|submit)$/i.test(words(button)))
             breaks.push(`Saving: a "${words(button)}" button; values save on Enter or on leaving the field`);
 
-    // Buttons: no hover popup explains a row's button.
+    // Buttons: no hover popup explains a row's button. A thing in its slot (an owned chip) says what it is under the
+    // pointer, as in the game.
     for (const row of rows)
         for (const button of elements(row).filter(
-            (el) => el.nodeName === "button" && el.handlers?.mouseenter?.length && !has(el, "save-state__undo")
+            (el) =>
+                el.nodeName === "button" &&
+                el.handlers?.mouseenter?.length &&
+                !has(el, "save-state__undo") &&
+                !has(el, "item-slot")
         ))
             breaks.push(`Buttons: "${words(button)}" on "${rowName(row)}" explains itself in a hover popup`);
 
@@ -308,24 +308,24 @@ function fieldAndPickBreaks(node, rows, where = "the page has") {
 
 /**
  * What opens, opened: on every tab, each opener (a button with `aria-expanded`: a row that holds a list, a pick in
- * place, a cog on the board) is pressed and what it shows is held to Fields and Picks, then it is closed again. An
+ * place, a cog on the board; the first picture of a page of pictures) is pressed and what it shows is held to Fields and Picks, then it is closed again. An
  * opener that only shows once another is open (a pick inside an opened row) is pressed while that one stays open.
  * `hosts` are the nodes the page put outside itself (the cog board's editor), checked with it.
  */
 export async function openedBreaks(node, hosts = []) {
     const breaks = [];
     const tabs = tabsOf(node);
-    const expanded = (el) => attr(el, "aria-expanded") === "true";
+    // A page of pictures (PressPage.js): its first one is an opener too; the others show the same kind of thing.
+    const isTile = (el) => has(el, "press-tile");
+    const expanded = (el) => String(attr(el, isTile(el) ? "aria-pressed" : "aria-expanded")) === "true";
     const openersIn = (roots) =>
-        roots.flatMap((root) =>
-            elements(root).filter(
-                (el) =>
-                    el.nodeName === "button" &&
-                    attr(el, "aria-expanded") !== undefined &&
-                    !attr(el, "disabled") &&
-                    shown(el)
-            )
-        );
+        roots.flatMap((root) => {
+            const buttons = elements(root).filter(
+                (el) => el.nodeName === "button" && !attr(el, "disabled") && shown(el)
+            );
+            const tile = buttons.find(isTile);
+            return buttons.filter((el) => el === tile || attr(el, "aria-expanded") !== undefined);
+        });
     // `seen`: the openers already showing before this one opened. ponytail: three levels deep, as deep as pages go.
     const press = async (opener, seen, depth) => {
         if (!expanded(opener)) click(opener);
@@ -375,6 +375,8 @@ export async function bulkBreaks(node, writes) {
         const linesOf = (list) =>
             rowsIn(list)
                 .filter(shown)
+                // What a clicker has (feathers, fish) are unrelated single numbers over its upgrades, not a list.
+                .filter((row) => !has(row.parentNode, "clicker-values"))
                 .map((row) => ({ row, field: lineField(row) }))
                 .filter(({ field }) => field);
         const setAllsOf = (list) => {

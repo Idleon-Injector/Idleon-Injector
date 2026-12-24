@@ -7,6 +7,10 @@ const focusedValueSetters = new WeakMap();
 // −/+ change the value without taking focus from the field being edited.
 const keepFocus = (e) => e.preventDefault();
 
+// How long the shown text is, for a field that can't grow: it gives a long number the room of its − and +, and which
+// length is long goes by its width (number-input.css, tabbed-list.css). Four signs, six, eight, more.
+const signs = (chars) => (chars > 8 ? "most" : chars > 6 ? "many" : chars > 4 ? "some" : "few");
+
 let capIds = 0;
 
 // A cap's number, or null for none: null, empty, Infinity and NaN are no cap.
@@ -28,6 +32,47 @@ const overCap = (value, cap) => {
     return max !== null && Number(value) > max;
 };
 
+// The digits of a list end on one line whatever cap comes after them, so each field keeps room for the longest cap of its
+// list (its open tab), or of its table's column: the lengths go on the list as --cap-0 (a row's own field) and --cap-1 on (a table's
+// columns), which number-input.css reads. Counted once a frame, for the lists whose caps changed.
+const capsChanged = new Set();
+const countCaps = () => {
+    const lists = new Set(
+        [...capsChanged]
+            .map(
+                (node) => node.closest(".tabbed-list__body > .account-page-pane") ?? node.closest(".tabbed-list__body")
+            )
+            .filter(Boolean)
+    );
+    capsChanged.clear();
+    for (const list of lists) {
+        const longest = [];
+        for (const cap of list.querySelectorAll(".number-input__cap:not([hidden]) > [aria-hidden]")) {
+            const cell = cap.closest(".value-cells > *, .statue-cells > *");
+            const column = cell ? [...cell.parentNode.children].indexOf(cell) + 1 : 0;
+            longest[column] = Math.max(longest[column] ?? 0, cap.textContent.length);
+        }
+        longest.forEach((signs, column) => list.style.setProperty(`--cap-${column}`, signs));
+    }
+};
+const capChanged = (node) => {
+    if (!capsChanged.size) requestAnimationFrame(countCaps);
+    capsChanged.add(node);
+};
+// Rows made outside their list (rowSlices.js) have no list to count for until they are put in it.
+export const capsAdded = (container) => {
+    const cap = container.querySelector(".number-input__cap > [aria-hidden]");
+    if (cap) capChanged(cap);
+};
+const CapText = (text) => {
+    const node = span({ "aria-hidden": "true" });
+    return van.add(node, () => {
+        const shown = text();
+        capChanged(node);
+        return `/ ${shown}`;
+    });
+};
+
 /**
  * The cap ("/ 15") sits inside the field's box after the value, muted, and is never part of the typed text: Enter or
  * leaving the field saves only the number. Pressing the cap puts the caret in the field. `cap` is a number, a
@@ -47,7 +92,7 @@ const Cap = (cap, formatter, inputRef, value) => {
                 inputRef().focus();
             },
         },
-        span({ "aria-hidden": "true" }, () => `/ ${text()}`),
+        CapText(text),
         span({ id, class: "sr-only" }, () => `of ${text()}`)
     );
     const over = () => overCap(value.val, cap);
@@ -71,13 +116,18 @@ export const CappedValue = ({ value, cap, formatter = null }) => {
     const over = () => overCap(current(), cap);
     return span(
         {
-            class: () => (over() ? "capped-value capped-value--over-max" : "capped-value"),
+            class: () =>
+                over()
+                    ? "capped-value capped-value--over-max"
+                    : text()
+                      ? "capped-value"
+                      : "capped-value capped-value--no-cap",
             title: () => (over() ? "over max" : ""),
         },
         span(shown),
         span(
             { class: "number-input__cap", hidden: () => !text() },
-            span({ "aria-hidden": "true" }, () => `/ ${text()}`),
+            CapText(text),
             span({ class: "sr-only" }, () => ` of ${text()}`)
         )
     );
@@ -203,8 +253,8 @@ export const NumberInput = ({
         // If we used a reactive `value:` VanJS prop, any state change would let
         // VanJS overwrite input.value mid-keystroke, resetting the cursor.
         const capped = Cap(cap, formatter, () => inputEl, value);
-        // The shown text's length, for the wrapper's --chars: a capped value is as wide as its text, so the value and
-        // its cap can sit in the middle of the field as one unit. Only this field's style reads it.
+        // The shown text's length, for the wrapper's --chars: in a list the − stands close before the number, and in a
+        // tile the value and its cap stand in the middle as one unit. Only this field's style reads it.
         const chars = van.state(1);
         const countChars = () => (chars.val = Math.max(inputEl.value.length, 1));
         const inputEl = input({
@@ -273,7 +323,7 @@ export const NumberInput = ({
         };
 
         return div(
-            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}` },
+            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}`, "data-signs": () => signs(chars.val) },
             Step("Lower", step(onDecrement), restInputProps.disabled),
             inputEl,
             capped.node,
@@ -322,8 +372,13 @@ export const NumberInput = ({
         ...restInputProps,
     });
 
+    const chars = () => Math.max(String(value.val ?? "").length, 1);
     return div(
-        { class: capped.wrapperClass, style: () => `--chars: ${Math.max(String(value.val ?? "").length, 1)}` },
+        {
+            class: capped.wrapperClass,
+            style: () => `--chars: ${chars()}`,
+            "data-signs": () => signs(chars()),
+        },
         Step("Lower", onDecrement, restInputProps.disabled),
         inputEl,
         capped.node,

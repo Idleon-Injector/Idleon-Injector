@@ -102,11 +102,12 @@
     min-width: 0;
 }
 
-/* A failed save says why where the words were, in the danger colour, until the next flip. */
+/* A failed save says why where the words were, whole and in the danger colour, until the next flip. */
 .state-switch.is-failed .state-switch__words {
     max-width: 16em;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
     color: var(--c-danger-soft-text);
 }
 
@@ -125,6 +126,17 @@
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
+}
+
+/* A slot of words (a guild name, a list of ids) takes more room than a number, and says when it goes on. */
+.viewport .tabbed-list__body .account-row.option-item .option-text.option-text {
+    flex: none;
+    width: 17rem;
+    max-width: 100%;
+}
+.viewport .tabbed-list__body .option-item .option-text > input {
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
 }
 
 /* A slot's note runs long: it wraps before the room where the row's Undo and ✓ come up, so they never lie over it. */
@@ -146,6 +158,10 @@
        the field its space. */
     .account-row__controls .state-switch__words {
         min-width: 0;
+    }
+    /* Why a flip failed leaves the row's name its room. */
+    .account-row__controls .state-switch.is-failed .state-switch__words {
+        max-width: 9em;
     }
 }
 

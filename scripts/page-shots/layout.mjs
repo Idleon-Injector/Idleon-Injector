@@ -36,9 +36,19 @@ export function collectLayout(doc) {
     const words = (el) => (el ? String(el.textContent).replace(/\s+/g, " ").trim() : "");
     const named = (row) =>
         words(first(row, "account-row__name") ?? first(row, "account-row__info") ?? row).slice(0, 48);
+    // Where a number's last digit ends: its input's text, or a read-only value's own words before its cap.
+    const digitsOf = (wrapper) => {
+        const text = find(wrapper, (c) => c.nodeName === "INPUT")[0] ?? [...wrapper.children].filter(shows)[0];
+        if (!text || !doc.defaultView) return null;
+        const style = doc.defaultView.getComputedStyle(text);
+        const at = box(text);
+        if (text.nodeName === "INPUT" && style.textAlign !== "right") return null;
+        return { ...at, right: Math.round(at.right - parseFloat(style.paddingRight)) };
+    };
     const field = (wrapper) => ({
         ...box(wrapper),
         steppers: find(wrapper, (c) => is(c, "number-input-btn")).map(box),
+        digits: digitsOf(wrapper),
     });
     const lists = find(doc.body, (el) => is(el, "tabbed-list__body"));
     return lists.map((list) => {
@@ -62,6 +72,7 @@ export function collectLayout(doc) {
                     head: is(row, "account-row--head"),
                     // On a wide window a list's rows run in two columns (PageFrame.js), each its own list down.
                     column: row.dataset?.cell ?? "",
+                    at: box(row),
                     // The row's name and its state word: its own text, which nothing may lie over.
                     words: [...row.children]
                         .filter((c) => shows(c) && (is(c, "account-row__info") || is(c, "account-row__badge")))
@@ -91,7 +102,7 @@ export function collectLayout(doc) {
                         ? [...cellsNode.children].filter(shows).map((cell) => {
                               const wrapper = is(cell, "number-input-wrapper")
                                   ? cell
-                                  : first(cell, "number-input-wrapper");
+                                  : (first(cell, "number-input-wrapper") ?? first(cell, "capped-value"));
                               return { ...box(cell), field: wrapper ? field(wrapper) : null };
                           })
                         : [],
@@ -122,7 +133,12 @@ const overlap = (a, b) =>
 function listBreaks(list, state) {
     const at = list.where ? `${list.where}: ` : "";
     const breaks = [];
-    const rows = list.rows.filter((row) => !row.head);
+    // Tiles (chips) stand side by side: each of their columns is a list down too.
+    const tiles = (row) =>
+        list.rows.some((r) => r !== row && r.at && r.at.top === row.at.top && r.at.left !== row.at.left);
+    const rows = list.rows
+        .filter((row) => !row.head)
+        .map((row) => (!row.column && row.at && tiles(row) ? { ...row, column: `x${row.at.left}` } : row));
     // Down a list, the same thing sits in the same place: `pick` gives a row's box for it, `edge` the side that counts.
     const lineUp = (what, pick, edges, column) => {
         const having = rows
@@ -130,9 +146,12 @@ function listBreaks(list, state) {
             .map((row) => ({ row, b: pick(row) }))
             .filter(({ b }) => b);
         if (having.length < 2) return;
+        const wide = usual(having.map(({ b }) => b.right - b.left));
         for (const edge of edges) {
             const want = usual(having.map(({ b }) => b[edge]));
-            const off = having.filter(({ b }) => Math.abs(b[edge] - want) > SLACK);
+            // A long number makes its field wider (number-input.css): it grows to the left, its end stays in line.
+            const grown = (b) => edge === "left" && b.left < want && b.right - b.left > wide + SLACK;
+            const off = having.filter(({ b }) => Math.abs(b[edge] - want) > SLACK && !grown(b));
             if (off.length)
                 breaks.push(
                     `${at}${what} don't line up: "${off[0].row.name}" ${edge === "left" ? "starts" : "ends"} at ${off[0].b[edge]}px, ` +
@@ -142,6 +161,7 @@ function listBreaks(list, state) {
     };
     for (const column of new Set(rows.map((row) => row.column || ""))) {
         lineUp("the fields", (row) => row.field, ["left", "right"], column);
+        lineUp("the digits", (row) => row.field?.digits, ["right"], column);
         lineUp("the switches", (row) => row.toggle, ["left"], column);
         lineUp("the opening rows' arrows", (row) => row.opener, ["right"], column);
     }
@@ -151,6 +171,13 @@ function listBreaks(list, state) {
     const table = list.rows.filter((row) => row.cells.length === widest && widest > 1);
     for (let i = 0; i < widest && table.length > 1; i++) {
         const want = usual(table.map((row) => row.cells[i].left));
+        const digits = table.filter((row) => row.cells[i].field?.digits);
+        const line = digits.length ? usual(digits.map((row) => row.cells[i].field.digits.right)) : 0;
+        const ragged = digits.find((row) => Math.abs(row.cells[i].field.digits.right - line) > SLACK);
+        if (ragged)
+            breaks.push(
+                `${at}column ${i + 1}'s digits don't line up: in "${ragged.name}" they end at ${ragged.cells[i].field.digits.right}px, elsewhere at ${line}px`
+            );
         const off = table.find((row) => Math.abs(row.cells[i].left - want) > SLACK);
         if (off)
             breaks.push(
@@ -180,29 +207,12 @@ function listBreaks(list, state) {
 
 /**
  * What breaks the layout rules, in plain words. `quiet` is the page at rest; `shown` the same page with every row's
- * controls showing (touch, or the row under the pointer). Nothing may move between the two.
+ * controls showing (touch). What moves under the mouse is boxes.mjs's.
  */
 export function layoutBreaks(quiet, shown) {
     const breaks = [
         ...quiet.flatMap((list) => listBreaks(list, "at rest")),
         ...shown.flatMap((list) => listBreaks(list, "controls showing")),
     ];
-    quiet.forEach((list, l) => {
-        const other = shown[l];
-        if (!other || other.rows.length !== list.rows.length) return;
-        const at = list.where ? `${list.where}: ` : "";
-        list.rows.forEach((row, r) => {
-            const then = other.rows[r];
-            const moved = [
-                ["its field", row.field, then.field],
-                ["its switch", row.toggle, then.toggle],
-                ...row.cells.map((cell, i) => [`column ${i + 1}`, cell, then.cells[i]]),
-            ].find(
-                ([, a, b]) =>
-                    a && b && ["left", "right", "top", "bottom"].some((side) => Math.abs(a[side] - b[side]) > SLACK)
-            );
-            if (moved) breaks.push(`${at}"${row.name}": ${moved[0]} moves when the row's controls show`);
-        });
-    });
     return [...new Set(breaks)];
 }

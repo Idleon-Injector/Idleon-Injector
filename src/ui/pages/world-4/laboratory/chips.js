@@ -327,7 +327,7 @@ const ChipsTab = () => {
                 span({ class: "account-row__name" }, chip.name),
                 span({ class: "chip-tile__bonus" }, chip.bonus),
             ],
-            rowClass: "chip-tile",
+            rowClass: "chip-tile number-fits number-fits--tile",
         });
     const owned = ListPanel({
         className: "chip-owned",

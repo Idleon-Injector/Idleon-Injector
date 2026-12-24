@@ -233,7 +233,8 @@ test("the page search finds an item on a tab that isn't open, and its tab says s
         return { nextNode: () => texts.shift() ?? null };
     };
     globalThis.getComputedStyle = (node) => ({ display: node.attributes?.hidden === true ? "none" : "block" });
-    globalThis.document.querySelector = () => tab;
+    tab.setAttribute("data-page", "automation.gemshop");
+    globalThis.document.querySelector = () => ({ children: [tab] });
     const { createPageSearch, searchHits } = await importRepo("src/ui/menu/pageSearch.js");
     const search = createPageSearch();
     try {

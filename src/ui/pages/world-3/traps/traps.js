@@ -298,7 +298,6 @@ const TrappingTab = () => {
 
         if (!snapshot.players.some((player) => player.playerName === selected.val))
             selected.val = snapshot.currentPlayer || snapshot.players[0]?.playerName || "";
-        characterSelector.setCharacters(snapshot.players.map((player) => player.playerName));
         reconcilePlayerPanels(trapShapeSignature(snapshot), () => {
             rowOf.clear();
             // Every character's traps stay mounted (they keep their saves and Undo); the picked one shows.
@@ -429,7 +428,11 @@ const TrappingTab = () => {
                         .filter(Boolean)
                 ),
             ];
-            await Promise.all([loadCritterNames(critterIds), pictures.load(critterIds)]);
+            await Promise.all([
+                loadCritterNames(critterIds),
+                pictures.load(critterIds),
+                characterSelector.setCharacters(playersWithRawTraps.map((player) => player.playerName)),
+            ]);
 
             reconcilePlayers({
                 currentPlayer,

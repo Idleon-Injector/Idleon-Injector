@@ -538,19 +538,19 @@ Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
 
 ## Let each Wardrobe part be kept as worn
 
-Decision: the Wardrobe page has a switch per part (gear, tools, food, prayers, lab chips, cards, obols), saved in
-`cheatConfig.wide.wardrobe.parts`. A part switched off is left out of the plan: no writes for it, and its preview
+Decision: on the Wardrobe page each part (gear, tools, food, prayers, lab chips, cards, obols) can be left out, saved in
+`cheatConfig.wide.wardrobe.parts`. A part left out is not in the plan: no writes for it, and its preview
 section says it is kept. Food kept as worn keeps its stacks too.
 
 Why: a player switching between a skilling and a fighting loadout often wants only some parts to change, such as cards
 and prayers, while keeping the gear and obols they wear.
 
-Trade-off: the switches are account-wide, not per loadout, so a loadout picked after a flip also keeps those parts.
+Trade-off: the parts are account-wide, not per loadout, so a loadout picked later also leaves them out.
 
 A predefined loadout may also name its own `parts`: the masterclass sets (Arcane Cultist, Wind Walker) list only
 `gear` and keep every slot but the weapon and rings, since nothing else the character equips moves masterclass damage
-or drops. A part is changed only when the page's switch and the loadout both allow it, and the page shows the parts the
-loadout leaves alone as switched off.
+or drops. A part is changed only when the page and the loadout both allow it, and the page shows the parts the
+loadout leaves alone as left out and locked.
 
 A loadout never takes more than the account has or lowers what is worn: a lab chip goes on while the account owns more
 copies than all its characters wear (and once per character where the game says so), a masterclass item is rebuilt only
@@ -560,11 +560,15 @@ Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
 
 ## Compare a Wardrobe loadout with what is worn
 
-Decision: after a loadout is picked, the page reads `wardrobe.compare`: the game's stats for skilling, fighting and the
+Decision: once a loadout is pressed, the page reads `wardrobe.compare`: the game's stats for skilling, fighting and the
 character's masterclass, as worn and with the plan put on for the reading only (the same put-on-and-back as the food
 capacity), and an hour of the character's AFK activity by the game's own AFKgains math (resources or kills, and EXP).
-The page shows the stats that move, the loadout's own group first, eight at most. The picker lists loadouts under
-Skilling, Combat & farming, Masterclass and Yours.
+The page shows the four stats that gain the most and the four that lose the most, and every one that moves with the
+slots.
+
+Each predefined loadout names the one stat it is for (`main` in the presets). The grid shows that stat's gain for every
+loadout at once, from `wardrobe.gain`: the same comparison for one stat, one loadout per call, with a pause between two
+calls, so the game never stands still for the whole list.
 
 Why: a loadout's name says what it is for, not how much it helps this character, nor what it costs elsewhere.
 
@@ -678,3 +682,22 @@ Trade-off: which page owns a cheat is a hand-kept list (`src/ui/menu/pageCheats.
 it is real and every cheat outside it is in one of the nine groups.
 
 Source: [page cheats](../src/ui/menu/pageCheats.js), [panel](../src/ui/components/SystemCheats.js).
+
+## Let browsers keep the menu's files by version
+
+Decision: the server hands out the menu page with a version in every file's address (`/v-<version>/`), and a browser
+keeps those files for good. The version is made from the contents of every file under `src/ui`, checked again each
+time the page opens; the page itself is never kept. An address of another version answers 404. A menu asks for its own
+address at every connection and when it's looked at again, and loads again when that is gone, so no menu stays old or
+runs files of two versions. Text goes out compressed to other devices, not to this computer.
+
+Why: the menu is about 300 modules and styles without a bundler, and a phone asked for all of them at every open.
+
+Alternative: ask with an ETag each time (still 300 round trips, and a restored tab skips the asking, so it could mix old
+files with new ones), or bundle the menu (a build step for every source run).
+
+Trade-off: a file named without the version is another module with its own state, so UI code imports by relative path
+only (a test checks it), and a script that reaches into the open page imports from the page's own address
+(`MENU_FILES` in [shoot.mjs](../scripts/page-shots/shoot.mjs)).
+
+Source: [web server](../src/modules/server/webServer.js), [menu pages](../src/ui/menu/pageRegistry.js).

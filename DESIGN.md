@@ -19,8 +19,9 @@ when the pointer or the keyboard is on its row.
   `--c-panel`, solid.
 - **Quiet until touched.** At rest a row is its name and its value. Max, Reset, − and + come up on hover or keyboard focus
   in room that is always kept, so nothing moves. The row under the pointer gets a faint fill.
-- **On a touch screen** there is no hover: they wait behind the row's "…" (`RowMore`), which gives the field its − and +
-  and opens the other buttons on a second line. The field itself can be typed in without it.
+- **On a touch screen** there is no hover: a tap on the number gives its field a − and +, and the other buttons wait
+  behind the row's "…" (`RowMore`), on a second line. While the field is open its + stands over the "…". A row of
+  a list with no other buttons has no "…".
 - **Tabs are words.** The open one is white, the others muted; on a page wider than its tabs they scroll sideways and fade
   out at the end.
 - **The game's pictures are the signs.** A world is its own portal, Account the white figure, Classes the blue talent
@@ -60,7 +61,8 @@ The window the injector starts in, in the same black and greys as the menu (`src
 ## Page standards
 
 Every page follows these, the same way. `test`: `npm test` renders every page on the shared look on the fake game and
-checks it (`scripts/page-standards/`). `shots`: `npm run page-shots` measures it at 1440 and 400 px, at rest and with
+checks it (`scripts/page-standards/`). `shots`: `npm run page-shots` measures it at 1440 and 400 px and in
+the Steam game's first window (960 x 572, what most players see), at rest and with
 every row's controls showing, and fails the run on a break (`scripts/page-shots/layout.mjs`). `review`: a person checks.
 A world joins the checks when its pages move to the shared pieces (`ON_STANDARDS` in `checks.mjs`); a break that needs
 more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list only shrinks.
@@ -93,7 +95,7 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Row switches:** a setting that switches per line (Omni Jade, Organic) is a button or switch on that line, never a
   tab or page of its own. _test (a tab that lists another tab's lines again, a switch each)_
 - **Names:** the game's names in normal case ("Thicc Skin", never THICC*SKIN), and so are titles, tabs, headings and
-  buttons; the bonus first where the game has one (`RowTitles`). \_test (capitals), review (bonus first)*
+  buttons; the name first and big, its bonus smaller under it. \_test (capitals), review (name first)*
 - **Title:** a page's title is its sidebar name, with its system's icon. _test_
 - **Search:** old page names stay as search words; the tabs a page declares (`tabs` in `definePage`) are its real tabs;
   a limited gem shop buy sits in a quiet "Gem shop" group on its system's page, found by "gem shop", "limited" and
@@ -101,11 +103,16 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Fields:** a value is typed into the shared field (`NumberInput`, through the shared rows), never one drawn by
   hand, so its cap, Max, − / + and saving come with it; also in what a row or a cog opens. _test (each opener pressed)_
 - **Picks:** a pick out of a list opens in place (`PickInPlace`), never a dropdown; also in what a row or a cog
-  opens. _test (each opener pressed)_
+  opens. _test (each opener pressed)_ The region, character, world or cavern a whole page shows is a row of pictures
+  instead (`PictureRow`).
 - **Layout:** down a list the fields, switches, a table's columns and opening rows' arrows each line up; − / + sit
   inside their field and a field inside its column; nothing lies over a control or a name; nothing moves when a row's
-  controls show; nothing scrolls sideways at 400 px. _shots; a PR fails its summary check on a break on a page it
-  touches, and the summary comment names each one_
+  controls show; nothing scrolls sideways at 400 px. With the longest number typed and every kind of card, picker and
+  "…" opened (`boxes.mjs`): no two controls or words lie over each other, no number or word is cut, no field is empty
+  or under 11 px, every opener opens, and the switches and buttons of a list stand on one straight line, never right
+  after a name. No page or part throws and no tab goes unmeasured; the pages the fake game has no data for are named in
+  `report.mjs` (`NO_DATA`). _shots; a PR fails its summary check on a break on a page it touches, on any page when it
+  changes a shared piece, and the summary comment names each one_
 - **Saving:** on Enter or on leaving the field, said by the row's `SaveState`; no Set or Save buttons. _test_
 - **Feedback:** no toasts and no `confirm()` popup; no "Coming soon"; no hover popup explains a row's button; no
   outline or ring left after a click (`:focus-visible` only). _test, no-toasts test_
@@ -260,7 +267,9 @@ game's.
   An answer is its page's picture, a name, and a small muted line that says where it is (a cheat: its command); a cheat
   has its own switch, field or Run right there, and its name leads to its page. A setting leads to where it is set (the cheat, its page,
   Settings, else Raw settings). Seven answers, then **Show more**.
-  Before a word is typed it lists what players look for most. The foot has the ways to ask: Ask on Discord and Open
+  Before a word is typed it lists what the player used last (**Last used**: five at most, the newest first, kept in this
+  browser only, without the page that is open), then what players look for most (**Popular**, three at least; alone while
+  nothing was used). The foot has the ways to ask: Ask on Discord and Open
   Support. The page behind steps back to a fifth of its light. The picked line (pointer or arrow keys) takes a faint fill
   and its arrow; focus stays in the field, so no ring. Enter goes there, or uses the cheat.
 - **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give, "Drop Rate %"
@@ -269,33 +278,43 @@ game's.
 - **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the Sword Stamp), as a system's
   pages do (`groups` in `menuModel.js`); Resource Fund has the pig. Search and page titles know each by its own name.
 - **Where you are in the sidebar** is a faint fill and white words.
-- **Home is what the player keeps close and what runs** (Lumi, 2026-12-22), top to bottom, in the pages' frame; its
-  parts scroll together. No sentence that sums it up, no world buttons: the sidebar has them.
-    - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It comes and goes
-      only while the pointer isn't on Home's lists.
-    - **Pinned**, then **On**, their rows in two columns from 1024 px. Each cheat shows once: Pinned holds the pinned
-      cheats, on or off, and ends with **Pin a cheat**, a search of every cheat that opens in place; On holds every other
-      cheat that is on (no automation), its count at the end of its line. A to Z by command. The rows are the cheats
-      panel's, with the picture of the cheat's page before the name; a cheat of no page keeps the room, so the names line
-      up. A cheat that is off has its picture greyed, never its name. A Pinned row's pin, its way to unpin, shows only
-      while the row is pointed at. A row that loses its reason to be where it is stays while the pointer is on
-      Home's lists or focus is in its own.
-    - **Automations** that run, in three columns from 1600 px (two from 1024 px): picture, name, and in one line what it
-      last did and when ("Bought Oil Barrel, 20 min ago"). One that did nothing yet says what it does ("Buys the upgrades
-      you picked"), never "On". One that waits says so in the same grey; only one that fails now is red ("Problem: …").
-      The lines follow the game while Home is open. A press opens a small card at the entry: its switch, the last three
-      things it did, what is in it ("6 of 6 salts"), one button to its page. Switched off there, it stays until the
-      player leaves Home.
+- **Home is what runs, big, and what the player keeps close, small** (Lumi, 2026-12-23), top to bottom, in the pages'
+  frame; its parts scroll together. No sentence that sums it up, no world buttons: the sidebar has them.
+    - **One grid** for all of it: columns of at least 280 px, five on a wide window, one on a phone. Every switch and
+      Run button ends on its column's right edge and stands at the same height in each entry, so they make one straight
+      line from the first automation to the last pinned cheat. A long name wraps or fades before the switch, never moves
+      it.
+    - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It comes and
+      goes only while the pointer isn't on Home's lists.
+    - **No cloud save** for 10 minutes of play is the same line under it, without a button: "No cloud save for 12 min."
+      and the reason in grey. It comes and goes only as Home opens.
+    - **Automations** that are on, its count beside the title, in the menu's order, which nothing changes: a 75 px
+      picture, the name, the switch, and under the name what it last did and when ("Bought Oil Barrel, 20 min ago"). One
+      that did nothing yet says what it does, in grey; one that waits says so in the same grey; only one that fails now
+      is red ("Problem: …"). The lines follow the game while Home is open, each on its own: the list isn't drawn again.
+      The name or the picture opens its page. One switched off keeps its place, greyed, until the player leaves Home.
+    - **Cheats** that are on, then **Pinned**, on or off: a 42 px picture, the name, what it does in one line, the
+      switch or Run. Each cheat shows once, A to Z by command. Pinned ends with **Pin a cheat**, a search of every cheat
+      that opens over the page. The arrow after a name opens its settings, over the page too, so no row moves. A pinned
+      row's pin and Autostart show while the row is pointed at, before the switch; on a touch screen its "…" stands
+      there. What a press said takes the line under the name. A cheat that is off has its picture greyed, never its
+      name. A row that loses its reason to be where it is stays while the pointer is on Home's lists or focus is in its
+      own.
     - **Empty** lists say so in one line: "Nothing pinned yet. Pin the cheats you use often.", "No cheat is on." with
-      Open Cheats, "No automation is on yet." with Open Automation; without the game, "Not connected to the game."
-- **Every cheat row has a pin and Autostart** (a page's cheats panel, the Cheats area, Home; On has no pin): their rooms
-  are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so nothing
-  moves. On a touch screen both wait behind the row's "…".
-    - **Autostart** is a drawn box with its word: ticked in lavender, the cheat turns on each time the injector starts. It
-      is the config file's startup list. A cheat that starts by itself but is off now
-      keeps its Autostart in sight. A cheat with a value starts with the one in its field. A dangerous cheat isn't offered
-      it, but one already in the list can be taken out. Beside a page it stands at the end of the command's line, and a
-      long command fades out before it. A save that fails says "Couldn't save. Try again." on the row.
+      Open Cheats, "No automation is on yet." with Open Automation; without the game, "Not connected to the game." once.
+- **Every cheat has a picture of its own** (`menu/cheatPictures.js`), the same on Home and in search, and no two share
+  one: what it gives, or whom it is about. A cheat without an entry there takes its page's picture, else its world's
+  portal, else the one for all the rest. An automation has its page's, or its own (`menu/automations.js`). Until the
+  game gives a picture, the page's line icon holds its room.
+- **Every cheat row has a pin and Autostart** (a page's cheats panel, the Cheats area, Home; its Cheats have no pin):
+  their rooms are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so
+  nothing moves. On a touch screen both wait behind the row's "…".
+    - **Autostart** is a drawn box with its word: ticked in lavender, the cheat turns on each time the injector starts.
+      It is the config file's startup list. A cheat that starts by itself but is off now keeps its Autostart in sight. A
+      cheat with a value starts with the one in its field. A dangerous cheat isn't offered it, but one already in the
+      list can be taken out. Beside a page it stands at the end of the command's line, and a long command fades out
+      before it. Autostart and the pin stand on one straight line down the list: a switch, Run and a field under the
+      words all leave them the same room. A save that fails says "Couldn't save. Try again." on the row.
     - **The pin** stays, lavender and filled, once pinned (`injectorConfig.pinnedCheats` in the config file, so the in-game
       menu and a browser show the same ones). One that can't be saved goes back and says so on its row.
     - **What a press said** stands after the command on its own line, so the row keeps its height; beside a page and on a
@@ -360,12 +379,14 @@ switches, picking the first option each time.
   Unlocked / Locked, On / Off. It saves on flip; the row shows saving and the ✓ like any save, with no Undo (flipping
   again undoes it), and the switch goes back if the game refuses. The words keep one width, so the switches in a list
   line up. A switch is reachable and flips from the keyboard; it has no glow.
-- **On a touch screen and up to 600 px** a value row shows its name, its field and "…", which opens − and + and the row's
-  buttons on a second line (`has-more`, `RowMore`). What is on stands on that line all the time.
+- **On a touch screen and up to 600 px** a value row shows its name, its number and "…", which opens the row's buttons on
+  a second line (`has-more`, `RowMore`); the number's own tap gives it its − and +. What is on stands on that line all the
+  time.
 - **A search with no results** shows the shared empty state (`EmptyState`), and a save's error shows next to its field.
 
 Not switches, on purpose: picks with a limit or an order (the 2× doublers, Organic labels, palette stars, the cape
-vine, prayer slots) keep their buttons. Bundles are switches now, like the rest (Lumi, 2026-11-27).
+vine, prayer slots) keep their buttons. Bundles are switches now, like the rest (Lumi, 2026-11-27),
+each pack a card: its picture, then its name and switch under it on one line.
 
 ## Lists with tabs
 
@@ -421,11 +442,14 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **Value fields** hold seven digits (9,999,999) at full size; a longer value scrolls inside its field. One width for
   every row keeps the values in one column. On a phone a field shares its line with the switch and grows into what's
   left.
-- **A value you can change reads as a number** (Lumi, 2026-11-27): medium weight, same-width lining digits, in the
-  middle of its field. At rest a faint broken line under it says "you can type here"; the field's ground with − and +
-  replaces the line when the row is touched, and the number doesn't move. A capped value ("40 / 600")
-  centres with its cap as one unit (`NumberInput` sets `--chars`, the shown text's length). A number you can't change
-  has no ground.
+- **A list's number is only the number** (Lumi, 2026-12-23: "numbers ontop with line and how the numbers are there just
+  looks off"): white, medium weight, same-width digits, with no line under it and no ground. The field with − and +
+  comes up around it when the row is pointed at, focused or tapped, and nothing moves.
+- **White can be changed, muted can't.** A number the page only shows (a cap, what the game counts, what a character
+  reads) is muted and never gets a field. It's the one sign a phone has at rest, so a number you can change is never
+  muted; one that only supports the row's main number is a step smaller in the body colour.
+- **A strength's words, a setting's value, and a number inside a tile** (Lab's chips, a pressed picture's field) aren't
+  a column of a list: they stand in the middle of their field.
 - **A cheat's strength reads as words** ("5× faster", "Free"), in the value's own field: see Settings.
 
 ### Tables (decided on Statues, 2026-11-21)
@@ -433,8 +457,9 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **A thing with several values is one line,** like a table: its name, then each value in its own column (Statues:
   Level, Deposited, Tier, Flair). The column names are said once, in a head that stays at the top of the list while
   it scrolls; the fields keep their names for screen readers. Where the name and the columns don't fit side by side (a
-  phone, and up to 1023px with the sidebar; up to 1279px for four or more columns, `value-table--wide`) a line folds
-  into a small grid and each field shows its name again.
+  phone, and up to 1023px with the sidebar; up to 1279px for four or more columns, `value-table--wide`; Captains also
+  beside the cheats, up to 1679px) a line folds: its name, then all its values on one line under it, each under its
+  column's name; under 900px and on a phone two to a line. A name never breaks inside a word.
 - **A page without parts** uses `ListPanel`: the same panel, tray, question and scrolling list as `TabbedList`, with no
   tab row.
 - **A pick out of a few** (a tier: Stone, Gold, Onyx, Zenith) is a `StepPicker`: one joined shape, one press, no
@@ -443,30 +468,109 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **A table page takes the wider measure** (60rem); a list page stays compact (48rem).
 - **Rows are quiet until touched** (every list and table): at rest a table's value has no − / +, and a step picker shows
   only its pick (a tier as its coloured word). The row under the pointer, or with focus in it, shows the controls in
-  place; nothing moves. A table's row always shows them on a touch screen. A step picker too wide for a narrow row
+  place; nothing moves. On a touch screen a tap on the number does it. A step picker too wide for a narrow row
   (Sigils' six tiers) folds into lines of three, like the tray's tier tool, and always shows, with a mouse too.
-- **Numbers sit in the middle of their column, under a centred name** (Lumi, 2026-11-27). A field's number (with its
-  cap, "1 / 4", as one unit) is centred on its line and stays there when the box and − / + show. A read-only number is
-  centred in its cell. The column's name is centred over those numbers (Statues: Level, Deposited; Cooking: Level, Next
-  level, Stop at level). A name column (Statue, Kitchen), a pick (Tier) and a switch column (Save for it, On) keep their
-  name and words at the left, 12px in. Flair stays left too, because its head also holds the unlock switch and a centred
-  name would run into it. Each column says its kind in the code (`columnKind`: a `ValueTableHead` column as a string is
-  a field, `{ label, column: "number" | "steps" | "switch" }` otherwise, or a ValueTableRow field with `steps`), so the
-  head and the cells agree.
+- **A column's digits end on one straight line, and its name ends over them** (Lumi, 2026-12-23; before, they stood in
+  the middle). A max beside a number ("5 / 6") has room of its own after that line, as wide as the longest max on the
+  open tab (`--cap-room`, counted by `NumberInput`; on a phone at most a little more than "/ 1000"'s), so neither "/ 6" nor "/ 1,000,000" pushes the digits off it. Over
+  its max a number has the warning colour. A long number in a table (more than eight signs, more than four in a table of
+  four or more columns) is written smaller, down to 11px, without its −, and runs out to the left, never over the line.
+  A table folded two to a line has one line for each of the two. A read-only number ends on the same line. A
+  name column (Statue, Kitchen), a pick (Tier) and a switch column (Save for it, On) keep their name and words at the
+  left, 12px in. Flair stays left too, because its head also holds the unlock switch. Each column says its kind in the
+  code (`columnKind`: a `ValueTableHead` column as a string is a field, `{ label, column: "number" | "steps" | "switch"
+}` otherwise, or a ValueTableRow field with `steps`), so the head and the cells agree. _test (page-shots/layout)_
 - **A table's head** is one quiet line of names; it takes the page's ground only while rows run under it.
 - **One main number a row:** a value that only supports another (Deposited, progress toward the next level) is a step
-  smaller and muted.
-- **− and +** are a close pair at the field's end, with room before its edge.
+  smaller.
+- **− and +** stand on either side of the number, the − close before it, whatever the field's width.
 - **Names the game writes in capitals** (THICC_SKIN) show in normal case: "Thicc Skin". EXP stays in capitals.
 - **A row starts with its own picture** where the game draws one for it (Lumi: "every row gets its own picture, the list
   stays, like on Stamps"; `rowPictures`). Which picture belongs to which row comes from the game's code, never a guess;
   a row without one keeps the names in line. A game that gives no pictures leaves no room for them, and the pictures
   are in before the rows show, so nothing jumps. _test (game-picture-rows)_
-- **A thing with a bonus shows the bonus first** (`RowTitles`): players know stamps and statues by what they do, so the
-  bonus is the row's main line ("Base HP", "Move Speed %") and the name sits under it, small and muted ("Heart
-  Stamp"). Only the game's words show, never a number the page works out: the game's own numbers come from many
-  multipliers. A percent bonus ends in "%".
+- **The name first and big, its bonus smaller under it** (Lumi, 2026-12-23, for every page; Cards and the Attire Rack do
+  it, pages from before still show the bonus first until their turn). Only the game's words show, never a number the
+  page works out: the game's own numbers come from many multipliers. A card's bonus has its number, because the game
+  gives both halves of it (the card's level, and what a level adds), and an upgrade's line has the numbers the game
+  itself fills in (`readComputed`). A percent bonus ends in "%".
 - **A warning banner holds only a warning.** A useful fact that isn't one becomes a short line under the title.
+
+### What you press shows on the right (Lumi picked it from pictures, 2026-12-23)
+
+For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
+Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
+goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
+
+- **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
+  own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
+  Groups stand under each other with their name and count; a page's pick of a group jumps to it. The line holds what
+  to act on: a level under its max is bright ("**12** / 100"), one at its max steps back, and one not started has its
+  picture dimmed. A done achievement is its clear picture alone.
+- **The pressed one shows on the right** (`PressSide`): its picture big, its name, its bonus under it, its choices as
+  pictures (`PressChoices`, the picked one bright and its name in lavender), its number across the whole width, and one
+  line kept for ✓, Undo and why a save failed. The page's Cheats stand under it. In the grid it has the lavender ring,
+  the one thing outlined on the page. What belongs to the number is on the number's own line: its Max after the field.
+  A thing that is only done or not (an achievement) has one quiet button there instead ("Mark as done", then "Mark as
+  not done"), with ✓ and Undo under it like a number.
+- **Owned or not is a switch on the right** (the Event Shop): "Owned" at the left, the switch over the cheats' switches.
+  In the grid an owned one is clear and the others dim, with a word only for a screen reader or without pictures. What it does, its price and a note are on the right.
+- **A code is a name** (Daily Gifts): the code first and big, what it gives small under it, its picture made of the
+  things it gives. A used one is dim and says "Redeemed" there. One that gives nothing is a letter, "Just a message".
+- **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
+  over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
+  until one is typed (Lumi missed it when it only came with the number). A page whose things each have their own end
+  has one button there instead (Max all, Complete all). A change to the settings there has its Undo too (`offerUndo`).
+- **A max is the game's own list's**, never one a normal player can't reach (nine stages for Achievement Hunter). A save
+  above it is done ("9 / 9"), with no warning, and no button lowers it.
+- **A few big things stand four to a line in one box each** (the Task Board's tasks and merits: 96 px, 72 in a sheet,
+  three to a line on a phone). A task's picture is the badge of its stage. A thing the game has only a sentence for gets
+  a short name of ours, found by its picture ("Boss Keys"), and says the sentence on the right. Every tab of a page has
+  the right side, its field and its one button on the same line, so tabs, worlds and Cheats stay where they are.
+- **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
+  cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
+- **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
+  stay where they are: what a thing doesn't have leaves its room empty. The right side stands still while the grid
+  scrolls.
+- **Under 1024 px, or where the page has under 760 px, it is a sheet** over the page's foot, beside the sidebar: the
+  cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. The page scrolls as one
+  there, title and rows too, so the grid gets the window. "Change all 16 cards" (or "Give
+  everyone") on the page opens it for everything. The press that opened it presses nothing in it: a key still held down
+  and the second press of a double one don't count (`PressSide`).
+- **Keys:** Tab reaches the grid once, arrows move in it, Enter opens and goes on in what it opened, Escape goes back to
+  the picture.
+- **Pictures are asked for and painted near the screen only** (`usePress`'s `want`), so hundreds open at once. Without
+  pictures from the game the same page shows names and numbers, with no room kept.
+- **A save that failed is said in both places:** the reason under its field, "Not saved" under its picture, so it isn't
+  lost once another one is pressed. When nobody knows whether it saved, neither place says "Not saved": the picture says
+  "May have saved".
+- **A thing that is mostly a number is a small tile** (`PressTile`'s `small`; Lumi, 2026-12-23): its picture, and beside
+  it its name with the number under it. No field and no line at rest: it is pressed and changed on the right like any
+  other. Two to a line on a phone. Every one has a picture from the game (Money: the gold coin); without the game's
+  pictures the words stand alone, with no room kept.
+- **What the thing has is not one of its upgrades** (Orion's feathers, Poppy's fish and reset points; a character's main
+  level and money): small tiles on a line of their own over the grid. Set all never touches them.
+- **What is risky to change says so twice:** a small amber "!" after its name at rest (`warning`), and pressed the words
+  in amber under its big name. Main level is the only one.
+- **A page about one character forgets what was typed when another is picked** (`side.forget()`, Set all's `askedFor`):
+  the pressed thing stays open with the new character's number, and an open question goes with its character.
+- **A page of a few groups shows them all under each other,** each with its name and the game's own number to a line;
+  with nothing pressed the right side picks which group Set all changes (`ClickerPage.js`). A thing the game draws and
+  doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
+- **The page's own cheats come first** in its Cheats, then the rest of its system's. The clickers are three games of
+  their own: each page shows only its own (Poppy boosts on Poppy's page).
+  _test (page-cheats)_
+- **A list of sentences becomes pictures with short names** (Ballot & Meritocracy; Lumi, 2026-12-23): the game's picture,
+  a name of one to three words and what it gives; the whole sentence shows once pressed. The names stand in one list in
+  the page, each with words of its sentence: another sentence in its place shows in full, never under a wrong name.
+- **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
+  for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
+  line's end (`PressSwitch`) with what it means under its word. Why a flip failed stands over that line, which keeps its
+  room, and a switch that can't be used says why there. On a narrow side a long number takes the room of its − and +.
+- **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
+  another page has its one button.
+- **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
+  the right side keeps the last 12 things pressed: otherwise every one ever shown stays in memory.
 
 ### Picks with states (decided on Pets, 2026-11-21)
 
@@ -518,8 +622,7 @@ pieces, and new pages start from them.
 - **A page's title is its sidebar name** (Orion, its tab under Clickers), so it gets its system's icon; the description
   names the thing ("Orion the owl's feathers and upgrades."). Titles, loading and failure lines are normal case ("Reading the
   forge", "Couldn't read the forge").
-- **Numbers in a list end in one column**, capped or not (`field-columns`: a field without a cap keeps the cap's
-  room). An amount left beside the title turns red with a real minus when overspent ("−18 points left").
+- **Numbers in a list end on one line**, capped or not. An amount left beside the title turns red with a real minus when overspent ("−18 points left").
 
 ### World 3 on the same pieces (draft, 2026-11-22)
 
@@ -535,10 +638,16 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when
   the list is long. Up, Down, Enter and Escape work in it. A 3D Printer slot's item is picked this way, under its row,
   and saves at once.
-- **One character picker** (`createCharacterSelector`, built on it) sits on the line under the title wherever a page
-  shows one character's things: Prayers, Traps. Never tabs per character. Its list opens over the page
-  (nothing below moves), across the page's width in columns (4 on desktop, 2 on a phone), each name with its class
-  under it (Lumi's pick of two concepts, 2026-11-22).
+- **What a whole page shows is picked from a row of pictures** (`PictureRow`; Lumi's pick, 2026-12-23): always there
+  under the title, one press each, nothing that opens. Each is the game's own picture, its name in the ink of a row's
+  name and one quiet line (a class, how many cards). The picked one has the ring of a pressed picture, and its name is
+  lavender: the name alone was hardly seen (Lumi, 2026-12-23). Pictures, names and quiet lines
+  each stand on one line, whatever the names' length; few stand at the left and don't stretch, 15 fit a 1920 px window.
+  With less room the row slides, by touch, wheel, arrow buttons and keys, the picked one in sight and the cut end faded.
+- **A press on it while a save runs waits for the save's end**, so a number lands on the one it was typed for. A save
+  that failed keeps the page where it is.
+- **One character row** (`createCharacterSelector`, built on it) wherever a page shows one character's things: Levels,
+  Storage, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character.
 - **A cog opens its editor in place, under the board** (Lumi's pick, #251), the way a row's pick opens under its
   row: one group of the page's value rows, its line saying the slot and cog, the slot's state in plain words
   ("Unlocking 2K / 33K · Flag placed") and only the change it can take (Lock or Unlock). The same cog again or Escape
@@ -567,7 +676,7 @@ Every automation page is `AutomationPage` in `automation.js`: a table at the wid
   "All 7 shop items in W2": the open tab only, Lumi's pick for Shops too); Disable all asks in the tray, Enable all
   runs on one press.
 - **Where the table folds** (a phone, and up to 1023px with the sidebar) an item's own switch stays at the end of its
-  name's line; its other cells fold two to a line.
+  name's line; its other cells stand under it, two to a line under 900px and on a phone.
 - **The automation's switch row says why it is on** when an item's switch turned it on ("On, since an upgrade was
   switched on"), and an open page follows a running automation every few seconds, without Refresh (#214).
 - **An automation that can also run once** (Construction's Cogs) has its setting as a pick under its switch ("Arrange
@@ -589,7 +698,7 @@ World 5 uses the same pieces; two shared pages moved onto them:
   the sidebar (Lumi: "gaming needs subtabs instead of the submenus"). A tab keeps what its page had, its tools show on
   it only, and search finds each tab by its old name and words (`tabs` in `definePage`) and opens the page on it. A
   tab's own parts (Superbits' boards) are groups in its list. The Hole is two pages, like the game's village on top and caverns below:
-  Villagers (tabs Villagers, Opals, Engineer, Conjuror, Measurer, Librarian) and Caverns (one "Cavern" pick, its 18
+  Villagers (tabs Villagers, Opals, Engineer, Conjuror, Measurer, Librarian) and Caverns (one row of pictures, its 18
   caverns in the game's order; Lumi, #28). A cavern with parts of its own (Fountain) shows them as groups in its list, never tabs in a tab.
 - **The Slab holds the Greenstacks** as its second tab (the game shows them on the Slab); each tab keeps its list, its
   "Missing only" filter and its tools. A captain's opened row can remove it, asking in place first; it does what the
@@ -603,9 +712,8 @@ World 5 uses the same pieces; two shared pages moved onto them:
   aligned"). A number beside a control (the Rat King's "3 / 10") keeps one width for the same reason.
 - **Many tabs wrap** (`TabbedList`'s `wrap`, Death Note's eight on a phone): the rows of tabs fill the panel's width. The
   open tab is never a bubble (Lumi, 2026-11-25).
-- **Far more parts than tabs hold** (Caverns' 18) are one pick instead (`TabbedList`'s `pick`): "Cavern [The Well]",
-  the caverns opening over the page like a character's names. While the top bar searches the page, each cavern in the
-  list and the pick itself say how many of its rows match ("Fountain · 12 matching").
+- **Far more parts than tabs hold** (Caverns' 18) are a row of pictures instead (`TabbedList`'s `pick`, each part
+  with its `art`). While the top bar searches the page, each cavern says how many of its rows match ("12 matching").
 - **A limited gem shop buy sits on its system's page** in a quiet "Gem shop" group: Davey Jones Training on Boats,
   Rupie Slugs on The Jars, both found by "gem shop", "limited" and "fomo".
 
@@ -714,43 +822,67 @@ by search, and Sushi Station is one page like the game's (below). Menagerie's fi
 The Account pages use the World 7 pieces and the Page standards. The menu stays as it was: Player's Levels, Attire Rack
 and Wardrobe and the three Clickers stay sidebar entries.
 
-- **A second way a page is split sits on the line under the title, like a character:** the Task Board's world ("World
-  [World 1] Blunder Hills"), the Wardrobe's loadout. The game's screens stay the tabs (Tasks, Achievements, Merit Shop).
+- **A second way a page is split sits under the title, like a character:** the Task Board's worlds in a row of
+  pictures (`PictureRow`), each its own task keeper at the game's size, feet on one line. The game's screens stay the
+  tabs (Tasks, Achievements, Merit Shop).
 - **A quiet fact sits under a row's name** (`RowTitles`' `note`): muted, the name's size, wrapping rather than cut off.
-  Cards' "Next tier at 46", the Event Shop's "Reenter town to see the 12 new storage slots".
-- **A number the list's Set all must not touch** (a character's money) sits in its own short panel above the list. Main
-  level isn't a Set all line either: raising it gets you shadowbanned, said in amber under its name.
-- **A card's tier is a step picker beside its amount** (1 to 6; it sets the amount to that tier's least), "Tier 3" at
-  rest, with All to in the tray. Thirteen regions are a pick ("Region [Blunder Hills]"), named as the game names them.
-- **Outfit bonuses are a switch list** ("On", and "Worn" beside the one the character in play wears), with All on and All
-  off. A character's attire is picked in place under its row, its name the row's title, like a chip slot. Give everyone
-  is a pick in the tray that asks there before it replaces what everyone wears.
-- **A loadout shows what it changes slot by slot**, a slot it keeps muted ("Kept"). Equip, Delete and Perfect equipped
-  ask in the tray. A name for a new loadout is typed in the tray, joined to Add loadout: the one text field, since a
-  name isn't a value (`data-name-field`, which the Fields check lets through).
-- **The Wardrobe's parts are a small block of switches** (four across, two on a phone), not a row each, so the plan
-  starts on the first screen. They have no words: the heading ("What Equip changes") says what on means. A part the
-  picked loadout never changes is off and locked, and the heading's line says which ones it does ("This loadout changes
-  only gear"). A stat that goes down is muted, never red.
-- **A level is typed up to its real max** on the Upgrade Vault (#28: the max was only a note before).
-- **Bubba's places are tabs** (Upgrades, Meat, Charisma, Gifts, Dice); its upgrades are a table of Level and Free
-  levels, the game's own line first, and Set all has the pick of the two. A table line without the picked column (an
-  upgrade that gets no free levels) isn't one of its lines.
-- **A bundle is a switch** (Lumi, 2026-11-27: "bundles is weird, it should be a switch like the rest"): on buys it, off
-  marks it not received (its items stay). Its word is "Buying" while the game confirms a buy and "Owned" once it has it.
-  A flip's failure is said on its switch; a Buy all's on each row's line, which the tray points to. Buy all asks in the
-  tray, since a full inventory loses what a bundle gives. A pack shows its gem shop banner from the running game first,
-  at half the game's size, and its name small and muted under it (Lumi, 2026-11-27); without a picture, the name alone
-  as before. A pack the game has no picture for isn't sold yet: "Not out yet", its switch locked.
-- **Storage's bags and chests are switches** with their slots under the name, and a note after them where a bag is every
-  character's or can't be switched off ("+4 slots · Bought in the gem shop. The game adds it back."). Use all reaches
-  past the rows (every bag on every character), so the quiet words beside it say so; it waits while the search hides rows.
+  The Event Shop's "Reenter town to see the 12 new storage slots".
+- **A number the list's Set all must not touch** (a character's main level and money) stands on its own line above the
+  skills.
+- **Cards are the game's card screen** (What you press shows on the right): eight to a line, all regions one under the
+  other, each under its name. The row of regions, with the game's own picture for each, jumps to one and follows the
+  scroll. A tier is
+  picked as the card itself in the game's six frames, each with the amount it needs; it sets the amount to that.
+- **Outfits are pictures too, clear while their bonuses are given** (What you press shows on the right), the first bonus
+  under each. A pressed one says its bonuses, then its stats, with one switch; stats of the same amount are one ("+10
+  STR, AGI, WIS, LUK"). With none pressed the same place has All on and All off beside each other.
+- **Characters are pictures of what they wear** (What you press shows on the right), as big as all of them fit. An outfit
+  is picked as its picture; with no one pressed the same place is Give everyone, which asks before it replaces.
+- **The Wardrobe is a grid of goals** (What you press shows on the right): each ready-made set is a picture of what it is
+  for, with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
+  them, in places kept for them. Under the goals come "What <character> wears now" (Make it perfect, Save as a set) and
+  Your sets.
+- **What a goal costs shows beside what it brings:** Also better in green, Gets worse in the soft red, the four biggest of
+  each. It is the one place where a lower number is coloured, since the choice is about it. A set of the player's own has
+  no main stat above it, so there it says Gets better.
+- **A page with one button per thing keeps it in one place** on the right, full width, with one line under it: the
+  question, what it did with Undo at the line's end, or why it couldn't. The answers stand where the button stood.
+- **Parts of one press are pictures side by side, each on by itself** (`PressChoices` with `on`): the press leaves one
+  out, its picture steps back and its word is "Left out". A set that only has some parts shows the others stepped back
+  and locked ("The rest stays on").
+- **More than the right side holds takes the grid's place** ("See every slot", then "Back to all goals"), under the same
+  headings and in the same tiles; in a sheet it opens in the sheet. The numbers before and after and an hour of AFK stand
+  there.
+- **A name for something new is the one text field** (`data-name-field`, which the Fields check lets through), on one
+  line with its Save.
+- **A level is typed up to its real max** on the Upgrade Vault (#28: the max was only a note before). Its upgrades stand
+  in the game's order, parted where the game parts them: after each Vault Mastery. An upgrade's text is the game's two
+  lines as one; a part of it about something the game counts live is left out whole, never cut in the middle.
+- **Bubba is one page as his screen in the game** (Lumi, 2026-12-24): what he has on a line of its own (meat, happiness
+  with his mood's face, pats, coins), then Upgrades, Charisma beside Gifts, Dice and Smoked Meat as the game's pictures.
+  An upgrade with free levels reads "Lv 99 + 215" and has a field for each; Levelling and Emulsified are the attribute's
+  own switches. Set all picks its group on the right; an upgrade that gets no free levels isn't one of that group's.
+- **Packs are the game's own banners and cards** (What you press shows on the right), dim while not owned; what is with
+  one ("Buying", "Not bought", "Not out yet") stands at the end of its name's line, so nothing moves. A pressed one has
+  its switch (Lumi, 2026-11-27: "it should be a switch like the rest"): on buys it, off marks it not received. The line
+  under it says what that means now, before the flip: the free slots it needs, that its items were given before, or why
+  it can't be switched (paid for, not out yet). Under it the items it gives, only those the game's code hands over; the
+  rest is "the bonuses on the banner". Buy all asks first, since a full inventory loses what a pack gives. A pack without
+  a picture is its name alone.
+- **Storage is one page with four tabs** (Chest, Inventory, Bags, Storage chests; Lumi picked it from the concept,
+  2026-12-24): what is carried and what gives the slots, on one press page. A bag or a storage chest is a tile in colour
+  while it is used, and its switch stands on the right with why it can't go off ("Bought in the gem shop. The game adds
+  it back."). Switching one reads the slots again, as its items moved. Use all reaches past the tiles (every bag on every
+  character), so the quiet words beside it say so; it waits while the search hides some.
 - **What a character holds is shown as the game's own slots** (`ItemSlot.js`, `item-slots.css`; Lumi picked it for
-  Storage's Items, 2026-12-21): square tiles in the game's order, the item's picture with its amount over the corner,
-  its name in the tile where there's no picture. A press opens a small card beside the slot, over its neighbours, so
-  nothing moves: the amount and Remove, or the item list on an empty one. A padlock on the corner is the player's own
-  lock; a faint one alone is a slot that isn't theirs yet. On a phone six fit a line, and adding opens over the page's
-  top.
+  Storage, 2026-12-21): square tiles in the game's order, the item's picture with its amount over the corner, its name in
+  the tile where there's no picture. A slot is pressed like any picture of a press page: the right side has the amount,
+  Change item and Remove, or the item list on an empty one. A padlock on the corner is the player's own lock in the game,
+  a faint one alone a slot that isn't theirs yet.
+- **What a slot held before stays one press away**: "Was Copper Bar" or "Copper Bar removed" with Undo, for that slot
+  only, whatever was changed after it. Taken meanwhile, the item goes in the first free slot and the page follows it there.
+- **A number belongs to the thing it was typed for.** An amount is saved only while the slot still holds that item, for
+  that character; typed and not saved, it goes away with Change item or Remove instead of saving on what comes next.
 - **The 3D Printer shows every character at once, as the game's printer does** (Lumi picked the layout "All
   characters"): a line each, five samples, the two prints, five samples. The same slots without their tiles: the pictures
   stand on the page with the amount under each, the prints larger and brighter, the samples a
@@ -780,8 +912,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
   slot's line and the chips to pick right under it.
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
-  beside the menu, as dark as the page needs and melting into it, so nothing has a box. One line lies over its sky: the
-  worlds as tabs, then who, Undo, Open all and Lock all. The game's dots are the places, yellow open and grey locked. The
+  beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
+  each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
+  picture row lying flat, no taller than words: as tall as the characters' it took a tenth of the map. The game's dots are the places, yellow open and grey locked. The
   hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
   there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
   Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.
@@ -795,7 +928,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   under More, and the way to Raw settings. A group's name stands left, its rows right, with hairlines and no boxes.
 - **How strong a cheat is, is set at the cheat** (`Strength.js`), from the arrow on its name: beside a page it takes the
   cheats list's place, with Back and the cheat's switch on top; on a phone it takes the page's place; in the Cheats
-  area and on Home it opens under the row. A row with no arrow has nothing to set.
+  area it opens under the row, on Home over the page, where a press
+  elsewhere saves what was typed and closes it; a value that isn't saved keeps it open and says why. A row with no arrow
+  has nothing to set.
 - **Its values are plain words** ("5× faster", "Free", "Normal"), all in `config/strengthWords.js`: a name of up to four
   words, and one line only where the name can't say it. A test fails for a setting without words, or a reason to have
   none. − and +, Free and Reset come up left of the value when the row is pointed at or has focus, in room that is

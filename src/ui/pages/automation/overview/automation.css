@@ -44,20 +44,18 @@
     display: none;
 }
 
-/* A read-only number (Level) starts where its column's name starts, in the fields' type; one that only supports it
-   (Next level) is a step smaller and muted. */
+/* A number that can't be changed here (Level) is muted, its digits under its column's name; one that only supports it
+   (Next level) is a step smaller. */
 .viewport .automation-value {
-    padding-left: 12px;
     font-size: 1rem;
-    font-weight: 550;
+    font-weight: 450;
     font-variant-numeric: tabular-nums;
-    color: var(--c-text-main);
+    color: var(--c-text-muted);
     white-space: nowrap;
 }
 
 .viewport .automation-value--quiet {
     font-size: 0.875rem;
-    color: var(--c-text-muted);
 }
 
 /* A switch starts where its column's name starts; the last ones end at the row's edge, as every switch of the menu. */
@@ -73,10 +71,10 @@
     padding-left: 6px;
 }
 
-/* "No limit" is the absence of a number: as quiet as a field's cap, not a value. */
+/* "No limit" is the absence of a number: a step smaller than one, but never muted, because it can be changed. */
 .viewport .automation-rows .number-input-wrapper input::placeholder {
     font-size: 0.875rem;
-    color: var(--c-text-faint);
+    color: var(--c-text-body);
     opacity: 1;
 }
 
@@ -186,6 +184,12 @@
         grid-column: 1 / -1;
     }
 
+    /* Its choices show under the mouse, beside each other: in a window of 900px and more (tabbed-list.css) the column is
+       as wide as all of them. */
+    .viewport .automation-rows--steps .value-cells {
+        grid-auto-columns: minmax(0, 12rem);
+    }
+
     .viewport .automation-rows .automation-pick .value-cells > .value-cell:last-child {
         position: absolute;
         top: 12px;
@@ -251,6 +255,8 @@
         width: auto;
     }
 
+    /* The switches stand on the names' lines here too, so the head doesn't name them. */
+    .viewport .automation-rows.value-table--wide .value-head .value-cells > .column--switch:last-child,
     .viewport .automation-rows.value-table--wide .automation-row .value-cell__label,
     .viewport
         .automation-rows.value-table--wide
@@ -282,5 +288,12 @@
 
     .viewport .automation-rows.value-table--wide .automation-pick .save-state {
         right: 64px;
+    }
+}
+
+/* A long price ("20.8K W1 resource 5") takes a second line on a phone. */
+@media (max-width: 600px) {
+    .viewport .automation-value {
+        white-space: normal;
     }
 }

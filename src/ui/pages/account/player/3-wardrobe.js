@@ -1,47 +1,130 @@
 /**
  * Account - Player: Wardrobe (#101, ported from VoidKitten's #2)
  *
- * Loadouts: predefined ones for the class of the character in play, and ones the player saved. Picking one shows what
- * applying it would change (gear, tools, food, cards, prayers, lab chips, obols) and which picks aren't available.
- * Each part has a switch above the plan: switched off, Equip keeps it as worn (cheatConfig.wide.wardrobe.parts). A
- * loadout that changes only some parts (a masterclass set: its gear) shows the others off and locked.
- * Equip asks in the tray (it replaces items), then saves the plan through writeManyVerified, so it is in the change
- * log and Undo puts it back; the game works the stats out again (`wide wardrobestats`), and the food stacks get their
- * size. The plan is read again first; a game that changed since the preview shows the new one instead.
+ * Loadouts as goals: the predefined ones for the class of the character in play, each a picture with how much it raises
+ * the stat it is for, and the player's own under them. The pressed one shows on the right (PressPage): what gets better
+ * and worse, Equip, and the parts it changes, each left out with a press (cheatConfig.wide.wardrobe.parts). See every
+ * slot puts its slots where the goals were.
  *
- * Perfect Equipped rebuilds the gear in play the same way: its writes, the stat update, then the food stacks.
+ * Equip asks at its button (it replaces items), then saves the plan through writeManyVerified, so it is in the change
+ * log and Undo puts it back; with it go the stat update (`wide wardrobestats`) and the size of the food stacks, which
+ * the injector does once the gear landed, so they don't wait for this page. The plan is read again first; a game that changed since shows the new one instead. Make it perfect rebuilds the
+ * gear in play the same way: its writes, the stat update, then the food stacks.
+ *
+ * The goals show at once; their gains come one short read each (`wardrobe gain`), with the game running on in between.
  *
  * Saved loadouts and the largest golden food stack per character are cheatConfig.wide.wardrobe, saved to
  * config.custom.js and the session from a fresh read, as the Pets page saves its pets.
- *
- * Reads: readComputed("wardrobe", status | preview | compare | capture | food | perfect | perfectFood) and the config.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { executeCheatAction, fetchConfig, readComputed, saveConfigPart } from "../../../services/api.js";
+import { executeCheatAction, fetchConfig, readAnswer, readComputed, saveConfigPart } from "../../../services/api.js";
 import { currentPlace, reloadPlace } from "../../../services/changeLog.js";
+import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { announce, useSaid } from "../../../components/inPlace.js";
+import { searchHits } from "../../../menu/pageSearch.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { useWriteStatus, writeManyVerified } from "../../../components/views/account/accountShared.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import {
+    buildNodes,
+    CHARACTER_CHANGED,
+    getOrCreateState,
+    joinClasses,
+    useWriteStatus,
+    writeManyVerified,
+} from "../../../components/views/account/accountShared.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
+import { ToolsTray } from "../../../components/views/account/tabShared.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import {
+    paintAt,
+    PressChoices,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
 
-const { div, span, input } = van.tags;
+const { b, button, canvas, div, h2, h3, img, input, p, span } = van.tags;
 
 const STATS_CHEAT = "wide wardrobestats";
 const MAX_SAVED = 100;
-const SLOT_NAMES = {
-    "Equipment & specials": [
+/** The game's pause between two gains, in ms. */
+const PAUSE = 60;
+
+/** Each predefined loadout's picture of the game, in the grid's order. One without a picture here gets its class's. */
+const PICTURES = {
+    "rare-drops": "vault:33",
+    bossdps: "vault:22",
+    "combat-damage": "vault:58",
+    activeexp: "item:ExpBalloon3",
+    afkexp: "vault:39",
+    afkfightgmushdb: "mob:caveB",
+    "combat-crystal": "card:A14",
+    crystaldkrg: "card:B13",
+    moneydkrg: "vault:2",
+    candyclickingmonstermatsdb: "item:Timecandy5",
+    dkrgfrogs: "mob:caveB",
+    vmangmush: "mob:caveB",
+    vmanportal: "town:green",
+    "masterclass-arcane": "class:40",
+    "masterclass-windwalker-dust": "compass:22",
+    "masterclass-windwalker-fire": "item:EquipmentBowsTempest2",
+    "masterclass-windwalker-wind": "item:EquipmentBowsTempest3",
+    "masterclass-windwalker-grass": "item:EquipmentBowsTempest4",
+    "masterclass-windwalker-ice": "item:EquipmentBowsTempest1",
+    "skill-mining-eff": "item:EquipmentTools16",
+    "skill-chopping-eff": "item:EquipmentToolsHatchet13",
+    "skill-fishing-eff": "item:FishingRod13",
+    "skill-catching-eff": "item:CatchingNet13",
+    "skill-trapping-eff": "item:TrapBoxSet11",
+    "skill-lab-eff": "chip:18",
+    "skill-spelunk-eff": "cave:ShopUpg0",
+    miningwarrior: "item:Copper",
+    choppingmage: "item:OakTree",
+    fishingwarrior: "item:Fish1",
+    catchingranger: "item:Bug2",
+    trappingefficiencybm: "item:Critter1",
+    "skill-mining-exp": "class:42",
+    "skill-chopping-exp": "class:44",
+    "skill-fishing-exp": "class:45",
+    "skill-catching-exp": "class:47",
+    "skill-trapping-exp": "class:48",
+    "skill-lab-exp": "class:53",
+    "skill-spelunk-exp": "class:60",
+    lab: "vault:55",
+    ladle: "item:Ladle",
+    trappingxpvman: "class:4",
+};
+const ORDER = Object.keys(PICTURES);
+/** The tiles that aren't loadouts: what the character wears now, made perfect or saved. */
+const PERFECT = "own:perfect";
+const SAVE = "own:save";
+const WORN = [
+    { key: PERFECT, label: "Make it perfect", note: "Best rolls", search: "Perfect equipped", picture: "vault:53" },
+    { key: SAVE, label: "Save as a set", note: "Your own", search: "Add loadout", picture: "item:Quest93" },
+];
+
+/**
+ * A loadout's parts in the game's order: the word on its picture, its heading among the slots, its pictures' kind, and
+ * the picture of a part the loadout has nothing of.
+ */
+const PARTS = {
+    gear: { label: "Gear", title: "Gear", kind: "item", face: "EquipmentHats123" },
+    tools: { label: "Tools", title: "Tools", kind: "item", face: "EquipmentTools16" },
+    food: { label: "Food", title: "Food", kind: "item", face: "FoodG12" },
+    prayers: { label: "Prayers", title: "Prayers", kind: "prayer", face: "4" },
+    chips: { label: "Chips", title: "Lab chips", kind: "chip", face: "21" },
+    cards: { label: "Cards", title: "Cards", kind: "card", face: "H13" },
+    obols: { label: "Obols", title: "Obols", kind: "item", face: "ObolEmp" },
+};
+const PART_IDS = Object.keys(PARTS);
+const SLOTS = {
+    gear: [
         "Helmet",
         "Weapon",
         "Shirt",
@@ -59,65 +142,80 @@ const SLOT_NAMES = {
         "Nametag",
         "Outfit",
     ],
-    Tools: ["Pickaxe", "Hatchet", "Fishing rod", "Catching net", "Trap", "Worship skull", "DNA gun"],
+    tools: ["Pickaxe", "Hatchet", "Fishing rod", "Catching net", "Trap", "Worship skull", "DNA gun"],
 };
-// A loadout's parts, in the preview's order, as Equip's question names them.
-const PART_WORDS = {
-    gear: "gear",
-    tools: "tools",
-    food: "food",
-    prayers: "prayers",
-    chips: "lab chips",
-    cards: "cards",
-    obols: "obols",
-};
-const partsOn = (parts) => Object.keys(PART_WORDS).filter((part) => parts?.[part] !== false);
-// Equip's question: the parts it replaces ("Gear, tools, food, cards, prayers, chips and obols are replaced.").
-const QUESTION_ORDER = ["gear", "tools", "food", "cards", "prayers", "chips", "obols"];
-const replaced = (parts) => {
-    const words = QUESTION_ORDER.filter((part) => parts?.[part] !== false).map((part) =>
-        part === "chips" ? "chips" : PART_WORDS[part]
-    );
-    const list = words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-    const one = words.length === 1 && ["gear", "food"].includes(words[0]);
-    return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${one ? "is" : "are"} replaced.`;
-};
-// Said where the comparison goes when the game can't work it out.
-const NOT_COMPARED = "Couldn't compare. Refresh to try again.";
-// Items the loadout leaves as they are.
+/** What an own loadout shows of its gear: the first of these its neighbours don't show yet (helmet, weapon, shirt, …). */
+const FACES = [0, 1, 2, 15, 3, 4, 6, 5, 9, 13];
+/** Items the loadout leaves as they are. */
 const KEPT = /^(Keep|Keep current item|Locked - unchanged)$/;
-// Why a plan writes nothing: nothing of the loadout can go on (Not available says why), or it's all worn.
-const nothingChanges = (plan) =>
-    plan.sections.every((section) => section.items.every((item) => KEPT.test(item)))
-        ? `${plan.name} can't go on ${plan.character} yet`
-        : `${plan.character} already wears ${plan.name}`;
-const count = (value) => Number(value).toLocaleString("en-US");
 
-// The picker's groups, in order; a saved loadout is the player's own.
-const GROUPS = ["Skilling", "Combat & farming", "Masterclass", "Yours"];
-// How much a stat moves: +25.3%, -10%, or x12.5 once it is ten times as much.
-const change = (before, after) => {
-    if (!(before > 0) || after === null) return "";
+const NOT_COMPARED = "Couldn't compare. Refresh to try again.";
+const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+const upper = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const listOf = (words) =>
+    words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+const counted = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// How far a stat moves: +2.4%, +180%, x12.5 once it is ten times as much; its new value where it was nothing.
+const change = ({ before, after, unit = "" }) => {
+    if (!(before > 0)) return `${formatNumber(after)}${unit}`;
     const ratio = after / before;
-    if (ratio >= 10) return `x${formatNumber(ratio)}`;
-    const percent = Math.round((ratio - 1) * 1000) / 10;
-    return `${percent > 0 ? "+" : ""}${percent}%`;
+    if (ratio >= 10) return `x${formatNumber(ratio >= 100 ? Math.round(ratio) : ratio)}`;
+    const percent = (ratio - 1) * 100;
+    const shown = Math.round(percent * (Math.abs(percent) >= 10 ? 1 : 10)) / (Math.abs(percent) >= 10 ? 1 : 10);
+    return `${shown > 0 ? "+" : ""}${shown}%`.replace("-", "−");
 };
-const moved = ({ before, after }) =>
-    before !== null && after !== null && (before > 0 ? Math.abs(after / before - 1) >= 0.001 : after !== before);
+const moved = (stat) =>
+    Boolean(stat) &&
+    Number.isFinite(stat.before) &&
+    Number.isFinite(stat.after) &&
+    (stat.before > 0 ? Math.abs(stat.after / stat.before - 1) >= 0.001 : stat.after !== stat.before);
+const isUp = ({ before, after }) => after > before;
 const size = ({ before, after }) => (before > 0 && after > 0 ? Math.abs(Math.log(after / before)) : Infinity);
-// The stats a loadout moves: its own group's first, the most moved first, eight at most.
-const COMPARED_ROWS = 8;
-const movedStats = (stats, group) => {
-    const changed = stats.filter(moved);
-    const order = (list) => list.slice().sort((a, b) => size(b) - size(a));
-    return [
-        ...order(changed.filter((stat) => stat.group === group)),
-        ...order(changed.filter((stat) => stat.group !== group)),
-    ].slice(0, COMPARED_ROWS);
+
+/** The room a tile's picture has, on a wide page and on a phone's four to a line; a slot's; a part's. */
+const TILE = { wide: 84, small: 72 };
+const SLOT = { wide: 72, small: 64 };
+const PART = 42;
+/** The pressed one's picture: 150, 120 or 90 px, by the right side's room (PressSide's sizes). */
+const HEAD_STEP = 30;
+
+/**
+ * A picture of the game in the middle of a square of `room` px, as big as fits in half steps of its own pixels, up to
+ * `most` times: the goals' pictures come from all over the game, in every shape. `at`: how big the square is drawn.
+ */
+const squareOf = (key, room, most, at = room) => {
+    const pic = art.get(key);
+    if (!pic) return (void artReady.val, NOTHING);
+    // Items and prayers come at twice their pixels.
+    const own = pic.width >= 72 && pic.width === pic.height ? 2 : 1;
+    const [width, height] = [pic.width / own, pic.height / own];
+    const fits = Math.floor((room / Math.max(width, height)) * 2) / 2;
+    const scale = Math.min(most, fits || room / Math.max(width, height));
+    const side = Math.round(room / scale);
+    return paintAt(`${key}|square${room}`, at, at, () => {
+        const out = canvas({ width: side, height: side });
+        const to = out.getContext("2d");
+        to.imageSmoothingEnabled = false;
+        const [x, y] = [Math.floor((side - width) / 2), Math.floor((side - height) / 2)];
+        to.drawImage(pic.image, pic.x, 0, pic.width, pic.height, x, y, width, height);
+        return out;
+    });
 };
-// A tool whose failure the page says itself on the tray's line (its `onError`): the tray doesn't keep it as that tool's
-// failure too, which would cover what another tool says next.
+
+const loadPictures = async (keys) => {
+    const kinds = new Map();
+    for (const key of keys) {
+        const at = key.indexOf(":");
+        const kind = key.slice(0, at);
+        kinds.set(kind, [...(kinds.get(kind) ?? []), key.slice(at + 1)]);
+    }
+    await Promise.all([...kinds].map(([kind, names]) => loadArt(kind, names)));
+};
+/** The picture of each slot of a plan's section, "" for a slot without one. */
+const picturesOf = ({ part, pictures = [] }) => pictures.map((name) => (name ? `${PARTS[part].kind}:${name}` : ""));
+// A tool whose failure the page says itself, on the line at its button (`onError`): the tray doesn't keep it as that
+// tool's failure too, which would cover what another tool says next.
 const sayingItsOwn = (write) => ({
     ...write,
     run: (task, { onError } = {}) =>
@@ -133,49 +231,85 @@ const sayingItsOwn = (write) => ({
 
 const WardrobePage = () => {
     const { loading, error, run: runLoad } = useAccountLoad({ label: "Wardrobe" });
-    const applyWrite = sayingItsOwn(useWriteStatus());
+    const equipWrite = sayingItsOwn(useWriteStatus());
     const deleteWrite = sayingItsOwn(useWriteStatus());
     const saveWrite = sayingItsOwn(useWriteStatus());
     const perfectWrite = sayingItsOwn(useWriteStatus());
-    // What the last press did, or why it couldn't, said on the tray's one line: the newest says it. That line isn't
-    // read out, and a press that failed or was refused ends cancelled (its button says nothing), so those are read out
-    // here; a done is, by its button.
-    const said = useSaid(6000);
-    const traySaid = {
-        ...said,
-        say: (kind, text) => {
-            said.say(kind, text);
-            if (kind !== "done") announce(text);
-        },
-    };
-    const loadoutSaid = traySaid;
-    const saveSaid = traySaid;
-    const perfectSaid = traySaid;
     const status = van.state(null);
     const saved = van.state([]);
-    const selected = van.state("");
-    const preview = van.state(null);
-    const previewing = van.state(false);
-    // What the loadout does to the stats, against what is worn, read after the preview; or { failed: true }.
-    const comparison = van.state(null);
-    const name = van.state("");
-    // The parts Equip changes: a part set to false is kept as worn.
+    /** What the grid shows, in its order: the class's loadouts, then the player's own (`saved`: the loadout itself). */
+    const goals = van.state([]);
+    /** The parts Equip changes: one set to false is kept as worn. `flipped`: those whose save is still on its way. */
     const parts = van.state({});
-    let goldenFood = {};
-    // Part switches whose save is still on its way: Equip waits for them, so it never changes a part shown off.
+    const flipped = van.state({});
     const flips = van.state(0);
+    const name = van.state("");
+    let goldenFood = {};
+    /**
+     * Goes up when what is worn, or what a loadout changes, may be different: every gain and plan read before it is of
+     * the old one. They stay on screen until the new ones are in, but Equip waits for its own.
+     */
+    const round = van.state(1);
+    const gains = new Map(); // id -> { round, changes, worn, label, before, after }
+    const plans = new Map(); // id -> { round, plan, compare }, both null where the game couldn't work it out
+    const gainOf = (id) => getOrCreateState(gains, id, null);
+    const planOf = (id) => getOrCreateState(plans, id, null);
+    /** Whether the pressed goal's slots stand where the goals were. */
+    const every = van.state(false);
+    /** Whether the game hands pictures over; without them (no game yet, images it won't share) names stand alone. */
+    const pictures = van.state(false);
+    /**
+     * The goal an Equip failed on ({ id }), until the next one works or the player refreshes; `unsure` when nobody knows
+     * whether it did.
+     */
+    const failedOn = van.state(null);
+    /** What its picture says then. Seen worn, only its food can be left to do. */
+    const failureOf = (goal) => {
+        if (failedOn.val?.id !== goal.id) return "";
+        if (gainOf(goal.id).val?.worn) return unfinishedFood.val ? "Food not set" : "";
+        return failedOn.val.unsure ? "" : "Not equipped";
+    };
 
-    const busy = () =>
-        loading.val ||
-        flips.val > 0 ||
-        [applyWrite, deleteWrite, saveWrite, perfectWrite].some(({ status: state }) => state.val === "loading");
-    const fitsClass = (loadout) =>
-        loadout.classes?.includes(status.val?.baseClass) &&
-        (loadout.characterClass === undefined || loadout.characterClass === status.val?.characterClass);
-    const savedChoices = () => saved.val.filter(fitsClass);
-    const savedLoadout = () => saved.val.find((loadout) => loadout.id === selected.val) ?? null;
-    const choiceName = () =>
-        savedLoadout()?.name ?? status.val?.presets.find((preset) => preset.id === selected.val)?.name ?? "";
+    const want = async (keys) => {
+        await loadPictures(keys);
+        if (keys.some((key) => art.get(key))) pictures.val = true;
+    };
+    const press = usePress({ want });
+    const who = () => status.val?.character ?? "";
+    const goalOf = (id) => goals.val.find((goal) => goal.id === id) ?? null;
+    const isPartOf = (goal, part) => goal.parts?.includes(part) ?? true;
+    const changesPart = (part) => (flipped.val[part] ?? parts.val[part]) !== false;
+    const changesSome = (goal) => PART_IDS.some((part) => isPartOf(goal, part) && changesPart(part));
+    const partsNow = () => Object.fromEntries(PART_IDS.map((part) => [part, changesPart(part)]));
+    const argsOf = (goal) => ({ loadout: goal.saved ?? goal.id, goldenFood, parts: partsNow(), character: who() });
+
+    // What the last press did, or why it couldn't, on the line under the button, while the thing it was about is open.
+    // That line isn't read out, and a press that failed or was refused ends cancelled, so those are read out here.
+    const said = useSaid(6000);
+    let saidOn = "";
+    const say = (id, kind, text) => {
+        saidOn = id;
+        said.say(kind, text);
+        if (kind !== "done") announce(text);
+    };
+    // The game refused another character than the one shown before it did anything: the page turns to that one by
+    // itself, so there is nothing to refresh, unless that failed too.
+    const sayFailed = async (id, caught, then) => {
+        if (caught.message !== CHARACTER_CHANGED) {
+            say(id, "failed", caught.message);
+            return then?.();
+        }
+        // An Undo all still up is about an earlier change, not this one.
+        doneOn.val = "";
+        await load();
+        // A set that isn't one of the new character's closed: said where nothing is pressed.
+        const on = press.open.rawVal === null ? null : id;
+        if (error.rawVal) say(on, "failed", caught.message);
+        else say(on, "refused", `Now showing ${who()}. Nothing changed.`);
+    };
+    const saving = () =>
+        [equipWrite, deleteWrite, saveWrite, perfectWrite].some(({ status: state }) => state.val === "loading");
+    const busy = () => loading.val || flips.val > 0 || saving();
 
     // --- The config: saved loadouts and golden food ---
 
@@ -229,263 +363,481 @@ const WardrobePage = () => {
         }
     };
 
+    // --- The goals ---
+
+    const byOrder = (a, z) => (ORDER.indexOf(a.id) + 1 || Infinity) - (ORDER.indexOf(z.id) + 1 || Infinity) || 0;
+    /** A saved set the game can't wear any more (edited by hand, say): it stays on the page, so it can be deleted. */
+    const isDamaged = (set) => ![set.classes, set.equipment, set.tools].every(Array.isArray);
+    /** The status's loadouts and the player's own for this class, each with its picture. */
+    const goalsOf = (now) => {
+        // An entry without its id or name can't be shown or picked: it stays in the config as it is.
+        const own = saved.val.filter(
+            (set) =>
+                typeof set?.id === "string" &&
+                typeof set.name === "string" &&
+                (!Array.isArray(set.classes) || set.classes.includes(now.baseClass)) &&
+                (set.characterClass === undefined || set.characterClass === now.characterClass)
+        );
+        const faces = new Set();
+        const listOr = (value) => (Array.isArray(value) ? value : []);
+        const pictureOf = ({ equipment, tools }) => {
+            const items = [...FACES.map((slot) => listOr(equipment)[slot]), ...listOr(tools)].filter(
+                (id) => typeof id === "string" && id && !/^(Blank|Keep)$/.test(id)
+            );
+            const face = items.find((id) => !faces.has(id)) ?? items[0];
+            faces.add(face);
+            return face ? `item:${face}` : `class:${now.characterClass}`;
+        };
+        return [
+            ...now.presets
+                .map((preset) => ({ ...preset, picture: PICTURES[preset.id] ?? `class:${now.characterClass}` }))
+                .sort(byOrder),
+            ...own.map((loadout) => ({
+                id: loadout.id,
+                name: loadout.name,
+                saved: loadout,
+                picture: pictureOf(loadout),
+            })),
+        ];
+    };
+
+    // A predefined loadout: how much it raises the stat it is for. An own one is for no one stat: how much it changes.
+    const gainNote = (goal) => {
+        const gain = gainOf(goal.id).val;
+        if (goal.saved && isDamaged(goal.saved)) return "Damaged";
+        if (!gain) return " ";
+        if (gain.worn) return span({ class: "wardrobe-worn" }, "Worn now");
+        // The character's level or class is in the way of every part of it.
+        if (gain.changes === 0) return changesSome(goal) ? "Not yet" : " ";
+        if (goal.saved) return gain.changes ? counted(gain.changes, "change") : " ";
+        if (!Number.isFinite(gain.before) || !Number.isFinite(gain.after)) return " ";
+        if (!moved(gain)) return "Same as now";
+        return size(gain) >= Math.log(1.1) && isUp(gain) ? b(change(gain)) : change(gain);
+    };
+    const tilePicture = (key) => () => {
+        const at = press.sheet.val ? TILE.small : TILE.wide;
+        return squareOf(key, TILE.wide, 2, at);
+    };
+    const goalTile = (goal) =>
+        PressTile({
+            press,
+            id: goal.id,
+            name: goal.name,
+            search: `${goal.main ?? ""} ${goal.description ?? "yours"}`,
+            picture: goal.picture,
+            art: tilePicture(goal.picture),
+            note: () => gainNote(goal),
+            failed: () => failureOf(goal),
+        });
+    const wornTile = ({ key, label, note, search, picture }) =>
+        PressTile({ press, id: key, name: label, search, picture, art: tilePicture(picture), note: () => note });
+    const section = (title, note, ...body) =>
+        div(
+            { class: "account-section press-part" },
+            div(
+                { class: "account-section__header" },
+                h2({ class: "account-section__title" }, title),
+                note ? span({ class: "account-section__note" }, note) : null
+            ),
+            ...body
+        );
+    const goalsView = div({ class: "wardrobe-goals", hidden: () => every.val && !press.sheet.val });
+
+    const grid = (list) => (list.length ? PressGrid({}, ...list.map(goalTile)) : null);
+
+    // The player's own sets: made again as one is saved or deleted, the goals above them stay.
+    const ownView = div();
+    let ownFor = "";
+    const showOwn = (next) => {
+        const own = next.filter((goal) => goal.saved);
+        const key = JSON.stringify(own);
+        if (key === ownFor) return;
+        for (const { id } of JSON.parse(ownFor || "[]")) press.tiles.delete(id);
+        ownFor = key;
+        ownView.replaceChildren(...(own.length ? buildNodes(() => section("Your sets", null, grid(own))) : []));
+    };
+    // The goals: made again only when they are others or another character is in play.
+    let madeFor = "";
+    const showGoals = (now) => {
+        const next = goalsOf(now);
+        const key = JSON.stringify([now.character, now.characterClass, now.presets]);
+        status.val = now;
+        goals.val = next;
+        const ids = [...next.map(({ id }) => id), PERFECT, SAVE];
+        if (!ids.includes(press.open.rawVal)) press.close();
+        if (key === madeFor) return showOwn(next);
+        madeFor = key;
+        failedOn.val = null;
+        gains.clear();
+        plans.clear();
+        // What the right side keeps is about the goals there were.
+        side.forget();
+        places.clear();
+        ownFor = "";
+        const skill = ({ group }) => group === "Skilling";
+        const isOf = (ending) => (goal) => skill(goal) && goal.id.endsWith(ending);
+        const fights = next.filter((goal) => !goal.saved && !skill(goal));
+        const special = next.filter((goal) => skill(goal) && !/-(eff|exp)$/.test(goal.id));
+        // Each skill's EXP stands under its efficiency; what is only for this class follows at the lines' ends.
+        const efficiency = [...next.filter(isOf("-eff")), ...special.slice(0, 1)];
+        const experience = [...next.filter(isOf("-exp")), ...special.slice(1)];
+        goalsView.replaceChildren(
+            ...buildNodes(() =>
+                [
+                    fights.length ? section("Fighting and drops", null, grid(fights)) : null,
+                    efficiency.length + experience.length
+                        ? section("Skills", null, grid(efficiency), grid(experience))
+                        : null,
+                    fights.length + efficiency.length + experience.length
+                        ? null
+                        : p({ class: "wardrobe-none" }, "No ready-made set fits this class yet."),
+                    section(`What ${now.character} wears now`, null, PressGrid({}, ...WORN.map(wornTile))),
+                ].filter(Boolean)
+            ),
+            ownView
+        );
+        showOwn(next);
+    };
+
     // --- The game ---
 
     const readStatus = async () => {
         const value = await readComputed("wardrobe", "status", [{ goldenFood }]);
         if (!value || !Array.isArray(value.presets)) throw new Error("The game didn't send the Wardrobe");
-        status.val = value;
-        keepPick();
+        showGoals(value);
         return value;
     };
-    // The pick stays while the page still lists it (another tab may have deleted a saved loadout); else the first one.
-    const keepPick = () => {
-        const ids = [...status.val.presets, ...savedChoices()].map(({ id }) => id);
-        if (!ids.includes(selected.val)) selected.val = ids[0] ?? "";
-    };
-
-    // What the loadout puts in a slot, on the slot's line. A slot it leaves as it is keeps the room.
-    const items = rowPictures({ kind: "item", size: 38 });
-    const pictures = {
-        ...Object.fromEntries(["gear", "tools", "food", "obols"].map((part) => [part, items])),
-        prayers: rowPictures({ kind: "prayer" }),
-        chips: rowPictures({ kind: "chip", size: 36 }),
-        cards: rowPictures({ kind: "card" }),
-    };
-    const loadPictures = (plan) =>
-        Promise.all(
-            [...new Set(Object.values(pictures))].map((own) =>
-                own.load(
-                    plan.sections
-                        .filter((section) => pictures[section.part] === own)
-                        .flatMap((section) => (section.pictures ?? []).filter(Boolean))
-                )
-            )
-        );
-    const planFor = () =>
-        readComputed("wardrobe", "preview", [
-            { loadout: savedLoadout() ?? selected.val, goldenFood, parts: parts.val },
-        ]);
-    // A plan to show, once its pictures are in. Equip's recheck reads the plan alone: it writes right after, so the
-    // game gets no time to change in between.
-    const planToShow = async () => {
-        const plan = await planFor();
-        await loadPictures(plan);
+    const readPlan = async (goal) => {
+        const plan = await readComputed("wardrobe", "preview", [argsOf(goal)]);
+        // Another character came into play since: the page turns to it, and this plan is of no use.
+        if (plan.character !== who()) throw new Error(CHARACTER_CHANGED);
         return plan;
     };
 
-    // A newer pick replaces the preview of an older one still on its way.
-    let previewRun = 0;
-    const showPreview = async () => {
-        const run = ++previewRun;
-        preview.val = null;
-        comparison.val = null;
-        if (!selected.val) return;
-        previewing.val = true;
+    /** A part's picture: the first thing the loadout puts there, also while that part is left out. */
+    const faces = new Map();
+    const faceOf = (goal, part) => {
+        const own = planOf(goal.id).val?.plan?.sections.find((each) => each.part === part);
+        const key = `${goal.id}|${part}`;
+        const face = own && picturesOf(own).find(Boolean);
+        if (face) faces.set(key, face);
+        return faces.get(key) ?? `${PARTS[part].kind}:${PARTS[part].face}`;
+    };
+    // The pressed goal: its plan and what it does to every stat. An answer of an older round is dropped.
+    const showPlan = async (goal, plan, mine) => {
+        // One that is worn has nothing left to compare: it keeps what it was seen to bring.
+        const compare = plan.changes
+            ? await readComputed("wardrobe", "compare", [argsOf(goal)]).catch(() => null)
+            : ((plan.worn && planOf(goal.id).rawVal?.compare) ?? null);
+        await want([goal.picture, ...plan.sections.map((part) => picturesOf(part).find(Boolean)).filter(Boolean)]);
+        if (mine !== round.rawVal) return;
+        planOf(goal.id).val = { round: mine, plan, compare };
+        if (plan.changes && !compare) announce(NOT_COMPARED);
+        // The same number on its tile, without waiting for its turn.
+        const main = plan.changes && compare?.stats.find(({ label }) => label === goal.main);
+        if (!plan.changes || main || goal.saved)
+            gainOf(goal.id).val = { ...main, round: mine, changes: plan.changes, worn: plan.worn };
+    };
+    const readGoal = async (goal, tells = true) => {
+        const mine = round.rawVal;
         try {
-            const plan = await planToShow();
-            if (run === previewRun) showPlan(plan, run);
+            await showPlan(goal, await readPlan(goal), mine);
         } catch (caught) {
-            if (run === previewRun) loadoutSaid.say("failed", caught.message);
-        } finally {
-            if (run === previewRun) previewing.val = false;
+            if (mine !== round.rawVal) return;
+            if (caught.message === CHARACTER_CHANGED) return void load();
+            planOf(goal.id).val = { round: mine, plan: null, compare: null };
+            if (tells) say(goal.id, "failed", caught.message);
         }
     };
 
-    // A plan and, when it changes something, its comparison: never the comparison of the plan before it.
-    const showPlan = (plan, run) => {
-        preview.val = plan;
-        comparison.val = null;
-        if (plan?.changes) void showComparison(run);
-    };
-
-    // The stats the loadout moves. A comparison the game can't read says so in its place; the plan still shows.
-    const showComparison = async (run) => {
-        try {
-            const value = await readComputed("wardrobe", "compare", [
-                { loadout: savedLoadout() ?? selected.val, goldenFood, parts: parts.val },
-            ]);
-            if (run === previewRun) comparison.val = value;
-        } catch {
-            if (run !== previewRun) return;
-            comparison.val = { failed: true };
-            announce(NOT_COMPARED);
-        }
-    };
-
-    // An undo of a change made here (from Undo all or History) puts old gear back. useAccountLoad loads the page again
-    // after it, and that load first has the game work the stats out again, so it reads them as they are now.
+    // The gains, one short read each, while the page is the one on screen and nothing saves: the game runs on in between.
     const place = currentPlace();
+    const isHere = () => {
+        const now = currentPlace();
+        return now.view === place.view && now.page === place.page;
+    };
+    let reader = 0;
+    const readGains = async () => {
+        const own = ++reader;
+        for (const goal of goals.rawVal) {
+            if (gainOf(goal.id).rawVal?.round === round.rawVal) continue;
+            const mine = round.rawVal;
+            let gain;
+            try {
+                gain = await readComputed("wardrobe", "gain", [argsOf(goal)]);
+            } catch (caught) {
+                if (own === reader && caught.message === CHARACTER_CHANGED) return void load();
+                gain = {};
+            }
+            if (own !== reader || mine !== round.rawVal) return;
+            gainOf(goal.id).val = { ...gain, round: mine };
+            await new Promise((resolve) => setTimeout(resolve, PAUSE));
+            if (own !== reader) return;
+        }
+    };
+    van.derive(() => {
+        void round.val;
+        void goals.val;
+        reader++;
+        // Started outside this derive: what a read is asked with isn't what it follows.
+        if (isHere() && !busy()) void Promise.resolve().then(readGains);
+    });
+
+    /**
+     * What is worn, or what a loadout changes, is different: the open goal is read again now, the gains in turn. A read
+     * that fails says so, unless something else is said already (`tells`).
+     */
+    const readAgain = async (tells = true) => {
+        round.val++;
+        const goal = goalOf(press.open.rawVal);
+        if (goal) await readGoal(goal, tells);
+    };
+
+    // An undo of a change made here (from Undo all or History) puts old gear back, and the injector works the stats out
+    // again with it. useAccountLoad loads the page again after it. A stat update that failed, there or after a change,
+    // runs again before the page reads anything.
     let undone = reloadPlace.rawVal;
     const load = () =>
         runLoad(async () => {
-            // A load is newer than every preview and recheck before it: an Equip whose recheck read the game before
-            // this load (a reload after an undo) doesn't write that plan, though the load hasn't read anything yet.
-            previewRun++;
+            // A load is newer than every plan and recheck before it: an Equip whose recheck read the game before this
+            // load (a reload after an undo) doesn't write that plan, though the load hasn't read anything yet.
+            round.val++;
             const target = reloadPlace.rawVal;
             if (target && target !== undone) {
                 undone = target;
-                if (!target.unsure && target.view === place.view && target.page === place.page)
-                    await updateStats().catch((caught) =>
-                        loadoutSaid.say("failed", `Undone, but the stats weren't worked out again: ${caught.message}`)
-                    );
+                if (!target.unsure && target.view === place.view && target.page === place.page) {
+                    // "Equipped" isn't true any more.
+                    said.clear();
+                    statsOwed ||= !target.after?.ok;
+                }
             }
+            if (statsOwed)
+                await updateStats().catch((caught) =>
+                    say(press.open.rawVal, "failed", `The stats weren't worked out again: ${caught.message}`)
+                );
+            await askLost();
             await readSaved();
             const value = await readStatus();
-            // The plan shown was for the gear before this read.
-            preview.val = null;
-            // Before the preview, so its food gets the stack Equip then sets (#415). Not saving it doesn't stop the
-            // page; the next read tries again.
+            // Before any plan, so its food gets the stack Equip then sets (#415). Not saving it doesn't stop the page;
+            // the next read tries again.
             await rememberGolden(value.character, value.foodLimits.golden).catch((caught) =>
-                loadoutSaid.say("failed", `The golden food stack size wasn't saved: ${caught.message}`)
+                say(press.open.rawVal, "failed", `The golden food stack size wasn't saved: ${caught.message}`)
             );
             // The save read the saved loadouts again.
-            keepPick();
-            await showPreview();
+            showGoals(value);
+            await readAgain();
         });
 
-    // After gear changed: the stats again, then the food stacks the game hands back, then the stats once more (golden
-    // food's bonus grows with its stack).
-    const updateStats = () => executeCheatAction(STATS_CHEAT);
-    // Each save names the character it was planned for: the game writes nothing if another one is in play by then.
-    // The food save comes after the gear landed, so its failure says so.
-    const saveFood = async (food, character, name) => {
-        await foodFor(character, name, () => writeManyVerified(food, { character }));
-        await updateStats();
+    /** The game's stats don't follow the gear yet: a stat update failed, or was never heard of. */
+    let statsOwed = false;
+    const updateStats = async () => {
+        statsOwed = true;
+        await executeCheatAction(STATS_CHEAT);
+        statsOwed = false;
     };
-    // The food step (its read or its save) of a run whose gear landed; it refuses a character other than the one
-    // planned for.
-    const foodFor = async (character, name, read) => {
+    /**
+     * Save a run. What belongs to it goes along with its writes, and the injector does it once they landed: the stats,
+     * then the food stacks a read (`food`: its name and arguments) gives, then the stats once more (golden food's bonus
+     * grows with its stack). So a lost connection doesn't stop it halfway. With no writes left, only the food is saved.
+     * Every save names the character it was planned for: the game writes nothing if another one is in play by then.
+     * Resolves to what the food read gave.
+     */
+    const saveRun = async (writes, food, character, what) => {
+        const notFed = (why) => new Error(`${what} landed on ${character}, but its food stacks weren't set: ${why}`);
+        if (writes.length) {
+            const then = food ? { namespace: "wardrobe", ...food } : undefined;
+            const { after } = await writeManyVerified(writes, { character, after: { cheat: STATS_CHEAT, then } });
+            if (after?.ok === false) throw after.step === "then" ? notFed(after.error) : new Error(after.error);
+            return after?.value;
+        }
+        await updateStats();
+        if (!food) return undefined;
         try {
-            return await read();
+            const value = await readComputed("wardrobe", food.name, food.args);
+            const { after } = await writeManyVerified(value.writes ?? value, {
+                character,
+                after: { cheat: STATS_CHEAT },
+            });
+            if (after?.ok === false) statsOwed = true;
+            return value;
         } catch (caught) {
-            throw new Error(`${name} landed on ${character}, but its food stacks weren't set: ${caught.message}`);
+            throw caught.unsure ? caught : notFed(caught.message);
         }
     };
-    // After a run failed, some of its writes may have landed (Undo puts them back): the stats and the preview catch
-    // up, and the failure stays what is said.
+    // After a run failed, some of its writes may have landed (Undo puts them back): the stats and the page catch up,
+    // and the failure stays what is said.
     const catchUp = async () => {
         await updateStats().catch(() => {});
-        const run = ++previewRun;
-        try {
-            await readStatus();
-            const plan = selected.val ? await planToShow() : null;
-            if (run === previewRun) showPlan(plan, run);
-        } catch {
-            // The failure is already said.
-        } finally {
-            if (run === previewRun) previewing.val = false;
-        }
+        await askLost();
+        await readStatus().catch(() => {});
+        await readAgain(false);
     };
 
     // --- Equip ---
 
-    // The character and loadout of a run whose gear landed and whose food step hasn't finished yet.
-    let unfinishedFood = null;
-    const apply = () =>
-        applyWrite.run(
+    /** The character and loadout of a run whose gear landed and whose food step hasn't finished yet. */
+    const unfinishedFood = van.state("");
+    const runOf = (character, id) => `${character}\n${id}`;
+    /** An Equip whose answer got lost: its write, and `unfinishedFood` from before it. The next load asks how it went. */
+    let lost = null;
+    const askLost = async () => {
+        const asked = lost;
+        if (!asked) return;
+        const answer = await readAnswer(asked.write).catch((caught) => caught);
+        // Still no connection, or a newer Equip meanwhile.
+        if (asked !== lost || (answer instanceof Error && !answer.status)) return;
+        lost = null;
+        if (answer.status === 404) unfinishedFood.val = asked.before;
+        else if (answer.after?.ok && answer.results?.every(({ ok }) => ok)) unfinishedFood.val = "";
+    };
+    const equip = (goal) =>
+        equipWrite.run(
             async () => {
-                loadoutSaid.clear();
-                const shown = preview.val;
-                if (!shown) return { cancelled: true };
-                // Its question was open while a part was flipped: the plan asked about isn't the one the switches show.
+                said.clear();
+                const shown = planOf(goal.id).rawVal;
+                if (!shown?.plan) return { cancelled: true };
+                // Its question was open while a part was flipped: the plan asked about isn't the one the parts show.
                 if (flips.val > 0) {
-                    loadoutSaid.say("refused", "Still saving a switch. Equip again.");
+                    say(goal.id, "refused", "Still saving a part. Equip again.");
                     return { cancelled: true };
                 }
-                const asked = selected.val;
-                const run = previewRun;
-                const plan = await planFor();
-                // A loadout picked meanwhile isn't the one asked about: Equip stops quietly, and its preview stays.
-                if (selected.val !== asked) return { cancelled: true };
-                // A preview started during the recheck (a reload after an undo, say) is newer than it: the recheck may
-                // have read the game before that change, though its plan matches the one shown.
-                if (run !== previewRun || plan.fingerprint !== shown.fingerprint) {
-                    // A newer preview of this loadout (a reload after an undo, say) shows its own plan; one that failed
-                    // keeps its reason said.
-                    if (run === previewRun) {
-                        void loadPictures(plan);
-                        showPlan(plan, run);
-                    } else if (!preview.val && !previewing.val) return { cancelled: true };
-                    loadoutSaid.say("refused", "The game changed. This is the new plan; equip again.");
+                const mine = round.rawVal;
+                const plan = await readComputed("wardrobe", "preview", [argsOf(goal)]);
+                if (plan.character !== shown.plan.character) {
+                    sayFailed(goal.id, new Error(CHARACTER_CHANGED));
                     return { cancelled: true };
                 }
-                // A run whose gear landed but whose food stacks weren't set: this Equip finishes them, though the
-                // gear matches now.
-                const thisRun = `${plan.character}\n${asked}`;
-                if (!plan.writes.length && unfinishedFood !== thisRun) {
-                    const same = `${nothingChanges(plan)}. Nothing changed.`;
-                    loadoutSaid.say("done", same);
-                    // It ends cancelled, so its button says nothing: it's read out here.
-                    announce(same);
+                // A read started during the recheck (a reload after an undo, say) is newer than it: the recheck may have
+                // read the game before that change, though its plan matches the one shown.
+                if (mine !== round.rawVal || plan.fingerprint !== shown.plan.fingerprint) {
+                    if (mine === round.rawVal) void readAgain();
+                    // The newer read failed: that is said, and there is no new plan.
+                    if (!planOf(goal.id).rawVal.plan) return { cancelled: true };
+                    say(goal.id, "refused", "The game changed. This is the new plan; equip again.");
                     return { cancelled: true };
                 }
-                if (plan.writes.length) await writeManyVerified(plan.writes, { character: plan.character });
-                unfinishedFood = thisRun;
-                await updateStats();
-                // Food kept as worn keeps its stacks too.
-                if (plan.parts?.food !== false) {
-                    const food = await foodFor(plan.character, plan.name, () =>
-                        readComputed("wardrobe", "food", [
-                            { goldenMaximum: plan.foodLimits.golden, character: plan.character },
-                        ])
-                    );
-                    await saveFood(food.writes, plan.character, plan.name);
-                    await rememberGolden(plan.character, food.limits.golden);
-                }
-                unfinishedFood = null;
+                const thisRun = runOf(plan.character, goal.id);
+                // Set before the write: when its answer is lost, the gear may be on, and the food may still be to do.
+                const before = unfinishedFood.rawVal;
+                unfinishedFood.val = thisRun;
+                lost = null;
+                // Food kept as worn keeps its stacks too, and an own set brought its own.
+                const food = plan.parts?.food !== false &&
+                    !plan.ownFood && {
+                        name: "food",
+                        args: [{ goldenMaximum: plan.foodLimits.golden, character: plan.character }],
+                    };
+                const fed = await saveRun(plan.writes, food, plan.character, plan.name).catch((caught) => {
+                    const none = caught.results?.every(({ ok }) => !ok);
+                    if (none || caught.message === CHARACTER_CHANGED) unfinishedFood.val = before;
+                    if (caught.unsure) lost = { write: caught.write, before };
+                    throw caught;
+                });
+                if (fed) await rememberGolden(plan.character, fed.limits.golden);
+                unfinishedFood.val = "";
+                failedOn.val = null;
                 await readStatus();
-                await showPreview();
-                loadoutSaid.say("done", `Equipped ${plan.name} on ${plan.character}.`);
+                await readAgain();
+                say(goal.id, "done", `Equipped on ${plan.character}.`);
             },
             {
                 onError: (caught) => {
-                    loadoutSaid.say("failed", caught.message);
-                    void catchUp();
+                    sayFailed(goal.id, caught, () => {
+                        failedOn.val = { id: goal.id, unsure: Boolean(caught.unsure) };
+                        return catchUp();
+                    });
                 },
             }
         );
 
+    // --- The parts ---
+
+    // The failure of one of the presses still on their way: another one that works doesn't take it away.
+    let flipFailed = false;
+    const flipPart = async (goal, part) => {
+        // A question still open is about the parts as they were.
+        tray.drop();
+        const next = !changesPart(part);
+        flipped.val = { ...flipped.val, [part]: next };
+        flips.val++;
+        let failure = null;
+        try {
+            await persist((wardrobe) => ({ ...wardrobe, parts: { ...wardrobe.parts, [part]: next } }));
+        } catch (caught) {
+            failure = caught;
+        }
+        flipFailed ||= Boolean(failure);
+        if (failure) say(goal.id, "failed", failure.message);
+        else if (!flipFailed) said.clear();
+        // Two flipped in a row: the last save's answer has both.
+        if (!--flips.val) {
+            flipped.val = {};
+            flipFailed = false;
+        }
+        if (!flips.val) await readAgain();
+    };
+
     // --- Saved loadouts ---
 
-    const deleteSaved = () =>
+    const deleteSaved = (goal) =>
         deleteWrite.run(
             async () => {
-                const loadout = savedLoadout();
-                if (!loadout) return { cancelled: true };
-                loadoutSaid.clear();
+                said.clear();
                 await persist((wardrobe) => ({
                     ...wardrobe,
-                    loadouts: wardrobe.loadouts.filter(({ id }) => id !== loadout.id),
+                    loadouts: wardrobe.loadouts.filter((entry) => entry?.id !== goal.id),
                 }));
-                selected.val = status.val?.presets[0]?.id ?? "";
-                await showPreview();
-                loadoutSaid.say("done", `Deleted ${loadout.name}.`);
+                press.close();
+                await readStatus();
             },
-            { onError: (caught) => loadoutSaid.say("failed", caught.message) }
+            { onError: (caught) => say(goal.id, "failed", caught.message) }
         );
 
     // A save whose file save failed may still be in the session's list (another tab's list kept it): Save pressed again
-    // with that name replaces that entry, by its id, so the file gets one copy. Two loadouts may share a name, so only
-    // that attempt's entry is replaced.
+    // with that name for the same character replaces that entry, by its id, so the file gets one copy. Two loadouts may
+    // share a name, so only that attempt's entry is replaced.
     let unsaved = null;
-    const saveCurrent = () => {
+    /** `ask`: the tray's question; `from`: what was pressed. A name one of these sets has already is asked about. */
+    const saveCurrent = (ask, from) => {
         const label = name.val.trim();
-        saveSaid.clear();
         if (busy()) return;
-        if (!label) return saveSaid.say("refused", "Give the loadout a name first.");
-        if (label.length > 80) return saveSaid.say("refused", "A name has 80 characters at most.");
+        said.clear();
+        if (!label) return say(SAVE, "refused", "Give the set a name first.");
+        if (label.length > 80) return say(SAVE, "refused", "A name has 80 characters at most.");
+        const retry = unsaved?.label === label && unsaved.character === who();
+        // Two old sets may share a name: the one saved before the rolls were kept is the one to bring up to date.
+        const named = goals.rawVal.filter((goal) => goal.saved && goal.name === label);
+        const old = retry ? null : (named.find(({ saved: set }) => !set.rolls) ?? named[named.length - 1]);
+        if (!old) return save(label, retry ? unsaved.id : null);
+        const askIt = () =>
+            ask({
+                question: `Replaces your set ${label}.`,
+                confirmLabel: "Replace it",
+                from,
+                lowers: () => [who(), name.rawVal.trim(), goalOf(old.id)?.id],
+                again: () => saveCurrent(ask, from),
+                onConfirm: () => save(label, old.id),
+                other: { label: "Keep both", onConfirm: () => save(label, null) },
+            });
+        return askIt();
+    };
+    /** Saves what is worn as `label`, over the set `id` if one is given. */
+    const save = (label, id) => {
         const typed = name.val;
         return saveWrite.run(
             async () => {
-                const loadout = { ...(await readComputed("wardrobe", "capture")), name: label };
-                if (unsaved?.label === label) loadout.id = unsaved.id;
+                const loadout = {
+                    ...(await readComputed("wardrobe", "capture", [{ character: who() }])),
+                    name: label,
+                };
+                if (id) loadout.id = id;
+                const isUpdate = id && id !== unsaved?.id;
                 // Counted again on the list just read: another tab may have saved meanwhile.
-                const full = `${MAX_SAVED} loadouts saved. Delete one first.`;
+                const full = `${MAX_SAVED} sets saved. Delete one first.`;
                 try {
                     await persist((wardrobe) => {
-                        const loadouts = wardrobe.loadouts.some(({ id }) => id === loadout.id)
-                            ? wardrobe.loadouts.map((entry) => (entry.id === loadout.id ? loadout : entry))
+                        const loadouts = wardrobe.loadouts.some((entry) => entry?.id === loadout.id)
+                            ? wardrobe.loadouts.map((entry) => (entry?.id === loadout.id ? loadout : entry))
                             : [...wardrobe.loadouts, loadout];
                         if (loadouts.length > MAX_SAVED) throw Object.assign(new Error(full), { full: true });
                         return { ...wardrobe, loadouts };
@@ -493,431 +845,534 @@ const WardrobePage = () => {
                     unsaved = null;
                 } catch (caught) {
                     if (!caught.full) {
-                        unsaved = { label, id: loadout.id };
+                        unsaved = { label, character: who(), id: loadout.id };
                         throw caught;
                     }
-                    saveSaid.say("refused", full);
+                    say(SAVE, "refused", full);
                     return { cancelled: true };
                 }
                 // A name typed while it saved is the next one; it stays.
                 if (name.val === typed) name.val = "";
-                selected.val = loadout.id;
-                await showPreview();
-                saveSaid.say("done", `Added ${label}.`);
+                await readStatus();
+                say(SAVE, "done", isUpdate ? `${label} is up to date.` : "Saved under Your sets.");
             },
-            { onError: (caught) => saveSaid.say("failed", caught.message) }
+            { onError: (caught) => sayFailed(SAVE, caught) }
         );
     };
 
-    // --- Perfect Equipped ---
+    // --- Make it perfect ---
 
-    const perfectEquipped = () =>
+    const makePerfect = () =>
         perfectWrite.run(
             async () => {
-                perfectSaid.clear();
+                said.clear();
                 // The character the question named; another one in play is refused before anything is written.
-                const character = status.val.character;
+                const character = who();
                 const plan = await readComputed("wardrobe", "perfect", [{ character }]);
-                if (!plan.writes.length) {
-                    perfectSaid.say("refused", "Nothing worn can be rebuilt.");
+                const food = await saveRun(
+                    plan.writes,
+                    { name: "perfectFood", args: [{ character }] },
+                    character,
+                    "The new upgrades"
+                );
+                if (!plan.writes.length && !food.length) {
+                    say(PERFECT, "refused", "Everything worn is perfect already.");
                     return { cancelled: true };
                 }
-                await writeManyVerified(plan.writes, { character });
-                await updateStats();
-                const food = await foodFor(character, "Perfect Equipped", () =>
-                    readComputed("wardrobe", "perfectFood", [{ character }])
-                );
-                if (food.length) await saveFood(food, character, "Perfect Equipped");
                 await readStatus();
-                await showPreview();
-                perfectSaid.say(
+                await readAgain();
+                say(
+                    PERFECT,
                     "done",
-                    `Rebuilt ${plan.writes.length} items for ${plan.primaryStat}, raised ${food.length} food stacks, ` +
-                        `skipped ${plan.skipped.length}.`
+                    [
+                        plan.writes.length && `Rebuilt ${counted(plan.writes.length, "item")} for ${plan.primaryStat}.`,
+                        food.length && `${counted(food.length, "food stack")} raised.`,
+                        plan.skipped.length && `${plan.skipped.length} skipped.`,
+                    ]
+                        .filter(Boolean)
+                        .join(" ")
                 );
             },
             {
                 onError: (caught) => {
-                    perfectSaid.say("failed", caught.message);
-                    void catchUp();
+                    sayFailed(PERFECT, caught, catchUp);
                 },
             }
         );
 
-    // --- View ---
+    // --- The buttons and their question: one tray, on the right side of whatever is pressed ---
 
-    // The loadout, picked on the line under the title like a character, under its group's heading: skilling, combat and
-    // farming, the masterclass's own, then the player's.
-    const choices = () =>
-        [
-            ...(status.val?.presets ?? []).map((preset) => ({
-                id: preset.id,
-                label: preset.name,
-                group: preset.group ?? "Combat & farming",
-            })),
-            ...savedChoices().map((loadout) => ({ id: loadout.id, label: loadout.name, group: "Yours" })),
-        ]
-            .map((choice, index) => ({ choice, index }))
-            .sort((a, b) => GROUPS.indexOf(a.choice.group) - GROUPS.indexOf(b.choice.group) || a.index - b.index)
-            .map(({ choice }) => choice);
-    const loadoutPick = PickInPlace({
-        name: "Loadout",
-        opener: () => choiceName() || "None",
-        options: choices,
-        picked: () => selected.val,
-        onPick: (id) => {
-            selected.val = id;
-            loadoutSaid.clear();
-            void showPreview();
-        },
-        search: true,
-        // Every loadout, the class's and all saved ones: two may share a name, so a search can't reach one cut off.
-        limit: Infinity,
-        disabled: () => loading.val || !status.val,
-        openerClass: "character-picker__opener",
-        panelClass: "character-picker__list",
-    });
-    loadoutPick.panel.tabIndex = -1;
-    const inPlayLine = () => {
-        const value = status.val;
-        return value ? `${value.character} · ${value.baseClass} · World ${value.world}` : "";
+    const openGoal = () => goalOf(press.open.val);
+    const isOn = (goal) => {
+        const now = planOf(goal.id).val;
+        return Boolean(now?.plan?.worn) && unfinishedFood.val !== runOf(now.plan.character, goal.id);
     };
-    const loadoutPicker = div(
-        {
-            class: "character-picker",
-            onfocusout: (e) => {
-                if (loadoutPick.isOpen() && !loadoutPicker.contains(e.relatedTarget)) loadoutPick.close();
-            },
-        },
-        div(
-            { class: "character-picker__line" },
-            span({ class: "character-picker__label" }, "Loadout"),
-            loadoutPick.opener,
-            span({ class: "character-picker__info" }, inPlayLine)
-        ),
-        loadoutPick.panel
-    );
-
-    // A slot and what the loadout puts there; one it leaves as it is is muted. A food stack's size follows its name.
-    const slotRow = (label, item, quantity, picture) =>
-        AccountRow({
-            rowClass: "wardrobe-slot",
-            info: [picture, span({ class: "account-row__name" }, label)],
-            controls: span(
-                { class: KEPT.test(item) ? "wardrobe-slot__item wardrobe-slot__item--kept" : "wardrobe-slot__item" },
-                KEPT.test(item) ? "Kept" : item,
-                quantity === null || quantity === undefined
-                    ? null
-                    : span({ class: "wardrobe-slot__count" }, ` × ${count(quantity)}`)
-            ),
-        });
-
-    // The parts the picked loadout changes at most (a masterclass set: its gear); all of them when it names none.
-    const limit = () => status.val?.presets.find((preset) => preset.id === selected.val)?.parts;
-    const allowed = (part) => limit()?.includes(part) ?? true;
-    // The parts Equip changes, a switch each: on, Equip changes the part; off, it keeps the part as worn. A flip saves
-    // to the config, then shows the plan again. Made once, above the plan, so a flip keeps its place and focus. No words:
-    // the heading says what on means, and "Changes" seven times says nothing more.
-    const partsPanel = AccountSection({
-        title: "What Equip changes",
-        note: () =>
-            limit()
-                ? `This loadout changes only ${limit()
-                      .map((part) => PART_WORDS[part])
-                      .join(", ")}`
-                : "",
-        body: div(
-            { class: "wardrobe-parts" },
-            Object.entries(PART_WORDS).map(([part, words]) => {
-                const changes = () => parts.val[part] !== false && allowed(part);
-                return div(
-                    { class: () => (changes() ? "wardrobe-part" : "wardrobe-part wardrobe-part--kept") },
-                    span({ class: "wardrobe-part__name" }, words.charAt(0).toUpperCase() + words.slice(1)),
-                    StateSwitch({
-                        checked: changes,
-                        words: ["", ""],
-                        name: `Equip changes ${words}`,
-                        // Locked while Equip runs too: its plan already has the parts it changes.
-                        disabled: () =>
-                            loading.val || !status.val || !allowed(part) || applyWrite.status.val === "loading",
-                        ownStatus: true,
-                        onFlip: async (next) => {
-                            flips.val++;
-                            try {
-                                await persist((wardrobe) => ({
-                                    ...wardrobe,
-                                    parts: { ...wardrobe.parts, [part]: next },
-                                }));
-                            } catch (caught) {
-                                return { ok: false, error: caught };
-                            } finally {
-                                flips.val--;
-                            }
-                            loadoutSaid.clear();
-                            void showPreview();
-                            return { ok: true };
-                        },
-                    })
-                );
-            })
-        ),
-    });
-
-    const group = (section) =>
-        AccountSection({
-            title: section.title,
-            // The food's stacks, as the game lets them grow once the loadout is on (#336).
-            note: section.set
-                ? `Card set: ${section.set}`
-                : section.title === "Food" && !section.kept && preview.val
-                  ? `Stacks: golden ${count(preview.val.foodLimits.golden)}, other ${count(preview.val.foodLimits.regular)}`
-                  : null,
-            body: section.kept
-                ? AccountRow({
-                      rowClass: "wardrobe-note",
-                      info: span({ class: "account-row__note" }, "Kept as worn: Equip leaves this part alone."),
-                  })
-                : section.items.map((item, slot) =>
-                      slotRow(
-                          section.labels?.[slot] ?? SLOT_NAMES[section.title]?.[slot] ?? `Slot ${slot + 1}`,
-                          item,
-                          section.quantities?.[slot],
-                          pictures[section.part]?.of(section.pictures?.[slot] ?? "")
-                      )
-                  ),
-        });
-
-    // A stat the loadout moves: its value as worn, with the loadout on, and by how much.
-    const compareRow = ({ label, before, after, unit = "" }) =>
-        AccountRow({
-            rowClass: "wardrobe-slot wardrobe-compare",
-            info: span({ class: "account-row__name" }, label),
-            controls: span(
-                { class: "wardrobe-slot__item" },
-                `${formatNumber(before)}${unit} → ${formatNumber(after)}${unit} `,
-                span(
-                    {
-                        class:
-                            after > before
-                                ? "wardrobe-compare__change wardrobe-compare__change--up"
-                                : "wardrobe-compare__change wardrobe-compare__change--down",
-                    },
-                    change(before, after)
-                )
-            ),
-        });
-    // What the loadout does against what's worn: an hour of what the character does now, then the stats it moves.
-    const comparisonView = () => {
-        const value = comparison.val;
-        if (!value || !preview.val) return div();
-        if (value.failed)
-            return div(
-                { class: "wardrobe-comparison" },
-                AccountSection({
-                    title: `Compared with what ${preview.val.character} wears`,
-                    body: AccountRow({
-                        rowClass: "wardrobe-note",
-                        info: span({ class: "account-row__note" }, NOT_COMPARED),
-                    }),
-                })
-            );
-        const group = status.val?.presets.find((preset) => preset.id === selected.val)?.group;
-        const stats = movedStats(value.stats, group);
-        const hour = value.hour?.rows.filter(moved) ?? [];
-        if (!stats.length && !hour.length) return div();
-        return div(
-            { class: "wardrobe-comparison" },
-            hour.length
-                ? AccountSection({
-                      title: "An hour of AFK, with this loadout",
-                      note: value.hour.activity,
-                      body: hour.map(compareRow),
-                  })
-                : null,
-            stats.length
-                ? AccountSection({
-                      title: `Compared with what ${value.character} wears`,
-                      body: stats.map(compareRow),
-                  })
-                : null
-        );
+    const canEquip = () => {
+        const goal = openGoal();
+        const now = goal && planOf(goal.id).val;
+        if (!now?.plan || now.round !== round.val || busy()) return false;
+        return now.plan.writes.length > 0 || unfinishedFood.val === runOf(now.plan.character, goal.id);
     };
-
-    // What the loadout changes, in the game's groups; then the picks it can't make, and why.
-    const planView = () => {
-        const plan = preview.val;
-        if (!plan)
-            return div(
-                { class: "wardrobe-empty" },
-                previewing.val
-                    ? "Working out the loadout…"
-                    : selected.val
-                      ? "Nothing to show for this loadout."
-                      : "No loadout fits this class."
-            );
-        return div(
-            ...plan.sections.map(group),
-            plan.notes.length
-                ? AccountSection({
-                      title: "Not available",
-                      body: plan.notes.map((note) =>
-                          AccountRow({ rowClass: "wardrobe-note", info: span({ class: "account-row__note" }, note) })
-                      ),
-                  })
-                : null
-        );
+    /** Its plan is on its way: the button keeps its look for that moment, and a press waits for nothing. */
+    const isReading = () => planOf(press.open.val).val?.round !== round.val;
+    const replaced = (plan) => {
+        if (Object.values(plan.parts ?? {}).every((is) => is !== false))
+            return `Replaces what ${plan.character} wears now.`;
+        const words = PART_IDS.filter((part) => plan.parts?.[part] !== false).map((part) => lower(PARTS[part].label));
+        return `Replaces ${plan.character}'s ${listOf(words)}.`;
     };
-
-    // The tray's line: what the last press did or why it couldn't, else what Equip would change.
-    const trayLine = () => {
-        const said = traySaid.said.val;
-        // A failure in words: the game keeping its old value isn't said as the write's own message.
-        if (said?.kind === "failed") {
-            const reason = saveFailureReason(said.text);
-            return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}`;
-        }
-        if (said) return said.text;
-        const plan = preview.val;
-        if (!plan) return status.val ? `Loadouts for ${status.val.character}` : "";
-        if (!partsOn(plan.parts).length) return "Every part is kept: switch one on to equip it";
-        if (!plan.writes.length) return nothingChanges(plan);
-        return `${plan.name} changes ${plan.changes} slot${plan.changes === 1 ? "" : "s"} on ${plan.character}`;
+    // The line under the buttons: what the last press did or why it couldn't, else why there is nothing to press.
+    const line = () => {
+        if (saving()) return "Saving…";
+        const now = said.said.val;
+        const open = press.open.val;
+        if (now && saidOn === open) return now.kind === "failed" ? upper(saveFailureReason(now.text)) : now.text;
+        const goal = openGoal();
+        if (!goal) return "";
+        if (!changesSome(goal)) return "Every part is left out.";
+        const value = planOf(goal.id).val;
+        if (!value?.plan) return "";
+        if (value.plan.changes) return value.compare ? "" : NOT_COMPARED;
+        return value.plan.worn ? "" : `Nothing of it can go on ${value.plan.character} yet.`;
     };
-
-    const tools = (_, ask) => [
-        // Equip replaces items, Delete takes a saved loadout away, Perfect equipped replaces the rolls of the gear
-        // worn: each asks in the tray first.
-        div(
-            { class: "tabbed-list__tool-group" },
+    // Each tool asks first: Equip replaces items, Delete takes a set away, Make it perfect replaces the upgrades worn.
+    const asking = (ask, question, confirmLabel, about, onConfirm) => (e) => {
+        e.preventDefault();
+        const from = e.currentTarget;
+        const askIt = () =>
+            ask({
+                question: question(),
+                confirmLabel,
+                from,
+                lowers: about,
+                again: askIt,
+                onConfirm,
+            });
+        askIt();
+    };
+    const tray = ToolsTray({
+        activeId: van.state(""),
+        busy,
+        toolsLabel: line,
+        tools: (activeId, ask) => [
             ActionButton({
-                label: "Equip",
-                status: applyWrite.status,
-                disabled: () => busy() || previewing.val || !preview.val || !partsOn(preview.val.parts).length,
+                label: () => (openGoal() && isOn(openGoal()) ? "Worn now" : `Equip on ${who()}`),
+                variant: "main",
+                status: equipWrite.status,
+                disabled: () => !canEquip() && !isReading(),
+                buttonProps: { hidden: () => !openGoal() },
                 onClick: (e) => {
                     e.preventDefault();
-                    const from = e.currentTarget;
-                    const askEquip = () => {
-                        const plan = preview.val;
-                        if (!plan) return undefined;
-                        // Nothing would be replaced: Equip says so without asking.
-                        if (!plan.writes.length) return apply();
-                        return ask({
-                            question: `Equip ${plan.name} on ${plan.character}? ${replaced(plan.parts)}`,
-                            confirmLabel: "Equip it",
-                            from,
-                            // Two saved loadouts can share a name: the question is about this one's plan.
-                            lowers: () => [selected.val, preview.val?.fingerprint],
-                            again: askEquip,
-                            onConfirm: apply,
-                        });
-                    };
-                    askEquip();
+                    if (!canEquip()) return undefined;
+                    const goal = openGoal();
+                    // Two saved loadouts can share a name: the question is about this one's plan.
+                    const plan = () => planOf(goal.id).val?.plan;
+                    // Only the food stacks are left to set: nothing is replaced.
+                    if (!plan().writes.length) return equip(goal);
+                    return asking(
+                        ask,
+                        () => replaced(plan()),
+                        "Equip it",
+                        () => [goal.id, plan()?.fingerprint],
+                        () => equip(goal)
+                    )(e);
                 },
             }),
-            // Only a loadout of the player's own can be deleted.
-            () =>
-                savedLoadout()
-                    ? ActionButton({
-                          label: "Delete",
-                          variant: "danger",
-                          status: deleteWrite.status,
-                          disabled: busy,
-                          onClick: (e) => {
-                              e.preventDefault();
-                              const from = e.currentTarget;
-                              const askDelete = () =>
-                                  ask({
-                                      question: `Delete your loadout ${choiceName()}?`,
-                                      confirmLabel: "Delete it",
-                                      from,
-                                      lowers: () => [selected.val],
-                                      again: askDelete,
-                                      onConfirm: deleteSaved,
-                                  });
-                              askDelete();
-                          },
-                      })
-                    : span({ hidden: true })
-        ),
-        // It rebuilds the gear worn, whatever loadout is picked: History names the character alone (#336).
-        div(
-            { class: "tabbed-list__tool-group", "data-change-label": () => status.val?.character ?? "" },
             ActionButton({
-                label: "Perfect equipped",
+                label: "Delete",
                 variant: "danger",
+                status: deleteWrite.status,
+                disabled: busy,
+                buttonProps: { hidden: () => !openGoal()?.saved },
+                onClick: (e) => {
+                    const goal = openGoal();
+                    return asking(
+                        ask,
+                        () => `Delete ${goal.name}?`,
+                        "Delete it",
+                        () => [goal.id],
+                        () => deleteSaved(goal)
+                    )(e);
+                },
+            }),
+            ActionButton({
+                label: () => `Perfect ${who()}'s gear`,
+                variant: "main",
                 status: perfectWrite.status,
                 disabled: () => busy() || !status.val,
-                onClick: (e) => {
-                    e.preventDefault();
-                    const from = e.currentTarget;
-                    const askRebuild = () =>
-                        ask({
-                            question: `Rebuild ${status.val.character}'s worn gear? Its upgrades now are replaced.`,
-                            confirmLabel: "Rebuild it",
-                            from,
-                            lowers: () => [status.val?.character],
-                            again: askRebuild,
-                            onConfirm: perfectEquipped,
-                        });
-                    askRebuild();
-                },
-            })
-        ),
-        // What the character in play wears now, as a loadout of the player's own, named in the tray.
-        div(
-            { class: "account-setall-row wardrobe-add" },
+                buttonProps: { hidden: () => press.open.val !== PERFECT },
+                onClick: asking(
+                    ask,
+                    () => `Replaces the upgrades ${who()}'s gear has now.`,
+                    "Make it perfect",
+                    () => [who()],
+                    makePerfect
+                ),
+            }),
             input({
                 class: "wardrobe-name",
                 type: "text",
                 maxlength: 80,
-                placeholder: "Loadout name",
-                "aria-label": "Loadout name",
+                placeholder: "Name of the set",
+                "aria-label": "Name of the set",
                 "data-name-field": "",
+                hidden: () => press.open.val !== SAVE,
                 value: name,
-                oninput: (event) => (name.val = event.target.value),
-                onkeydown: (event) => {
-                    if (event.key === "Enter") void saveCurrent();
+                oninput: (e) => (name.val = e.target.value),
+                onkeydown: (e) => {
+                    if (e.key === "Enter") void saveCurrent(ask, e.currentTarget);
                 },
             }),
             ActionButton({
-                label: "Add loadout",
+                label: "Save it",
+                variant: "main",
                 status: saveWrite.status,
                 disabled: () => busy() || !status.val,
+                buttonProps: { hidden: () => press.open.val !== SAVE },
                 onClick: (e) => {
                     e.preventDefault();
-                    return saveCurrent();
+                    return saveCurrent(ask, e.currentTarget);
                 },
+            }),
+            span({ class: "wardrobe-undo", "data-undo-line": "" }),
+        ],
+    });
+    /** What an Undo all beside the buttons is about: it hides while something else is pressed. */
+    const doneOn = van.state("");
+    van.derive(() => {
+        if ([equipWrite, perfectWrite].some(({ status: state }) => state.val === "loading"))
+            doneOn.val = press.open.rawVal;
+    });
+    const doing = div(
+        {
+            class: () =>
+                joinClasses(
+                    "wardrobe-do",
+                    said.said.val?.kind === "failed" && saidOn === press.open.val && "is-failed",
+                    doneOn.val !== press.open.val && "is-elsewhere",
+                    // Undo can stand at the end of its line: the words keep clear of it.
+                    said.said.val && saidOn === press.open.val && doneOn.val === press.open.val && "is-result"
+                ),
+            // What History calls it: the set, not only its button.
+            "data-change-label": () => openGoal()?.name ?? "Worn gear",
+        },
+        tray.node
+    );
+
+    // --- The right side ---
+
+    const headSize = () => press.sizes.val.big * HEAD_STEP;
+    const HeadArt = (key) =>
+        img({ alt: "", src: () => squareOf(typeof key === "function" ? key() : key, headSize(), 9) });
+    /** Where the buttons stand on each pressed thing's side. */
+    const places = new Map();
+    const doingHere = (id) => {
+        const here = div({ class: "wardrobe-doing" });
+        places.set(id, here);
+        // Made while it is open: the side is new since the goals are others.
+        if (id === press.open.rawVal) here.append(doing);
+        return here;
+    };
+
+    // "+180% efficiency": the stat in one word where the goal's name has the rest.
+    const leadOf = (goal) => {
+        const value = planOf(goal.id).val;
+        if (value?.plan?.worn) return `${value.plan.character} wears this now.`;
+        const stat = gainOf(goal.id).val;
+        if (goal.saved) return stat?.changes ? `Changes ${counted(stat.changes, "slot")}.` : "";
+        if (!stat?.changes || !Number.isFinite(stat.after)) return "";
+        const words = goal.name.toLowerCase() === goal.main.toLowerCase() ? goal.main.split(" ").pop() : goal.main;
+        // EXP stays in capitals.
+        const label = /^[A-Z]{2}/.test(words) ? words : lower(words);
+        if (!moved(stat)) return `Same ${label} as now`;
+        return span({ class: `wardrobe-lead ${isUp(stat) ? "is-up" : "is-down"}` }, b(change(stat)), ` ${label}`);
+    };
+    const moves = (title, className, stats) =>
+        div(
+            { class: `wardrobe-moves ${className}` },
+            h3(title),
+            ...(stats.length
+                ? stats.map((stat) => div({ class: "wardrobe-move" }, span(stat.label), b(change(stat))))
+                : [div({ class: "wardrobe-move" }, span("Nothing"))])
+        );
+    const movesOf = (goal) => {
+        const value = planOf(goal.id).val;
+        const stats = value?.compare?.stats;
+        // Nothing to compare: no room is kept for it.
+        if (!stats) return div({ class: "wardrobe-both", hidden: Boolean(value?.plan && !value.plan.changes) });
+        const rest = stats.filter((stat) => moved(stat) && stat.label !== goal.main).sort((x, y) => size(y) - size(x));
+        return div(
+            { class: "wardrobe-both" },
+            moves(goal.main ? "Also better" : "Gets better", "is-up", rest.filter(isUp).slice(0, 4)),
+            moves("Gets worse", "is-down", rest.filter((stat) => !isUp(stat)).slice(0, 4))
+        );
+    };
+
+    const partsOf = (goal) =>
+        div(
+            { class: "wardrobe-parts" },
+            div(
+                { class: "wardrobe-parts__head" },
+                h3("What changes"),
+                span(goal.parts ? "The rest stays on" : "Press one to leave it out")
+            ),
+            PressChoices({
+                name: "What changes",
+                className: "wardrobe-choices",
+                options: PART_IDS.map((part) => ({
+                    id: part,
+                    label: () => (changesPart(part) || !isPartOf(goal, part) ? PARTS[part].label : "Left out"),
+                    say: PARTS[part].label,
+                    art: img({ alt: "", src: () => squareOf(faceOf(goal, part), PART, 9) }),
+                })),
+                on: (part) => isPartOf(goal, part) && changesPart(part),
+                // Locked while Equip runs too: its plan already has the parts it changes.
+                disabled: (part) => !isPartOf(goal, part) || loading.val || equipWrite.status.val === "loading",
+                onPick: (part) => void flipPart(goal, part),
             })
+        );
+    const goalDetail = (goal) =>
+        div(
+            { class: "wardrobe-goal" },
+            PressHead({
+                art: HeadArt(goal.picture),
+                name: goal.name,
+                lines: [() => leadOf(goal), ...(goal.description ? [goal.description] : [])],
+            }),
+            () => movesOf(goal),
+            doingHere(goal.id),
+            partsOf(goal),
+            div(
+                { class: "wardrobe-more" },
+                button(
+                    {
+                        type: "button",
+                        class: "account-btn btn-quiet btn-sm",
+                        "aria-pressed": () => String(every.val),
+                        onclick: () => (every.val = !every.val),
+                    },
+                    () => (!every.val ? "See every slot" : press.sheet.val ? "Hide the slots" : "Back to all goals")
+                )
+            ),
+            // A sheet lies over the page, so there the slots stand in the sheet itself.
+            () => (press.sheet.val && press.open.val === goal.id ? slotsOf(goal) : div())
+        );
+    const wornDetail = (id, words) => {
+        const { label, picture } = WORN.find(({ key }) => key === id);
+        return div(
+            { class: "wardrobe-goal" },
+            PressHead({ art: HeadArt(picture), name: label, lines: [words] }),
+            doingHere(id)
+        );
+    };
+    const detail = (id) => {
+        if (id === PERFECT) return wornDetail(id, "The same gear, with the best upgrades and rolls it can have.");
+        if (id === SAVE) return wornDetail(id, () => `Everything ${who()} wears now, to put on again later.`);
+        return goalDetail(goalOf(id));
+    };
+
+    // --- Every slot of the pressed goal ---
+
+    // A screen full of pictures painted at once holds the page up: a few at a time.
+    const paintInTurn = async (list) => {
+        while (list.length) {
+            for (const paint of list.splice(0, 3)) paint();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+    };
+    const numbers = (stats) =>
+        div(
+            { class: "wardrobe-numbers" },
+            ...stats.map((stat) =>
+                div(
+                    { class: "wardrobe-number" },
+                    span({ class: "wardrobe-number__name" }, stat.label),
+                    span(
+                        { class: "wardrobe-number__values" },
+                        `${formatNumber(stat.before)}${stat.unit ?? ""} → ${formatNumber(stat.after)}${stat.unit ?? ""}`
+                    ),
+                    b({ class: isUp(stat) ? "is-up" : "is-down" }, stat.before > 0 ? change(stat) : "")
+                )
+            )
+        );
+    const slotsOf = (goal) => {
+        const value = planOf(goal.id).val;
+        if (!every.val || !value?.plan) return div();
+        const paints = [];
+        const at = press.sheet.val ? SLOT.small : SLOT.wide;
+        const slotTile = (key, item, note) => {
+            const image = img({ alt: "", src: NOTHING });
+            paints.push(() => (image.src = squareOf(key, SLOT.wide, 9, at)));
+            return div(
+                { class: "press-tile wardrobe-slot" },
+                span({ class: "press-tile__art", "aria-hidden": "true" }, image),
+                span({ class: "press-tile__name" }, item),
+                span({ class: "press-tile__note" }, note)
+            );
+        };
+        const partView = (own) => {
+            const { title } = PARTS[own.part];
+            if (own.kept) return section(title, "Left out", null);
+            const names = own.labels ?? SLOTS[own.part] ?? [];
+            const slots = own.items.map((item, i) => ({ item, name: names[i] ?? "", count: own.quantities?.[i] }));
+            const keys = picturesOf(own);
+            const stays = slots.filter(({ item }) => KEPT.test(item));
+            const empty = slots.filter(({ item }) => item === "Empty");
+            const note = [
+                own.set && `Card set: ${own.set}`,
+                own.part === "obols" && "In every unlocked slot",
+                stays.length &&
+                    (stays.every((slot) => slot.name)
+                        ? `${listOf(stays.map((slot) => slot.name))} ${stays.length > 1 ? "stay" : "stays"} on`
+                        : `${stays.length} ${stays.length > 1 ? "stay" : "stays"} on`),
+                empty.length && `${empty.length} left empty`,
+            ].filter(Boolean);
+            const shown = slots.flatMap(({ item, name: slot, count }, i) =>
+                item === "Empty" || KEPT.test(item)
+                    ? []
+                    : [slotTile(keys[i] ?? "", item, count ? `× ${formatNumber(count)}` : slot)]
+            );
+            return section(title, note.join(" · "), shown.length ? PressGrid({}, ...shown) : null);
+        };
+        const { plan, compare } = value;
+        const stats = (compare?.stats ?? [])
+            .filter(moved)
+            .sort(
+                (x, y) =>
+                    (y.label === goal.main) - (x.label === goal.main) ||
+                    isUp(y) - isUp(x) ||
+                    (isUp(x) ? size(y) - size(x) : size(x) - size(y))
+            );
+        const hour = compare?.hour?.rows.filter(moved) ?? [];
+        const view = div(
+            { class: "wardrobe-every" },
+            stats.length || !plan.worn
+                ? section(
+                      "Before and after",
+                      plan.worn
+                          ? "Worn now"
+                          : `${counted(plan.changes, "slot")} ${plan.changes === 1 ? "changes" : "change"}`,
+                      stats.length ? numbers(stats) : null
+                  )
+                : null,
+            hour.length ? section("An hour of AFK", compare.hour.activity, numbers(hour)) : null,
+            ...plan.sections.map(partView),
+            plan.notes.length
+                ? section("Not available", null, div({ class: "wardrobe-notes" }, ...plan.notes.map((note) => p(note))))
+                : null
+        );
+        void want(plan.sections.flatMap(picturesOf).filter(Boolean)).then(() => paintInTurn(paints));
+        return view;
+    };
+
+    // The buttons wait here while nothing is pressed.
+    const parked = div({ class: "wardrobe-doing", hidden: true }, doing);
+    const hasGoals = () => goals.val.length > 0;
+    // Read before `saidOn`, which no line follows by itself.
+    const saidHere = () => (said.said.val && saidOn === null ? said.said.val : null);
+    const rest = div(
+        { class: "wardrobe-goal wardrobe-rest" },
+        div(
+            { class: "press-head" },
+            div(
+                { class: "press-head__art", "aria-hidden": "true" },
+                HeadArt(() => `class:${status.val?.characterClass ?? 0}`)
+            ),
+            div(
+                { class: "press-head__words" },
+                h2({ class: "press-head__name" }, () =>
+                    hasGoals() ? `What should ${who()} be good at?` : `What ${who()} wears`
+                ),
+                p(
+                    { class: () => `press-head__line is-quiet${saidHere()?.kind === "failed" ? " is-failed" : ""}` },
+                    () =>
+                        saidHere()
+                            ? upper(saveFailureReason(said.said.val.text))
+                            : hasGoals()
+                              ? "Press a goal to see what gets better."
+                              : "Make it perfect, or save it as a set."
+                )
+            )
         ),
-    ];
+        parked
+    );
+    const list = div(
+        { class: "tabbed-list no-tabs has-tools" },
+        div({ class: "tabbed-list__body" }, goalsView, () => {
+            const goal = openGoal();
+            return goal && every.val && !press.sheet.val ? slotsOf(goal) : div();
+        })
+    );
+    const side = PressSide({ press, list, name: "Goal", rest, detail });
+
+    // Another thing pressed: its plan is read, and the buttons stand on its side. A question is about the one before.
+    let was = null;
+    van.derive(() => {
+        const id = press.open.val;
+        const here = goals.val && places.get(id);
+        tray.drop();
+        if (id === null && every.rawVal) {
+            every.val = false;
+            // Its tile was hidden behind the slots as they closed, so it couldn't take the focus.
+            const tile = press.tiles.get(was)?.node;
+            requestAnimationFrame(() => {
+                if (document.activeElement === document.body) tile?.focus({ preventScroll: true });
+            });
+        }
+        // Put where it already is, it would lose the focus inside it.
+        const spot = here ?? parked;
+        if (doing.parentNode !== spot) spot.append(doing);
+        const goal = goals.rawVal.find((each) => each.id === id);
+        // A load reads the goal that is open as it ends; one pressed since then is read here.
+        if (goal && (id !== was || !loading.rawVal) && planOf(id).rawVal?.round !== round.rawVal)
+            void Promise.resolve().then(() => readGoal(goal));
+        was = id;
+        if (goal) void want(PART_IDS.map((part) => `${PARTS[part].kind}:${PARTS[part].face}`));
+        if (id === null) void want([`class:${status.rawVal?.characterClass ?? 0}`]);
+    });
+    // The slots start at their top; the goals come back where they were.
+    let goalsAt = null;
+    van.derive(() => {
+        const showsSlots = every.val && !press.sheet.val;
+        const { scroller } = press;
+        if (!scroller || showsSlots === (goalsAt !== null)) return;
+        const to = showsSlots ? 0 : goalsAt;
+        goalsAt = showsSlots ? scroller.scrollTop : null;
+        requestAnimationFrame(() => (scroller.scrollTop = to));
+    });
+    // A search is for the goals.
+    van.derive(() => searchHits.val && (every.val = false));
 
     load();
 
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        rootClass: "tab-container scroll-container press-page",
         title: "Wardrobe",
-        description: "Loadouts of gear, tools, food, cards, prayers, chips and obols for the character in play.",
-        actions: RefreshButton({ onRefresh: load, disabled: busy }),
-        toolbar: loadoutPicker,
+        description: "Ready-made sets of gear, food, cards and more, each for one goal.",
+        actions: RefreshButton({
+            onRefresh: () => {
+                failedOn.val = null;
+                said.clear();
+                return load();
+            },
+            disabled: busy,
+        }),
         state: { loading, error },
         loadingText: "Reading the wardrobe",
         errorTitle: "Couldn't read the wardrobe",
         initialWrapperClass: "account-list",
         body: div(
             {
-                class: "account-list account-list--tabbed wardrobe-loadout",
-                "data-change-label": () =>
-                    preview.val ? `${preview.val.name} on ${preview.val.character}` : "Loadout",
+                class: () =>
+                    joinClasses(
+                        "account-list account-list--tabbed wardrobe-page",
+                        !pictures.val && "no-pictures",
+                        // PressSide's size for a right side under 356 px.
+                        press.sizes.val.choice < 2 && "is-tight"
+                    ),
             },
-            ListPanel({
-                body: div(
-                    partsPanel,
-                    div(() => comparisonView()),
-                    div(() => planView())
-                ),
-                tools,
-                toolsLabel: trayLine,
-            })
+            list,
+            side
         ),
     });
 };
@@ -927,7 +1382,7 @@ export default definePage({
     world: "account",
     system: "Player",
     tab: "Wardrobe",
-    description: "Loadouts of gear, tools, food, cards, prayers, chips and obols, and Perfect Equipped.",
-    keywords: ["Wardrobe", "Loadouts", "Perfect Equipped", "Equipment", "Gear", "perfectequipped"],
+    description: "Ready-made sets of gear, food, cards and more, each for one goal.",
+    keywords: ["Wardrobe", "Loadouts", "Perfect Equipped", "Equipment", "Gear"],
     component: WardrobePage,
 });

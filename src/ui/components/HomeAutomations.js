@@ -1,17 +1,18 @@
 /**
- * Home's automations: the ones that run, each its picture, its name and what it last did in one line. A press opens a
- * card at the entry: its switch, the last three things it did, what is switched on in it, and the way to its page.
- * One that waits says so in that same line, as grey as the rest; only one that fails now is red. One switched off in its
- * card stays until the player leaves Home, so it's easily switched on again.
+ * Home's automations: every one that is on, big, in the menu's own order: its picture, its name, its switch at the end of
+ * its column, and under the name what it last did and when, or in grey what it does. One that waits says so in that same
+ * line; only one that fails now is red. The name and the picture lead to its page. One switched off here stays in its
+ * place until the player leaves Home, so it's easily switched on again.
  */
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
-import { aboutOf } from "../menu/automations.js";
+import { AUTOMATIONS, aboutOf } from "../menu/automations.js";
 import { AutomationPicture } from "./PagePicture.js";
 import { Said, useSaid } from "./inPlace.js";
 import { ago } from "./views/copyShared.js";
+import { buildNodes } from "./views/account/accountShared.js";
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import {
     inTurn,
@@ -21,140 +22,50 @@ import {
     useStillWaiting,
 } from "./views/account/automation.js";
 
-const { button, div, h3, li, p, section, span, ul } = van.tags;
+const { button, div, p, section, span } = van.tags;
 
-const some = (n, word) => `${n} ${word}${n === 1 ? "" : word.endsWith("ch") ? "es" : "s"}`;
+/** The width of an automation's picture, in px. */
+const PICTURE = 75;
 
-/** What is in it, or "" while the game or the config can't say. */
-const insideOf = ({ cheat, picks }, settings) => {
-    if (!settings) return "";
-    const { inside, also, lists = [cheat.split(" ")[1]] } = aboutOf(cheat);
-    if (inside) return inside(settings);
-    if (!picks?.length) return "";
-    const saved = lists.flatMap((key) => settings[key] ?? []).filter((entry) => entry.on && entry.save).length;
-    return [
-        ...picks.map(({ what, on, total }) => `${on} of ${some(total, what)}`),
-        saved && `saving for ${saved}`,
-        ...(also?.(settings) ?? []),
-    ]
-        .filter(Boolean)
-        .join(", ");
-};
-
-const inWords = ({ what, time }) => `${what}, ${ago(time)}`;
-/** The entry's line, and whether it is off, fails now or waits. */
+/** What an entry says under its name, when that was, and whether it is off, did something, waits or fails now. */
 const lineOf = ({ cheat, on, failed, waiting, did }) => {
-    if (!on) return { text: "Off", kind: "off" };
-    if (failed) return { text: `Problem: ${failed}`, kind: "failed" };
-    if (waiting) return { text: waiting.replace(/\.$/, ""), kind: "waiting" };
-    return { text: did?.length ? inWords(did[0]) : aboutOf(cheat).does, kind: "" };
-};
-
-/** An entry's card; its words follow the game's reads. */
-const Card = ({ entry, settings, said, flip, openPage }) => {
-    const { cheat, label } = entry.val;
-    const stands = () => {
-        const { text, kind } = lineOf(entry.val);
-        return ["waiting", "failed"].includes(kind) ? { text, kind } : null;
-    };
-    const did = (i) => entry.val.did?.[i];
-    const inside = () => insideOf(entry.val, settings());
-    return div(
-        { class: "home-card", role: "dialog", "aria-label": label, tabindex: "-1" },
-        div(
-            { class: "home-card__head" },
-            AutomationPicture(cheat),
-            h3(label),
-            StateSwitch({ checked: () => entry.val.on, words: ["", ""], name: label, ownStatus: true, onFlip: flip })
-        ),
-        Said({ said, className: "said--line", kinds: ["failed", "waiting"] }),
-        p(
-            {
-                class: () => `home-card__stands${stands()?.kind === "failed" ? " is-failed" : ""}`,
-                hidden: () => !stands(),
-            },
-            () => stands()?.text ?? ""
-        ),
-        div({ class: "home-card__word" }, "What it did"),
-        ul(
-            li(() => (did(0) ? inWords(did(0)) : "Nothing yet")),
-            ...[1, 2].map((i) => li({ hidden: () => !did(i) }, () => (did(i) ? inWords(did(i)) : "")))
-        ),
-        div({ class: "home-card__word", hidden: () => !inside() }, "What's in it"),
-        p({ hidden: () => !inside() }, inside),
-        button(
-            { type: "button", class: "btn-quiet btn-sm", onclick: openPage },
-            aboutOf(cheat).change ?? "Open Automation"
-        )
-    );
+    if (on && failed) return { text: `Problem: ${failed}`, kind: "failed" };
+    if (on && waiting) return { text: waiting.replace(/\.$/, ""), kind: "waiting" };
+    // Its words stay together on their line ("5 min ago").
+    if (on && did?.length) return { text: did[0].what, when: ago(did[0].time).replace(/ /g, "\u00a0"), kind: "did" };
+    return { text: aboutOf(cheat).does, kind: on ? "" : "off" };
 };
 
 /**
  * @param {object} opts
- * @param {{val: object}} opts.config Home's read of the config, for what is switched on in each
- * @param {Function} opts.load reads it again (a switch here changes the startup list)
+ * @param {Function} opts.load reads Home's config again (a switch here changes the startup list)
+ * @param {{val: boolean}} opts.settled set once the game has answered or failed to: how much room they take is known
  */
-export const HomeAutomations = ({ config, load }) => {
-    const shown = new Map(); // cheat -> { entry: its state, node }
-    const kept = new Set(); // switched off in its card
-    const grid = div({ class: "home-autos" });
-    const count = van.state(null); // null until the game was read
+export const HomeAutomations = ({ load, settled }) => {
+    const shown = new Map(); // cheat -> { entry: its state, node, says: what its switch said }
+    const kept = new Set(); // switched off here
+    const grid = div({ class: "home-grid" });
+    const count = van.state(null); // how many are on; null until the game was read
+    const rows = van.state(0);
     const failed = van.state(false);
-    const settings = () => config.val?.cheatConfig?.automation;
 
-    const openCheat = van.state(null);
-    let card = null;
-    const nodeOf = (cheat) => shown.get(cheat)?.node;
-    const close = (focus = false) => {
-        if (!card) return;
-        const node = nodeOf(openCheat.val);
-        card.remove();
-        card = null;
-        openCheat.val = null;
-        document.removeEventListener("pointerdown", onOutside, true);
-        document.removeEventListener("focusin", onOutside, true);
-        document.removeEventListener("keydown", onKey, true);
-        window.removeEventListener("resize", onResize);
-        if (focus) node?.focus({ preventScroll: true });
-    };
-    // A press or the keyboard went somewhere else.
-    const onOutside = (e) => {
-        if (!card.contains(e.target) && !nodeOf(openCheat.val)?.contains(e.target)) close();
-    };
-    const onKey = (e) => {
-        if (e.key !== "Escape") return;
-        e.preventDefault();
-        e.stopPropagation();
-        close(true);
-    };
-    const onResize = () => close();
-    // Under its entry; over it when there's no room under it; in a window too low for either, as high as it fits.
-    const place = (node) => {
-        const at = node.getBoundingClientRect();
-        const from = all.getBoundingClientRect();
-        const { offsetWidth: width, offsetHeight: height } = card;
-        const [gap, edge] = [8, 12];
-        const highest = Math.max(edge, all.parentElement.getBoundingClientRect().top); // the page's top stands over it
-        const under = at.bottom + gap;
-        const over = at.top - gap - height;
-        const lowest = window.innerHeight - edge - height;
-        const fits = under <= lowest || over >= highest;
-        const top = under <= lowest ? under : fits ? over : Math.max(highest, lowest);
-        if (!fits) card.className += " is-over";
-        const left = Math.max(edge, Math.min(at.left, window.innerWidth - edge - width, from.right - width));
-        card.style.top = `${top - from.top}px`;
-        card.style.left = `${left - from.left}px`;
-    };
-    const press = (entry) => {
-        const { cheat, startup } = entry.val;
-        const again = openCheat.val === cheat;
-        close(again);
-        if (again) return;
-        openCheat.val = cheat;
-        const { said, say, clear } = useSaid();
+    const Entry = (entry, { said, say, clear }) => {
+        const { cheat, label, startup } = entry.val;
         const late = useStillWaiting();
+        const answer = late.over(said);
+        // Each by itself: a read that says the same again draws nothing.
+        const kind = van.derive(() => lineOf(entry.val).kind);
+        const text = van.derive(() => lineOf(entry.val).text);
+        const when = van.derive(() => lineOf(entry.val).when ?? "");
+        // A switch's failure gives way once the game has something newer to say than the read after the switch had.
+        const news = () => [entry.val.on, entry.val.failed, entry.val.waiting, entry.val.did?.[0]?.time].join();
+        let known = null; // null while a switch waits for its answer
+        van.derive(() => {
+            if (news() !== known && known !== null) clear();
+        });
         const flip = async (on) => {
             clear();
+            known = null;
             if (!on) kept.add(cheat);
             try {
                 await switchAutomation(cheat, on, late.onLate, startup);
@@ -163,55 +74,42 @@ export const HomeAutomations = ({ config, load }) => {
             }
             // What the game holds now, whatever the switch did.
             await inTurn(read).catch(() => {});
+            known = news();
             load();
             return { ok: entry.val.on === on };
         };
-        card = Card({
-            entry,
-            settings,
-            said: late.over(said),
-            flip,
-            openPage: () => {
-                close();
-                const { page, tab = null } = aboutOf(cheat);
-                store.openMenu({ world: "automation", page: `automation.${page}`, tab });
-            },
-        });
-        all.append(card);
-        place(nodeOf(cheat));
-        card.focus({ preventScroll: true });
-        document.addEventListener("pointerdown", onOutside, true);
-        document.addEventListener("focusin", onOutside, true);
-        document.addEventListener("keydown", onKey, true);
-        window.addEventListener("resize", onResize);
-    };
-
-    const Entry = (entry) => {
-        const { cheat, label } = entry.val;
-        const line = van.derive(() => lineOf(entry.val));
-        return button(
+        return div(
             {
-                type: "button",
                 class: () =>
-                    `home-auto${line.val.kind && ` is-${line.val.kind}`}${openCheat.val === cheat ? " is-open" : ""}`,
-                "aria-haspopup": "dialog",
-                "aria-expanded": () => String(openCheat.val === cheat),
-                onclick: () => press(entry),
+                    `home-auto${kind.val && ` is-${kind.val}`}${answer.val && answer.val.kind !== "done" ? " is-said" : ""}`,
+                "data-automation": cheat,
             },
-            AutomationPicture(cheat),
-            span(
-                { class: "home-auto__words" },
-                span({ class: "home-auto__name" }, label),
-                // Not a live region: it follows the game every few seconds.
-                span({ class: "home-auto__line" }, () => line.val.text)
-            )
+            AutomationPicture(cheat, PICTURE),
+            button(
+                {
+                    type: "button",
+                    class: "home-auto__name",
+                    onclick: () => {
+                        const { page, tab = null } = aboutOf(cheat);
+                        store.openMenu({ world: "automation", page: `automation.${page}`, tab });
+                    },
+                },
+                label
+            ),
+            StateSwitch({ checked: () => entry.val.on, words: ["", ""], name: label, ownStatus: true, onFlip: flip }),
+            // Not a live region: it follows the game every few seconds. What the switch says stands in its place.
+            div(
+                { class: "home-auto__line" },
+                span({ class: "home-auto__text" }, text),
+                span({ class: "home-auto__when" }, when)
+            ),
+            Said({ said: answer, className: "home-auto__said", kinds: ["failed", "waiting"] })
         );
     };
 
     const show = (list) => {
         for (const [cheat, { node }] of shown)
             if (!list.some((automation) => automation.cheat === cheat)) {
-                if (openCheat.val === cheat) close();
                 node.remove();
                 shown.delete(cheat);
             }
@@ -220,12 +118,15 @@ export const HomeAutomations = ({ config, load }) => {
             if (known) known.entry.val = automation;
             else {
                 const entry = van.state(automation);
-                shown.set(automation.cheat, { entry, node: Entry(entry) });
+                const says = useSaid();
+                const [node] = buildNodes(() => Entry(entry, says)); // what it follows ends with it
+                shown.set(automation.cheat, { entry, node, says });
             }
             const { node } = shown.get(automation.cheat);
             if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
         });
-        count.val = list.length;
+        count.val = list.filter(({ on }) => on).length;
+        rows.val = list.length;
     };
     const read = async () => {
         try {
@@ -234,22 +135,61 @@ export const HomeAutomations = ({ config, load }) => {
         } catch {
             failed.val = true;
         }
+        settled.val = true;
     };
     // Without a game nothing runs: what it did last isn't news any more.
     van.derive(() => {
         if (failed.val && !store.app.heartbeat) show([]);
     });
+    // The ones that run, as the game's cheat states have them and as Home last read them: read again when one was switched
+    // elsewhere, not for every cheat.
+    const running = van.derive(() =>
+        store
+            .getActiveCheats()
+            .filter((cheat) => AUTOMATIONS[cheat] || cheat.startsWith("automation "))
+            .sort()
+            .join()
+    );
+    const isNews = () =>
+        running.rawVal !==
+        [...shown.values()]
+            .map(({ entry }) => entry.rawVal)
+            .filter(({ on }) => on)
+            .map(({ cheat }) => cheat)
+            .sort()
+            .join();
+    // One read at a time; news that came during it is looked at once more after it.
+    let reading = false;
+    let news = false;
+    const readOnce = async () => {
+        news = reading;
+        if (reading) return;
+        reading = true;
+        await inTurn(read).catch(() => {});
+        reading = false;
+        if (news && isNews()) readOnce();
+    };
+    let here = false;
     van.derive(() => {
-        void store.data.activeCheatStates; // one switched on or off elsewhere
+        void running.val;
         void store.app.heartbeat;
-        if (store.app.activeTab === VIEWS.HOME.id) return void inTurn(read);
+        const wasHere = here;
+        here = store.app.activeTab === VIEWS.HOME.id;
+        // Without a game too: only a read that fails says there is none.
+        if (here) return void ((!wasHere || failed.rawVal || !store.app.heartbeat || isNews()) && readOnce());
+        for (const { says } of shown.values()) says.clear();
+        if (!kept.size) return;
         kept.clear();
-        close();
+        show([...shown.values()].map(({ entry }) => entry.rawVal).filter(({ on }) => on));
     });
 
     const all = section(
         { class: "home-automations", "aria-label": "Automations" },
-        div({ class: "account-section__header" }, span({ class: "account-section__title" }, "Automations")),
+        div(
+            { class: "account-section__header" },
+            span({ class: "account-section__title" }, "Automations"),
+            span({ class: "account-section__meta" }, () => (count.val ? `${count.val} on` : ""))
+        ),
         grid,
         div(
             { class: "home-list__empty", hidden: () => !failed.val, role: "status" },
@@ -258,7 +198,7 @@ export const HomeAutomations = ({ config, load }) => {
             )
         ),
         div(
-            { class: "home-list__empty", hidden: () => failed.val || count.val !== 0 },
+            { class: "home-list__empty", hidden: () => failed.val || count.val === null || rows.val > 0 },
             p("No automation is on yet."),
             button(
                 {
@@ -272,7 +212,7 @@ export const HomeAutomations = ({ config, load }) => {
     );
     readWhileRunning({
         nodes: [all],
-        running: () => failed.val || count.val > 0,
+        running: () => failed.val || rows.val > 0,
         busy: () => false,
         read,
     });

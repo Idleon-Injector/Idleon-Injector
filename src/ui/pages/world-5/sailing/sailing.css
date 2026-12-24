@@ -8,8 +8,42 @@
    names keep room. */
 .sailing-captains {
     --captain-column: calc(var(--page-measure) * 0.125);
-    /* An EXP runs to "10.8K", a bonus to "12 / 79". */
-    --value-columns: repeat(2, max(5.5rem, var(--captain-column))) repeat(3, max(6.5rem, var(--captain-column)));
+    /* An EXP runs to "10.8K", a bonus to "79 / 79". */
+    --value-columns: repeat(2, max(5.5rem, var(--captain-column))) max(6.75rem, var(--captain-column))
+        repeat(2, max(7.125rem, var(--captain-column)));
+}
+
+/* Beside the cheats the names have no room next to six columns until the window is 1680px wide ("Discov/er"): a captain
+   folds as in a small window (tabbed-list.css), the name over one line of values. */
+@media (min-width: 1400px) and (max-width: 1679px) {
+    .sailing-captains .value-row,
+    .tabbed-list .sailing-captains .value-head {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 6px;
+    }
+    .sailing-captains .value-head .account-row__info {
+        display: none;
+    }
+    .sailing-captains .value-row .account-row__info,
+    .sailing-captains .value-row .account-row__controls,
+    .sailing-captains .value-head .account-row__controls {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .sailing-captains .value-row > .account-row__controls > .save-state {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+    }
+    .sailing-captains .value-row .value-cells,
+    .sailing-captains .value-head .value-cells {
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 9.5rem);
+        grid-auto-flow: column;
+        justify-content: end;
+        width: 100%;
+    }
 }
 
 /* Why a captain can't be removed (on a boat, the last one): a short amber line beside the button, like a row's warning. */
@@ -17,4 +51,20 @@
     font-size: 0.8125rem;
     font-weight: 550;
     color: var(--c-warning);
+}
+
+/* A captain's bonus kinds fold onto two lines in a narrow window: at rest they keep that room, out of sight, behind the
+   picked one, so the row is as high before the mouse is on it. */
+@media (hover: hover) and (max-width: 1023px) {
+    .viewport .account-row:not(:hover):not(:focus-within) .captain-kinds {
+        flex-direction: row-reverse;
+    }
+    .viewport .account-row:not(:hover):not(:focus-within) .captain-kinds .step-picker__step:not(.is-picked) {
+        display: block;
+        visibility: hidden;
+    }
+    .viewport .account-row:not(:hover):not(:focus-within) .captain-kinds .step-picker__step.is-picked {
+        order: -1;
+        margin-right: -4px;
+    }
 }

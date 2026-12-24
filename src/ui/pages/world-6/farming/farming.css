@@ -10,6 +10,21 @@
     max-width: 1270px;
 }
 
+/* The Crop Depot's seeds are lists of their own, parted as the parts of one list are (_account-pages.css). */
+.crop-depot > div + div {
+    margin-top: 10px;
+}
+
+/* Land Rank reaches under the cheats' place: an open cheat's settings lie over it as a card, not through it. */
+.farming-tab ~ .system-cheats.is-side.is-deep {
+    z-index: 6;
+    border-radius: 12px;
+    background: var(--c-panel);
+    box-shadow:
+        0 0 0 12px var(--c-panel),
+        var(--shadow-float);
+}
+
 /* ---- The field ---- */
 .field {
     /* A plant's height, its line over it and its rank under it. */
@@ -172,9 +187,17 @@
     text-align: center;
     color: var(--c-text-body);
 }
-/* Over the rank's line. */
+/* Over the rank's line, as wide as the plot: "Watermelon" and "Strawberry" stay whole. */
 .plot__words {
+    right: 0;
     bottom: 34px;
+    left: 0;
+    letter-spacing: -0.02em;
+}
+@media (max-width: 600px) {
+    .plot__words {
+        font-size: 0.75rem;
+    }
 }
 
 /* ---- Land Rank ---- */
@@ -273,13 +296,33 @@
     opacity: 0.18;
 }
 
-/* ---- The card: the ground is Storage's (.item-card) ---- */
+/*
+ * ---- The card: over the plots beside it like a character's list of names, a floating ground with its shadow. It moves
+ * nothing, and goes with its plot when the list scrolls. ----
+ */
 .viewport .field-card {
+    position: absolute;
     z-index: 6;
+    box-sizing: border-box;
     width: 20.5rem;
     max-width: 100%;
     padding: 12px;
     text-align: left;
+    border-radius: var(--radius-group);
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
+    animation: character-picker-in 180ms var(--ease-soft);
+}
+.viewport .field-card:focus {
+    outline: none;
+}
+.viewport .field-card .game-picture {
+    margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .viewport .field-card {
+        animation: none;
+    }
 }
 /* A save's words lie over their row's name on the card's own ground. */
 .viewport .field-card .save-state {
@@ -476,7 +519,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 8px;
-    min-width: 0;
+    min-width: min-content; /* the name stays whole beside a long number */
     margin-right: auto;
     overflow: hidden;
     white-space: nowrap;

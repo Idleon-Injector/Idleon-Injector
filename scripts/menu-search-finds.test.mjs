@@ -155,6 +155,7 @@ test("a found part is its row on the open page, its tab opened first, and nothin
     const hiddenPane = { getAttribute: () => "tab-2", dataset: { tab: "well" } };
     const pane = {
         offsetParent: {},
+        getAttribute: () => "account.bubba",
         querySelectorAll: () => [
             node("Free levels", true, { row }),
             node("Kill (count)", false, { pane: hiddenPane }),
@@ -162,7 +163,7 @@ test("a found part is its row on the open page, its tab opened first, and nothin
         ],
     };
     globalThis.document = {
-        querySelector: () => pane,
+        querySelector: () => ({ children: [pane] }),
         getElementById: (id) => ({ click: () => clicked.push(id) }),
     };
     t.after(() => delete globalThis.document);
@@ -193,8 +194,11 @@ test("a line the game names is its own row, not a picture slot that holds it fur
     };
     const slot = row(".item-slot", "1_Fiona Slot 1 +10% Total Defence · Grounded Nanochip");
     const owned = row(".account-row", "Grounded Nanochip +10% Total Defence");
-    const pane = { offsetParent: {}, querySelectorAll: () => [slot, owned] };
-    globalThis.document = { querySelector: () => pane, createTreeWalker: () => ({ nextNode: () => null }) };
+    const pane = { offsetParent: {}, getAttribute: () => "w4.lab.chips", querySelectorAll: () => [slot, owned] };
+    globalThis.document = {
+        querySelector: () => ({ children: [pane] }),
+        createTreeWalker: () => ({ nextNode: () => null }),
+    };
     globalThis.NodeFilter = { SHOW_TEXT: 4 };
     t.after(() => {
         delete globalThis.document;
@@ -202,6 +206,52 @@ test("a line the game names is its own row, not a picture slot that holds it fur
     });
     const line = { bonus: "+10% Total Defence" };
     assert.equal(findPart("w4.lab.chips", "Grounded Nanochip", line), owned);
+});
+
+// Review of #638: a crop's plot, on another tab, was lit while the Crop Depot's rows were still being made.
+test("a line that names its tab waits for that tab's rows, and never opens another tab that says the same", (t) => {
+    const row = (offsetParent, closest) => ({
+        textContent: "Carrot",
+        firstElementChild: null,
+        dataset: { search: "Carrot" },
+        offsetParent,
+        matches: (what) => what === ".account-row",
+        querySelector: () => null,
+        querySelectorAll() {
+            return [this];
+        },
+        closest,
+    });
+    const clicked = [];
+    const plots = { getAttribute: () => "tab-plots", dataset: { tab: "plots" } };
+    const plot = row({}, () => plot);
+    const depotRows = [];
+    const depot = { querySelectorAll: () => depotRows };
+    const pane = {
+        offsetParent: {},
+        getAttribute: () => "w6.farming",
+        querySelector: (what) => (what.includes('data-tab="depot"') ? depot : null),
+        querySelectorAll: () => [plot, ...depotRows],
+    };
+    globalThis.document = {
+        querySelector: () => ({ children: [pane] }),
+        createTreeWalker: () => ({ nextNode: () => null }),
+        getElementById: (id) => ({ click: () => clicked.push(id) }),
+    };
+    globalThis.NodeFilter = { SHOW_TEXT: 4 };
+    t.after(() => {
+        delete globalThis.document;
+        delete globalThis.NodeFilter;
+    });
+    const line = { bonus: "", tab: "depot" };
+    assert.equal(findPart("w6.farming", "Carrot", line), null, "the plot on the open tab isn't the crop's row");
+    plot.offsetParent = null;
+    plot.closest = () => plots;
+    assert.equal(findPart("w6.farming", "Carrot", line), null);
+    assert.deepEqual(clicked, [], "the plots' tab isn't opened for it");
+    const crop = row({}, () => crop);
+    depotRows.push(crop);
+    assert.equal(findPart("w6.farming", "Carrot", line), crop);
 });
 
 // Review of #632: these stand in the card of a slot or sushi, so lighting them on the page led nowhere.

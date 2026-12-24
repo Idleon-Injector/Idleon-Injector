@@ -40,6 +40,47 @@ export const createIndexedStateGetter = (initial = 0) => {
     };
 };
 
+// Nodes a build returned: one that a later build returns again (a box every build keeps) stays the first one's, or it would
+// keep all the builds alive.
+const madeBefore = new WeakSet();
+
+/**
+ * Build nodes outside a binding (after a read, in a click) so that what they follow ends with them. VanJS keeps a derive
+ * made outside a binding for good, and each `class: () => ...` is one: every list built again would leave the old rows
+ * following the page's states for as long as the menu runs.
+ *
+ * @param {() => *} build returns the nodes; what it reads itself never builds them again
+ * @returns {Node[]}
+ */
+export const buildNodes = (build) => {
+    let nodes = null;
+    let own = [];
+    let failed = null;
+    // VanJS asks a derive's node only whether it's connected: this one is while any node first made here is.
+    const owner = {
+        nodeType: 1,
+        get isConnected() {
+            return own.some((node) => node.isConnected);
+        },
+    };
+    van.hydrate({ replaceWith() {} }, () => {
+        van.derive(() => {
+            if (nodes) return;
+            nodes = [];
+            try {
+                nodes = toNodes(build());
+                own = nodes.filter((node) => node?.nodeType && !madeBefore.has(node));
+                own.forEach((node) => madeBefore.add(node));
+            } catch (error) {
+                failed = { error }; // VanJS would only log it; the page says why its list didn't load
+            }
+        });
+        return owner;
+    });
+    if (failed) throw failed.error;
+    return nodes;
+};
+
 /** Rebuild a static row container only when the caller-provided signature changes. */
 export const createStaticRowReconciler = (container) => {
     let currentSignature = null;
@@ -48,7 +89,7 @@ export const createStaticRowReconciler = (container) => {
         if (signature === currentSignature) return false;
 
         currentSignature = signature;
-        container.replaceChildren(...toNodes(typeof rows === "function" ? rows() : rows));
+        container.replaceChildren(...(typeof rows === "function" ? buildNodes(rows) : toNodes(rows)));
         return true;
     };
 };
@@ -214,6 +255,16 @@ export const bonusText = (template = "", number = null) => {
     const text = words.charAt(0).toUpperCase() + words.slice(1);
     return percent && text && text.split(" ").length <= 5 ? `${text.replace(/!$/, "")} %` : text;
 };
+
+/** The sentences of a game description, its "Lv." kept in one piece. */
+export const sentencesOf = (raw) =>
+    String(raw ?? "")
+        .replace(/_/g, " ")
+        .replace(/\bLv\./g, "LV")
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(/(?<=[.!?])\s+/)
+        .filter(Boolean);
 
 /** An upgrade's max, null where the game writes a placeholder for none (9,999, 99,999): its level then shows alone. */
 export const realMax = (raw) => {
@@ -427,6 +478,9 @@ const writeManyLogged = async (writes, change, options) => {
         if (writes[i].together) entry.together = true;
         // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
         if (writes[i].runs) entry.runs = true;
+        // Nothing there yet and nothing counts as `missing` (a card from a later update as 0): Undo puts that back.
+        if (entry.absent && writes[i].missing !== undefined)
+            Object.assign(entry, { hasBefore: true, before: writes[i].missing });
     });
     const result = await ggaMany(writes, { ...options, change: logged }).catch((error) => {
         writes.forEach((entry) => countFail(entry.path));

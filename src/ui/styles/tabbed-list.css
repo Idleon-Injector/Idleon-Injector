@@ -153,7 +153,7 @@
 }
 .tabbed-list__tab-tools > .tabbed-list__tools-note:first-child,
 .tabbed-list__tools-row > .tabbed-list__tools-note:first-child {
-    padding: 0 var(--row-pad);
+    padding: 9px var(--row-pad); /* on the line of the count before it */
 }
 .tabbed-list__tool-group {
     display: flex;
@@ -226,13 +226,15 @@
  */
 .step-picker {
     display: flex;
-    height: 36px;
+    flex-wrap: wrap; /* more words than fit one line (a captain's bonuses) take a second */
+    min-height: 36px;
     border-radius: 11px;
     background: var(--c-panel-dim);
 }
 .step-picker__step {
     flex: 1 1 0;
-    min-width: 0;
+    min-width: min-content; /* never over the step beside it */
+    min-height: 36px;
     padding: 0 10px;
     border: 0;
     border-radius: 11px;
@@ -473,9 +475,10 @@
 }
 
 /* A row's quiet controls (Max, Exalted) come up beside its value once the row is pointed at or used; their room is kept, so
-   nothing moves. What is on, and a press's answer, stay. */
+   nothing moves. What is on, and a press's answer, stay. Beside a grid (PressPage.js) there is one row and it is what
+   the player asked for: its Max shows. */
 @media (hover: hover) {
-    .account-row:not(:hover):not(:focus-within)
+    .account-row:not(.press-values):not(:hover):not(:focus-within)
         .number-input-wrapper
         ~ .account-btn:not([aria-pressed="true"]):not(.account-btn--error):not(.account-btn--loading),
     .account-row:not(:hover):not(:focus-within)
@@ -536,13 +539,117 @@
     .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper > .number-input-btn {
         display: none;
     }
-    .has-more:not(.is-more) > .account-row__controls > .number-input-wrapper::after {
-        right: 12px;
-        left: 12px;
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper.number-input-wrapper {
+        width: auto;
+        min-width: 5rem;
+        padding: 0;
+    }
+    /* Tapped, the number has its field: the − in the gap after the name, the + over the row's button. */
+    .viewport .tabbed-list__body .has-more:not(.number-fits) > .account-row__controls > .number-input-wrapper {
+        overflow: visible;
+    }
+    .viewport .tabbed-list__body .has-more:not(.number-fits) > .account-row__controls > .number-input-wrapper > input {
+        flex: 1 0 auto;
+        width: calc(max(var(--chars, 1), 2) * 1ch + 14px);
+        padding-left: 10px;
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper:not(.number-input-wrapper--capped)
+        > input {
+        margin-right: var(--cap-room);
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn {
+        display: none;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        z-index: 2;
+        height: auto;
+        margin: 0;
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper:focus-within
+        > .number-input-btn {
+        display: inline-flex;
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn:first-child {
+        position: absolute;
+        left: -14px;
+        z-index: 2;
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn:first-child::before {
+        content: none;
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper
+        > .number-input-btn:last-child {
+        right: -41px;
+        width: 34px;
+    }
+    .viewport
+        .tabbed-list__body
+        .has-more:not(.number-fits)
+        > .account-row__controls
+        > .number-input-wrapper:focus-within::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: -42px;
+        bottom: 0;
+        left: -13px;
+        z-index: -1;
+        border-radius: 11px;
+        background: var(--c-here);
+    }
+    /* Undo stands over the field after Enter, and only it takes taps: the ✓ never covers the +. */
+    .tabbed-list__body .has-more > .account-row__controls > .save-state {
+        z-index: 3;
+        pointer-events: none;
+    }
+    .tabbed-list__body .has-more > .account-row__controls > .save-state > .save-state__undo {
+        pointer-events: auto;
+    }
+    /* Its + stands on the "…" meanwhile. That stays in the Tab order and shows again once it has the focus. */
+    .has-more[data-in-number]:not(.number-fits) > .row-more.btn-quiet {
+        opacity: 0;
+        pointer-events: none;
     }
     .has-more.is-more > .account-row__controls > .number-input-wrapper.number-input-wrapper {
         width: 9.5rem;
         padding: 0;
+    }
+    /* What the row opens (a list to pick from) goes under the whole row, never into its line. */
+    .has-more > .row-detail {
+        flex: 1 0 100%;
+        order: 3;
     }
     .has-more > .row-more.btn-quiet {
         display: inline-flex;
@@ -551,7 +658,12 @@
         margin-right: -6px;
         color: var(--c-text-muted);
     }
-    .has-more > .account-row__controls--locked + .row-more.btn-quiet {
+    /* Nothing waits behind it: the number's own tap gives it its − and +. Its room stays, for the +. */
+    .tabbed-list__body .has-more--field:not(.number-fits) > .row-more.btn-quiet {
+        visibility: hidden;
+    }
+    .has-more > .account-row__controls--locked + .row-more.btn-quiet,
+    .has-more > .account-row__controls--said + .row-more.btn-quiet {
         display: none;
     }
     .has-more.is-more {
@@ -661,15 +773,16 @@
 }
 /* A value that only supports the line's main one (a meal's amount): a step smaller and muted (one main number a row). */
 .value-cell--quiet .number-input-wrapper input {
-    font-size: 0.9375rem;
+    --cell-text: 0.9375rem;
     font-weight: 450;
-    color: var(--c-text-muted);
+    color: var(--c-text-body);
 }
 
 /*
- * A column's name sits by what it holds (its kind, columnKind in EditableFieldsRow.js; Lumi, 2026-11-27): over a column
- * of fields or of read-only numbers the name is centred over the numbers; over a pick (Tier) or a switch, and in the
- * thing's own name column, it stays at the left. The same goes for a field's own name where a table folds (a phone).
+ * A column's name sits by what it holds (its kind, columnKind in EditableFieldsRow.js; Lumi, 2026-12-23): over a column
+ * of fields or of read-only numbers the name ends where their digits end (--after, number-input.css); over a pick (Tier)
+ * or a switch, and in the thing's own name column, it stays at the left. The same goes for a field's own name where a
+ * table folds (a phone).
  */
 .value-head__label.column--field,
 .statue-head__label.column--field,
@@ -678,8 +791,27 @@
 .column--field > .statue-cell__label,
 .column--number > .value-cell__label,
 .column--number > .automation-value {
+    padding-right: var(--after);
     padding-left: 0;
-    text-align: center;
+    text-align: right;
+}
+/* A name or a read-only number too long for its column runs out to the left, and a number's cap stands in the room after
+   its digits. */
+.value-head__label.column--field,
+.value-head__label.column--number,
+.column--number > .automation-value {
+    display: flex;
+    justify-content: flex-end;
+}
+.column--number > .automation-value > .capped-value {
+    flex: none;
+    margin-right: calc(-1 * var(--cap-room));
+}
+/* On the second place of a folded line a name has room before it. */
+@media (max-width: 1023px) {
+    .value-head .value-head__label:nth-child(even) {
+        white-space: nowrap;
+    }
 }
 /* A pick in a table column (ValueTableRow's `steps`): its words start where the column's name starts. */
 .value-cell--steps {
@@ -702,9 +834,105 @@
     min-width: 0;
     max-width: none;
 }
-/* The column keeps its width, so a longer number scrolls inside it and the + stays in reach. */
-.viewport .value-cells .number-input-wrapper input {
+/* The column keeps its width: a number of more than eight signs has no −, is written smaller, down to 11px, and may start
+   before its column, in the room after the digits before it. */
+.viewport .value-cells .number-input-wrapper input,
+.viewport .statue-cells .number-input-wrapper input {
     min-width: 0;
+    font-size: max(
+        0.6875rem,
+        min(
+            var(--cell-text, var(--size-value)),
+            calc((var(--long-number, 9.2rem) - var(--cap-room) * 1.6) / var(--chars, 1))
+        )
+    );
+}
+.viewport .value-cells .number-input-wrapper[data-signs="most"],
+.viewport .statue-cells .number-input-wrapper[data-signs="most"] {
+    overflow: visible;
+}
+@media (max-width: 600px) {
+    .value-cells {
+        --long-number: 7.6rem;
+    }
+    /* Half a phone's line is too narrow for it and an empty cap's room. */
+    .viewport
+        .tabbed-list__body
+        .value-cells
+        .number-input-wrapper[data-signs="most"]:not(.number-input-wrapper--capped)
+        > .number-input-btn.number-input-btn.number-input-btn:last-child:not(:first-child) {
+        margin-left: 3px;
+    }
+}
+.viewport .value-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child,
+.viewport .statue-cells .number-input-wrapper[data-signs="most"] > .number-input-btn.number-input-btn:first-child {
+    display: none;
+}
+.value-table--wide .value-cells .number-input-wrapper:not([data-signs="few"])::before,
+.value-cells .number-input-wrapper[data-signs="most"]::before,
+.statue-cells .number-input-wrapper[data-signs="most"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: -14px;
+    z-index: -1;
+    border-radius: 11px;
+    background: var(--c-here);
+    opacity: 0;
+}
+.value-row:hover .number-input-wrapper:not([data-signs="few"])::before,
+.statue-row:hover .number-input-wrapper[data-signs="most"]::before,
+.value-row:focus-within .number-input-wrapper:not([data-signs="few"])::before,
+.statue-row:focus-within .number-input-wrapper[data-signs="most"]::before {
+    opacity: 1;
+}
+@media (max-width: 899px) {
+    .value-table--wide .number-input-wrapper:not([data-signs="few"]):not([data-signs="most"])::before {
+        content: none;
+    }
+}
+/* A table of four or more columns has the narrowest ones (a captain's, a meal's, a cave's): its numbers show whole from
+   three digits on. From five on they have no −, and a captain's level or bonus of four is written smaller beside it. */
+@media (min-width: 900px) {
+    .viewport .value-table--wide .value-cells .number-input-wrapper:not([data-signs="few"]) {
+        overflow: visible;
+    }
+    .value-table--wide .value-cells .number-input-wrapper:not([data-signs="few"])::before {
+        left: -9px;
+    }
+    .viewport
+        .value-table--wide.value-table--wide.value-table--wide
+        .value-cells.value-cells
+        .number-input-wrapper
+        > input:not(:placeholder-shown) {
+        flex-shrink: 0;
+        width: calc(var(--chars, 1) * 1ch + 2px);
+    }
+    .viewport .value-table--wide .number-input-wrapper:not([data-signs="few"]) > input {
+        font-size: max(0.6875rem, min(var(--cell-text, var(--size-value)), calc(6.4rem / var(--chars, 1))));
+    }
+    .viewport .sailing-captains .value-cells > :nth-child(2) .number-input-wrapper[data-signs="few"] > input,
+    .viewport .sailing-captains .value-cells > :nth-child(n + 4) .number-input-wrapper[data-signs="few"] > input {
+        font-size: min(var(--size-value), calc(3.2rem / var(--chars, 1)));
+    }
+    .viewport
+        .value-table--wide
+        .value-cells
+        .number-input-wrapper:not([data-signs="few"])
+        > .number-input-btn.number-input-btn:first-child {
+        display: none;
+    }
+    /* A captain's bonus without a max has its max's room for that. */
+    .viewport
+        .sailing-captains
+        .value-cells
+        > :nth-child(n + 4)
+        .number-input-wrapper:not(.number-input-wrapper--capped):not([data-signs="few"])
+        > .number-input-btn.number-input-btn:last-child {
+        margin-left: 3px;
+    }
 }
 .value-head__label {
     font-size: 0.8125rem;
@@ -712,15 +940,15 @@
     letter-spacing: 0;
     color: var(--c-text-muted);
 }
-/* A pick's or a switch's name starts 12px in, where its words do; a number column's name is centred (above). */
+/* A pick's or a switch's name starts 12px in, where its words do; a number column's name ends with its digits (above). */
 .value-head .value-cells > .value-head__label:not(.column--field):not(.column--number) {
     padding-left: 12px;
 }
 
 /*
  * Where a line's name and its columns don't fit side by side (a phone, and up to 1023px with the sidebar; a table with
- * four or more columns, value-table--wide, up to 1279px), each line folds: its name, then its fields two to a line, each
- * showing its name again.
+ * four or more columns, value-table--wide, up to 1279px), each line folds: its name, then its fields on one line under it,
+ * two to a line in a window under 900px and on a phone.
  */
 @media (max-width: 1023px) {
     .value-row {
@@ -792,6 +1020,64 @@
         width: 100%;
     }
 }
+/* A small window (the game's own opens at 960 x 572) has room for all of a line's values beside each other, each under
+   its column's name in the head: after the line's name where both fit, else under it. */
+@media (min-width: 900px) and (max-width: 1023px) {
+    .value-row .value-cells,
+    .value-head .value-cells {
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 9.5rem);
+        grid-auto-flow: column;
+        justify-content: end;
+    }
+    .value-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+    .value-row > * {
+        flex: 0 0 100%;
+    }
+    .value-row > .account-row__info {
+        flex: 1 1 14rem;
+        width: auto;
+    }
+    .value-row > .account-row__controls {
+        flex: 0 1 auto;
+        width: auto;
+        max-width: 100%;
+        margin-left: auto;
+    }
+    .value-row > .account-row__controls > .save-state {
+        position: relative;
+        top: auto;
+        right: auto;
+    }
+    /* The save mark's room, so a head whose columns are squeezed is squeezed alike. */
+    .value-head .value-cells {
+        padding-left: 20px;
+    }
+    /* Four or more columns always stand under it, and so do an automation's items, whose switch ends the name's line. */
+    .value-table--wide .value-row,
+    .automation-rows .value-row {
+        display: grid;
+    }
+    .value-table--wide .value-head .value-cells,
+    .automation-rows .value-head .value-cells {
+        padding-left: 0;
+    }
+    .value-table--wide .value-row > .account-row__controls,
+    .automation-rows .value-row > .account-row__controls {
+        width: 100%;
+        margin-left: 0;
+    }
+    .value-table--wide .value-row > .account-row__controls > .save-state,
+    .automation-rows .value-row > .account-row__controls > .save-state {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+    }
+}
 @media (min-width: 1024px) and (max-width: 1279px) {
     .value-table--wide .value-row {
         position: relative;
@@ -809,28 +1095,19 @@
         top: 10px;
         right: 14px;
     }
-    .value-table--wide .value-row .value-cells {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        width: 100%;
-    }
-    /* A pick's name stands over it, like a number's. */
-    .value-table--wide .value-row .value-cell--steps {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
-    }
-    .value-table--wide .value-row .value-cell__label {
-        position: static;
-        width: auto;
-        height: auto;
-        padding-left: 12px;
-        overflow: visible;
-        clip: auto;
-        font-size: 0.8125rem;
-        color: var(--c-text-muted);
-    }
     .value-table--wide .value-head {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .value-table--wide .value-head .account-row__info {
         display: none;
+    }
+    .value-table--wide .value-row .value-cells,
+    .value-table--wide .value-head .value-cells {
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 9.5rem);
+        grid-auto-flow: column;
+        justify-content: end;
+        width: 100%;
     }
 }
 
@@ -972,6 +1249,7 @@
 }
 .pick-in-place__option {
     position: relative;
+    flex: none; /* a long list scrolls; its options with two lines aren't pressed together */
     min-height: 36px;
     padding: 0 10px 0 24px;
     border: 0;
@@ -1151,7 +1429,7 @@
     color: var(--c-text-muted);
 }
 
-/* A heading over a run of options of one kind (the Wardrobe's Skilling, Masterclass, Yours): the whole row. */
+/* A heading over a run of options of one kind (a farm's seeds): the whole row. */
 .pick-in-place__group {
     grid-column: 1 / -1;
     padding: 10px 10px 4px;

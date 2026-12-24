@@ -1,6 +1,12 @@
+/**
+ * A character's levels and money (components/PressPage.js): each a small picture with its number, a pressed one on the
+ * right. With nothing pressed the right side sets the 20 skill levels at once, never the main level (a ban risk) or money.
+ */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
+import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList, readComputed, readGgaEntries } from "../../../services/api.js";
+import { art, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { formattedStep, parseNumber } from "../../../utils/numberFormat.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
@@ -9,8 +15,9 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import {
     CHARACTER_CHANGED,
     NO_CHARACTER,
-    createStaticRowReconciler,
+    buildNodes,
     getOrCreateState,
+    joinClasses,
     largeFormatter,
     largeParser,
     oneAtATime,
@@ -19,13 +26,33 @@ import {
     writeManyVerified,
 } from "../../../components/views/account/accountShared.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { SetAllTool, trayLabel } from "../../../components/views/account/BulkActionBar.js";
+import { ToolsTray } from "../../../components/views/account/tabShared.js";
+import { amountText } from "../../../components/views/account/components/ClickerPage.js";
+import {
+    bigBox,
+    pictureIn,
+    notSaved,
+    PressAll,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressTile,
+    stackBox,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
 
-const { div } = van.tags;
+const { div, img, span } = van.tags;
+
+const WARNING = "Raising it gets you shadowbanned.";
+/** The game's gold coin, for money. */
+const COIN = "Coins3";
+/** A picture's box in its tile, and in one of two to a line on a phone: a class or a skill is 38 x 36 in the game. */
+const TILE = [58, 54];
+const PHONE_TILE = [44, 42];
+const skillWord = (n) => `skill level${n === 1 ? "" : "s"}`;
 
 const PlayerTab = () => {
     // A save asked for while another runs waits its turn, and reads the game again then. A reload waits for them all.
@@ -35,20 +62,24 @@ const PlayerTab = () => {
     const current = van.state("");
     const message = van.state("");
     const values = new Map();
-    // The class beside the main level, the skill's icon beside its own.
-    const pictures = rowPictures({ kind: "class" });
+    const failures = new Map();
+    const failureOf = (index) => getOrCreateState(failures, index, "");
+    const press = usePress();
+    // Whether the game hands its pictures over; without them (no game yet) names and numbers stand alone.
+    const pictures = van.state(false);
     const classPicture = van.state("");
-    const pictureOf = (index) => (index === 0 ? () => classPicture.val : String(41 + index));
-    const moneyRows = div();
-    const rows = div();
-    const reconcileMoney = createStaticRowReconciler(moneyRows);
-    const reconcileRows = createStaticRowReconciler(rows);
+    // The class for the main level, the skill's icon for its own.
+    const pictureOf = (index) =>
+        index === null ? `page:${COIN}` : `class:${index === 0 ? classPicture.val : 41 + index}`;
     // Fields stay enabled while a save runs, so focus stays where the player put it (AGENTS.md).
     const unavailable = () => loading.val || Boolean(error.val);
     const characterSelector = createCharacterSelector({
         id: "player-character",
+        className: "picture-row--long-info",
         selected,
         disabled: () => loading.val || inTurn.busy(),
+        // A save that failed says so over the rows: they stay.
+        stay: () => Boolean(message.val),
         onChange: (event) => {
             selected.val = event.target.value;
             load();
@@ -105,17 +136,29 @@ const PlayerTab = () => {
         }
     };
 
-    // Set all on the skills: every level in one write, then each line shows its level.
-    const setAllLevels = async (plan) => {
-        const indexOf = new Map([...values].map(([index, state]) => [state, index]));
-        const changes = plan.map(({ line, value }) => [indexOf.get(line.valueState), value]);
-        const saved = await setValues(selected.val, changes);
-        if (saved?.cancelled) return;
-        plan.forEach(({ line, value }) => (line.valueState.val = value));
-    };
+    /** What the shown character has: money (index null), the main level (0) and the skills (1 to 20). */
+    const things = van.state([]);
+    const tileBox = () => (press.room.val.width < 480 ? PHONE_TILE : TILE);
+    const idOf = (index) => (index === null ? "money" : String(index));
+    const thingTile = ({ index, title }) =>
+        PressTile({
+            press,
+            id: idOf(index),
+            name: title,
+            note: () => (index === null ? amountText : String)(getOrCreateState(values, index).val ?? 0),
+            art: () => pictureIn(pictureOf(index), tileBox()),
+            failed: () => notSaved(failureOf(index).val),
+            small: true,
+            warning: index === 0 ? WARNING : "",
+        });
 
-    const renderRow = (name, index, title) => {
+    // ---- A pressed one. ----
+    const detail = (id) => {
+        const { index, title } = things.val.find((thing) => idOf(thing.index) === id);
+        // The character its tile is of: a save never lands on one picked after, also when that one couldn't be read.
+        const name = shownName;
         const money = index === null;
+        const word = money ? "Count" : "Level";
         return EditableNumberRow({
             valueState: getOrCreateState(values, index),
             disabled: unavailable,
@@ -127,14 +170,16 @@ const PlayerTab = () => {
                 return Number.isFinite(next) && (money || Number.isSafeInteger(next)) ? next : null;
             },
             write: (next) => setValues(name, [[index, next]]),
-            renderInfo: () => [
-                money ? null : pictures.of(pictureOf(index)),
-                RowTitles({
+            failure: failureOf(index),
+            renderInfo: () =>
+                PressHead({
+                    art: img({ alt: "", src: () => pictureIn(pictureOf(index), bigBox(press)) }),
                     name: title,
-                    warning: index === 0 ? () => "Raising it gets you shadowbanned." : undefined,
+                    warning: index === 0 ? WARNING : "",
                 }),
-            ],
-            rowClass: () => (money ? "" : pictures.rowClass()),
+            renderExtraActions: () => span({ class: "press-values__label", "aria-hidden": "true" }, word),
+            rowClass: "press-values",
+            more: false,
             inputMode: money ? "float" : "int",
             inputProps: { "aria-label": title, ...(money ? { formatter: largeFormatter, parser: largeParser } : {}) },
             adjustInput: money
@@ -143,15 +188,107 @@ const PlayerTab = () => {
                       return Math.max(0, base + delta * formattedStep(base));
                   }
                 : undefined,
-            // The skills' levels are the list's lines for Set all; money and the main level (a ban risk) never are.
-            // Set all keeps a row's own bounds: a skill level is 1 or more, and a whole number.
-            setAll:
-                index > 0
-                    ? { min: 1, refuse: (value) => (Number.isSafeInteger(value) ? null : "whole numbers only") }
-                    : null,
         });
     };
 
+    // ---- Nothing pressed: the skills, or the ones the top bar's search shows. ----
+    const skills = () =>
+        things.val.filter(
+            ({ index }) => index > 0 && (!isSearching() || shownBySearch(press.tiles.get(idOf(index))?.node))
+        );
+    // Every level in one write, then each tile shows its level.
+    const setAllLevels = async (plan) => {
+        const saved = await setValues(
+            selected.val,
+            plan.map(({ line, value }) => [line.index, value])
+        );
+        if (saved?.cancelled) return;
+        plan.forEach(({ line, value }) => (line.valueState.val = value));
+    };
+    const tray = ToolsTray({
+        activeId: van.state(""),
+        toolsLabel: () => trayLabel(skills().length, skillWord),
+        tools: (_, ask) => [
+            span({ class: "press-values__label", "aria-hidden": "true" }, "Level"),
+            SetAllTool({
+                ask,
+                // A skill level is 1 or more, and a whole number.
+                lines: () =>
+                    skills().map(({ index }) => ({
+                        index,
+                        valueState: getOrCreateState(values, index),
+                        max: null,
+                        min: 1,
+                        refuse: (value) => (Number.isSafeInteger(value) ? null : "whole numbers only"),
+                    })),
+                word: skillWord,
+                write: setAllLevels,
+                placeholder: "Same for all",
+                disabled: () => unavailable() || !skills().length,
+                askedFor: () => selected.val,
+                onDone: (result, all) => {
+                    if (result?.ok) for (const { index } of all) failureOf(index).val = "";
+                },
+            }),
+            span({ class: "press-values__line", "data-undo-line": "" }),
+        ],
+    });
+    const rest = div(
+        { class: "press-values press-values--all" },
+        div(
+            { class: "press-head__art press-stack", "aria-hidden": "true" },
+            ...[2, 1, 0].map((i) =>
+                img({
+                    alt: "",
+                    hidden: () => !skills()[i],
+                    src: () => (skills()[i] ? pictureIn(pictureOf(skills()[i].index), stackBox(press)) : NOTHING),
+                })
+            )
+        ),
+        tray.node
+    );
+
+    // ---- The list: money and the main level, then the skills. ----
+    const thingGrid = (className) =>
+        PressGrid({ className, style: () => `--art-w: ${tileBox()[0]}; --art-h: ${tileBox()[1]}` });
+    const own = thingGrid("levels-grid");
+    const grid = thingGrid("levels-grid levels-grid--skills");
+    const list = div(
+        { class: () => `tabbed-list no-tabs has-tools${isSearching() ? " is-searching" : ""}` },
+        div(
+            { class: "tabbed-list__body" },
+            own,
+            div(
+                { class: "press-line", hidden: () => !press.sheet.val },
+                PressAll(press, () => `Change all ${skills().length} ${skillWord(skills().length)}`)
+            ),
+            grid
+        )
+    );
+    const side = PressSide({ press, list, name: "Level", rest, detail });
+    let shown = "";
+    let shownName = "";
+    // Tiles stay for the same character and skills; for another character what was typed goes, and the pressed one shows
+    // that character's.
+    const showThings = (name, next) => {
+        const key = JSON.stringify([name, next.map(({ index, title }) => [index, title])]);
+        if (key === shown) return;
+        shown = key;
+        shownName = name;
+        for (const failure of failures.values()) failure.val = "";
+        things.val = next;
+        if (!next.some(({ index }) => idOf(index) === press.open.rawVal)) press.close();
+        side.forget();
+        tray.drop();
+        own.replaceChildren(...buildNodes(() => next.filter(({ index }) => !index).map(thingTile)));
+        grid.replaceChildren(...buildNodes(() => next.filter(({ index }) => index).map(thingTile)));
+    };
+
+    // Refresh also takes back why a save failed (ClickerPage's does too). The reading after an Undo doesn't: it says why there.
+    const refresh = () => {
+        for (const failure of failures.values()) failure.val = "";
+        return load();
+    };
     const load = async () => {
         if (inTurn.busy()) return;
         // Cleared by the player's own load only: the read again after a save that landed in part keeps its warning.
@@ -180,13 +317,18 @@ const PlayerTab = () => {
                 throw new Error("Player data is incomplete. Refresh after entering the game.");
             }
             const picture = Number.isFinite(playerClass) ? String(playerClass) : "";
-            await pictures.load([picture, ...levels.slice(1, 21).map((_, i) => String(42 + i))].filter(Boolean));
+            await Promise.all([
+                characterSelector.setCharacters(names),
+                loadArt("class", [picture, ...levels.slice(1, 21).map((_, i) => String(42 + i))].filter(Boolean)),
+                loadArt("page", [COIN]),
+            ]);
             await readCharacterInPlay(active);
             current.val = active;
             classPicture.val = picture;
+            pictures.val = Boolean(art.get("class:42"));
             const fields = [
-                { index: null, title: "Money", value: money },
                 { index: 0, title: "Main level", value: levels[0] },
+                { index: null, title: "Money", value: money },
             ];
             toIndexedArray(rawSkills)
                 .slice(0, 20)
@@ -202,46 +344,39 @@ const PlayerTab = () => {
                         fields.push({ index, title: `${skill.replace(/_/g, " ")} level`, value: levels[index] });
                     }
                 });
-            characterSelector.setCharacters(names);
-            reconcileMoney(name, () => [renderRow(name, null, "Money")]);
-            const levelFields = fields.filter(({ index }) => index !== null);
-            reconcileRows(JSON.stringify([name, levelFields.map(({ index, title }) => [index, title])]), () =>
-                levelFields.map(({ index, title }) => renderRow(name, index, title))
-            );
             fields.forEach(({ index, value }) => {
                 getOrCreateState(values, index).val = value;
             });
+            showThings(name, fields);
         });
     };
 
     load();
     return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+        rootClass: "tab-container scroll-container press-page",
         title: "Levels",
         description: "A character's levels and money. A new level starts its XP at 0; talent points stay.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || inTurn.busy() }),
+        actions: RefreshButton({ onRefresh: refresh, disabled: () => loading.val || inTurn.busy() }),
         toolbar: characterSelector.node,
         state: { loading, error },
         loadingText: "Reading the character",
         errorTitle: "Couldn't read the character",
         initialWrapperClass: "account-list",
         body: div(
-            { class: "account-list account-list--tabbed" },
+            {
+                class: () =>
+                    joinClasses(
+                        "account-list account-list--tabbed levels-page press-boxed",
+                        !pictures.val && "no-pictures"
+                    ),
+            },
             div({ class: "write-status", role: "status", "aria-live": "polite" }, message),
-            // Money is one number of its own, not one of the levels Set all fills: its own short panel above them.
-            ListPanel({ className: "player-money", body: moneyRows, short: true }),
-            ListPanel({
-                // A question asked for one character asks again once another is picked.
-                setAll: {
-                    word: (n) => `skill level${n === 1 ? "" : "s"}`,
-                    write: setAllLevels,
-                    askedFor: () => selected.val,
-                },
-                body: rows,
-            })
+            list,
+            side
         ),
     });
 };
+
 export default definePage({
     id: "account.player",
     world: "account",

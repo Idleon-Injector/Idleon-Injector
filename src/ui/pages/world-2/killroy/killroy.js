@@ -193,10 +193,11 @@ const KillroyTab = () => {
                 new Set([...FIELD_INDEXES, ...PB_TOME_FIELDS.map((f) => f.scoreIndex)].map((idx) => String(idx)))
             );
 
-            const [rawOptionValues, rawTome, rawBestByMob] = await Promise.all([
+            const [rawOptionValues, rawTome, rawBestByMob, rawDeathNoteMobs] = await Promise.all([
                 readGgaEntries("OptionsListAccount", optionKeys),
                 readCList("Tome"),
                 gga("KRbest.h"),
+                readCList("DeathNoteMobs"),
             ]);
             const tomeRows = toIndexedArray(rawTome);
             const nextFieldValues = new Map(
@@ -222,7 +223,6 @@ const KillroyTab = () => {
                     .map(([mobKey, kills]) => [mobKey, toNum(kills, 0)])
             );
 
-            const rawDeathNoteMobs = await readCList("DeathNoteMobs");
             const seenMobIds = new Set();
             const allowedMobIds = [];
             for (const mobGroup of toIndexedArray(rawDeathNoteMobs)) {

@@ -227,6 +227,7 @@
     opacity: 0.28;
 }
 .chip-tile .number-input-wrapper {
+    --fits: 4.5rem;
     width: 5.25rem;
     max-width: 100%;
     min-height: 28px;
@@ -235,9 +236,6 @@
 .chip-tile .number-input-wrapper input {
     font-size: 0.9375rem;
     font-weight: 500;
-}
-.viewport .chip-tile.account-row--value .number-input-wrapper::after {
-    display: none;
 }
 /* An amount is a word until it's pointed at. */
 @media (hover: hover) {

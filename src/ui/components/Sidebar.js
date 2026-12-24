@@ -129,30 +129,34 @@ const LevelList = (key) => {
 };
 
 const MenuNav = () => {
-    const box = div({ class: "nav-menu menu-nav menu-drill" });
     let shownKey;
-    van.derive(() => {
+    // A child of the box, not built in a derive: what its entries follow ends with the list. Built in a derive, every
+    // list opened left its entries following the open page for as long as the menu ran.
+    const box = div({ class: "nav-menu menu-nav menu-drill" }, (old) => {
         const key = isRail() ? null : menuLevel.val;
         menuTree.val; // a world's list fills in once the pages load
         const dir = shownKey === undefined || key === shownKey ? "" : key === null ? "back" : "fwd";
         const animate = dir && !reduceMotion.matches;
         const next = key === null ? TopList() : LevelList(key);
-        for (const old of [...box.children]) {
-            if (!animate || old.classList.contains("is-leaving")) {
-                old.remove();
-                continue;
-            }
-            old.classList.add("is-leaving", `menu-panel--leave-${dir}`);
-            setTimeout(() => old.remove(), 240);
-        }
         if (animate) next.classList.add(`menu-panel--enter-${dir}`);
-        box.append(next);
-        box.scrollTop = 0;
-        if (focusFirst && key !== null) next.querySelector(".drill-item")?.focus();
-        if (focusBackTo !== null && key === null) next.querySelector(`[data-key="${focusBackTo}"]`)?.focus();
+        const toEntry = focusFirst && key !== null ? ".drill-item" : null;
+        const toOpener = focusBackTo !== null && key === null ? `[data-key="${focusBackTo}"]` : null;
         focusFirst = false;
         focusBackTo = null;
         shownKey = key;
+        // Once the new list stands in the old one's place, before anything paints.
+        queueMicrotask(() => {
+            for (const left of box.querySelectorAll(".menu-panel.is-leaving")) left.remove();
+            if (animate) {
+                old.classList.add("is-leaving", `menu-panel--leave-${dir}`);
+                box.insertBefore(old, next);
+                setTimeout(() => old.remove(), 240);
+            }
+            box.scrollTop = 0;
+            const focused = toEntry ?? toOpener;
+            if (focused) next.querySelector(focused)?.focus();
+        });
+        return next;
     });
     // A long list scrolls inside the middle; the open entry is kept in view, on a new list and after search.
     van.derive(() => {

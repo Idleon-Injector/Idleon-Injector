@@ -303,16 +303,17 @@ const EquinoxTab = () => {
     const load = async () =>
         run(async () => {
             const penguinSavesBefore = penguinSaves;
-            if (!staticMeta) staticMeta = await buildStaticMeta();
-
-            const [rawDream, rawWeeklyBoss, barFillReq, barFillRate, upgUnlocked, rawPenguins] = await Promise.all([
-                gga("Dream"),
-                gga("WeeklyBoss.h"),
-                readComputed("dream", "BarFillReq", [0]),
-                readComputed("dream", "BarFillRate", [0]),
-                readComputed("dream", "UpgUnlocked", [0]),
-                gga("OptionsListAccount[320]"),
-            ]);
+            const [meta, rawDream, rawWeeklyBoss, barFillReq, barFillRate, upgUnlocked, rawPenguins] =
+                await Promise.all([
+                    staticMeta ?? buildStaticMeta(),
+                    gga("Dream"),
+                    gga("WeeklyBoss.h"),
+                    readComputed("dream", "BarFillReq", [0]),
+                    readComputed("dream", "BarFillRate", [0]),
+                    readComputed("dream", "UpgUnlocked", [0]),
+                    gga("OptionsListAccount[320]"),
+                ]);
+            staticMeta = meta;
 
             const dreamArr = toIndexedArray(rawDream ?? []);
             const weeklyBossMap = rawWeeklyBoss ?? {};

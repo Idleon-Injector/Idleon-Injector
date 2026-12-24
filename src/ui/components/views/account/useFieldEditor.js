@@ -3,7 +3,7 @@ import { getNumberInputLiveRaw, setNumberInputValue } from "../../NumberInput.js
 import { largeFormatter, resolveValue } from "./accountShared.js";
 import { useAutoSave } from "./autoSave.js";
 import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
-import { currentPlace, reloadPlace, withAction } from "../../../services/changeLog.js";
+import { placeMadeOn, reloadPlace, withAction } from "../../../services/changeLog.js";
 
 const defaultToDraft = (value) => String(value ?? 0);
 // A `whole` field shows the game's 198.82 as the 199 it would save; left as shown, it keeps 198.82.
@@ -13,11 +13,13 @@ const draftOf = (field, value) =>
 /**
  * A field still showing the value its draft was taken from (as typed back, or as its rounded display, like
  * "1.03K") is untouched: it keeps the stored value exactly, so tabbing through a field never saves a rounded
- * copy, and a reload that moves the stored value on doesn't make the old one an edit.
+ * copy, and a reload that moves the stored value on doesn't make the old one an edit. A field that says how it shows its
+ * number (`toDraft`) shows only that: with 1,234,567 in full there, 1.23M was typed.
  */
 const isUntouched = (field, raw, stored) => {
     const text = String(raw ?? "").trim();
-    return [String(stored ?? ""), draftOf(field, stored), largeFormatter(stored ?? 0)].includes(text);
+    const shown = field.toDraft ? [] : [largeFormatter(stored ?? 0)];
+    return [String(stored ?? ""), draftOf(field, stored), ...shown].includes(text);
 };
 const sameValue = (a, b) => a === b || (a !== null && a !== undefined && String(a) === String(b));
 
@@ -41,7 +43,7 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
     const fieldByKey = new Map(fields.map((field) => [field.key, field]));
     const draftStates = {};
     // The page these fields are on, read again after a failed save.
-    const place = currentPlace();
+    const place = placeMadeOn();
     // The stored value each draft was taken from.
     const baseByKey = new Map();
     // The text each draft was last shown, and the fields a commit found changed since: a draft the page showed

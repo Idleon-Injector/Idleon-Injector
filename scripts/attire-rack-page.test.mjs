@@ -1,6 +1,6 @@
-// The Attire Rack page (#89) on the fake game: a card click saves the outfit choice like Pets (on at start too), an
-// attire change lands in the change log and can be undone, giving everyone an outfit or All off asks in the tray
-// first, and a write the game refuses is said in its row. After a change and after its undo, the page runs
+// The Attire Rack page (#89) on the fake game: an outfit's switch saves the choice like Pets (on at start too), an
+// attire change lands in the change log and can be undone, giving everyone an outfit or All off asks on the right
+// first, and a write the game refuses is said where it was picked. After a change and after its undo, the page runs
 // wide attirestats so the game works the stats out again.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -26,27 +26,31 @@ let holdAttire = null;
 const toggle = router.routes.POST.get("/api/toggle");
 router.routes.POST.set("/api/toggle", async (req, res) => {
     const { action, on } = await req.json();
-    commands.push(action);
+    if (action !== "wide attirestats") commands.push(action);
     if (action === "wide attire" && holdAttire) {
         const held = holdAttire;
         holdAttire = null;
         await held;
-    }
-    if (action === "wide attirestats" && refuseStats > 0) {
-        refuseStats--;
-        return res.json({ ok: false, message: "The game is busy" });
     }
     if (action === "wide attire" && refuseAttire > 0) {
         refuseAttire--;
         return res.json({ ok: false, message: "The game is busy" });
     }
     if (action === "wide attire") fixture.cheatStates.wide.attire = on;
-    if (action === "wide attirestats" && holdStats) {
-        const answer = await new Promise((release) => holdStats(release));
-        if (answer) return res.json(answer);
-    }
     return toggle(req, res);
 });
+// The stat update reaches the game from the injector with a change or its undo, or from the page (Refresh).
+const cheat = game.page.cheat;
+game.page.cheat = async (action, ...rest) => {
+    if (action !== "wide attirestats") return cheat(action, ...rest);
+    commands.push(action);
+    if (refuseStats > 0) {
+        refuseStats--;
+        return { ok: false, message: "The game is busy" };
+    }
+    const answer = holdStats && (await new Promise((release) => holdStats(release)));
+    return answer || cheat(action, ...rest);
+};
 // The fake save writes no file, and takes what it's sent into the session, as the server's save does.
 router.routes.POST.set("/api/config/save", async (req, res) => {
     const body = await req.json();
@@ -101,6 +105,7 @@ globalThis.document.body.appendChild = (child) => globalThis.document.body.appen
 const gga = game.gga;
 const { fetchChanges, fetchConfig, updateSessionConfig } = await importRepo("src/ui/services/api.js");
 const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+const { lastBulkAction } = await importRepo("src/ui/services/changeLog.js");
 const PAGE = "src/ui/pages/account/player/2-attire-rack.js";
 
 const text = (node) =>
@@ -114,28 +119,39 @@ const elements = (node, out = []) => {
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
 
-// An outfit's line, by its name, and its switch: on gives the outfit's bonus.
+// A pressed outfit's side, by its name, and its switch: on gives the outfit's bonus.
 const outfitRow = (root, name) =>
-    byClass(root, "attire-outfit-row").find((node) => text(byClass(node, "account-row__name")[0]) === name);
+    byClass(root, "attire-outfit").find((node) => text(byClass(node, "press-head__name")[0]) === name);
 const switchOf = (root, name) => elements(outfitRow(root, name)).find((node) => node.attributes.role === "switch");
 // An attribute as it is now (VanJS keeps one that changes as a function).
 const attrOf = (node, name) =>
     typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
-const pressed = (root, name) => {
-    const box = switchOf(root, name);
-    return Boolean(attrOf(box, "checked") ?? box.checked);
+// Whether an outfit's bonuses are given, as its picture in the grid shows it.
+const pressed = (root, name) => !classes(tile(root, name)).split(" ").includes("is-bare");
+// An outfit's side, pressed first unless it is there already.
+const openOutfit = async (root, name) => {
+    if (!outfitRow(root, name)) {
+        await tile(root, name).listeners.click({ detail: 1 });
+        await until(() => outfitRow(root, name), `${name} on the right`);
+    }
+    return outfitRow(root, name);
 };
 // The player flips an outfit's switch: the browser has moved the box, then reports the change.
-const flipCard = (root, name) => {
-    const on = pressed(root, name);
-    return switchOf(root, name).listeners.change({ target: { checked: !on } });
+const flipCard = async (root, name) => {
+    await openOutfit(root, name);
+    const box = switchOf(root, name);
+    assert.equal(Boolean(attrOf(box, "checked") ?? box.checked), pressed(root, name), "its switch says the same");
+    return box.listeners.change({ target: { checked: !pressed(root, name) } });
 };
+// A character pressed in the grid shows on the right; what it shows is kept once made (`open` presses each once).
+const tile = (root, name) =>
+    byClass(root, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
 const row = (root, name) =>
-    byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === name);
+    byClass(root, "attire-values").find((node) => text(byClass(node, "press-head__name")[0]) === name);
 const saveState = (node) => classes(byClass(node, "save-state")[0]);
-// What a character's line shows it wears: the quiet line under its name.
-const shown = (node) => text(byClass(node, "account-row__note")[0]).split(" · ")[0];
-// A character's attire pick opens in place under its line; picking an option there saves it. Kept in the old
+// What a character shows it wears: the quiet line under its class.
+const shown = (node) => text(byClass(node, "press-head__line")[1]).split(" · ")[0];
+// A character's outfits are pictures to press; a press saves it. Kept in the old
 // picker's shape (`change` with the item's id), so the tests read as before.
 const pickerOf = (node) => [
     {
@@ -147,9 +163,22 @@ const pickerOf = (node) => [
         },
     },
 ];
-// The tray's line, its answer, and the open tab (a tray says only its own tab's line).
-const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
-const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click({});
+// The open tab's right side with nothing pressed: all outfits, or everyone. It says a refusal under its name.
+const onAppearance = (root) =>
+    byClass(root, "tabbed-list__tab")
+        .find((node) => text(node).trim() === "Appearance")
+        .attributes["aria-selected"].toString() === "true";
+const toolsOf = (root) =>
+    byClass(root, "press-values--all").find((node) => classes(node).includes("attire-values") === onAppearance(root));
+const trayLine = (root) => {
+    const tools = toolsOf(root);
+    const label = byClass(tools, "tabbed-list__tools-label")[0];
+    if (classes(label).includes("is-question")) return text(label);
+    const where = byClass(tools, "press-values__where")[0];
+    // How many outfits are on stands where a refusal does.
+    return text(!onAppearance(root) || classes(where).includes("is-said") ? where : label);
+};
+const answerYes = (root) => byClass(toolsOf(root), "tabbed-list__yes")[0].listeners.click({});
 const showTab = (root, label) =>
     byClass(root, "tabbed-list__tab")
         .find((node) => text(node).trim() === label)
@@ -157,22 +186,32 @@ const showTab = (root, label) =>
 // Give everyone: the outfit picked in the tray's list, which then asks there.
 const giveEveryone = async (root, item) => {
     showTab(root, "Appearance");
-    const list = byClass(root, "attire-everyone__list")[0];
+    const list = byClass(root, "attire-everyone")[0];
     elements(list)
         .find((entry) => entry.nodeName === "button" && entry.attributes["data-id"] === item)
         .listeners.click({});
     await new Promise((resolve) => setTimeout(resolve, 30));
 };
 
+const outfitTiles = (root) => byClass(byClass(root, "attire-outfits")[0], "press-tile");
+const tileName = (node) => text(byClass(node, "press-tile__name")[0]);
+
 const open = async () => {
     const root = (await importRepo(PAGE)).default.component();
-    await until(() => byClass(root, "attire-outfit-row").length === 9 && row(root, "Lumi_Third"), "the page to load");
+    await until(() => outfitTiles(root).length === 9 && tile(root, "Lumi_Third"), "the page to load");
+    for (const name of PLAYERS) {
+        await tile(root, name).listeners.click({ detail: 1 });
+        await until(() => row(root, name), `${name} on the right`);
+    }
+    await tile(root, PLAYERS.at(-1)).listeners.click({ detail: 1 });
     showTab(root, "Outfit bonuses");
     return root;
 };
 const page = await open();
+// The outfits' own page: a page keeps the last twelve pressed, so its outfits would push `page`'s characters out.
+const rack = await open();
 const button = (root, label) => elements(root).find((node) => node.nodeName === "button" && text(node) === label);
-const names = byClass(page, "attire-outfit-row").map((node) => text(byClass(node, "account-row__name")[0]));
+const names = outfitTiles(page).map(tileName);
 const savedOutfits = async () => (await fetchConfig()).cheatConfig.wide.attire.outfits;
 const after = (since, kind) => requests.slice(since).filter((entry) => entry.includes(kind));
 // The menu asks for its pictures by itself, on a timer of its own.
@@ -201,27 +240,30 @@ async function pick(name, item) {
     return saveState(node).includes("save-state--success") ? "success" : "error";
 }
 
-test("the cards are the outfits; with all saved and the cheat on, every bonus shows on", () => {
+test("the grid is the outfits; with all saved and the cheat on, every bonus shows on", async () => {
     assert.equal(names.length, 9, "EquipmentGown0 is no outfit");
     assert.equal(new Set(names).size, 9);
-    assert.ok(names.every((name) => pressed(page, name)));
-    assert.match(trayLine(page), /every bonus on, new outfits too/);
-    assert.match(text(outfitRow(page, names[2])), /Worn/, "the outfit the character in play wears");
+    assert.ok(names.every((name) => pressed(rack, name)));
+    assert.ok(outfitTiles(rack).every((node) => !classes(node).includes("is-bare")));
+    assert.equal(text(byClass(toolsOf(rack), "tabbed-list__tools-label")[0]), "All 9 outfits");
+    assert.equal(trayLine(rack), "9 on, new ones too");
+    assert.match(text(await openOutfit(rack, names[2])), /Lumi_Main wears it now/, "what the character in play wears");
 });
 
 // One config save, which writes the file first, so a save that fails there changes nothing, and then takes the choice
 // into the session (and the game); then the cheat.
 test("a card click turns its bonus off: config file, session config and cheat, as Pets saves", async () => {
     const since = requests.length;
-    await flipCard(page, names[0]);
-    await until(() => !pressed(page, names[0]), "the card to show off");
+    await flipCard(rack, names[0]);
+    await until(() => !pressed(rack, names[0]), "the card to show off");
     const ids = Array.from({ length: 8 }, (_, i) => `EquipmentGown${i + 2}`).join(",");
     assert.equal(await savedOutfits(), ids);
     assert.deepEqual(
         requests.slice(since).filter((entry) => entry.startsWith("POST")),
         ["POST /api/config/save", "POST /api/toggle"]
     );
-    assert.match(trayLine(page), /^All 9 outfits · 8 on$/);
+    assert.equal(trayLine(rack), "8 on");
+    assert.ok(classes(tile(rack, names[0])).includes("is-bare"), "its picture stands back");
     assert.deepEqual(startup(), ["wide attire"], "chosen outfits turn the cheat on at start");
     // Only what it changed: a whole config read before another page's change would put that change back.
     assert.deepEqual(saves.at(-1).cheatConfig, { wide: { attire: { outfits: ids } } });
@@ -230,32 +272,32 @@ test("a card click turns its bonus off: config file, session config and cheat, a
 
 test("clicking it again turns every outfit on, so outfits a game update adds count too", async () => {
     // Run alone, the card is still on: the test before turns it off.
-    if (pressed(page, names[0])) {
-        await flipCard(page, names[0]);
-        await until(() => !pressed(page, names[0]), "the card to show off first");
+    if (pressed(rack, names[0])) {
+        await flipCard(rack, names[0]);
+        await until(() => !pressed(rack, names[0]), "the card to show off first");
     }
-    await flipCard(page, names[0]);
-    await until(() => pressed(page, names[0]), "the card to show on");
+    await flipCard(rack, names[0]);
+    await until(() => pressed(rack, names[0]), "the card to show on");
     assert.equal(await savedOutfits(), "all");
 });
 
 test("All off asks in the tray, then turns the cheat off, now and at start", async () => {
-    const none = button(page, "All off");
+    const none = button(rack, "All off");
     const since = requests.length;
     await none.listeners.click({ currentTarget: none, preventDefault() {} });
-    assert.equal(trayLine(page), "Stop giving every outfit bonus, now and at start?");
+    assert.equal(trayLine(rack), "Stop giving every outfit bonus, now and at start?");
     assert.deepEqual(after(since, "/api/config"), [], "the first click changes nothing");
-    await answerYes(page);
-    await until(() => !pressed(page, names[3]), "every card to show off");
+    await answerYes(rack);
+    await until(() => !pressed(rack, names[3]), "every card to show off");
     assert.equal(await savedOutfits(), "");
     assert.deepEqual(startup(), []);
     assert.equal(commands.at(-1), "wide attire");
     assert.equal(fixture.cheatStates.wide.attire, false);
-    assert.match(trayLine(page), /^All 9 outfits · 0 on$/);
-    await flipCard(page, names[3]);
-    await until(() => pressed(page, names[3]), "the card to show on");
+    assert.equal(trayLine(rack), "None on");
+    await flipCard(rack, names[3]);
+    await until(() => pressed(rack, names[3]), "the card to show on");
     assert.equal(await savedOutfits(), "EquipmentGown4");
-    assert.ok(names.filter((name) => name !== names[3]).every((name) => !pressed(page, name)));
+    assert.ok(names.filter((name) => name !== names[3]).every((name) => !pressed(rack, name)));
     assert.deepEqual(startup(), ["wide attire"]);
 });
 
@@ -265,7 +307,8 @@ test("while the cheat is off the cards show the saved choice, and a click edits 
     const root = await open();
     await until(() => pressed(root, names[1]) && pressed(root, names[4]), "the saved choice to show");
     assert.equal(pressed(root, names[2]), false);
-    assert.match(trayLine(root), /^Off, so the chosen bonuses aren't given/);
+    assert.match(trayLine(root), /^Off, so none is given/);
+    assert.match(text(await openOutfit(root, names[1])), /Outfit bonuses are off, so it isn't given/);
     await flipCard(root, names[2]);
     await until(() => pressed(root, names[2]), "the card to show on");
     assert.equal(await savedOutfits(), "EquipmentGown2,EquipmentGown3,EquipmentGown5", "edited, not replaced");
@@ -276,7 +319,7 @@ test("while the cheat is off the cards show the saved choice, and a click edits 
 test("with every account-wide cheat on at start, choosing adds nothing that would toggle it back off", async () => {
     await updateSessionConfig({ startupCheats: ["wide"] });
     const count = saves.length;
-    await flipCard(page, names[6]);
+    await flipCard(rack, names[6]);
     await until(() => saves.length > count, "the save");
     assert.deepEqual(startup(), ["wide"]);
     await updateSessionConfig({ startupCheats: [] });
@@ -318,16 +361,35 @@ test("a change of the character in play writes both its copies, logs one action,
     await until(() => shown(row(page, "Lumi_Main")) === names[2], "the row to show the old attire");
 });
 
-test("a saved character's change writes its saved copy only and leaves the stats alone", async () => {
+test("a saved character's change writes its saved copy only, and brings the stat update for its undo", async () => {
     const ran = commands.length;
     assert.equal(await pick("Lumi_Alt", "EquipmentGown2"), "success");
     const saved = gga.PlayerDATABASE.h.Lumi_Alt.h;
     assert.equal(saved.EquipmentOrder[0][15], "EquipmentGown2");
     assert.equal(saved.EquipmentQuantity[0][15], 1);
     assert.equal(gga.EquipmentOrder[0][15], "EquipmentGown3", "the character in play keeps its attire");
-    assert.deepEqual(commands.slice(ran), [], "the character in play's stats are left alone");
+    assert.deepEqual(commands.slice(ran), ["wide attirestats"]);
     const [action] = (await fetchChanges()).actions;
     assert.ok(action.entries.every(({ path }) => path.startsWith("PlayerDATABASE.h[Lumi_Alt]")));
+});
+
+test("a character's picture in the grid says what it wears and who is in play, and stands back without attire", async () => {
+    const line = (name) => text(byClass(tile(page, name), "press-tile__note")[0]);
+    assert.match(line("Lumi_Main"), /In play$/);
+    assert.doesNotMatch(line("Lumi_Alt"), /In play/);
+    await pick("Lumi_Alt", "EquipmentGown6");
+    assert.equal(line("Lumi_Alt"), names[5]);
+    await pick("Lumi_Alt", "Blank");
+    await until(() => classes(tile(page, "Lumi_Alt")).includes("is-bare"), "it to stand back");
+    assert.equal(line("Lumi_Alt"), "No attire");
+});
+
+test("outfit bonuses: its bonuses, and under them its stats, equal ones said once", async () => {
+    const lines = byClass(await openOutfit(rack, names[0]), "press-head__line").map(text);
+    assert.deepEqual(lines, ["+2% Drop Rate", "+3 STR, AGI", "+5 WIS"]);
+    const note = () => text(byClass(tile(rack, names[0]), "press-tile__note")[0]);
+    await until(() => pressed(rack, names[0]) === note().startsWith("On"), "its state in words, for a screen reader");
+    assert.equal(note().replace(/^(On|Off) · /, ""), lines[0], "the first under its picture");
 });
 
 test("no attire empties the slot", async () => {
@@ -349,6 +411,7 @@ test("a write the game refuses is said in its row and changes nothing", async ()
         assert.equal(text(byClass(node, "save-state__label")[0]), "game kept old value");
         assert.equal(slot[15], kept);
         assert.equal(shown(node), names[5], "the picker keeps the pick, to try again");
+        assert.equal(text(byClass(tile(page, "Lumi_Third"), "press-tile__note")[0]), "Not saved", "in the grid too");
     } finally {
         Object.defineProperty(slot, 15, { value: kept, writable: true, configurable: true });
     }
@@ -385,15 +448,24 @@ test("give everyone says so when everyone already wears it", async () => {
 });
 
 test("an outfit choice the config refuses is said on its switch, and the switch stays as it was", async () => {
-    showTab(page, "Outfit bonuses");
+    showTab(rack, "Outfit bonuses");
     const routes = router.routes.POST;
     const save = routes.get("/api/config/save");
     routes.set("/api/config/save", (req, res) => res.status(500).json({ error: "Config is read-only" }));
     try {
-        const before = pressed(page, names[1]);
-        await flipCard(page, names[1]);
-        await until(() => /Config is read-only/.test(text(outfitRow(page, names[1]))), "the reason to be said");
-        assert.equal(pressed(page, names[1]), before);
+        const before = pressed(rack, names[1]);
+        await flipCard(rack, names[1]);
+        await until(
+            async () => /Config is read-only/.test(text(await openOutfit(rack, names[1]))),
+            "the reason to be said"
+        );
+        assert.equal(pressed(rack, names[1]), before);
+        const note = () => text(byClass(tile(rack, names[1]), "press-tile__note")[0]);
+        assert.equal(note(), "Not saved", "in the grid too");
+        await button(rack, "Refresh").listeners.click({});
+        await until(() => note() !== "Not saved", "Refresh to take it back");
+        assert.doesNotMatch(text(await openOutfit(rack, names[1])), /Config is read-only/);
+        assert.doesNotMatch(trayLine(rack), /Config is read-only/);
     } finally {
         routes.set("/api/config/save", save);
     }
@@ -446,15 +518,15 @@ const holdReloads = () => {
 };
 
 test("while an outfit choice saves, the switches stay enabled and their list says it is busy", async () => {
-    const group = byClass(page, "attire-outfit-row")[0].parentNode;
+    const group = byClass(rack, "attire-outfits")[0];
     const updates = () => requests.filter((entry) => entry === "POST /api/config/save").length;
     const before = updates();
     const release = holdConfigSave();
     try {
-        flipCard(page, names[5]);
+        flipCard(rack, names[5]);
         await until(() => updates() === before + 1, "the save to start");
         await until(() => attrOf(group, "aria-busy") === true, "the list to say it's busy");
-        assert.notEqual(attrOf(switchOf(page, names[5]), "disabled"), true, "focus stays on the switch");
+        assert.notEqual(attrOf(switchOf(rack, names[5]), "disabled"), true, "focus stays on the switch");
     } finally {
         release();
     }
@@ -466,6 +538,8 @@ test("a stat update the game refused after the attire landed runs again when the
     assert.equal(await pick("Lumi_Main", "EquipmentGown8"), "error");
     assert.equal(gga.EquipmentOrder[0][15], "EquipmentGown8", "the attire landed");
     assert.match(text(row(page, "Lumi_Main")), /The game is busy/);
+    const said = () => text(byClass(tile(page, "Lumi_Main"), "press-tile__note")[0]);
+    assert.equal(said(), "Stats not updated", "the attire is saved, so its picture doesn't say it isn't");
     const ran = commands.length;
     assert.equal(await pick("Lumi_Main", "EquipmentGown8"), "success");
     assert.deepEqual(commands.slice(ran), ["wide attirestats"]);
@@ -519,6 +593,86 @@ test("an outfit choice that failed after the session took it shows what the sess
     await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: "all" } } } });
 });
 
+// Review of #697: the save landed and turning the bonuses on was refused, which the switch forgot as its state changed.
+test("an outfit whose bonuses the game wouldn't turn on says why until Refresh", async () => {
+    fixture.cheatStates.wide.attire = false;
+    await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: "" } } }, startupCheats: [] });
+    const root = await open();
+    await until(() => !pressed(root, names[4]), "nothing on");
+    const said = () => text(byClass(outfitRow(root, names[4]), "press-switch__note")[0]);
+    try {
+        refuseAttire = 1;
+        await flipCard(root, names[4]);
+        await until(() => pressed(root, names[4]), "the saved choice to show");
+        assert.equal(said(), "The game is busy");
+        assert.equal(text(byClass(tile(root, names[4]), "press-tile__note")[0]), "Not given");
+        await button(root, "Refresh").listeners.click({});
+        await until(() => said() === "Outfit bonuses are off, so it isn't given.", "Refresh to take it back");
+    } finally {
+        refuseAttire = 0;
+        fixture.cheatStates.wide.attire = true;
+        await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: "all" } } } });
+    }
+});
+
+test("the outfit worn says who wears it, also while the bonuses are off", async () => {
+    fixture.cheatStates.wide.attire = false;
+    try {
+        const root = await open();
+        const worn = names[Number(gga.EquipmentOrder[0][15].slice(-1)) - 1];
+        await openOutfit(root, worn);
+        const said = () => text(byClass(outfitRow(root, worn), "press-switch__note")[0]);
+        await until(() => said() === "Lumi_Main wears it now.", "the wearer");
+        // The sheet covers the line that says they're off, so the outfits' own line says it.
+        await until(() => text(byClass(root, "attire-all__on")[0]) === "Off, so none is given", "the line over them");
+    } finally {
+        fixture.cheatStates.wide.attire = true;
+    }
+});
+
+test("All on has an Undo that puts the choice back, and leaves a newer one alone", async () => {
+    const choose = (outfits) => updateSessionConfig({ cheatConfig: { wide: { attire: { outfits } } } });
+    await choose("EquipmentGown3");
+    const root = await open();
+    const onNames = () => names.filter((name) => pressed(root, name));
+    await until(() => onNames().length === 1, "one outfit on");
+    const allOn = button(root, "All on");
+    const press = () => allOn.listeners.click({ currentTarget: allOn, preventDefault() {} });
+    await press();
+    await until(() => onNames().length === 9, "every outfit on");
+    const { action } = lastBulkAction.val;
+    assert.equal(action.anchor, allOn, "offered beside the button");
+    await action.undo();
+    assert.equal(await savedOutfits(), "EquipmentGown3");
+    await until(() => onNames().length === 1, "the one outfit again");
+
+    await press();
+    await until(() => onNames().length === 9, "every outfit on again");
+    await choose("EquipmentGown4");
+    await assert.rejects(lastBulkAction.val.action.undo(), { message: "changed since" });
+    assert.equal(await savedOutfits(), "EquipmentGown4", "the newer choice stays");
+    await choose("all");
+});
+
+test("All on's failure is said once, and Refresh takes it back", async () => {
+    await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: "EquipmentGown3" } } } });
+    const root = await open();
+    await until(() => pressed(root, names[2]) && !pressed(root, names[0]), "one outfit on");
+    try {
+        refuseAttire = 1;
+        const allOn = button(root, "All on");
+        await allOn.listeners.click({ currentTarget: allOn, preventDefault() {} });
+        await until(() => trayLine(root) === "The game is busy", "the failure");
+        const label = byClass(toolsOf(root), "tabbed-list__tools-label")[0];
+        assert.equal(text(label), "All 9 outfits", "the tray doesn't say it again");
+        await button(root, "Refresh").listeners.click({});
+        await until(() => !/busy/.test(text(toolsOf(root))), "Refresh to take it back");
+    } finally {
+        refuseAttire = 0;
+        await updateSessionConfig({ cheatConfig: { wide: { attire: { outfits: "all" } } } });
+    }
+});
+
 // Attire review F2: the write landed and the stat update was refused; the row and badge follow the game.
 test("a stat update refused after the attire landed leaves the badge and the line on what the game wears", async () => {
     const root = await open();
@@ -531,7 +685,10 @@ test("a stat update refused after the attire landed leaves the badge and the lin
     field.listeners.change({ target: { value: next } });
     await until(() => /The game is busy/.test(text(node)), "the refusal in the row");
     assert.equal(gga.EquipmentOrder[0][15], next, "the attire landed");
-    await until(() => /Worn/.test(text(outfitRow(root, nextName))), "the worn badge on what the game wears");
+    await until(
+        async () => /wears it now/.test(text(await openOutfit(root, nextName))),
+        "the outfit the game wears to say so"
+    );
     assert.equal(shown(node), nextName, "the line shows what the game wears");
     // The stats are still owed: leaving the field runs them.
     const ran = commands.length;
@@ -618,7 +775,7 @@ test("a switch's flip leaves All on and All off quiet", async () => {
     await until(() => !button(root, "Refresh").attributes.disabled, "the page's first read to end");
     const header = ["All on", "All off"].map((label) => button(root, label));
     const lit = () => header.some((node) => /account-btn--(loading|success|error)/.test(classes(node)));
-    const group = byClass(root, "attire-outfit-row")[0].parentNode;
+    const group = byClass(root, "attire-outfits")[0];
     const was = pressed(root, names[1]);
     const release = holdConfigSave();
     let saved;
@@ -666,7 +823,7 @@ test("a change of the character in play that partly landed owes its stat update,
         field.listeners.change({ target: { value: next } });
         await until(() => /save-state--error/.test(saveState(node)), "the refusal in the row");
         assert.equal(gga.EquipmentOrder[0][15], next, "the live copy landed");
-        assert.deepEqual(commands.slice(ran), [], "no stat update yet");
+        assert.deepEqual(commands.slice(ran), ["wide attirestats"], "the stats of what landed");
     } finally {
         Object.defineProperty(slot, 15, { value: kept, writable: true, configurable: true });
     }
@@ -695,6 +852,10 @@ test("Refresh runs a stat update an undo left owed, and its failure line goes on
         await undoAction(action.id);
         showTab(root, "Appearance");
         await until(() => /Undone, but the stats weren't worked out again/.test(trayLine(root)), "the failure");
+        const owed = byClass(node, "attire-values__owed")[0];
+        assert.equal(owed.attributes.hidden, false, "said with the character open too");
+        assert.match(text(owed), /The game is busy/);
+        assert.match(text(tile(root, "Lumi_Main")), /Stats not updated/, "and under its picture");
     } finally {
         refuseStats = 0;
     }
@@ -787,7 +948,7 @@ test("an older stat update that answers after a newer one failed leaves the newe
         // The pick of the character in play lands; its own stat update is refused.
         const node = row(root, "Lumi_Main");
         const [field] = pickerOf(node);
-        const next = item === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5";
+        const next = worn === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4";
         refuseStats = 1;
         field.listeners.change({ target: { value: next } });
         await until(() => /The game is busy/.test(text(node)), "the row's stat update to be refused");
@@ -809,7 +970,8 @@ test("an older stat update that answers after a newer one failed leaves the newe
 // CodeRabbit on #110: an older stat update the game refuses after a newer one worked says nothing over that success.
 test("an older stat update refused after a newer one worked says no failure", async () => {
     const root = await open();
-    const item = gga.EquipmentOrder[0][15] === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5";
+    const worn = gga.EquipmentOrder[0][15];
+    const item = worn === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5";
     const held = [];
     try {
         await giveEveryone(root, item);
@@ -821,7 +983,7 @@ test("an older stat update refused after a newer one worked says no failure", as
         // The pick of the character in play lands, and its own stat update works.
         const node = row(root, "Lumi_Main");
         const [field] = pickerOf(node);
-        field.listeners.change({ target: { value: item === "EquipmentGown5" ? "EquipmentGown6" : "EquipmentGown5" } });
+        field.listeners.change({ target: { value: worn === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4" } });
         await until(() => /save-state--success/.test(saveState(node)), "the row's pick to save");
         // The older update is refused now.
         held[0]({ ok: false, message: "The game is busy" });
@@ -1034,8 +1196,8 @@ test("the read after a failed card save doesn't overwrite a newer Refresh", asyn
     }
 });
 
-// #113 (CodeRabbit on #110): an undo's stat update failed after the player switched characters, and its failure line
-// was tagged to the character now in play, so the owing character's update didn't take it away.
+// #113 (CodeRabbit on #110): an undo's stat update failed, and the player switched characters. Alt's own update does
+// not settle what Main is owed: Refresh runs it once Main is back in play.
 test("an undo's stat failure belongs to the character it ran for, though another is in play when it fails", async () => {
     const root = await open();
     const node = row(root, "Lumi_Main");
@@ -1048,23 +1210,26 @@ test("an undo's stat failure belongs to the character it ran for, though another
     holdStats = (release) => held.push(release); // every stat update waits from here
     let mainLive;
     try {
-        await undoAction(action.id);
+        const undone = undoAction(action.id);
         await until(() => held.length > 0, "the undo's stat update to wait");
+        holdStats = null;
+        refuseStats = 100; // the page's own try right after it too
+        held.splice(0).forEach((release) => release({ ok: false, message: "The game is busy" }));
+        await undone;
+        showTab(root, "Appearance");
+        await until(() => /Undone, but the stats weren't worked out again/.test(trayLine(root)), "the undo's failure");
         await quiet();
         mainLive = gga.EquipmentOrder[0][15];
+        refuseStats = 0;
         gga.UserInfo[0] = "Lumi_Alt"; // she switches characters in the game, and picks attire for Alt
         const alt = row(root, "Lumi_Alt");
         const [altField] = pickerOf(alt);
-        const waiting = held.length;
         // One neither of them wears, so there is something to change.
         altField.listeners.change({ target: { value: "EquipmentGown2" } });
-        await until(() => held.length > waiting, "Alt's pick to read Alt in play and wait on its stat update");
-        holdStats = null;
-        held.splice(0).forEach((release) => release({ ok: false, message: "The game is busy" }));
-        showTab(root, "Appearance");
-        await until(() => /Undone, but the stats weren't worked out again/.test(trayLine(root)), "the undo's failure");
+        await until(() => /save-state--success/.test(saveState(alt)), "Alt's pick, with its own stat update");
     } finally {
         holdStats = null;
+        refuseStats = 0;
         held.splice(0).forEach((release) => release());
         gga.UserInfo[0] = "Lumi_Main";
         if (mainLive !== undefined) gga.EquipmentOrder[0][15] = mainLive; // one live copy in the fake game: Main's again
@@ -1073,6 +1238,88 @@ test("an undo's stat failure belongs to the character it ran for, though another
     await button(root, "Refresh").listeners.click({}); // Main in play again: Refresh runs the update it owes
     await until(() => commands.slice(ran).includes("wide attirestats"), "Refresh to run Main's owed stat update");
     await until(() => !/Undone, but the stats/.test(trayLine(root)), "the failure line to go once Main's update ran");
+});
+
+test("a pick that didn't save says so under its picture until Give everyone saves another", async () => {
+    const root = await open();
+    const said = () => text(byClass(tile(root, "Lumi_Alt"), "press-tile__note")[0]);
+    const slot = gga.PlayerDATABASE.h.Lumi_Alt.h.EquipmentOrder[0];
+    const refused = async () => {
+        const wears = slot[15];
+        Object.defineProperty(slot, 15, { get: () => wears, set() {}, configurable: true });
+        try {
+            const [field] = pickerOf(row(root, "Lumi_Alt"));
+            const value = wears === "EquipmentGown4" ? "EquipmentGown3" : "EquipmentGown4";
+            field.listeners.change({ target: { value } });
+            await until(() => said() === "Not saved", "the refusal under its picture");
+        } finally {
+            Object.defineProperty(slot, 15, { value: wears, writable: true, configurable: true });
+        }
+    };
+    await refused();
+    await giveEveryone(root, "EquipmentGown7");
+    await until(() => /\?/.test(trayLine(root)), "the question");
+    await answerYes(root);
+    await until(() => said() !== "Not saved" && said() !== "", "its attire again");
+    assert.equal(slot[15], "EquipmentGown7");
+    // Everyone wears it already: the refused pick is over then too, and leaving the character doesn't write it.
+    await refused();
+    await giveEveryone(root, "EquipmentGown7");
+    await until(() => said() !== "Not saved", "its attire again");
+    await walkOutfits(root, "Lumi_Alt");
+    assert.equal(slot[15], "EquipmentGown7");
+});
+
+// What each character wears in the game, and what its picture and its open side say.
+const wornBy = (name) =>
+    name === "Lumi_Main" ? gga.EquipmentOrder[0][15] : gga.PlayerDATABASE.h[name].h.EquipmentOrder[0][15];
+const saidOf = (root, name) => text(byClass(tile(root, name), "press-tile__note")[0]).split(/ · |\n/)[0];
+// The arrow keys move the focus from outfit to outfit, and then out of them.
+const walkOutfits = async (root, name) => {
+    const side = row(root, name);
+    const outfits = elements(side).filter((node) => node.attributes["data-id"]);
+    for (const [i, target] of outfits.entries())
+        side.listeners.focusout({ target, currentTarget: side, relatedTarget: outfits[i + 1] ?? null });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+};
+
+// Seen on #663: after Give everyone each character still showed its old outfit, and moving the focus wrote it back.
+test("after Give everyone and its Undo all, every character shows what it wears, and the arrow keys write nothing", async () => {
+    const root = await open();
+    const before = PLAYERS.map(wornBy);
+    const item = "EquipmentGown5";
+    assert.ok(before.some((worn) => worn !== item));
+    const showsTheGame = async (when) => {
+        for (const name of PLAYERS) {
+            await until(
+                () => saidOf(root, name) === shown(row(root, name)),
+                `${name} the same in both places, ${when}`
+            );
+            const picked = elements(row(root, name)).filter((node) => classes(node).split(" ").includes("is-picked"));
+            assert.deepEqual(
+                picked.map((node) => node.attributes["data-id"]),
+                [wornBy(name)],
+                `${name}'s picked outfit is the one it wears, ${when}`
+            );
+        }
+        const worn = PLAYERS.map(wornBy);
+        const writes = requests.filter((entry) => entry.includes("write")).length;
+        for (const name of PLAYERS) await walkOutfits(root, name);
+        assert.deepEqual(PLAYERS.map(wornBy), worn, `the keys changed nothing, ${when}`);
+        assert.equal(requests.filter((entry) => entry.includes("write")).length, writes, `and wrote nothing, ${when}`);
+    };
+    await giveEveryone(root, item);
+    await until(() => /\?/.test(trayLine(root)), "the question");
+    await answerYes(root);
+    await until(() => PLAYERS.every((name) => wornBy(name) === item), "everyone to wear it");
+    await until(() => !/\?/.test(trayLine(root)), "the question to go");
+    await quiet();
+    await showsTheGame("after Give everyone");
+
+    await undoAction((await fetchChanges()).actions[0].id);
+    await until(() => PLAYERS.every((name, i) => wornBy(name) === before[i]), "the old outfits back");
+    await quiet();
+    await showsTheGame("after Undo all");
 });
 
 // #113 (CodeRabbit on #110): a stat update that worked takes back a row's failure only when that character owed it.
@@ -1148,7 +1395,11 @@ test("a flip that answers late doesn't put its older choice on the cards after a
     flipCard(root, first);
     await until(() => toggles() === 1 && !holdAttire, "the first flip's cheat switch to wait");
     flipCard(root, second);
-    await until(() => pressed(root, second) === !before[1], "the second flip to show while it waits its turn");
+    // Its switch shows it at once; its picture follows once it is saved.
+    await until(
+        () => outfitRow(root, second) && Boolean(attrOf(switchOf(root, second), "checked")) === !before[1],
+        "the second flip to show while it waits its turn"
+    );
     release();
     await until(() => toggles() === 2, "the second flip's cheat switch");
     // Both read-backs are in once the page is no longer busy saving.
@@ -1216,4 +1467,41 @@ test("Give everyone, its answer lost: it worked, or the page says that nobody kn
     assert.match(trayLine(root), /No answer from the game\. It may have saved\./);
     await undoAction((await fetchChanges()).actions[0].id);
     assert.equal(attire(), before);
+});
+
+// The menu's connection drops as a change or its Undo arrives: the injector works the stats out all the same.
+test("a pick and an Undo the page never hears about still work the stats out, and the words go with the Undo", async (t) => {
+    const sent = globalThis.fetch;
+    const drop = () => {
+        let dead = false;
+        globalThis.fetch = async (url, options) => {
+            if (!dead && /\/gga\/write/.test(String(url))) {
+                dead = true;
+                await sent(url, options);
+            }
+            if (dead) throw new TypeError("Failed to fetch");
+            return sent(url, options);
+        };
+    };
+    const back = () => (globalThis.fetch = sent);
+    t.after(back);
+    const worn = gga.EquipmentOrder[0][15];
+    const next = worn === "EquipmentGown5" ? "EquipmentGown3" : "EquipmentGown5";
+    drop();
+    let ran = commands.length;
+    assert.equal(await pick("Lumi_Main", next), "error");
+    assert.equal(gga.EquipmentOrder[0][15], next);
+    assert.deepEqual(commands.slice(ran), ["wide attirestats"], "the stats after the pick");
+    assert.match(text(row(page, "Lumi_Main")), /It may have saved\./);
+    back();
+
+    const [action] = (await fetchChanges()).actions;
+    drop();
+    ran = commands.length;
+    await assert.rejects(undoAction(action.id), /may be undone/);
+    assert.equal(gga.EquipmentOrder[0][15], worn);
+    assert.deepEqual(commands.slice(ran), ["wide attirestats"], "the stats after the Undo");
+    back();
+    await undoAction(action.id); // the second press
+    await until(() => !/may have saved/.test(text(page)), "the words to go");
 });

@@ -13,7 +13,7 @@
 }
 
 @media (min-width: 1024px) {
-    /* The page column, in the same place on every view (PageFrame sets --page-inset, --frame-width, --bar-width, --side-width and --search-width). */
+    /* The page column, in the same place on every view (PageFrame sets --page-inset, --bar-width, --side-width and --search-width). */
     .viewport.pages-frame .menu-top,
     .viewport.pages-frame #tab-content > .tab-pane {
         padding-left: calc(var(--page-pad) + var(--page-inset, 0px));

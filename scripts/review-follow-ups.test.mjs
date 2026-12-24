@@ -3,7 +3,7 @@
 // doesn't speak over a newer one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -163,9 +163,10 @@ test("islands: an unlock or Unlock all whose answer is lost shows what the game 
 
 // #126 (#119): a save that waited behind another's reads lost the Undo beside the first.
 test("levels: a save that reads first keeps its Undo while another row's save waits", async () => {
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => rowNamed(r, "Mining level"));
-    const money = rowNamed(root, "Money");
-    const mining = rowNamed(root, "Mining level");
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => pressedRow(r, "Money"));
+    const money = pressedRow(root, "Money");
+    await until(() => pressedRow(root, "Mining level"), "the skill on the right");
+    const mining = pressedRow(root, "Mining level");
     const enter = (row, value) => {
         const [input] = inputs(row);
         input.value = String(value);

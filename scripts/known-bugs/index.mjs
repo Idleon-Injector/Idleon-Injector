@@ -128,6 +128,50 @@ export async function until(check, what, ms = 10000) {
     }
 }
 
+/** The paths a request reads from the game, alone or with the tick's other reads (services/api.js); none for any other. */
+export const pathsRead = (url, body) => {
+    if (!/\/gga\/read(-many)?$/.test(String(url))) return [];
+    const { path, paths } = typeof body === "string" ? JSON.parse(body) : (body ?? {});
+    return paths ?? [path];
+};
+
+/**
+ * The game answers a read of a path `matches` picks with `answer`: {} for no value, { error } for one that fails. It is
+ * the same whether the path is read alone or in a batch, whose other paths read as ever. Returns what puts it back.
+ */
+export const answerReadsOf = (matches, answer) => {
+    const realFetch = globalThis.fetch;
+    const reply = (body, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    globalThis.fetch = async (url, options) => {
+        const paths = pathsRead(url, options?.body);
+        if (!paths.some(matches)) return realFetch(url, options);
+        if (String(url).endsWith("/read")) return reply(answer, answer.error ? 500 : 200);
+        const { results } = await (await realFetch(url, options)).json();
+        return reply({
+            results: results.map((read) =>
+                matches(read.path) ? { path: read.path, ok: !answer.error, ...answer } : read
+            ),
+        });
+    };
+    return () => (globalThis.fetch = realFetch);
+};
+
+/** The line on the right of what the page shows as pictures (PressPage.js), its picture pressed first; undefined for none. */
+export function pressedRow(root, name) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const text = (node) =>
+        typeof node === "string" ? node : (node?.data ?? [...(node?.childNodes ?? [])].map(text).join(""));
+    const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
+    // A tile's warning stands in its name.
+    const nameOf = (tile) =>
+        text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
+    const tile = find(root, "press-tile").find((node) => nameOf(node) === name);
+    if (!tile) return undefined;
+    if (!find(tile, "is-open").length) tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
+    return find(root, "press-values").find((node) => text(find(node, "press-head__name")[0]) === name);
+}
+
 /** Call a route the way TinyRouter would, and return the response. */
 export async function request(router, method, url, body = {}) {
     const response = {
@@ -428,6 +472,7 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
             for (const child of children) this.insertBefore(child, first);
         }
         replaceChildren(...children) {
+            for (const child of this.childNodes) if (child.parentNode === this) child.parentNode = null;
             this.childNodes = [];
             this.append(...children);
         }
@@ -465,6 +510,11 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
         }
         removeAttribute(name) {
             delete this.attributes[name];
+        }
+        toggleAttribute(name, on = !this.hasAttribute(name)) {
+            if (on) this.setAttribute(name, "");
+            else this.removeAttribute(name);
+            return on;
         }
         style = { setProperty() {} };
         // No layout in Node: every box is empty, at the top.
@@ -611,3 +661,23 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
     const store = (await importRepo("src/ui/state/store.js")).default;
     return { store, requests };
 }
+
+/**
+ * A page that shows what is pressed on the right (PressPage): presses its first `count` dim pictures (what isn't owned),
+ * one after the other, and hands back what each shows there. All of them stay on the page.
+ */
+export const pressDim = async (root, count) => {
+    const all = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(all)] : []);
+    const byClass = (name) => all(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
+    const dim = () => byClass("press-tile").filter((tile) => String(tile.attributes.class).includes("is-bare"));
+    await until(() => dim().length >= count, `${count} dim pictures`);
+    const rows = [];
+    for (const tile of dim().slice(0, count)) {
+        const before = byClass("press-values");
+        await tile.listeners.click({ currentTarget: tile, preventDefault() {} });
+        const added = () => byClass("press-values").find((row) => !before.includes(row));
+        await until(added, "the pressed one on the right");
+        rows.push(added());
+    }
+    return rows;
+};

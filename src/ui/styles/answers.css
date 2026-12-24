@@ -40,7 +40,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
 }
-.answers__often {
+.answers__heading {
     margin: 0;
     padding: 8px 14px 6px;
     font-size: 0.8125rem;
