@@ -155,7 +155,7 @@ test("Unlock all takes only what is off and allowed, and one that stopped shows 
         id: `o${i}`,
         name: `Thing ${i}`,
         picture: "",
-        on: { label: "Unlocked", path: `Spelunk[${OWNED}][${i}]`, value: held[OWNED][i] === 1, ...more },
+        on: { label: "Unlocked", off: "Locked", path: `Spelunk[${OWNED}][${i}]`, value: held[OWNED][i] === 1, ...more },
     });
     const { root, rest, reads } = await open(() => [
         {
@@ -180,7 +180,7 @@ test("Unlock all takes only what is off and allowed, and one that stopped shows 
     await until(() => held[OWNED][1] === 1, "the unlock");
     await settle();
     assert.deepEqual(held[OWNED], [1, 1, 0]);
-    assert.match(text(byClass(root, "press-tile")[2]), /Not Unlocked/);
+    assert.match(text(byClass(root, "press-tile")[2]), /Locked/);
 });
 
 test("a refused level goes back, and says so on its picture until the player's own Refresh", async (t) => {
@@ -257,7 +257,7 @@ test("Unlock all is for the group it was pressed on, also when another one is pi
         id: `o${i}`,
         name: `Thing ${i}`,
         picture: "",
-        on: { label: "Unlocked", path: `Spelunk[${OWNED}][${i}]`, value: held[OWNED][i] === 1 },
+        on: { label: "Unlocked", off: "Locked", path: `Spelunk[${OWNED}][${i}]`, value: held[OWNED][i] === 1 },
     });
     const { root, rest } = await open(() => [
         {
@@ -380,7 +380,12 @@ test("a read with another bonus or another place for a switch makes the page's t
             things: [
                 upgrade(0, 50, {
                     words: upgradeWords("+{% damage", (level) => (second ? 10 : 2) * level),
-                    on: { label: "Unlocked", path: `Spelunk[${OWNED}][${second ? 2 : 1}]`, value: false },
+                    on: {
+                        label: "Unlocked",
+                        off: "Locked",
+                        path: `Spelunk[${OWNED}][${second ? 2 : 1}]`,
+                        value: false,
+                    },
                 }),
             ],
         },
