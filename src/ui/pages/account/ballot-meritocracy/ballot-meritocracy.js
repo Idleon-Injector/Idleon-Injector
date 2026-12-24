@@ -1,6 +1,8 @@
 /**
- * Account › Ballot & Meritocracy (#5): the `wide votebonus` switch, then which bonuses it gives, one switch per bonus,
- * on a tab per list. The game gives one bonus of each a week ("This week"); the cheat gives every switched-on one too.
+ * Account › Ballot & Meritocracy (#5): both lists' bonuses as the game's own pictures, in colour while they count. The
+ * game gives one of each list a week; `wide votebonus` ("Weekly bonuses") gives every switched-on one too. A pressed
+ * bonus shows on the right (PressPage.js): the game's sentence and its own switch. With none pressed the same place has
+ * the cheat's switch, and Enable all and Disable all for every bonus or the ones the top bar's search shows.
  *
  * Reads readComputed("votebonus", "status") (each bonus in the game's words, and the week's one) and saves
  * cheatConfig.wide.votebonus, one { id: "ballot4", on } per bonus. Its default, { id: "all", on: true }, is every bonus
@@ -9,54 +11,212 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
+import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { fetchCheatStates, readComputed } from "../../../services/api.js";
-import { Said } from "../../../components/inPlace.js";
-import { createStaticRowReconciler } from "../../../components/views/account/accountShared.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
+import { art, loadArt, NOTHING } from "../../../services/gamePictures.js";
+import { joinClasses, useWriteStatus } from "../../../components/views/account/accountShared.js";
+import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
+import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import {
-    AutomationPage,
+    bigBox,
+    failedFlip,
+    pictureIn,
+    PressAll,
+    PressGrid,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    stackBox,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import { ListPanel, ToolsTray } from "../../../components/views/account/tabShared.js";
+import {
     AutomationRow,
-    PickRow,
-    automationColumns,
     createAutomationPicks,
     inTurn,
     showAutomation,
+    switchAutomation,
     useAutomationTab,
     usePicksBulk,
+    useStillWaiting,
 } from "../../../components/views/account/automation.js";
 
-const { div } = van.tags;
+const { div, h2, img, span } = van.tags;
 
 const CHEAT = "wide votebonus";
-const DESCRIPTION = "Switched-on bonuses count every week, not just this week's.";
-const TABS = [
-    { id: "ballot", label: "Ballot" },
-    { id: "meritocracy", label: "Meritocracy" },
+// The switch for all of them, and one bonus's own.
+const ALL = "Weekly bonuses";
+const COUNT = "Count every week";
+const LISTS = [
+    { kind: "ballot", label: "Ballot" },
+    { kind: "meritocracy", label: "Meritocracy" },
 ];
-const COLUMNS = automationColumns({ stopAt: null });
-// "ballot4" has the Ballot's picture 4. The game has none for Meritocracy's first bonus: its row never gets a box.
-const pictureOf = (list, id) => (id === "meritocracy0" ? "" : id.slice(list.kind.length));
+/**
+ * The game has only a sentence for each bonus, so its short name is ours: by its place in the game's list, with words
+ * of its sentence. A sentence without them is another bonus (a game update's), and stands in full until it is named here.
+ */
+const NAMES = {
+    ballot: [
+        ["Damage", "more damage"],
+        ["Damage 2", "more damage"],
+        ["All Stats", "STR AGI WIS and LUK"],
+        ["Defence & Accuracy", "Defence and Accuracy"],
+        ["Guild GP", "GP to your guild"],
+        ["Kill per Kill", "Kill per Kill"],
+        ["AFK Gains", "AFK gain"],
+        ["Mining", "Mining EXP"],
+        ["Fishing", "Fishing EXP"],
+        ["Choppin'", "Choppin' EXP"],
+        ["Catching", "Catching EXP"],
+        ["3D Printer", "3D Printer"],
+        ["Alchemy Liquids", "Alchemy liquids"],
+        ["Cooking", "Cooking EXP"],
+        ["Dungeon", "Dungeon Credit"],
+        ["Class EXP", "Class EXP"],
+        ["Eggs & Breeding", "Egg Incubation"],
+        ["Sigil EXP", "Sigil EXP"],
+        ["Construction", "Construction Build Rate"],
+        ["Shrine EXP", "Shrine EXP"],
+        ["Artifacts", "Artifact Find"],
+        ["New Species", "New Species"],
+        ["Gold Nuggets", "Gold Nuggets"],
+        ["Divinity", "Divinity PTS"],
+        ["Sailing", "Sailing Speed"],
+        ["Sneaking", "Sneaking Stealth"],
+        ["Golden Food", "Golden Food"],
+        ["Drop Rate", "Drop Rate"],
+        ["Summoning", "Summoning EXP"],
+        ["Farming", "Farming EXP"],
+        ["Trapping & Worship", "Trapping EXP"],
+        ["Lab EXP", "Lab EXP"],
+        ["Equinox Bar", "Equinox Bar"],
+        ["Refinery", "Refinery Cycle"],
+        ["Monster Cash", "cash earned from monsters"],
+    ],
+    meritocracy: [
+        ["Everything", "everything in the game"],
+        ["Gaming Bits", "Gaming Bits"],
+        ["Double Snail Mail", "Double Snail Mail"],
+        ["Kattlekruk", "Kattlekruk"],
+        ["Shiny Critters", "Shiny Critters"],
+        ["Damage", "Total Damage"],
+        ["Jade", "Jade"],
+        ["Monuments", "Monument Reward"],
+        ["Palette Luck", "Palette Luck"],
+        ["Bonus Ballot", "Bonus Ballot"],
+        ["Skill EXP", "Skill EXP"],
+        ["Ribbons", "Ribbons"],
+        ["Orion & Poppy", "Orion and Poppy"],
+        ["PO Boxes", "PO Boxes"],
+        ["Stamp Costs", "Stamp Max LV"],
+        ["Crystal Mobs", "Crystal Mobs"],
+        ["Worship PTS", "Worship PTS"],
+        ["Stamina", "Stamina Regeneration"],
+        ["Killroy Skulls", "Killroy Skulls"],
+        ["Masterclass AFK", "on a Masterclass"],
+        ["Vials", "Vials"],
+        ["Sigils", "Sigils"],
+        ["Starsigns", "Starsigns"],
+        ["Slab", "Slab"],
+        ["Brain Coral", "Brain Coral"],
+        ["Masterclass Drops", "Bones, Dust, and Tachyons"],
+        ["Statues", "Statues"],
+        ["Class EXP", "Class EXP"],
+    ],
+};
+const nameOf = (kind, index, text) => {
+    const [name, words] = NAMES[kind][index] ?? [];
+    return words && text.includes(words) ? name : text;
+};
+// What it gives, out of its sentence: "+125.6%", "1.75x", "+89.7".
+const gainOf = (text) => (text.match(/\+?\d[\d.,]*[A-Z]*[x%]/) ?? text.match(/\+\d[\d.,]*/) ?? [""])[0];
+
+// "ballot4" has the Ballot's picture 4. The game has none for Meritocracy's first bonus: it gets the voting box.
+const pictureOf = (kind, index) => (kind === "meritocracy" && index === 0 ? "town:Ballot2" : `${kind}:${index}`);
+const loadPictures = (keys) => {
+    const byKind = {};
+    for (const key of keys) (byKind[key.split(":")[0]] ??= []).push(key.split(":")[1]);
+    return Promise.all(Object.entries(byKind).map(([kind, names]) => loadArt(kind, names)));
+};
+const TILE = [52, 52];
+/** The three behind one another with nothing pressed: far enough apart to be three pictures (the first two are the same). */
+const STACK = [15, 7, 0];
 
 const BallotMeritocracyPage = () => {
-    // The cheat's switch, as its own row on top of each tab (like Shops' on each world). The cheat isn't an automation,
-    // so its entry is the page's: what the cheat states say, read with the page.
+    // The cheat isn't an automation, so its entry is the page's: what the cheat states say, read with the page.
     const main = van.state(null);
-    const switchNodes = TABS.map(() => div());
-    const activeId = van.state(TABS[0].id);
-    const picturesOf = tabPictures(activeId);
-    const texts = new Map(); // id -> the bonus's text, as the last read has it
-    const lists = TABS.map(({ id: kind }) => {
-        const node = div();
-        return {
-            kind,
-            node,
-            reconcile: createStaticRowReconciler(node),
-            pictures: picturesOf(kind, { kind }),
-            ids: van.state([]),
-            active: van.state(null),
-        };
-    });
+    const mainNode = div({ class: "votes-main" });
+    const bonuses = new Map(); // id -> { id, kind, name, picture, text, gain, week, failed, tile }
+    const ids = van.state([]);
+    const pictures = van.state(false);
+    const press = usePress({ want: loadPictures });
+    const lists = LISTS.map(({ kind, label }) => ({ kind, label, week: van.state(""), grid: PressGrid() }));
+
+    const isOn = ({ id }) => picks.get(id).on.val;
+    const counts = (bonus) => bonus.week.val || (Boolean(main.val?.on) && isOn(bonus));
+
+    const tileOf = (bonus) =>
+        PressTile({
+            press,
+            id: bonus.id,
+            name: bonus.name,
+            // Colour or not says whether it counts; the words are for a screen reader, and for a page without pictures.
+            note: () =>
+                span(
+                    { class: bonus.week.val ? "votes-week" : "" },
+                    bonus.gain.val,
+                    counts(bonus) ? "" : span({ class: "votes-off" }, " Doesn't count")
+                ),
+            picture: bonus.picture,
+            art: () => pictureIn(bonus.picture, TILE, 2),
+            search: bonus.text.val,
+            failed: () => (failedFlip(bonus.failed, isOn(bonus)) ? "Not saved" : ""),
+            bare: () => !counts(bonus),
+        });
+
+    let signature = "";
+    const show = (status) => {
+        const read = LISTS.flatMap(({ kind }) =>
+            status[kind].bonuses.map(({ id, text }, index) => {
+                const { active } = status[kind]; // the Ballot's is null before its menu loads
+                return { id, kind, index, text, name: nameOf(kind, index, text), week: active === index };
+            })
+        );
+        for (const { id, kind, index, text, name, week } of read) {
+            if (!bonuses.has(id))
+                bonuses.set(id, {
+                    id,
+                    kind,
+                    picture: pictureOf(kind, index),
+                    text: van.state(""),
+                    gain: van.state(""),
+                    week: van.state(false),
+                    failed: van.state(null),
+                });
+            const bonus = bonuses.get(id);
+            bonus.name = name;
+            bonus.text.val = text;
+            bonus.gain.val = gainOf(text);
+            bonus.week.val = week;
+        }
+        for (const list of lists) list.week.val = read.find(({ kind, week }) => week && kind === list.kind)?.name ?? "";
+        // An amount follows the multipliers, which the switches change: only other bonuses make the tiles again.
+        const now = JSON.stringify(read.map(({ id, name }) => [id, name]));
+        if (now === signature) return;
+        signature = now;
+        side.forget();
+        if (!read.some(({ id }) => id === press.open.val)) press.close();
+        for (const list of lists)
+            list.grid.replaceChildren(
+                ...read
+                    .filter(({ kind }) => kind === list.kind)
+                    // The page search's rows: Enable all acts only on the ones it shows.
+                    .map(({ id }) => (picks.get(id).row = bonuses.get(id).tile = tileOf(bonuses.get(id))))
+            );
+        ids.val = read.map(({ id }) => id);
+    };
 
     const tab = useAutomationTab({
         label: "Ballot & Meritocracy",
@@ -65,50 +225,31 @@ const BallotMeritocracyPage = () => {
             const [status, states] = await Promise.all([readComputed("votebonus", "status"), fetchCheatStates()]);
             showAutomation(main, {
                 cheat: CHEAT,
-                label: "Ballot & Meritocracy",
+                label: ALL,
                 on: Boolean(states?.data?.wide?.votebonus),
                 startup: true,
+                status: "Every bonus that is on counts every week.",
+                whenOff: "Only this week's bonuses count.",
             });
-            if (!switchNodes[0].firstChild)
-                for (const node of switchNodes)
-                    node.append(
-                        AutomationRow({
-                            entry: main,
-                            // Queued, so it reads after every save asked for before it (a bonus save already calls
-                            // tab.afterSave in turn).
-                            onSwitched: () => inTurn(tab.afterSave, tab.waiting.onLate),
-                            column: COLUMNS.on,
-                            what: "bonuses",
-                        })
-                    );
-            await Promise.all(
-                lists.map((list) => list.pictures.load(status[list.kind].bonuses.map(({ id }) => pictureOf(list, id))))
-            );
-            for (const list of lists) list.ids.val = status[list.kind].bonuses.map(({ id }) => id);
-            picks.sync(cheatConfig.wide.votebonus);
-            for (const list of lists) {
-                const { active, bonuses } = status[list.kind];
-                // The Ballot's week is unknown (null) before its menu loads.
-                list.active.val = active === null ? null : `${list.kind}${active}`;
-                // Keyed by id: a bonus's amount follows the multipliers, which the switches change.
-                list.reconcile(bonuses.map(({ id }) => id).join("|"), () =>
-                    bonuses.map(({ id }) => {
-                        const text = van.state("");
-                        texts.set(id, text);
-                        return PickRow({
-                            picks,
-                            id,
-                            picture: pictureOf(list, id) && list.pictures.of(pictureOf(list, id)),
-                            name: () => text.val,
-                            label: bonuses.find((bonus) => bonus.id === id).text,
-                            verb: "Give",
-                            stopAtTitle: null,
-                            detail: () => (list.active.val === id ? "This week" : ""),
-                        });
+            if (!mainNode.firstChild)
+                mainNode.append(
+                    AutomationRow({
+                        entry: main,
+                        // Queued, so it reads after every save asked for before it (a bonus save already calls
+                        // tab.afterSave in turn).
+                        onSwitched: () => inTurn(tab.afterSave, tab.waiting.onLate),
+                        what: "cheat",
                     })
                 );
-                for (const { id, text } of bonuses) texts.get(id).val = text;
-            }
+            if (!ids.val.length) {
+                // The first list's are asked before it shows; the rest come as they get near the screen.
+                const first = status.ballot.bonuses.map((_, index) => pictureOf("ballot", index));
+                await loadPictures(first);
+                pictures.val = first.some((key) => art.get(key));
+            } else void press.again();
+            ids.val = LISTS.flatMap(({ kind }) => status[kind].bonuses.map(({ id }) => id));
+            picks.sync(cheatConfig.wide.votebonus);
+            show(status);
         },
     });
     // Switching a bonus on switches the cheat on too (now and at start), in the same save; after every save the page
@@ -121,63 +262,163 @@ const BallotMeritocracyPage = () => {
         item: "a bonus",
         // Nothing picked yet ({ id: "all", on: true }): every bonus the last read listed is on.
         fromConfig: (held) =>
-            held.some(({ id, on }) => id === "all" && on)
-                ? lists.flatMap(({ ids }) => ids.val).map((id) => ({ id, on: true }))
-                : held,
+            held.some(({ id, on }) => id === "all" && on) ? ids.val.map((id) => ({ id, on: true })) : held,
     });
 
-    const tabs = lists.map((list, i) => ({
-        id: list.kind,
-        label: TABS[i].label,
-        columns: COLUMNS,
-        bulk: usePicksBulk({
-            targets: () => [[picks, list.ids.val]],
-            // With every bonus on it still has work while the cheat is off now or at start: switching it on.
-            done: (on, total) => on === total && Boolean(main.val?.on) && tab.atStart(CHEAT),
-            words: ["bonus", "bonuses"],
-            waiting: tab.waiting,
-            loading: () => tab.loading.val,
-        }),
-        body: [AccountSection({ title: "Settings", body: switchNodes[i] }), COLUMNS.head("Bonus"), list.node],
-    }));
-    const busy = () => tab.loading.val || tabs.some(({ bulk }) => bulk.busy());
-    // A failed Enable all or Disable all, on either tab.
-    const said = {
-        get val() {
-            return tabs.map(({ bulk }) => bulk.said.val).find(Boolean) ?? null;
-        },
+    // ---- A pressed bonus ----
+    const detail = (id) => {
+        const bonus = bonuses.get(id);
+        const write = useWriteStatus();
+        const late = useStillWaiting();
+        // While the cheat is off no bonus counts, whatever its own switch says: said here, with the way out beside it.
+        const paused = () => !main.val?.on && !bonus.week.val;
+        const turning = useWriteStatus();
+        const refused = van.state("");
+        const turnOn = ActionButton({
+            label: "Turn on",
+            status: turning.status,
+            buttonProps: { hidden: () => !paused() },
+            onClick: async (e) => {
+                e.preventDefault();
+                refused.val = "";
+                const { ok, error } = await turning.run(() =>
+                    switchAutomation(CHEAT, true, late.onLate).finally(() => inTurn(tab.afterSave))
+                );
+                if (!ok) refused.val = error.message;
+                // The button goes with what it was for: the keys stay on the line.
+                else if (document.activeElement === turnOn || document.activeElement === document.body)
+                    row.querySelector("input").focus({ preventScroll: true });
+            },
+        });
+        const note = () => {
+            if (late.notice.val) return late.notice.val;
+            if (bonus.week.val) return "This week's bonus: it counts either way.";
+            return paused() ? refused.val || `${ALL} are off: nothing here counts.` : "";
+        };
+        const row = PressSwitch({
+            label: COUNT,
+            thing: bonus.name,
+            note,
+            action: turnOn,
+            checked: () => isOn(bonus),
+            failed: bonus.failed,
+            onFlip: (on) => write.run(() => picks.set(id, { on }, late.onLate)),
+        });
+        const twin = [...bonuses.values()].find((other) => other !== bonus && other.text.val === bonus.text.val);
+        return div(
+            { class: () => joinClasses("press-lines", paused() && "is-paused") },
+            PressHead({
+                art: img({ alt: "", src: () => pictureIn(bonus.picture, bigBox(press)) }),
+                name: bonus.name,
+                lines: [() => bonus.text.val, twin ? "The game lists this one twice." : null].filter(Boolean),
+            }),
+            row
+        );
     };
 
-    tab.load();
+    // ---- Nothing pressed: every bonus, or the ones the top bar's search shows. ----
+    const bulk = usePicksBulk({
+        targets: () => [[picks, ids.val]],
+        // With every bonus on it still has work while the cheat is off now or at start: switching it on.
+        done: (on, total) => on === total && Boolean(main.val?.on) && tab.atStart(CHEAT),
+        words: ["bonus", "bonuses"],
+        waiting: tab.waiting,
+        loading: () => tab.loading.val,
+        retry: "Enable all or Disable all saves it again.",
+    });
+    const shown = () =>
+        ids.val.map((id) => bonuses.get(id)).filter((bonus) => bonus?.tile && shownBySearch(bonus.tile));
+    const stacked = (at) => (isSearching() ? shown()[STACK.indexOf(at)] : shown()[at]);
+    const said = tab.waiting.over(bulk.said);
+    const tray = ToolsTray({ activeId: van.state(""), toolsLabel: bulk.label, tools: (_, ask) => bulk.tools(ask) });
+    const rest = div(
+        { class: "press-values press-values--all" },
+        div(
+            { class: "press-head__art press-stack", "aria-hidden": "true" },
+            ...STACK.map((at) =>
+                img({
+                    alt: "",
+                    hidden: () => !stacked(at),
+                    src: () => (stacked(at) ? pictureIn(stacked(at).picture, stackBox(press)) : NOTHING),
+                })
+            )
+        ),
+        div(
+            {
+                class: () => joinClasses("press-values__where", said.val?.kind === "failed" && "is-said"),
+                hidden: () => Boolean(tray.asking.val),
+                role: "status",
+            },
+            () => said.val?.text ?? `${shown().filter(counts).length} count now`
+        ),
+        mainNode,
+        tray.node
+    );
 
-    return AutomationPage({
+    const list = ListPanel({
+        body: lists.map(({ kind, label, week, grid }) =>
+            div(
+                { class: "account-section press-part" },
+                div(
+                    { class: "account-section__header" },
+                    h2({ class: "account-section__title" }, label),
+                    span(
+                        { class: "votes-now", hidden: () => !week.val },
+                        "This week ",
+                        span(() => week.val)
+                    ),
+                    kind === "ballot" ? PressAll(press, "Change all") : null
+                ),
+                grid
+            )
+        ),
+    });
+    const side = PressSide({ press, list, name: "Bonus", rest, detail });
+
+    tab.load();
+    // The player's own Refresh takes back what failed.
+    const refresh = () => {
+        for (const { failed } of bonuses.values()) failed.val = null;
+        return tab.load();
+    };
+
+    return PersistentAccountListPage({
+        rootClass: "tab-container scroll-container press-page",
         title: "Ballot & Meritocracy",
-        page: "account.votebonus",
-        description: DESCRIPTION,
-        tabs,
-        activeId,
+        description: "The weekly bonuses, every week instead of one.",
+        actions: RefreshButton({ onRefresh: refresh, disabled: () => tab.loading.val || bulk.busy() }),
         state: { loading: tab.loading, error: tab.error },
-        load: tab.load,
-        busy,
-        notices: Said({ said: tab.waiting.over(said), className: "said--line" }),
-        what: "the bonuses",
-        name: "Ballot & Meritocracy",
+        loadingText: "Reading the bonuses",
+        errorTitle: "Couldn't read the bonuses",
+        initialWrapperClass: "account-list",
+        body: div(
+            {
+                class: () =>
+                    joinClasses(
+                        "account-list account-list--tabbed press-boxed votes-page",
+                        !pictures.val && "no-pictures"
+                    ),
+            },
+            list,
+            side
+        ),
     });
 };
 
 // Its lines, for the menu's search.
 const lines = async () => {
     const status = await readComputed("votebonus", "status");
-    return TABS.flatMap(({ id }) => status[id].bonuses.map(({ text }) => [text]));
+    return LISTS.flatMap(({ kind }) =>
+        status[kind].bonuses.map(({ text }, index) => [nameOf(kind, index, text), text])
+    );
 };
 
 export default definePage({
     id: "account.votebonus",
     world: "account",
     system: "Ballot & Meritocracy",
-    description: DESCRIPTION,
+    description: "Which weekly bonuses count every week.",
     keywords: ["Ballot", "Meritocracy", "Vote", "Bonus Ballot", "Guild GP", "Shiny", "wide votebonus"],
-    tabs: TABS,
     lines,
     component: BallotMeritocracyPage,
 });

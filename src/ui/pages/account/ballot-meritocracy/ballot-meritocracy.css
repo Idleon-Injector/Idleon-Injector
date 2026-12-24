@@ -1,0 +1,109 @@
+/* The weekly bonuses (components/PressPage.js lays the page out): the game's pictures, in colour while they count. */
+.votes-page .press-tile__art img {
+    width: 52px;
+    height: 52px;
+}
+.votes-page .press-tile__note {
+    font-size: 0.9375rem;
+    font-weight: 550;
+    line-height: 1.25rem;
+    color: var(--c-text-body);
+}
+.votes-week,
+.votes-now > span {
+    color: var(--c-accent);
+}
+/* A bonus without a short name shows its whole sentence. */
+.votes-page .press-tile .press-tile__name {
+    -webkit-line-clamp: none;
+}
+.votes-page:not(.no-pictures) .votes-off {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+/* Without pictures the words stand on a line of their own, which every tile keeps free. */
+.votes-page.no-pictures .votes-off {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--c-text-muted);
+}
+.votes-page.no-pictures .press-tile__note {
+    min-height: 2.5rem;
+}
+.votes-now {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.votes-now[hidden] {
+    display: none;
+}
+.votes-now > span {
+    margin-left: 4px;
+    font-weight: 600;
+}
+/* "Change all" stands beside the week's bonus; without one, at the line's end. */
+.votes-now:not([hidden]) + .press-all {
+    margin-left: 0;
+}
+.votes-page .press-part .press-all {
+    align-self: center;
+}
+
+/* While all of them are off a pressed one's switch stands back, and can still be set for later. */
+.votes-page .is-paused .press-switch .state-switch {
+    opacity: 0.45;
+}
+.viewport .votes-page .press-switch .account-btn {
+    flex: none;
+    height: 36px;
+    padding: 0 16px;
+    background: var(--c-btn);
+}
+
+/* With nothing pressed: the switch for all of them where a pressed one has its own, then the two buttons. */
+.press-page:not([data-press-sheet]) .votes-page .press-stack {
+    min-height: calc(var(--art-h) * 1px);
+}
+.votes-main {
+    grid-row: 5;
+    grid-column: 1 / -1;
+    margin-top: 20px;
+}
+/* "On, since a bonus was switched on" takes a second line: the buttons under it stay where they are. */
+.votes-main .automation-row__status {
+    min-height: 2.5rem;
+}
+.viewport .votes-page .press-values--all .tabbed-list__tools-row:not(.tabbed-list__answer) {
+    display: block;
+    grid-row: 6;
+    margin-top: 12px;
+}
+.viewport .votes-page .press-values--all .tabbed-list__tool-group {
+    display: flex;
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0;
+}
+.viewport .press-page .votes-page .press-values--all .tabbed-list__tool-group .account-btn {
+    flex-direction: row;
+    height: 40px;
+    padding: 0 18px;
+    background: var(--c-btn);
+}
+.votes-page .press-values--all .tabbed-list__tool-group .account-btn::after {
+    display: none;
+}
+@media (max-width: 1100px) {
+    .votes-page .press-grid {
+        grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    }
+}

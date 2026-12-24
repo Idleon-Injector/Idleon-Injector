@@ -548,6 +548,9 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   doesn't name says what it gives when pressed, never "Counter 3"; its old name still finds it.
 - **The page's own cheats come first** in its Cheats, then the rest of its system's (Poppy boosts on Poppy's page).
   _test (page-cheats)_
+- **A list of sentences becomes pictures with short names** (Ballot & Meritocracy; Lumi, 2026-12-23): the game's picture,
+  a name of one to three words and what it gives; the whole sentence shows once pressed. The names stand in one list in
+  the page, each with words of its sentence: another sentence in its place shows in full, never under a wrong name.
 - **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
   line's end (`PressSwitch`) with what it means under its word. Why a flip failed takes that line, and a switch that
