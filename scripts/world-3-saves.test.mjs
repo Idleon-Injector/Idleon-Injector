@@ -3,7 +3,7 @@
 // read it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressField, pressNamed, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -25,8 +25,12 @@ const byClass = (root, name) => elements(root).filter((node) => classes(node).sp
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
 const button = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
-const findRow = (root, label) =>
-    byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
+const tiles = (root) => byClass(root, "press-tile");
+const tileName = (tile) => text(byClass(tile, "press-tile__name")[0]).trim();
+const hasTiles = (root) => tiles(root).length > 0;
+// The page's first picture, pressed: the row of its level.
+const firstRow = (root) => pressField(root, tileName(tiles(root)[0]));
+const valueIn = (input) => String(input.attributes.value ?? input.value);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
@@ -78,32 +82,33 @@ const switchTo = (name) => {
 test("Traps refuses a save or Finish once another character is in play, and writes nothing", async (t) => {
     const first = gga.UserInfo[0];
     t.after(() => switchTo(first));
-    const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
     const other = gga.GetPlayersUsernames.find((name) => name !== first);
     switchTo(other);
     const liveBefore = structuredClone(gga.PlacedTraps);
     const storedBefore = structuredClone(db[first].h.PldTraps);
 
-    const [row, finishRow] = byClass(root, "trap-row");
+    const [name, second] = tiles(root).map(tileName);
+    const row = await pressField(root, name, "Qty");
     type(inputs(row)[0], 99);
     enter(row, inputs(row)[0]);
     await until(() => saved(row), "the trap save to end");
     assert.match(saveState(row), /save-state--error/);
     assert.match(text(row), /Character changed\. Refresh\./);
 
+    const finishRow = byClass(await pressNamed(root, second, second === name ? 1 : 0), "press-switch")[0];
     const finish = button(finishRow, "Finish");
     finish.listeners.click({ preventDefault() {}, currentTarget: finish });
     await until(() => classes(finish).includes("account-btn--error"), "Finish to be refused");
     // The reason stays beside the button, not just "failed".
-    const saidIn = (node) => byClass(node, "said__text").map(text).join(" | ");
-    await until(() => saidIn(finishRow) === "Character changed. Refresh.", "Finish to say why it was refused");
+    const saysWhy = (node) => /Character changed\. Refresh\./.test(text(node));
+    await until(() => saysWhy(finishRow), "Finish to say why it was refused");
+    await until(() => tiles(root).filter((tile) => /Not saved/.test(text(tile))).length === 2, "both traps to say so");
 
     const finishAll = button(root, "Finish all");
     finishAll.listeners.click({ preventDefault() {}, currentTarget: finishAll });
-    await until(
-        () => /Character changed\. Refresh\./.test(saidIn(root).replace(saidIn(finishRow), "")),
-        "Finish all to say why"
-    );
+    const tray = byClass(root, "tabbed-list__tools")[0];
+    await until(() => saysWhy(tray), "Finish all to say why");
 
     assert.deepEqual(gga.PlacedTraps, liveBefore, `${other}'s traps in play are untouched`);
     assert.deepEqual(db[first].h.PldTraps, storedBefore, `${first}'s stored traps are untouched`);
@@ -111,9 +116,9 @@ test("Traps refuses a save or Finish once another character is in play, and writ
     // Back on the character the page read: the next Finish and Finish all work and clear their reasons.
     switchTo(first);
     finish.listeners.click({ preventDefault() {}, currentTarget: finish });
-    await until(() => saidIn(finishRow) === "", "a Finish that worked to clear its reason");
+    await until(() => !saysWhy(finishRow), "a Finish that worked to clear its reason");
     finishAll.listeners.click({ preventDefault() {}, currentTarget: finishAll });
-    await until(() => saidIn(root) === "", "a Finish all that worked to clear its reason");
+    await until(() => !saysWhy(tray), "a Finish all that worked to clear its reason");
 });
 
 test("Traps' Set all sets the picked column of the picked character's traps, and nothing else (#245)", async (t) => {
@@ -129,7 +134,7 @@ test("Traps' Set all sets the picked column of the picked character's traps, and
         db[first].h.PldTraps = before.first;
         db[other].h.PldTraps = before.other;
     });
-    const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
     const pick = byClass(root, "picture-row__item").find((option) => text(option).includes(other));
     pick.listeners.click({ preventDefault() {}, currentTarget: pick });
     const tray = byClass(root, "tabbed-list__tools")[0];
@@ -159,12 +164,12 @@ test("Traps' Set all sets the picked column of the picked character's traps, and
     assert.deepEqual(gga.PlacedTraps, before.live);
 });
 
-test("Traps' Set all asks again when another character is picked while it asks (#256)", async (t) => {
+test("Traps' Set all: its question goes with the character it was about, and an answer still under way writes nothing (#256)", async (t) => {
     const first = gga.UserInfo[0];
     const [other, third] = gga.GetPlayersUsernames.filter((name) => name !== first);
     const before = structuredClone([db[other].h.PldTraps, db[third].h.PldTraps]);
     t.after(() => ([db[other].h.PldTraps, db[third].h.PldTraps] = before));
-    const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
     const pick = (name) => {
         const option = byClass(root, "picture-row__item").find((node) => text(node).includes(name));
         option.listeners.click({ preventDefault() {}, currentTarget: option });
@@ -172,22 +177,21 @@ test("Traps' Set all asks again when another character is picked while it asks (
     const tray = byClass(root, "tabbed-list__tools")[0];
     const question = () => text(byClass(tray, "tabbed-list__tools-label")[0]);
     pick(other);
+    await new Promise((resolve) => setTimeout(resolve)); // the field empties for another character
     type(inputs(byClass(tray, "account-setall-row")[0])[0], 3);
     const press = button(tray, "Set all");
     press.listeners.click({ preventDefault() {}, currentTarget: press });
     await until(() => /^Lower/.test(question()), "Set all to ask about lowering");
 
-    // Another character picked, then the answer: the first character's traps stay, and it asks about the new pick's.
+    // Another character picked, and the answer pressed in the same moment.
     pick(third);
     const yes = byClass(tray, "tabbed-list__yes")[0];
     yes.listeners.click({ preventDefault() {}, currentTarget: yes });
     // Long enough for a write to land, and for the tray to show what it says now.
     await new Promise((resolve) => setTimeout(resolve, 300));
-    assert.match(question(), /^Lower/, "it asks again");
+    assert.doesNotMatch(question(), /^Lower/, "the question is gone");
     assert.deepEqual(db[other].h.PldTraps, before[0], `${other}'s traps are untouched`);
-    assert.deepEqual(db[third].h.PldTraps, before[1], `${third}'s traps wait for the new answer`);
-    const cancel = button(tray, "Cancel");
-    cancel.listeners.click({ preventDefault() {}, currentTarget: cancel });
+    assert.deepEqual(db[third].h.PldTraps, before[1], `${third}'s traps are untouched`);
 });
 
 test("A trap row's save keeps a Set all that lands on another column while it saves (#257)", async (t) => {
@@ -199,7 +203,7 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
         globalThis.fetch = realFetch;
         db[other].h.PldTraps = before;
     });
-    const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
     const pick = byClass(root, "picture-row__item").find((option) => text(option).includes(other));
     pick.listeners.click({ preventDefault() {}, currentTarget: pick });
     const tray = byClass(root, "tabbed-list__tools")[0];
@@ -213,10 +217,13 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
         if (String(url).includes("gga/write") && options.body.includes(`[${other}].h.PldTraps[0][4]`)) await held;
         return realFetch(url, options);
     };
-    // The other character's first trap: the rows come in the characters' order.
-    const placed = (name) => db[name].h.PldTraps.filter((trap) => trap[0] !== -1).length;
-    const earlier = gga.GetPlayersUsernames.slice(0, gga.GetPlayersUsernames.indexOf(other));
-    const row = byClass(root, "trap-row")[earlier.reduce((sum, name) => sum + placed(name), 0)];
+    // The other character's first trap.
+    const theirs = byClass(root, "account-page-pane").find((node) => node.attributes["data-tab"] === other);
+    const row = await pressField(
+        { ...theirs, childNodes: [theirs, byClass(root, "press-side")[0]] },
+        tileName(tiles(theirs)[0]),
+        "Qty"
+    );
     type(inputs(row)[0], 99);
     enter(row, inputs(row)[0]);
 
@@ -236,7 +243,7 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
 test("Traps' tray count follows a Refresh that finds a new trap (#269)", async (t) => {
     const before = structuredClone(gga.PlacedTraps);
     t.after(() => (gga.PlacedTraps = before));
-    const root = await openPage("src/ui/pages/world-3/traps/traps.js", (r) => byClass(r, "trap-row").length > 1);
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
     const label = () => text(byClass(byClass(root, "tabbed-list__tools")[0], "tabbed-list__tools-label")[0]);
     const placed = () => gga.PlacedTraps.filter((trap) => trap[0] !== -1).length;
     const n = placed();
@@ -254,13 +261,13 @@ test("Worship refuses a charge save once another character is in play, and write
     const first = gga.UserInfo[0];
     t.after(() => switchTo(first));
     const other = gga.GetPlayersUsernames.find((name) => name !== first);
-    const root = await openPage("src/ui/pages/world-3/worship/worship.js", (r) => Boolean(findRow(r, other)));
+    const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
     switchTo(other);
     const live = gga.PlayerStuff[0];
     const stored = db[first].h.PlayerStuff[0];
 
     for (const name of [first, other]) {
-        const row = findRow(root, name);
+        const row = await pressField(root, name, "Charge");
         type(inputs(row)[0], 7);
         enter(row, inputs(row)[0]);
         await until(() => saved(row), `${name}'s charge save to end`);
@@ -271,6 +278,58 @@ test("Worship refuses a charge save once another character is in play, and write
     assert.equal(db[first].h.PlayerStuff[0], stored, `${first}'s stored charge is untouched`);
 });
 
+test("Worship: another character in play by the time a charge saves keeps its own charge", async (t) => {
+    const first = gga.UserInfo[0];
+    const own = structuredClone(gga.PlayerStuff);
+    const realFetch = globalThis.fetch;
+    let switched = false;
+    globalThis.fetch = async (url, options) => {
+        if (!switched && /\/write/.test(String(url)) && String(options?.body).includes("PlayerStuff")) {
+            switched = true;
+            gga.UserInfo[0] = gga.GetPlayersUsernames.find((name) => name !== first);
+            gga.PlayerStuff = [12, ...own.slice(1)];
+        }
+        return realFetch(url, options);
+    };
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        gga.UserInfo[0] = first;
+        gga.PlayerStuff = own;
+    });
+    const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
+    const row = await pressField(root, first, "Charge");
+    type(inputs(row)[0], 777);
+    enter(row, inputs(row)[0]);
+    await until(() => saved(row), "the save to end");
+    assert.match(text(row), /Character changed\. Refresh\./);
+    assert.equal(gga.PlayerStuff[0], 12, "the one in play keeps its charge");
+});
+
+test("Worship's Set all asks about charges and waves, not about characters' levels", async () => {
+    const root = await openPage("src/ui/pages/world-3/worship/worship.js", hasTiles);
+    const tray = byClass(root, "tabbed-list__tools")[0];
+    const question = () => text(byClass(tray, "tabbed-list__tools-label")[0]);
+    for (const [kind, asked] of [
+        ["Charge", /^Lower \d+ charges to 0\?$/],
+        ["Best wave", /^Lower \d+ best waves to 0\?$/],
+    ]) {
+        button(root, kind).listeners.click({ preventDefault() {}, currentTarget: button(root, kind) });
+        type(inputs(byClass(tray, "account-setall-row")[0])[0], 0);
+        const press = button(tray, "Set all");
+        press.listeners.click({ preventDefault() {}, currentTarget: press });
+        await until(() => asked.test(question()), `the question about ${kind}, not "${question()}"`);
+        button(tray, "Cancel").listeners.click({ preventDefault() {}, currentTarget: button(tray, "Cancel") });
+    }
+});
+
+test("Atom Collider: a pressed atom's sentence has its number in it", async () => {
+    const root = await openPage("src/ui/pages/world-3/atom-collider/atom-collider.js", hasTiles);
+    const tile = tiles(root).find((node) => tileName(node).startsWith("Carbon"));
+    await pressField(root, tileName(tile));
+    const level = Number(gga.Atoms[5]);
+    assert.match(text(root), new RegExp(`get \\+${2 * level} max levels`));
+});
+
 for (const { page, levels, label } of [
     { page: "salt-lick/salt-lick.js", levels: "SaltLick", label: "Salt Lick" },
     { page: "atom-collider/atom-collider.js", levels: "Atoms", label: "Atom Collider" },
@@ -279,7 +338,7 @@ for (const { page, levels, label } of [
         const before = gga[levels].slice();
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels][0] = 0;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
         gga[levels][0] = 3; // bought in the game
 
         resetAll(root);
@@ -291,7 +350,7 @@ for (const { page, levels, label } of [
         const before = gga[levels].slice();
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels].fill(0, 0, before.length);
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
         gga[levels][1] = 2; // bought in the game
         const writes = watchWrites();
         t.after(writes.restore);
@@ -308,14 +367,14 @@ for (const { page, levels, label } of [
         gga[levels].fill(0, 0, before.length);
         gga[levels][0] = 5;
         gga[levels][1] = 2;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const field = inputs(byClass(root, "account-row")[0])[0];
-        assert.equal(String(field.attributes.value), "5");
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const field = inputs(await firstRow(root))[0];
+        assert.equal(valueIn(field), "5");
         gga[levels][0] = 0; // reset in the game
 
         resetAll(root);
         await until(() => gga[levels][1] === 0, "the reset");
-        await until(() => String(field.attributes.value) === "0", "the skipped row to show 0");
+        await until(() => valueIn(field) === "0", "the skipped row to show 0");
     });
 
     // Review of #207: Reset all's read of the levels answered with the game before a row's save, so the row it skipped
@@ -325,8 +384,8 @@ for (const { page, levels, label } of [
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels].fill(0, 0, before.length);
         gga[levels][1] = 2;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const row = byClass(root, "account-row")[0];
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const row = await firstRow(root);
         const field = inputs(row)[0];
         // Reset all's read answers with the game as it was, but only once released.
         const realFetch = globalThis.fetch;
@@ -354,7 +413,7 @@ for (const { page, levels, label } of [
         release();
         await until(() => gga[levels][1] === 0, "the reset");
         await new Promise((resolve) => setTimeout(resolve, 50));
-        assert.equal(String(field.attributes.value), "4", "the row keeps its save");
+        assert.equal(valueIn(field), "4", "the row keeps its save");
     });
 
     // Review of #207: the read answered with the level from before the row's save, so Reset all wrote 0 over the save.
@@ -364,8 +423,8 @@ for (const { page, levels, label } of [
         gga[levels].fill(0, 0, before.length);
         gga[levels][0] = 2;
         gga[levels][1] = 2;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const row = byClass(root, "account-row")[0];
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const row = await firstRow(root);
         const field = inputs(row)[0];
         const realFetch = globalThis.fetch;
         let release;
@@ -393,22 +452,22 @@ for (const { page, levels, label } of [
         await until(() => gga[levels][1] === 0, "the reset of the other row");
         await new Promise((resolve) => setTimeout(resolve, 50));
         assert.equal(gga[levels][0], 4, "the game keeps the row's save");
-        assert.equal(String(field.attributes.value), "4", "and the row shows it");
+        assert.equal(valueIn(field), "4", "and the row shows it");
     });
 
     test(`${label} shows the game's levels again when Reset all fails`, async (t) => {
         const before = gga[levels].slice();
         t.after(() => gga[levels].splice(0, before.length, ...before));
         gga[levels][0] = 0;
-        const root = await openPage(`src/ui/pages/world-3/${page}`, (r) => byClass(r, "account-row").length > 0);
-        const field = inputs(byClass(root, "account-row")[0])[0];
+        const root = await openPage(`src/ui/pages/world-3/${page}`, hasTiles);
+        const field = inputs(await firstRow(root))[0];
         gga[levels][0] = 3; // bought in the game
         const writes = watchWrites({ fail: true });
         t.after(writes.restore);
 
         resetAll(root);
         await until(
-            () => writes.paths.length > 0 && String(field.attributes.value) === "3",
+            () => writes.paths.length > 0 && valueIn(field) === "3",
             "the field to show the game's level again"
         );
     });
@@ -416,9 +475,9 @@ for (const { page, levels, label } of [
 
 test("A prayer row's Max sets the prayer's max level", async () => {
     const before = gga.PrayersUnlocked.slice();
-    const root = await openPage("src/ui/pages/world-3/prayers/prayers.js", (r) => byClass(r, "prayer-row").length > 0);
+    const root = await openPage("src/ui/pages/world-3/prayers/prayers.js", hasTiles);
     try {
-        const row = byClass(root, "prayer-row")[0];
+        const row = await firstRow(root);
         button(row, "Max").listeners.click({ preventDefault() {} });
         await until(() => saved(row), "the Max save to end");
         assert.match(saveState(row), /save-state--success/);
@@ -437,7 +496,7 @@ test("Prayers' Unequip all refuses once another character is picked than the one
     db[other].h.Prayers.splice(0, 12, ...db[first].h.Prayers);
     t.after(() => db[other].h.Prayers.splice(0, 12, ...otherOwn));
     const [firstBefore, otherBefore] = [first, other].map((name) => [...db[name].h.Prayers]);
-    const root = await openPage("src/ui/pages/world-3/prayers/prayers.js", (r) => byClass(r, "prayer-row").length > 0);
+    const root = await openPage("src/ui/pages/world-3/prayers/prayers.js", hasTiles);
     const unequipAll = button(root, "Unequip all");
     unequipAll.listeners.click({ currentTarget: unequipAll, preventDefault() {} });
     await until(() => text(root).includes(`from ${first}?`), "the question to name the character picked");
@@ -460,7 +519,7 @@ const pickedOf = (root) => byClass(root, "is-picked")[0];
 
 test("Prayers: a change that fails after another character was pressed keeps the page where it is said", async (t) => {
     const kept = gga.PrayersUnlocked[0];
-    const root = await openPage(PRAYERS, (r) => byClass(r, "prayer-row").length > 0);
+    const root = await openPage(PRAYERS, hasTiles);
     await until(() => pickedOf(root), "the characters");
     const first = pickedOf(root);
     const other = people(root).find((node) => node !== first);
@@ -486,7 +545,7 @@ test("Prayers: a change that fails after another character was pressed keeps the
             enumerable: true,
         });
     });
-    const row = byClass(root, "prayer-row")[0];
+    const row = await firstRow(root);
     type(inputs(row)[0], kept + 1);
     enter(row, inputs(row)[0]);
     await until(() => held, "the write to start");
@@ -518,28 +577,33 @@ test("Prayers: the characters come in with the prayers, not after them", async (
     const root = (await importRepo(PRAYERS)).default.component();
     await until(() => held, "the classes to be read");
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal(byClass(root, "prayer-row").length, 0, "no prayers that the characters would push down");
+    assert.equal(tiles(root).length, 0, "no prayers that the characters would push down");
     release();
-    await until(() => byClass(root, "prayer-row").length > 0, "the prayers");
+    await until(() => tiles(root).length > 0, "the prayers");
     assert.ok(people(root).length > 1, "the characters stand over them already");
 });
 
 test("Library: a save for one character that answers after a Refresh to another stays off the new rows", async () => {
     const [main, alt] = [gga.UserInfo[0], Object.keys(db).find((name) => name !== gga.UserInfo[0])];
     const levels = gga.SkillLevelsMAX;
-    const root = await openPage("src/ui/pages/world-3/library/library.js", (r) =>
-        byClass(r, "talent-row").some((row) => inputs(row).length)
-    );
+    const root = await openPage("src/ui/pages/world-3/library/library.js", hasTiles);
     // A talent is named once in the game's list, so its name finds its id.
     const { normalCase } = await importRepo("src/ui/components/views/account/accountShared.js");
     const names = gga.CustomLists.h.TalentIconNames.map(normalCase);
-    const nameOf = (candidate) => text(byClass(candidate, "account-row__name")[0]);
-    const row = byClass(root, "talent-row").find(
-        (candidate) => inputs(candidate).length && names.filter((name) => name === nameOf(candidate)).length === 1
+    const name = tileName(
+        tiles(root).find(
+            (tile) => !/Locked/.test(text(tile)) && names.filter((each) => each === tileName(tile)).length === 1
+        )
     );
-    const talentId = names.indexOf(nameOf(row));
-    const rowFor = () => byClass(root, "talent-row").find((candidate) => nameOf(candidate) === nameOf(row));
-    const shown = () => String(inputs(rowFor())[0].attributes.value);
+    const row = await pressField(root, name);
+    const talentId = names.indexOf(name);
+    const shown = () =>
+        text(
+            byClass(
+                tiles(root).find((tile) => tileName(tile) === name),
+                "press-tile__note"
+            )[0]
+        ).split(" / ")[0];
     levels[talentId] = 2;
     await button(root, "Refresh").listeners.click({});
     await until(() => shown() === "2", "the page to show level 2");
@@ -560,7 +624,7 @@ test("Library: a save for one character that answers after a Refresh to another 
         gga.UserInfo[0] = alt;
         gga.SkillLevelsMAX = Object.assign([...levels], { [talentId]: 1 });
         await button(root, "Refresh").listeners.click({});
-        await until(() => shown() === "1", "Alt's rows");
+        await until(() => shown() === "1", "Alt's talents");
         release();
         await until(() => saved(row), "Main's save to finish");
         assert.equal(shown(), "1", "Alt's row still shows Alt's level");
@@ -570,4 +634,194 @@ test("Library: a save for one character that answers after a Refresh to another 
         gga.UserInfo[0] = main;
         gga.SkillLevelsMAX = levels;
     }
+});
+
+const pressTile = (node) => node.listeners.click({ currentTarget: node, preventDefault() {} });
+const setAllTo = (root, value) => {
+    const tray = byClass(root, "tabbed-list__tools")[0];
+    type(inputs(byClass(tray, "account-setall-row")[0])[0], value);
+    pressTile(button(tray, "Set all"));
+};
+// Holds the page's saves (or lets `answer` answer them) until `release`.
+const holdSaves = (t, answer = null) => {
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    const hold = { held: 0, release };
+    globalThis.fetch = async (url, options) => {
+        if (!/\/write/.test(String(url))) return realFetch(url, options);
+        hold.held++;
+        await gate;
+        return answer?.() ?? realFetch(url, options);
+    };
+    hold.end = () => {
+        globalThis.fetch = realFetch;
+        release();
+    };
+    t.after(hold.end);
+    return hold;
+};
+
+test("Library: Set all on Special leaves a locked talent locked, and goes on when another page is pressed", async (t) => {
+    const before = [...gga.SkillLevelsMAX];
+    t.after(() => gga.SkillLevelsMAX.splice(0, Infinity, ...before));
+    const { normalCase } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const names = gga.CustomLists.h.TalentIconNames.map(normalCase);
+    const root = await openPage("src/ui/pages/world-3/library/library.js", hasTiles);
+    const pageNamed = (name) => people(root).find((node) => text(node).includes(name));
+    pressTile(pageNamed("Special"));
+    const shownNow = () => tiles(root).filter((tile) => !tile.closest?.("[hidden]"));
+    const special = gga.CustomLists.h.TalentOrder.map(Number).filter((id) => gga.SkillLevelsMAX[id] > 0);
+    const first = special.findLast((id) => shownNow().some((tile) => tileName(tile) === names[id]));
+    gga.SkillLevelsMAX[first] = -1;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => pageRead(root), "the read");
+    const asked = () => text(byClass(root, "tabbed-list__tools")[0]);
+    setAllTo(root, 7);
+    await until(() => /^Lower/.test(text(byClass(root, "tabbed-list__tools-label")[0])), "its question");
+    const hold = holdSaves(t);
+    pressTile(byClass(root, "tabbed-list__yes")[0]);
+    await until(() => hold.held > 0, "the first save");
+    pressTile(people(root).find((node) => !text(node).includes("Special")));
+    hold.release();
+    await until(() => byClass(root, "is-next").length === 0 && !text(pickedOf(root)).includes("Special"), "the page");
+    assert.doesNotMatch(asked(), /Character changed/);
+    assert.equal(gga.SkillLevelsMAX[first], -1, "the locked talent stays locked");
+    assert.ok(gga.SkillLevelsMAX.filter((level) => level === 7).length > 10, "the others all have the level");
+});
+
+test("Traps: Set all clears the failure of the number it set, not of the one picked meanwhile", async (t) => {
+    const before = structuredClone(gga.PlacedTraps);
+    const own = structuredClone(db[gga.UserInfo[0]].h.PldTraps);
+    t.after(() => {
+        gga.PlacedTraps = before;
+        db[gga.UserInfo[0]].h.PldTraps = own;
+    });
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
+    const name = tileName(tiles(root)[0]);
+    const failing = holdSaves(t, () => {
+        throw new Error("the connection dropped");
+    });
+    failing.release();
+    const row = await pressField(root, name, "Qty");
+    type(inputs(row)[0], 5);
+    enter(row, inputs(row)[0]);
+    await until(() => /Not saved/.test(text(tiles(root)[0])), "the save to fail");
+    failing.end();
+
+    const hold = holdSaves(t);
+    setAllTo(root, 900000);
+    await until(() => hold.held > 0, "Set all's first save");
+    pressTile(elements(root).find((node) => node.attributes.role === "radio" && text(node) === "EXP"));
+    hold.release();
+    await until(() => !/Not saved/.test(text(tiles(root)[0])), "the failure to go");
+});
+
+test("Prayers: Max all takes a level's failure away, and Equipped keeps its place and waits its turn", async (t) => {
+    const before = [...gga.PrayersUnlocked];
+    const [live, saved0] = [[...gga.PrayersActive], [...db[gga.UserInfo[0]].h.Prayers]];
+    t.after(() => {
+        gga.PrayersUnlocked.splice(0, Infinity, ...before);
+        gga.PrayersActive.splice(0, Infinity, ...live);
+        db[gga.UserInfo[0]].h.Prayers.splice(0, Infinity, ...saved0);
+    });
+    const root = await openPage(PRAYERS, hasTiles);
+    const failing = holdSaves(t, () => {
+        throw new Error("the connection dropped");
+    });
+    failing.release();
+    const row = await firstRow(root);
+    type(inputs(row)[0], before[0] + 1);
+    enter(row, inputs(row)[0]);
+    await until(() => /Not saved/.test(text(tiles(root)[0])), "the save to fail");
+    failing.end();
+    await until(() => !button(root, "Max all").disabled, "the page to be free");
+
+    const hold = holdSaves(t);
+    pressTile(button(root, "Max all"));
+    await until(() => hold.held > 0, "Max all's save");
+    const box = elements(root).find((node) => /: Equipped$/.test(node.attributes["aria-label"] ?? ""));
+    assert.ok(!box.disabled, "the switch stays on while something saves");
+    const wasOn = gga.PrayersActive.includes(0);
+    box.checked = !wasOn;
+    box.listeners.change({ target: box });
+    hold.release();
+    await until(() => gga.PrayersActive.includes(0) !== wasOn, "the flip to land after Max all");
+    await until(() => !/Not saved/.test(text(tiles(root)[0])), "the failure to go");
+});
+
+// Runs `then` right before the game gets the first save that has `path` in it.
+const beforeSave = (t, path, then) => {
+    const realFetch = globalThis.fetch;
+    let done = false;
+    globalThis.fetch = async (url, options) => {
+        if (!done && /\/write/.test(String(url)) && String(options?.body).includes(path)) {
+            done = true;
+            then();
+        }
+        return realFetch(url, options);
+    };
+    t.after(() => (globalThis.fetch = realFetch));
+    return () => done;
+};
+
+test("Prayers: another character in play by the time a prayer comes off keeps its own on", async (t) => {
+    const first = gga.UserInfo[0];
+    const own = [...gga.PrayersActive];
+    const others = own.map((id) => (id === -1 ? 3 : id));
+    t.after(() => {
+        gga.UserInfo[0] = first;
+        gga.PrayersActive = own;
+    });
+    const root = await openPage(PRAYERS, hasTiles);
+    const on = own.find((id) => id !== -1);
+    const { cleanName } = await importRepo("src/ui/components/views/account/accountShared.js");
+    await pressField(root, cleanName(gga.CustomLists.h.PrayerInfo[on][0]));
+    const box = elements(root).find((node) => /: Equipped$/.test(node.attributes["aria-label"] ?? ""));
+    const switched = beforeSave(t, "PrayersActive", () => {
+        gga.UserInfo[0] = gga.GetPlayersUsernames.find((name) => name !== first);
+        gga.PrayersActive = [...others];
+    });
+    box.checked = false;
+    box.listeners.change({ target: box });
+    await until(() => switched() && /Character changed\. Refresh\./.test(text(root)), "the refusal");
+    assert.deepEqual(gga.PrayersActive, others, "the one in play keeps its prayers");
+});
+
+test("Traps: Finish takes the time of the trap that stands there now", async (t) => {
+    const before = structuredClone(gga.PlacedTraps);
+    const own = structuredClone(db[gga.UserInfo[0]].h.PldTraps);
+    t.after(() => {
+        gga.PlacedTraps = before;
+        db[gga.UserInfo[0]].h.PldTraps = own;
+    });
+    const at = gga.PlacedTraps.findIndex((trap) => trap[0] !== -1);
+    gga.PlacedTraps[at][2] = 0;
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
+    await pressField(root, tileName(tiles(root)[0]), "Qty");
+    gga.PlacedTraps[at][6] = 500000;
+    const finish = button(root, "Finish");
+    pressTile(finish);
+    await until(() => gga.PlacedTraps[at][2] === 500000, "the trap to be done by its own time");
+    await until(() => /Done/.test(text(tiles(root)[0])), "its tile to say so");
+});
+
+test("Equinox: Complete leaves a cloud claimed meanwhile alone, and past the dreams come the Nightmares", async (t) => {
+    const before = { ...gga.WeeklyBoss.h };
+    const count = gga.Dream[2];
+    t.after(() => {
+        gga.WeeklyBoss.h = before;
+        gga.Dream[2] = count;
+    });
+    for (let cloud = 0; cloud < 35; cloud++) gga.WeeklyBoss.h[`d_${cloud}`] = -1;
+    gga.WeeklyBoss.h.d_35 = 0;
+    gga.Dream[2] = 5;
+    const root = await openPage("src/ui/pages/world-3/equinox/equinox.js", hasTiles);
+    const names = tiles(root).map(tileName);
+    assert.ok(names.includes("Dream #36") && names.includes("Nightmare 1"), names.join());
+    await pressNamed(root, "Dream #36");
+    gga.WeeklyBoss.h.d_35 = -1;
+    pressTile(button(root, "Complete"));
+    await until(() => !tiles(root).some((tile) => tileName(tile) === "Dream #36"), "the page to read it again");
+    assert.equal(gga.WeeklyBoss.h.d_35, -1, "it stays claimed");
 });

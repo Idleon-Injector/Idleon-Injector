@@ -29,7 +29,7 @@ export const classesOf = async (roster) =>
     Object.fromEntries(Object.entries(await readClasses(roster)).map(([name, { label }]) => [name, label]));
 
 // The white figure Account has in the sidebar: for every character at once, and for one whose class can't be read.
-const FIGURE = "1";
+export const FIGURE = "1";
 
 /**
  * The character a page shows (Levels, Prayers, Traps), picked on the line under the title out of everyone the account

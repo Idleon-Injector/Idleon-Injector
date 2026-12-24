@@ -1,6 +1,8 @@
 {
     "game": {
-        "source": "N-web-v146.js",
+        "source": "https://www.legendsofidleon.com/ytGl5oc/N.js",
+        "etag": "W/\"6b25b6d3-19b1565\"",
+        "lastModified": "Fri, 18 Dec 2026 22:42:27 GMT",
         "version": 146,
         "sha256": "e25f5c217a5ee1493dd1ea3b15ec301b495330b093e6963ac284ee2795c22dd9"
     },
@@ -10,6 +12,7 @@
         "HolesInfo[20]": "[\"Explorer_@___@_Each_LV_of_this_villager_unlocks_a_new_cavern!_@___@_Invest_opals_to_increase_their",
         "HolesInfo[32]": "[\"+{%|Mining|Efficiency\",\"}x_Bucket|Fill_Rate\",\"}x|Cooking_Speed\"]",
         "HolesInfo[40]": "[\"0\",\"1\",\"58\"]",
+        "HolesInfo[51]": "[\"誇\",\"詳\",\"話\"]",
         "HolesInfo[54]": "[\"+{%_VILLAGER|EXP_GAIN\",\"+{%_BRAVERY|SWORD_MAX_DMG\",\"+{%_BELL_RING|访_PING_RATE\"]",
         "HolesInfo[67]": "[\"ABNORMAL_RUPIE|20|Filler|Rupies_found_are_worth_+{%_more._@_Current_Rupie_Value:$\",\"SAPPHIRE_DROPL",
         "HolesInfo[68]": "[\"THE_WELL\",\"MOTHERLODE\",\"THE_DEN\"]",
@@ -41,6 +44,7 @@
         "Research[52]": "[\"Reach_a_Total_Account_LV_of_{\",\"Reach_Sneaking_Mastery_{\",\"Achieve_{_Total_Spelunking_Depths\"]",
         "Research[56]": "[\"You_can_now_find_the_Verisimilitude_Artifacts_膛\",\"Spelunking_Caverns_get_a_Shortcut_every_50_Depth",
         "Research[57]": "[\"+{_more_Menagerie_Missions\",\"Each_Menagerie_Rank_boosts_Lumi/hr_by_+{%\",\"+{_Black_Stars_to_use_in_",
+        "Research[58]": "[\"1\",\"25\",\"1\"]",
         "ResourceFundInfo[5]": "[\"10\",\"100\",\"250\"]",
         "RiftStuff[4]": "[\"0\",\"2\",\"4\"]",
         "Spelunky[14]": "[\"World's_End_island_&_Omnipotent_Artifact_tier_unlocked_in_Sailing!\",\"Superbits_in_Gaming_now_has_a",

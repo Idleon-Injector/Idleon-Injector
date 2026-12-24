@@ -88,7 +88,8 @@ const pictureNames = (src, list) => {
 const pageFiles = (src) => [...pictureNames(src, "PAGE_FILES"), ...pictureNames(src, "BACKGROUNDS")];
 // The Sushi Station's signs as "font letter", the letter as the code writes it ("472 \\u7b52").
 const sushiSigns = (src) =>
-    [...src("src/cheats/helpers/gamePictures.js").matchAll(/\[(\d+), "(\\u[0-9a-f]{4})"\]/g)].map(
+    // Not the bits' own: the game takes that one from its list of coins (its own entry below).
+    [...src("src/cheats/helpers/gamePictures.js").matchAll(/(?<!Bits: )\[(\d+), "(\\u[0-9a-f]{4})"\]/g)].map(
         (m) => `${m[1]} ${m[2]}`
     );
 // The clickers' upgrades as the game writes them: Orion's letters, then Poppy's with the Tar Pit's behind them.
@@ -552,7 +553,18 @@ export const ASSUMPTIONS = [
         expected: 10,
     },
     {
-        where: "src/ui/pages/world-7/research/observations.js (OBSERVATION_COUNT)",
+        where: "src/ui/pages/world-7/legend-talents/legend-talents.js (LATER)",
+        what: "the Legend Talents a Menagerie unlock names, and that unlock's number",
+        actual: (game) => {
+            const code = game.replace(/\n/g, "");
+            const named = [...code.matchAll(/LegendTalents\[(\d+)\]\[0\]="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`);
+            const unlock = /"UnlockOwned",(\d+),0\)&&\([^;]{0,80}LegendTalents\[/.exec(code)?.[1];
+            return [...named, unlock];
+        },
+        expected: ["40 Minehead_My_Beloved", "41 Two_Time_Jelly_Operation", "14"],
+    },
+    {
+        where: "src/ui/pages/world-7/research/observations.js (OBSERVATIONS)",
         what: "research observations (cList.Occurrences)",
         actual: (game) => readList(game, "Occurrences").length,
         expected: 80,
@@ -754,8 +766,8 @@ export const ASSUMPTIONS = [
         ],
     },
     {
-        where: "src/cheats/helpers/gamePictures.js (SUSHI_SIGNS, CLICKER_SIGNS)",
-        what: "the fonts and letters of the Sushi Station's signs (Bucks, Fuel, a perfect sushi's) and the clickers'",
+        where: "src/cheats/helpers/gamePictures.js (SUSHI_SIGNS, GAMING_SIGNS, CLICKER_SIGNS)",
+        what: "the fonts and letters of the Sushi Station's signs (Bucks, Fuel, a perfect sushi's), Gaming's and the clickers'",
         actual: (game, src) => {
             const code = game.replace(/\n/g, "");
             // Each letter is written with its font set last before it.
@@ -765,6 +777,53 @@ export const ASSUMPTIONS = [
             });
         },
         expected: (src) => sushiSigns(src),
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (GAMING_SIGNS.Bits)",
+        what: "the font the game writes amounts of bits in, and the sign out of its list of coins",
+        actual: (game, src) => {
+            const code = game.replace(/\n/g, "");
+            const [, font, sign] = src("src/cheats/helpers/gamePictures.js").match(/Bits: \[(\d+), "(\\u[0-9a-f]{4})"/);
+            const written = new RegExp(
+                `getFont\\(${font}\\)(?:(?!getFont).){0,900}NotateNumber\\([^;]{0,200}"Bits"\\)`
+            ).test(code);
+            const coins = code.match(/CoinStrings=function\(\)\{return"([^"]+)"/)?.[1] ?? "";
+            return written && coins.includes(sign) ? [font, sign] : null;
+        },
+        expected: (src) =>
+            [...src("src/cheats/helpers/gamePictures.js").match(/Bits: \[(\d+), "(\\u[0-9a-f]{4})"/)].slice(1),
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (HARP_FONT, HARP_NOTES)",
+        what: "the font of The Hole's harp strings, and the letter of the first",
+        // Letter 13 is "m": Number2Letter starts with "_".
+        actual: (game) => {
+            const [, font, first] =
+                game
+                    .replace(/\n/g, "")
+                    .match(
+                        /"StringTypesOwned",0,0\)\|0;b<e;\)f=b\+\+,\w\.setFont\(\w\.getFont\((\d+)\)\),\w\.drawString\(""\+\w\.string\(a\.engine\.getGameAttribute\("Number2Letter"\)\[Math\.round\((\d+)\+f\)/
+                    ) ?? [];
+            return font ? [font, String.fromCharCode(96 + Number(first))] : null;
+        },
+        expected: (src) => {
+            const text = src("src/cheats/helpers/gamePictures.js");
+            return [text.match(/\bHARP_FONT = (\d+)/)[1], text.match(/\bHARP_NOTES = "(\w)/)[1]];
+        },
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (DREAM_FONT, dreamPicture)",
+        what: "the font of Equinox's upgrades and how many it draws (the last one's letter is empty)",
+        actual: (game) =>
+            game
+                .replace(/\n/g, "")
+                .match(/getFont\((\d+)\)\);for\(b=0;(\d+)>b;\)f=b\+\+,\w+\._customBlock_Dreamstuff\("UpgUnlocked"/)
+                ?.slice(1) ?? null,
+        expected: (src) => {
+            const text = src("src/cheats/helpers/gamePictures.js");
+            const last = text.match(/\^Upg\(\\d\|1\[0-(\d)\]\)/)[1];
+            return [text.match(/\bDREAM_FONT = (\d+)/)[1], String(10 + Number(last) + 2)];
+        },
     },
     {
         where: "src/cheats/helpers/gamePictures.js (CLICKER_UPGRADES)",

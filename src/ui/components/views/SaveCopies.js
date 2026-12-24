@@ -9,6 +9,7 @@
  * "Before restore" like any other copy.
  */
 import van from "../../vendor/van-1.6.0.js";
+import { ago } from "../../utils/numberFormat.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
 import { Icons } from "../../assets/icons.js";
@@ -25,7 +26,6 @@ import {
     CompareBody,
     CopyLine,
     DayList,
-    ago,
     byDay,
     copies,
     copyName,

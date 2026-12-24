@@ -113,3 +113,13 @@ export function formatTimeLeft(hours) {
     if (days) return `${days}d ${Math.floor(rest / 60)}h`;
     return rest >= 60 ? `${Math.floor(rest / 60)}h ${rest % 60}m` : `${rest}m`;
 }
+
+/** How long ago a moment was: "just now", "5 min ago", "3 h ago", "2 days ago". */
+export const ago = (at) => {
+    const minutes = Math.floor((Date.now() - at) / 60e3);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+    const days = Math.floor(minutes / 1440);
+    return days === 1 ? "1 day ago" : `${days} days ago`;
+};

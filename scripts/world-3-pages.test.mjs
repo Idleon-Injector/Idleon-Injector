@@ -2,7 +2,7 @@
 // character or slot it was asked for, and its result shows where the player acted.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressField, pressNamed, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -500,25 +500,29 @@ test("Hat Rack: loading leaves another page's missing pictures missing, so its r
 });
 
 const SMITHY = "src/ui/pages/world-3/armor-smithy/armor-smithy.js";
-const smithyRows = (root) => byClass(root, "smithy-row");
-const smithyRowFor = (root, setKey) => smithyRows(root).find((row) => row.attributes["data-set"] === setKey);
+const smithySets = (root) => byClass(root, "press-tile");
+// "GOLD_SET": the page names it as a player reads it.
+const pressSet = (root, setKey) => {
+    const name = setKey.replace("_SET", "").toLowerCase();
+    return pressNamed(root, `${name.charAt(0).toUpperCase()}${name.slice(1)} Set`);
+};
 
-test("Smithy: every set is a row, and its Unlocked switch takes it out of the Smithy at once", async () => {
+test("Smithy: every set is a picture, and its Unlocked switch takes it out of the Smithy at once", async () => {
     gga.OptionsListAccount[379] = "0,COPPER_SET,GOLD_SET";
-    const root = await openPage(SMITHY, (r) => smithyRows(r).length === 4);
-    flip(smithyRowFor(root, "GOLD_SET"), false);
+    const root = await openPage(SMITHY, (r) => smithySets(r).length === 4);
+    flip(await pressSet(root, "GOLD_SET"), false);
     await until(() => gga.OptionsListAccount[379] === "0,COPPER_SET", "the set to come out");
-    flip(smithyRowFor(root, "IRON_SET"), true);
+    flip(await pressSet(root, "IRON_SET"), true);
     await until(() => gga.OptionsListAccount[379] === "0,COPPER_SET,IRON_SET", "the set to go in");
 });
 
 test("Smithy: a switch and Unlock all keep a set the game stored after the page read the list", async () => {
     gga.OptionsListAccount[379] = "0,COPPER_SET,GOLD_SET";
-    const root = await openPage(SMITHY, (r) => smithyRows(r).length === 4);
+    const root = await openPage(SMITHY, (r) => smithySets(r).length === 4);
 
     // In game, the player completes a set and the game stores it.
     gga.OptionsListAccount[379] += ",IRON_SET";
-    flip(smithyRowFor(root, "GOLD_SET"), false);
+    flip(await pressSet(root, "GOLD_SET"), false);
     await until(() => gga.OptionsListAccount[379] === "0,COPPER_SET,IRON_SET", "the set to come out");
 
     // It waits for the read after the switch.
@@ -534,7 +538,7 @@ test("Smithy: a switch and Unlock all keep a set the game stored after the page 
 
 test("Smithy: a switch that can't read the stored sets says why on its row, and nothing changes", async () => {
     gga.OptionsListAccount[379] = "0,COPPER_SET,GOLD_SET";
-    const root = await openPage(SMITHY, (r) => smithyRows(r).length === 4);
+    const root = await openPage(SMITHY, (r) => smithySets(r).length === 4);
 
     const realFetch = globalThis.fetch;
     let failed = 0;
@@ -547,7 +551,7 @@ test("Smithy: a switch that can't read the stored sets says why on its row, and 
         }
         return realFetch(url, options);
     };
-    const row = smithyRowFor(root, "GOLD_SET");
+    const row = await pressSet(root, "GOLD_SET");
     try {
         await quietly(async () => {
             flip(row, false);
@@ -612,21 +616,21 @@ test("Death Note: a kill count saves to the character on its row, whoever is in 
 // A talent is named once in the game's list, so its name finds its id; a book row is one with a field.
 const { normalCase } = await importRepo("src/ui/components/views/account/accountShared.js");
 const talentNames = gga.CustomLists.h.TalentIconNames.map(normalCase);
-const talentIdOf = (row) => talentNames.indexOf(text(byClass(row, "account-row__name")[0]));
-const bookRow = (root) =>
-    byClass(root, "talent-row").find(
-        (r) =>
-            elements(r).some((node) => node.nodeName === "input") &&
-            talentNames.filter((name) => name === text(byClass(r, "account-row__name")[0])).length === 1
+const tileName = (tile) => text(byClass(tile, "press-tile__name")[0]);
+const bookTile = (root) =>
+    byClass(root, "press-tile").find(
+        (tile) => !/Locked/.test(text(tile)) && talentNames.filter((name) => name === tileName(tile)).length === 1
     );
+const LIBRARY = "src/ui/pages/world-3/library/library.js";
+const openLibrary = async () => {
+    const root = await openPage(LIBRARY, bookTile);
+    const name = tileName(bookTile(root));
+    return { root, name, row: await pressField(root, name), id: talentNames.indexOf(name) };
+};
 
 test("Library: after a character switch, saves and Max books refuse instead of changing the new character", async () => {
     gga.UserInfo[0] = "Lumi_Main";
-    const root = await openPage("src/ui/pages/world-3/library/library.js", (r) =>
-        byClass(r, "talent-row").some((row) => elements(row).some((node) => node.nodeName === "input"))
-    );
-    const row = bookRow(root);
-    const id = talentIdOf(row);
+    const { root, name, row, id } = await openLibrary();
     const mainBooks = structuredClone(gga.SkillLevelsMAX);
 
     // In game, the player switches to another character of the same class: its own books are live now.
@@ -645,9 +649,10 @@ test("Library: after a character switch, saves and Max books refuse instead of c
     assert.match(classes(maxBooks), /account-btn--error/);
     assert.deepEqual(gga.SkillLevelsMAX, altBooks, "the character in play keeps its books");
 
-    // The page read the game again and drew the rows for the character in play, so the next save goes to it.
-    const altRow = byClass(root, "talent-row").find((r) => talentIdOf(r) === id);
-    assert.notEqual(altRow, row, "the rows are the new character's");
+    // The page read the game again and shows the character in play, so the next save goes to it.
+    await until(() => !byClass(root, "press-values").includes(row), "the talents to be the new character's");
+    const altRow = await pressField(root, name);
+    assert.notEqual(altRow, row, "the talent is the new character's");
     await typeAndEnter(altRow, 5);
     await until(() => classes(byClass(altRow, "save-state")[0]).includes("save-state--success"), "the save to land");
     assert.equal(gga.SkillLevelsMAX[id], 5);
@@ -1345,14 +1350,6 @@ for (const [page, held, meanwhile] of [
     });
 }
 
-const openLibrary = async () => {
-    const root = await openPage("src/ui/pages/world-3/library/library.js", (r) =>
-        byClass(r, "talent-row").some((row) => elements(row).some((node) => node.nodeName === "input"))
-    );
-    const row = bookRow(root);
-    return { root, row, id: talentIdOf(row) };
-};
-
 // Review of #116: a Refresh that failed after reading the new character still took it as the one the rows show.
 test("Library: after a Refresh that fails on the new character, the old rows still refuse to save", async () => {
     gga.UserInfo[0] = "Lumi_Main";
@@ -1475,11 +1472,8 @@ test("Buildings: a level save the game doesn't take leaves the level and its pen
     gga.TowerInfo[0] = 3;
     gga.TowerInfo[27] = 3;
     const first = gga.CustomLists.h.TowerInfo[0][0].replace(/_/g, " ");
-    const nameOf = (r) => text(byClass(r, "account-row__name")[0]);
-    const root = await openPage("src/ui/pages/world-3/construction/1-buildings.js", (r) =>
-        byClass(r, "account-row").some((row) => nameOf(row) === first)
-    );
-    const row = byClass(root, "account-row").find((r) => nameOf(r) === first);
+    const root = await openPage("src/ui/pages/world-3/construction/1-buildings.js", (r) => byClass(r, "press-tile")[0]);
+    const row = await pressField(root, first);
 
     const restore = failWrites(/"gga\.TowerInfo\[27\]"/);
     try {
@@ -1499,11 +1493,8 @@ test("Buildings: after the game keeps the old pending copy, the same level saves
     gga.TowerInfo[0] = 3;
     gga.TowerInfo[27] = 3;
     const first = gga.CustomLists.h.TowerInfo[0][0].replace(/_/g, " ");
-    const nameOf = (r) => text(byClass(r, "account-row__name")[0]);
-    const root = await openPage("src/ui/pages/world-3/construction/1-buildings.js", (r) =>
-        byClass(r, "account-row").some((row) => nameOf(row) === first)
-    );
-    const row = byClass(root, "account-row").find((r) => nameOf(r) === first);
+    const root = await openPage("src/ui/pages/world-3/construction/1-buildings.js", (r) => byClass(r, "press-tile")[0]);
+    const row = await pressField(root, first);
 
     // The game takes the level and keeps its old pending copy, so the two copies are left apart.
     Object.defineProperty(gga.TowerInfo, 27, { get: () => 3, set() {}, configurable: true, enumerable: true });
@@ -1520,17 +1511,15 @@ test("Buildings: after the game keeps the old pending copy, the same level saves
     assert.deepEqual([gga.TowerInfo[0], gga.TowerInfo[27]], [10, 10], "the retry writes both");
 });
 
+const hasTiles = (root) => byClass(root, "press-tile").length > 0;
 // #216: the penguins from a past limited gem shop sale have their row on Equinox.
-test("Equinox: the Pingy penguins row saves the count the game reads", async (t) => {
+test("Equinox: the Pingy penguins save the count the game reads", async (t) => {
     const before = gga.OptionsListAccount[320];
     t.after(() => (gga.OptionsListAccount[320] = before));
     gga.OptionsListAccount[320] = 2;
-    const nameOf = (r) => text(byClass(r, "account-row__name")[0]);
-    const root = await openPage("src/ui/pages/world-3/equinox/equinox.js", (r) =>
-        byClass(r, "account-row").some((row) => nameOf(row) === "Pingy penguins")
-    );
-    const row = byClass(root, "account-row").find((r) => nameOf(r) === "Pingy penguins");
-    const shown = elements(row).find((node) => node.nodeName === "input").attributes.value;
+    const root = await openPage("src/ui/pages/world-3/equinox/equinox.js", hasTiles);
+    const row = await pressField(root, "Pingy penguins", "Owned");
+    const shown = elements(row).find((node) => node.nodeName === "input").value;
     assert.equal(String(typeof shown === "function" ? shown() : shown), "2");
     await typeAndEnter(row, 7);
     assert.match(classes(byClass(row, "save-state")[0]), /save-state--success/);
@@ -1540,18 +1529,18 @@ test("Equinox: the Pingy penguins row saves the count the game reads", async (t)
 // CodeRabbit on #226: a count saved while the fill rate couldn't be read again said nothing, and the bar kept its old
 // rate; an odd value in the slot showed as 0.
 const EQUINOX = "src/ui/pages/world-3/equinox/equinox.js";
-const penguinRow = (root) => byClass(root, "account-row").find((r) => text(r).includes("Pingy penguins"));
-const rowWarning = (row) => {
-    const warning = byClass(row, "account-row__warning")[0];
-    return !warning || warning.attributes.hidden ? "" : text(warning).trim();
-};
+const penguinRow = (root) => pressField(root, "Pingy penguins", "Owned");
+const rowWarning = (row) =>
+    byClass(row.parentNode, "press-head__line")
+        .map(text)
+        .find((line) => /fill rate/.test(line)) ?? "";
 
 test("Equinox: a penguin count saved while the fill rate can't be read says so on its row, until a read works", async (t) => {
     const before = gga.OptionsListAccount[320];
     t.after(() => (gga.OptionsListAccount[320] = before));
     gga.OptionsListAccount[320] = 0;
-    const root = await openPage(EQUINOX, penguinRow);
-    const row = penguinRow(root);
+    const root = await openPage(EQUINOX, hasTiles);
+    const row = await penguinRow(root);
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
     globalThis.fetch = async (url, options) =>
@@ -1593,11 +1582,12 @@ test("Equinox: a penguin count saved while a Refresh reads keeps its count and r
             });
         return realFetch(url, options);
     };
-    const root = await openPage(EQUINOX, penguinRow);
-    const row = penguinRow(root);
+    const root = await openPage(EQUINOX, hasTiles);
+    const row = await penguinRow(root);
+    const barSays = async () => text(await pressNamed(root, "Dream bar"));
     const shownCount = () => {
         // The fake DOM keeps the typed text on the property; what the page binds since is the attribute.
-        const value = elements(row).find((node) => node.nodeName === "input").attributes.value;
+        const value = elements(row).find((node) => node.nodeName === "input").value;
         return String(typeof value === "function" ? value() : value);
     };
     let releaseFirst;
@@ -1613,12 +1603,12 @@ test("Equinox: a penguin count saved while a Refresh reads keeps its count and r
     // The load reads again, as a save landed while it ran; meanwhile the page shows what it put on screen.
     await until(() => reached === 2, "the load to read again");
     assert.equal(shownCount(), "7", "the saved count, not the one the Refresh read before the save");
-    assert.match(text(root), /Fills 105 an hour/, "the rate read after the save");
+    assert.match(await barSays(), /Fills 105 an hour/, "the rate read after the save");
     gate = null;
     releaseSecond();
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(shownCount(), "7");
-    assert.match(text(root), /Fills 105 an hour/);
+    assert.match(await barSays(), /Fills 105 an hour/);
 });
 
 for (const odd of ["broken", "", " ", true, false, -1, "-1", 1.5, "1.5"]) {
@@ -1642,8 +1632,8 @@ for (const [stored, shows] of [
         const before = gga.OptionsListAccount[320];
         t.after(() => (gga.OptionsListAccount[320] = before));
         gga.OptionsListAccount[320] = stored;
-        const root = await openPage(EQUINOX, penguinRow);
-        const shown = elements(penguinRow(root)).find((node) => node.nodeName === "input").attributes.value;
+        const root = await openPage(EQUINOX, hasTiles);
+        const shown = elements(await penguinRow(root)).find((node) => node.nodeName === "input").value;
         assert.equal(String(typeof shown === "function" ? shown() : shown), shows);
     });
 }
@@ -1833,7 +1823,7 @@ test("Cogs: from the keyboard, Enter takes focus into the editor and Escape give
 
 // Review of #207: one tab's failed read hid the whole Workbench, the other tab's rows with it.
 for (const { failing, works, said } of [
-    { failing: "CogOrder", works: "account-row", said: "Couldn't read the cog board" },
+    { failing: "CogOrder", works: "press-tile", said: "Couldn't read the cog board" },
     { failing: "TowerInfo", works: "cogs-slot", said: "Couldn't read the buildings" },
 ]) {
     test(`Workbench: when the ${failing} read fails, its tab says so and the other tab still shows`, async () => {
@@ -2093,7 +2083,7 @@ test("Cogs: Lock and Unlock wait for a read of the board that works", async () =
             : realFetch(url, options);
     let root;
     try {
-        root = await quietly(() => openPage(COGS, (r) => byClass(r, "account-row").length > 0));
+        root = await quietly(() => openPage(COGS, hasTiles));
     } finally {
         globalThis.fetch = realFetch;
     }
@@ -2772,10 +2762,9 @@ test("Workbench: the Automation link opens the tab open here", async () => {
 // could end with the row's level and Max all's pending copy. They now write in turn, and Max all plans from the game.
 const openBuildings = async () => {
     const first = gga.CustomLists.h.TowerInfo[0][0].replace(/_/g, " ");
-    const nameOf = (r) => text(byClass(r, "account-row__name")[0]);
-    const root = await openPage(COGS, (r) => byClass(r, "account-row").some((row) => nameOf(row) === first));
+    const root = await openPage(COGS, hasTiles);
     click(buttonIn(root, "Buildings"));
-    const row = byClass(root, "account-row").find((r) => nameOf(r) === first);
+    const row = await pressField(root, first);
     const field = elements(row).find((node) => node.nodeName === "input");
     const shown = () => {
         const value = field.attributes.value;
