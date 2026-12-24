@@ -853,6 +853,7 @@ test("bundles: a buy is refused without the free inventory slots the game needs"
     gga.InventorySlotsOwned = 4;
     gga.InventoryOrder = ["Copper", "Blank", "Blank", "Blank", "Blank"]; // the fifth slot isn't owned
     gga.ItemQuantity = [5, 0, 0, 0, 0];
+    for (const code of ["bun_d", "bun_e"]) delete gga.BundlesReceived.h[code]; // an earlier test's Buy all bought them
     try {
         assert.throws(() => cheats.buy.fn(["bun_d"]), { message: "Needs 4 free inventory slots." });
         assert.deepEqual(sent, [], "nothing was sent");
@@ -1013,6 +1014,8 @@ test("bundles: every pack the game lists is in the catalog, in the game's order,
     assert.ok(at("bun_z") < at("bon_a") && at("bon_v") < at("ban_a"), "bun_, then bon_, then ban_");
     assert.ok(at("bon_h") < at("bon_i"), "Squirrel Pack came out before World 7 Pack");
     const pack = (code) => getBundleCatalog().find((bundle) => bundle.code === code);
+    // A pack given before needs no slots: an earlier test's Buy all bought these.
+    for (const code of ["ban_n", "ban_o", "ban_p", "ban_q", "ban_r"]) delete gga.BundlesReceived.h[code];
     assert.deepEqual(
         ["ban_n", "ban_o", "ban_p", "ban_q", "ban_r"].map((code) => [
             pack(code).name,
@@ -1046,7 +1049,7 @@ test("bundles: every pack the game lists is in the catalog, in the game's order,
 test("bundles: a pack the game didn't give says the free slots it needs, not a time-out", async () => {
     const received = gga.BundlesReceived.h;
     const before = received.bun_b;
-    received.bun_b = 0; // an earlier test's Buy all bought it
+    delete received.bun_b; // an earlier test's Buy all bought it
     const root = await openPage(BUNDLES);
     const row = byClass(root, "account-row").find((node) => ownedFlag(node) === "bun_b");
     const realFetch = globalThis.fetch;

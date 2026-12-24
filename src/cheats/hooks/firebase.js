@@ -6,12 +6,14 @@
  * - Unban (cleanMarkedFiles)
  * - Steam achievements (prevent duplicates)
  * - Save copies: keep each cloud save for the injector (#32)
+ * - Cloud save watch: when each save began
  * - Map places changed for characters not in play go into the cloud save
  */
 
 import { cheatConfig, cheatState } from "../core/state.js";
 import { cList, firebase, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
+import { cloudSaveBegun } from "../core/cloudSave.js";
 import { captureSaveCopy } from "../core/saveCopy.js";
 import { cheatTier, showsCheatPets } from "../helpers/companionTiers.js";
 import { saveOthersPlaces } from "../helpers/mapPlaces.js";
@@ -128,6 +130,11 @@ defineHook({ id: "steamachieve", target: () => firebase, method: "areaCheck", ar
 // After the game has sent its save to the cloud, keep a copy of it for the injector's server to store.
 defineHook({ id: "saveCopies", target: () => firebase, method: "commitSave" }, (base) => {
     captureSaveCopy();
+    return base;
+});
+
+defineHook({ id: "cloudSave", target: () => firebase, method: "commitSave" }, (base) => {
+    cloudSaveBegun();
     return base;
 });
 

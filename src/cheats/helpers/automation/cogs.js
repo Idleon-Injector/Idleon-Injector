@@ -1,8 +1,9 @@
 /**
  * W3 Cogs: the cog board stays arranged for one rate (see helpers/cogBoard.js, which also does the one-time "cogs"
- * command). One search stops the game for up to a third of a second, so it runs only when something changed since the
- * last one: the picked rate, the cogs, the unlocked spots, or a character's own speed or EXP by more than a tenth. Those
- * creep up all the time (salt owned, kills, levels), and small steps hardly change which layout is best.
+ * command). One search is about half a second of work, so it runs a little at a time between the game's frames, and only
+ * when something changed since the last one: the picked rate, the cogs, the unlocked spots, or a character's own speed or
+ * EXP by more than a tenth. Those creep up all the time (salt owned, kills, levels), and small steps hardly change which
+ * layout is best. A board that changes during a search is searched again.
  *
  * The board belongs to the account: a character switch loads the same cogs again, which is no change.
  * It waits while the player holds a cog or has deleting on, where a click would hit the cog just moved there.
@@ -13,20 +14,20 @@ import { logDone } from "../../core/automations.js";
 import { events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
 import {
-    arrangeCogs,
-    boardNow,
+    boardText,
     canUndoCogs,
     characterStat,
     cogRates,
     deletesCogs,
     holdsCog,
     isCharacter,
-    openSpots,
+    placeCogs,
+    searchCogs,
 } from "../cogBoard.js";
 import { inMap } from "./engine.js";
 
 const CHECK = 3; // ticks (seconds) between two looks at the board: a new cog is placed almost at once
-const REST = 20; // ticks after a search before the next look: a run of board changes freezes the game once per 20 s at most
+const REST = 20; // ticks after a search before the next look: a run of board changes costs one search per 20 s at most
 const DRIFT = 0.1; // how much a character's own stat moves before it counts
 const NAMES = { build: "build rate", flaggy: "flaggy rate", exp: "construction EXP" };
 
@@ -53,7 +54,7 @@ export function blocker() {
 
 const look = (rate) => ({
     rate,
-    cogs: [...boardNow(), openSpots()].join(";"),
+    cogs: boardText(),
     characters: gga.CogOrder.filter(isCharacter).map((name) => characterStat(name, rate)),
 });
 
@@ -69,6 +70,7 @@ export const startCogs = () => {
     arranged = null;
 };
 
+/** One tick; a search is handed to the core, which runs it a little at a time (see core/automations.js). */
 export function runCogs() {
     const rate = picked();
     ticks++;
@@ -76,16 +78,27 @@ export function runCogs() {
     if (blocker()) return; // and again next tick
     ticks = 0;
     const now = look(rate);
-    if (!changed(now)) return;
-    // Noted before the search too: one that fails isn't tried again every second.
-    seen = { ...now, failed: true };
-    const { before, after } = arrangeCogs(rate, false);
-    if (after > before) {
-        arranged = Date.now();
-        logDone("Moved", `cogs for ${NAMES[rate]}`);
+    return changed(now) ? arrange(rate, now) : undefined;
+}
+
+function* arrange(rate, now) {
+    seen = null;
+    try {
+        const moves = yield* searchCogs(rate);
+        // The game went on meanwhile: looked at again next tick when the board changed or can't be touched now.
+        if (!moves || rate !== picked() || blocker()) return;
+        const { before, after } = placeCogs(rate, moves, false);
+        if (after > before) {
+            arranged = Date.now();
+            logDone("Moved", `cogs for ${NAMES[rate]}`);
+        }
+        seen = look(rate);
+        ticks = CHECK - REST;
+    } catch (error) {
+        // Noted, so one that fails isn't tried again every second.
+        seen = { ...now, failed: true };
+        throw error;
     }
-    seen = look(rate);
-    ticks = CHECK - REST;
 }
 
 /** The last search failed for the picked rate: the reason it gives till the next one. */

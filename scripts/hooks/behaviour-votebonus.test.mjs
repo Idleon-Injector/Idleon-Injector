@@ -84,6 +84,7 @@ test("the page's read: each bonus in the game's words with its amount, and the w
     assert.deepEqual(readComputed("votebonus", "status").value, {
         ballot: {
             active: 1,
+            standIn: null, // the player isn't made yet
             bonuses: [
                 { id: "ballot0", text: "Deal 2.25x more damage" },
                 { id: "ballot1", text: "Logging in gives +150 more GP" },
@@ -97,9 +98,22 @@ test("the page's read: each bonus in the game's words with its amount, and the w
             ],
         },
     });
+    // The game gives the second bonus too while the winner needs a world the character in play hasn't reached.
+    const player = { _GenINFO: [] };
+    gga.PixelHelperActor[3] = { behaviors: { getBehavior: (name) => (name === "ActorEvents_201" ? player : null) } };
+    const standsIn = (winner, reached) => {
+        ballotMenu._GenINFO[36] = winner;
+        player._GenINFO[58] = reached;
+        return readComputed("votebonus", "status").value.ballot.standIn;
+    };
+    ninjaInfo[38].push("Gives_+{_Coral", "10", "7");
+    assert.deepEqual([standsIn(2, 6), standsIn(2, 7), standsIn(1, 1)], [true, false, false]);
     // Loading or character select: the Ballot menu isn't made yet, so its week is unknown; the lists still read.
     gga.PixelHelperActor[25] = 0;
     const { ballot } = readComputed("votebonus", "status").value;
-    assert.deepEqual([ballot.active, ballot.bonuses.length], [null, 2]);
+    assert.deepEqual([ballot.active, ballot.standIn, ballot.bonuses.length], [null, null, 3]);
+    gga.PixelHelperActor[3] = undefined;
+    ninjaInfo[38].splice(6);
+    ballotMenu._GenINFO[36] = 1;
     delete game.returns._customBlock_NotateNumber;
 });

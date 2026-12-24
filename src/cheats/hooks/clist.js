@@ -58,10 +58,11 @@ defineHook({ id: "wide.guild", targets: () => nodesAt(cList.GuildGPtasks, 1), pr
     cheatState.wide.guild ? "0" : stored
 );
 
-// Nullify task requirements (indexes 5-14)
+// Nullify task requirements (indexes 5-14). A task with fewer stages (World 1's Achievement Hunter has nine) gets none
+// added: its save would go to a stage a normal player can't have.
 for (const index of [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
     defineHook({ id: "wide.task", targets: () => nodesAt(cList.TaskDescriptions, 2), property: index }, (stored) =>
-        cheatState.wide.task ? "0" : stored
+        cheatState.wide.task && stored !== undefined ? "0" : stored
     );
 }
 

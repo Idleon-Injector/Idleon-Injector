@@ -79,6 +79,11 @@ export async function createFakeGame(fixture = fakeGameData()) {
                     setTimeout(() => (fixture.follower = entry ?? fixture.follower), 20);
                 },
                 messageQueue: [],
+                // What the server has of the account: 1 for a pack bought with money.
+                getLoad: (key) => fixture.server?.[key] ?? -1,
+                // Its copy of the save, as the account is unless a test says what it was at the load. 1: it loaded.
+                getLoadMap: (key) => fixture.loaded?.[key] ?? fixture.gga[key],
+                loadStatus: () => fixture.loadStatus ?? 1,
             },
         },
         {

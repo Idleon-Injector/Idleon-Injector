@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findWebGameUrl, functionSource, loadGame } from "./game-names.mjs";
-import { lists, packSlots } from "./game-update/lib.mjs";
+import { lists, packItems, packSlots } from "./game-update/lib.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -37,6 +37,11 @@ const stringsOf = (text, name) => {
 };
 
 const sorted = (list) => [...list].sort();
+// { CardPack1: 4 } as "4 CardPack1".
+const itemList = (items) =>
+    Object.entries(items)
+        .map(([item, amount]) => `${amount} ${item}`)
+        .join(", ");
 const letterOf = (cardId) => /^[A-Z]*/.exec(cardId)[0];
 
 // What the game's cloud save reads, minus the scratch values and the two that go in a save copy's header.
@@ -81,6 +86,13 @@ const sushiSigns = (src) =>
     [...src("src/cheats/helpers/gamePictures.js").matchAll(/\[(\d+), "(\\u[0-9a-f]{4})"\]/g)].map(
         (m) => `${m[1]} ${m[2]}`
     );
+// The clickers' upgrades as the game writes them: Orion's letters, then Poppy's with the Tar Pit's behind them.
+const clickerLetters = (src) => {
+    const [orion, poppy, tarPit] = [
+        ...src("src/cheats/helpers/gamePictures.js").matchAll(/letters: "((?:\\u[0-9a-f]{4})+)"/g),
+    ].map((m) => m[1]);
+    return [orion, poppy + tarPit];
+};
 const placeNames = (src) =>
     [...src("src/ui/components/views/account/placeNames.js").matchAll(/"([^"]{2,})"/g)].map((m) => m[1]);
 
@@ -123,6 +135,24 @@ export const ASSUMPTIONS = [
             // The starter packs ask for none; the injector keeps one free so their cape doesn't replace an item.
             for (const pack of ["bon_w", "bon_x", "bon_y"]) delete slots[pack];
             return slots;
+        },
+    },
+    {
+        where: "src/cheats/helpers/bundles.js (bundleItems)",
+        what: "items each gem pack gives",
+        actual: (game) =>
+            Object.fromEntries(
+                [...packItems(game)].map(([pack, items]) => [pack, itemList(items)]).filter(([, items]) => items)
+            ),
+        expected: (src) => {
+            const text = src("src/cheats/helpers/bundles.js").match(/bundleItems = \{([\s\S]*?)\n\};/)[1];
+            const amounts = (items) => [...items.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], m[2]]);
+            return Object.fromEntries(
+                [...text.matchAll(/(\w+): \{([^}]*)\}/g)].map((m) => [
+                    m[1],
+                    itemList(Object.fromEntries(amounts(m[2]))),
+                ])
+            );
         },
     },
     {
@@ -337,6 +367,32 @@ export const ASSUMPTIONS = [
         ].join(" "),
     },
     {
+        // Between the item's letter going in and the buy's sound: each counter the buy adds to, and the item it asks for,
+        // by a part of its name or by its place in the list.
+        where: "src/cheats/helpers/eventShop.js (GIFTS)",
+        what: "what buying an Event Shop item gives once: the item, the counter, how many",
+        actual: (game) => {
+            const code = game.replace(/\n/g, "");
+            const buy = code.match(
+                /getGameAttribute\("OptionsListAccount"\)\[311\]=(?:""\+)?\w+\.string\((?:(?!_TRIGGEREDtext=).)*?indexOf\("storage_chest"\).*?_TRIGGEREDtext=/
+            )?.[0];
+            if (!buy) throw new Error("the Event Shop's buy isn't in the game's code");
+            const shop = readList(game, "NinjaInfo")[39];
+            const gifts = buy.matchAll(
+                /(?:indexOf\("(\w+)"\)|(\d+)==this\._GenINFO\[38\]\[[^=]*?)&&\(\w+\.engine\.getGameAttribute\("(\w+)"\)((?:\[\d+\])+)=Math\.round\([^;]*?\+(\d+)\)/g
+            );
+            return [...gifts].map(([, name, index, list, place, amount]) =>
+                [name ?? shop[2 * index].split("_@")[0], `${list}${place}`, amount].join(" ")
+            );
+        },
+        expected: (src) =>
+            [
+                ...src("src/cheats/helpers/eventShop.js").matchAll(
+                    /\{ item: "(\w+)", path: "([^"]+)", amount: (\d+),/g
+                ),
+            ].map((m) => m.slice(1).join(" ")),
+    },
+    {
         where: "src/ui/pages/world-3/refinery/refinery.js (REFINERY_COUNT)",
         what: "refinery salts (cList.RefineryInfo)",
         actual: (game) => readList(game, "RefineryInfo").length,
@@ -517,7 +573,13 @@ export const ASSUMPTIONS = [
     {
         where: "src/cheats/helpers/gamePictures.js (SKULL_FONT)",
         what: "the font the Death Note writes its skulls in, letters 0 to 7",
-        actual: (game) => game.match(/_DummyText2="7"\)\),\w\.setFont\(\w\.getFont\((\d+)\)\)/)?.[1] ?? null,
+        // The first font set after the game picks the letter "7", and the one it then writes the letter in.
+        actual: (game) =>
+            game
+                .replace(/\n/g, "")
+                .match(
+                    /_DummyText2="7"\)(?:(?!getFont).){0,900}getFont\((\d+)\)\);[\w$]+\.drawString\(this\._DummyText2,/
+                )?.[1] ?? null,
         expected: (src) => src("src/cheats/helpers/gamePictures.js").match(/\bSKULL_FONT = (\d+)/)[1],
     },
     {
@@ -536,8 +598,8 @@ export const ASSUMPTIONS = [
         ],
     },
     {
-        where: "src/cheats/helpers/gamePictures.js (SUSHI_SIGNS)",
-        what: "the fonts and letters of the Sushi Station's signs: Bucks, Fuel and a perfect sushi's",
+        where: "src/cheats/helpers/gamePictures.js (SUSHI_SIGNS, CLICKER_SIGNS)",
+        what: "the fonts and letters of the Sushi Station's signs (Bucks, Fuel, a perfect sushi's) and the clickers'",
         actual: (game, src) => {
             const code = game.replace(/\n/g, "");
             // Each letter is written with its font set last before it.
@@ -547,6 +609,12 @@ export const ASSUMPTIONS = [
             });
         },
         expected: (src) => sushiSigns(src),
+    },
+    {
+        where: "src/cheats/helpers/gamePictures.js (CLICKER_UPGRADES)",
+        what: "the letters of Orion's upgrades' pictures, and of Poppy's and the Tar Pit's (one string in the game)",
+        actual: (game, src) => clickerLetters(src).filter((letters) => game.includes(`"${letters}"`)),
+        expected: (src) => clickerLetters(src),
     },
     {
         where: "src/cheats/helpers/gamePictures.js (PAGE_FILES, BACKGROUNDS)",
