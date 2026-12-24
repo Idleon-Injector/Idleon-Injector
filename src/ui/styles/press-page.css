@@ -897,6 +897,10 @@
 .no-pictures .press-values--all {
     column-gap: 0;
 }
+/* What a picture would say stands after the number ("250 · Exalted"). */
+.no-pictures .press-tile__note {
+    white-space: normal;
+}
 /* The number under its name still. */
 .viewport .no-pictures .press-tile--small {
     grid-template-columns: minmax(0, auto);
