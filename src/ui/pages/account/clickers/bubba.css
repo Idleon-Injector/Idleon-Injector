@@ -108,12 +108,17 @@
 .bubba-gifts .press-choices {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px 8px;
+    gap: 18px 6px;
+    padding: 0 4px;
 }
 .bubba-gifts .press-choice__art,
 .bubba-gifts .press-choice__art img {
     --art-w: 70;
     --art-h: 70;
+}
+/* Room for the keys' frame: the side cuts what stands past its edge. */
+.viewport .bubba-gifts .press-choice:focus-visible {
+    outline-offset: 2px;
 }
 /* The other slot's gift. */
 .bubba-gifts .press-choice:disabled {
