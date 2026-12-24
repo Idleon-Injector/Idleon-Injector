@@ -324,6 +324,12 @@ test("unbuy: a pack the game got since the load stays, as it may be paid for", a
         assert.equal(runCheat("buy bun_a", {}).ok, true);
         assert.equal(locked("bun_a"), "", "put back by the menu");
 
+        // A starter pack brings bun_i's mark with it.
+        gga.EquipmentOrder[0][15] = "Blank";
+        assert.equal(runCheat("buy bon_x", {}).ok, true);
+        gga.BundlesReceived.h.bun_i = 1;
+        assert.equal(locked("bun_i"), "");
+
         // Un-bought here, then marked by the game: bought in the gem shop since.
         unbuyBundle("bun_a");
         gga.BundlesReceived.h.bun_a = 1;

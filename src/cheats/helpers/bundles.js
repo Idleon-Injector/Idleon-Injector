@@ -164,8 +164,14 @@ const menuNotes = () => {
     return notes.get(gga.BundlesReceived);
 };
 
-/** Remember that the menu gave this pack, so nobody paid for it (the buy cheat, once it has sent it). */
-export const noteGivenHere = (code) => menuNotes().set(code, true);
+/**
+ * Remember that the menu gave this pack, so nobody paid for it (the buy cheat, once it has sent it). The game marks bun_i
+ * as received along with each starter pack.
+ */
+export function noteGivenHere(code) {
+    menuNotes().set(code, true);
+    if (code in offerCards && !has("bun_i")) menuNotes().set("bun_i", true);
+}
 
 /**
  * Why an owned pack can't be un-bought, "" when it can. At every start the game hands a pack out that was bought with
