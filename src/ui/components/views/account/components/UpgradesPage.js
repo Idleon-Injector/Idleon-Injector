@@ -242,7 +242,9 @@ export const UpgradesPage = ({
         // As many to a line as the grid gives, so a picture never touches the next one.
         const room = press.room.val.width - 14;
         const tile = Math.floor(
-            group.large ? Math.max(76, Math.min(width, room / 3 - 6)) : Math.max(76, room / (columnsOf(group) ?? 8)) - 6
+            group.large
+                ? Math.max(76, Math.min(width, room / (columnsOf(group) ?? 3) - 6))
+                : Math.max(76, room / (columnsOf(group) ?? 8)) - 6
         );
         if (tile >= width) return [width, height];
         // The big ones stay as tall: a jellyfish is narrow and long.
