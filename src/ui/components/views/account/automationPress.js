@@ -217,7 +217,7 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
 
     /**
      * A grid of things: { id, name, picture ("kind:name", or a function), note, bare, trouble, search, detail(page),
-     * onTile(node) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
+     * onTile(node), scale (its own step), whole (never cut) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
      * there is room. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
      */
     page.group = (
@@ -246,7 +246,11 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
             if (!now || now.startsWith(PLACE) || now.startsWith(PILE)) return drawIn(now, own.val);
             const pic = art.get(now);
             const wanted = thing.scale ?? scaleNow.val;
-            const fits = pic ? stepFor([pic.width, pic.height], ...own.val) : wanted;
+            const [width, height] = own.val;
+            const fits = pic ? stepFor([pic.width, pic.height], width, height) : wanted;
+            // Wider than its tile even at the game's size: drawn smaller, not cut.
+            if (pic && thing.whole && fits === 1)
+                return pictureIn(now, own.val, Math.min(1, width / pic.width, height / pic.height));
             return pictureIn(now, own.val, wanted && Math.min(wanted, fits));
         };
         const node = BoxGrid({
@@ -298,7 +302,7 @@ export const heldText = (value) => formatNumber(value < 1000 ? Math.floor(value)
 
 /**
  * The level a thing is at, and where the automation stops: "587, stops at 800" ("587 to 800" in a tile `width` px wide
- * that has no room for it), "870, stopped" ("870, done") once it is there, or its max ("587 / 1,394"). At its end the
+ * that has no room for it), "870, done" once it is there, or its max ("587 / 1,394"). At its end the
  * number steps back.
  */
 export const levelNote = (level, { stopAt = null, max = null, width = Infinity, text = plain, word = "Lv" }) => {
@@ -310,9 +314,7 @@ export const levelNote = (level, { stopAt = null, max = null, width = Infinity, 
         end !== stopAt
             ? ` / ${last}`
             : level >= end
-              ? fits(", stopped")
-                  ? ", stopped"
-                  : ", done"
+              ? ", done"
               : fits(`, stops at ${last}`)
                 ? `, stops at ${last}`
                 : ` to ${last}`;

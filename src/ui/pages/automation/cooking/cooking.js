@@ -37,7 +37,7 @@ const CHEAT = "automation cooking";
 const SLOTS = [
     { name: "Speed", picture: "page:Cooking_x1" },
     { name: "Fire", picture: "page:CookingF1", scale: 3 },
-    { name: "Luck", picture: "page:CookingNew" },
+    { name: "Luck", picture: "item:StampA15" },
 ];
 const WORDS = { kitchens: ["kitchen upgrade", "kitchen upgrades"], meals: ["meal", "meals"] };
 const spiceName = (spice) => SPICE_NAMES[spice] ?? `Spice ${spice + 1}`;

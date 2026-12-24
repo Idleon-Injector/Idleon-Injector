@@ -5,7 +5,7 @@
 // refuses puts the row back and says why at the row.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // An automation a test leaves on (a filtered run, a failed assertion) keeps its timer; like loadGame, don't let it
@@ -276,6 +276,23 @@ const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click
 const overview = (await importRepo("src/ui/pages/automation/overview/overview.js")).default.component();
 await until(() => row(overview, "Shops"), "the overview to list Shops");
 
+test("the overview's tools act on every automation, and their title says so while the page is searched", async () => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const all = /All \d+ automations/;
+    assert.match(text(overview), all);
+    holdsControls(); // the page's body asks what it stands in while it is searched
+    searchHits.val = new Set();
+    try {
+        await settle();
+        assert.match(text(overview), all, "Enable all still switches all of them on");
+        assert.doesNotMatch(text(overview), /matching/);
+    } finally {
+        searchHits.val = null;
+        await settle();
+        delete Object.getPrototypeOf(globalThis.document.createElement("i")).closest;
+    }
+});
+
 test("the overview lists the automations with a label, each with its status", () => {
     assert.deepEqual(byClass(overview, "account-row__name").map(text), ALL_LABELS, "autoboss stays a cheat");
     assert.equal(text(byClass(row(overview, "Shops"), "automation-row__status")[0]), "Off");
@@ -350,7 +367,7 @@ for (const name of [
     tileOf(name).listeners.click({ detail: 1 });
     await until(() => pickRow(name), `${name} pressed`);
 }
-// The open world's items (W1, the first tab): what Enable all and Disable all cover.
+// The open world's items (World 1, the first tab): what Enable all and Disable all cover.
 const itemsOf = (i) => byClass(byClass(shops, "account-page-pane")[i], "press-tile").length;
 const w1Items = () => itemsOf(0);
 // Shops' Disable all asks in its tray; this answers the question.
@@ -390,13 +407,13 @@ test("the Shops tab shows the shop automation's switch, the shops by world, and 
     assert.ok(row(shops, "Shops"), "the same switch as the overview");
     assert.deepEqual(
         byClass(shops, "tabbed-list__tab").map((node) => text(node).trim()),
-        ["W1", "W2", "W3", "W4", "W5", "W6", "W7"]
+        [1, 2, 3, 4, 5, 6, 7].map((world) => `World ${world}`)
     );
     assert.match(text(pickRow("Lucky Whisker")), /50 left in the shop today/);
     assert.match(text(pickRow("Grand Drift")), /Sold out for today/, "sold out still lists");
     assert.match(text(pickRow("Hollow Lantern")), /World not reached yet/, "a shop in a world not reached yet says so");
     assert.doesNotMatch(text(pickRow("Hollow Lantern")), /left in the shop/);
-    assert.match(text(shops), /All \d+ shop items in W1/, "the tray says what Enable all covers: the open world");
+    assert.match(text(shops), /All \d+ shop items in World 1/, "the tray says what Enable all covers: the open world");
 });
 
 test("switching an item on while Shops is off switches Shops on too, now and at start", async () => {
@@ -505,7 +522,7 @@ test("Shops: Disable all asks in the tray, then switches every item off and keep
     const before = updates.length;
     await disable.listeners.click({ preventDefault() {} });
     await settle();
-    assert.match(text(shops), /Disable \d+ shop items? in W1\?/, "the tray's line asks");
+    assert.match(text(shops), /Disable \d+ shop items? in World 1\?/, "the tray's line asks");
     assert.equal(updates.length, before, "asking saves nothing");
 
     await answerYes(shops);
@@ -519,11 +536,11 @@ test("Shops: Disable all asks in the tray, then switches every item off and keep
 // Lumi's pick (#205): like every other page's tools, Shops' act on the open tab, a world.
 test("Shops: Enable all and Disable all act on the open world only, as the tray's line says", async () => {
     const tab = (label) => byClass(shops, "tabbed-list__tab").find((node) => text(node).trim() === label);
-    await tab("W2").listeners.click({ preventDefault() {} });
+    await tab("World 2").listeners.click({ preventDefault() {} });
     await settle();
     const w2 = itemsOf(1);
     assert.ok(w2 > 0 && w2 < byClass(shops, "press-tile").length, "W2 holds some of the items");
-    assert.match(text(shops), new RegExp(`All ${w2} shop items? in W2`));
+    assert.match(text(shops), new RegExp(`All ${w2} shop items? in World 2`));
     const before = updates.length;
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
     await until(() => updates.length > before && button(shops, "Disable all"), "W2's items to go on");
@@ -531,10 +548,13 @@ test("Shops: Enable all and Disable all act on the open world only, as the tray'
     assert.equal(switchedOn.length, w2, "only W2's items went on");
     await button(shops, "Disable all").listeners.click({ preventDefault() {} });
     await settle();
-    assert.ok(text(shops).includes(`Disable ${w2} shop item${w2 === 1 ? "" : "s"} in W2?`), "the tray's line asks");
+    assert.ok(
+        text(shops).includes(`Disable ${w2} shop item${w2 === 1 ? "" : "s"} in World 2?`),
+        "the tray's line asks"
+    );
     await answerYes(shops);
     await until(() => !saved().some(({ on }) => on), "W2's items to go off");
-    await tab("W1").listeners.click({ preventDefault() {} });
+    await tab("World 1").listeners.click({ preventDefault() {} });
     await settle();
     await switchAutomation("account.automation.shops", false);
 });

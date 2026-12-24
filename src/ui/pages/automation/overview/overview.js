@@ -107,8 +107,8 @@ const OverviewPage = () => {
     const running = () => behind(false).map(({ cheat }) => cheat);
 
     // Enable all runs on one press; Disable all asks first.
-    // ponytail: the tools act on every automation, also while the top bar searches the page; switchAll's `only` could
-    // take the rows the search shows, if that's wanted.
+    // ponytail: the tools act on every automation, also while the top bar searches the page, and the title says so;
+    // switchAll's `only` could take the rows the search shows, if that's wanted.
     const tools = (ask) => {
         const disableAll = ActionButton({
             label: "Disable all",
@@ -177,6 +177,8 @@ const OverviewPage = () => {
                 tab: { switches: null, waiting, entries: known },
                 bulk: { said: bulkSaid.said, tools },
                 word: noun,
+                // The tools act on every automation, also while the page is searched.
+                title: () => `All ${list.val.length} ${noun(list.val.length)}`,
                 where: () => `${known().filter((entry) => entry.val.on).length} on`,
                 things: () =>
                     list.val.map(({ cheat }) => ({

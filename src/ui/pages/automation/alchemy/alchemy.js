@@ -199,7 +199,7 @@ const BubblesAutomationPage = () => {
                         thing: "Bubbles",
                         mode: "float",
                         max: 99.9,
-                        note: "Bubbles with a max rise to this %",
+                        note: "Bubbles with a max",
                     }),
                     SettingField({
                         setting: level,
@@ -207,7 +207,7 @@ const BubblesAutomationPage = () => {
                         thing: "Bubbles",
                         max: Infinity,
                         empty: "None",
-                        note: "Bubbles without a max rise to this level",
+                        note: "Bubbles without a max",
                     }),
                 ],
                 resave: picks.resave,

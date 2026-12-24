@@ -34,9 +34,9 @@ const NUMBERS = {
     reserveSlots: ["Empty slots", 0],
 };
 const SWITCHES = {
-    extendChain: "Extended East Wind chain",
-    higherTier: "Higher East Wind tier limit",
-    ingameButtons: "Show in-game buttons",
+    extendChain: ["Extended East Wind chain", "Past the game's 25 tiles"],
+    higherTier: ["Higher East Wind tier limit", "Up to one tier below the highest"],
+    ingameButtons: ["Show in-game buttons", "Sort and Auto Play on the Sushi board"],
 };
 // A tier's sushi: tier 1 is the game's first, 0.
 const sushiOf = (tier) => `sushi:${Math.max(1, Number(tier) || 1) - 1}`;
@@ -244,7 +244,8 @@ function SushiAutomation() {
         saves.push(save);
         let flips = 0;
         return PressSwitch({
-            label: SWITCHES[key],
+            label: SWITCHES[key][0],
+            note: () => SWITCHES[key][1],
             thing: "Auto Play",
             checked: () => settings[key].val,
             disabled: locked,
@@ -313,7 +314,7 @@ function SushiAutomation() {
     const root = AutomationPress({
         page,
         title: "Sushi Station",
-        description: "Keep the in-game Sushi board open in sushi-move mode for Sort and Auto Play.",
+        description: "Buys sushi and merges it on the board, up to the tier you pick.",
         what: "Sushi Station",
         name: "Sushi",
         views: [

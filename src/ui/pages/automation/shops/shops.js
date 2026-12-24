@@ -23,7 +23,7 @@ import {
 const { div, span } = van.tags;
 
 const CHEAT = "automation shops";
-const WORLDS = [1, 2, 3, 4, 5, 6, 7].map((world) => ({ id: world, label: `W${world}` }));
+const WORLDS = [1, 2, 3, 4, 5, 6, 7].map((world) => ({ id: world, label: `World ${world}` }));
 
 const ShopsPage = () => {
     const activeWorld = van.state(1);
@@ -105,7 +105,7 @@ const ShopsPage = () => {
         targets: () => [[things.picks, shown().map(({ id }) => id)]],
         // With every item on it still has work while Shops is off now or at start: switching it on.
         done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
-        words: () => [`shop item in W${activeWorld.val}`, `shop items in W${activeWorld.val}`],
+        words: () => [`shop item in World ${activeWorld.val}`, `shop items in World ${activeWorld.val}`],
         waiting: tab.waiting,
         loading: () => tab.loading.val,
     });
@@ -123,7 +123,7 @@ const ShopsPage = () => {
             {
                 tab,
                 bulk,
-                word: (n) => `${n === 1 ? "shop item" : "shop items"} in W${activeWorld.val}`,
+                word: (n) => `${n === 1 ? "shop item" : "shop items"} in World ${activeWorld.val}`,
                 things: shown,
                 resave: picks.resave,
             },
