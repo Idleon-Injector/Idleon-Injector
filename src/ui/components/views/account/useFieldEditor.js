@@ -233,6 +233,7 @@ export const useFieldEditor = ({ fields, normalize, write, disabled = null, onAp
         reason: autoSave.reason,
         handlers: autoSave.handlers,
         cancel: autoSave.cancel,
+        failedBefore: autoSave.failedBefore,
         run: autoSave.run,
         undo: autoSave.undo,
         isDisabled,

@@ -404,6 +404,12 @@ test("an undo for a character whose saved entry is now in play goes to its live 
     }
 });
 
+/** Presses a History line, so its values are drawn (they aren't until then). */
+const openLine = async (group) => {
+    byClass(group, "change-group__head")[0].listeners.click({});
+    await until(() => byClass(group, "change-entry").length, "the line's values");
+};
+
 test("History lists the actions newest first, grouped, with old → new and Undo", async () => {
     const { History, readable } = await importRepo("src/ui/components/views/History.js");
     store.app.activeTab = "history-tab";
@@ -419,6 +425,8 @@ test("History lists the actions newest first, grouped, with old → new and Undo
         [...times].sort((a, b) => b - a),
         "newest first"
     );
+    assert.equal(byClass(root, "change-entry").length, 0, "no values drawn before a line is opened");
+    for (const group of groups) await openLine(group);
     groups.forEach((group, i) => {
         const [entry] = actions[i].entries;
         const after = readable(entry.after).text;
@@ -453,6 +461,38 @@ test("History says what a number that moved on is now, and puts the old one back
     assert.equal(ola[253], 720, "nothing written yet");
     button.listeners.click({});
     await until(() => ola[253] === 100, "the old value to be back");
+});
+
+test("a question left for another line is gone with it: the next Undo there asks again", async () => {
+    const { History } = await importRepo("src/ui/components/views/History.js");
+    const { beside } = await importRepo("src/ui/components/views/detailSide.js");
+    beside.val = true;
+    try {
+        ola[253] = 100;
+        await withAction({ label: "Feathers" }, () => writeVerified("OptionsListAccount[253]", 700));
+        ola[253] = 720;
+        const root = History();
+        await until(() => /100→700/.test(text(byClass(root, "change-group")[0])), "History to list the save");
+        const [asking, other] = byClass(root, "change-group");
+        const [side] = byClass(root, "history-side");
+        const undo = () => byClass(asking, "change-group__button")[0].listeners.click({});
+        const question = () => text(side).includes("Now 720. Undo again to put 100 back");
+        undo();
+        await until(question, "the question in the side");
+        assert.equal(text(byClass(asking, "change-group__reason")[0]), "Not undone", "the line says it in short");
+
+        byClass(other, "change-group__head")[0].listeners.click({});
+        await until(() => text(byClass(asking, "change-group__reason")[0]) === "", "the question to go");
+        side.scrollTop = 300;
+        undo();
+        await until(question, "it asks again");
+        assert.equal(ola[253], 720, "nothing written unasked");
+        assert.equal(side.scrollTop, 0, "the words are in view");
+        undo();
+        await until(() => ola[253] === 100, "the old value to be back");
+    } finally {
+        beside.val = false;
+    }
 });
 
 test("a character's undo is refused when who is in play can't be read", async () => {
@@ -720,7 +760,8 @@ test('History keeps "N more" open when the log refreshes', async () => {
     store.app.activeTab = "history-tab";
     const root = History();
     const more = () => byClass(byClass(root, "change-group")[0] ?? root, "change-group__more")[0];
-    await until(more, "History to list the eight values");
+    await until(() => byClass(root, "change-group").length, "History to list the save");
+    await openLine(byClass(root, "change-group")[0]);
     const opened = more();
     opened.listeners.toggle({ target: { open: true } });
     changesVersion.val++;
@@ -789,10 +830,85 @@ test("History says a plain value's change on its line, and a list's only by its 
         assert.equal(line(list), "", "a list says nothing on its line");
         assert.equal(line(word), "Normal→Pets+");
         assert.equal(line(number), "8→7");
+        await openLine(list);
         const opened = text(byClass(list, "change-group__open")[0]);
         assert.match(opened, /2 items→3 items/);
         assert.doesNotMatch(opened, /"_1"|\["/, "no raw game data");
     } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("with room, History shows the picked line's values beside the list, the newest's until one is picked", async () => {
+    const { History } = await importRepo("src/ui/components/views/History.js");
+    const { beside } = await importRepo("src/ui/components/views/detailSide.js");
+    const { changesVersion } = await importRepo("src/ui/services/changeLog.js");
+    const action = (id, time) => ({
+        id,
+        page: "Stamps",
+        label: `Level ${id}`,
+        time,
+        entries: [
+            { path: `StampLevel[0][${time}]`, before: 1, hasBefore: true, after: 2, character: null, live: false },
+        ],
+    });
+    let actions = [action("b", 2), action("a", 1)];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options = {}) =>
+        String(url).endsWith("/api/changes") && !options.method
+            ? new Response(JSON.stringify({ actions }), { headers: { "content-type": "application/json" } })
+            : realFetch(url, options);
+    beside.val = true;
+    try {
+        store.app.activeTab = "history-tab";
+        const root = History();
+        const side = byClass(root, "history-side")[0];
+        const shows = (path) => until(() => text(side).includes(path), `${path} beside the list`);
+        const refresh = async (n) => {
+            changesVersion.val++;
+            await until(() => byClass(root, "change-group").length === n, `${n} lines`);
+        };
+        await shows("StampLevel[0][2]");
+        actions = [action("c", 3), ...actions];
+        await refresh(3);
+        await shows("StampLevel[0][3]");
+        // Found in the app: the first press in the side did nothing, as what it pressed was drawn again under it.
+        const [entry] = byClass(side, "change-entry");
+        side.listeners.pointerdown({});
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal(byClass(side, "change-entry")[0], entry, "the same values stay under the press");
+
+        const groups = byClass(root, "change-group");
+        byClass(groups[2], "change-group__head")[0].listeners.click({});
+        await shows("StampLevel[0][1]");
+        assert.doesNotMatch(text(side), /StampLevel\[0\]\[3\]/, "one line's values at a time");
+        assert.equal(byClass(groups[2], "change-entry").length, 0, "nothing opens under the line");
+        assert.equal(byClass(side, "change-entry").length, 1);
+
+        // The picked one stays, whatever comes on top, and a second press doesn't empty the side.
+        actions = [action("d", 4), ...actions];
+        await refresh(4);
+        byClass(groups[2], "change-group__head")[0].listeners.click({});
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.match(text(side), /StampLevel\[0\]\[1\]/);
+
+        // Picked by key, focus goes on to the side's name (its buttons are a list away with Tab); Escape goes back.
+        const head = byClass(groups[2], "change-group__head")[0];
+        const name = elements(side).find((node) => node.nodeName === "h3" && text(node) === "Level a");
+        let focused = "";
+        name.focus = () => (focused = "side");
+        head.focus = () => (focused = "line");
+        head.listeners.click({ detail: 0 });
+        await until(() => focused === "side", "focus in the side");
+        side.listeners.keydown({ key: "Escape", stopPropagation() {} });
+        assert.equal(focused, "line");
+
+        // A small window: the picked line's values are under it again.
+        beside.val = false;
+        await until(() => byClass(groups[2], "change-entry").length === 1, "its values under the line");
+        assert.equal(byClass(side, "change-entry").length, 0);
+    } finally {
+        beside.val = false;
         globalThis.fetch = realFetch;
     }
 });

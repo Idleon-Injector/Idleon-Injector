@@ -502,6 +502,15 @@
     display: none;
 }
 
+/* A pick out of pictures among the lines, and why it failed under it. */
+.press-pick__said {
+    min-height: 1.25rem;
+    margin: 6px 0 4px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-danger-soft-text);
+}
+
 /* A number on a line of its own: its word, the field, Max, and under it the line for what a save says. */
 .viewport .press-values.press-field {
     grid-template-rows: 40px 28px;
@@ -568,6 +577,10 @@
 }
 .press-stack img + img {
     margin-left: calc((var(--art-stack) - var(--art-w) * var(--art-scale)) * 1px);
+}
+/* With one or two things the first pictures are hidden: the first that shows starts at the left. */
+.press-page .press-stack img[hidden] + img {
+    margin-left: 0;
 }
 /* A filter lifts a picture over the ones after it. */
 .press-stack img {
@@ -726,6 +739,25 @@
     justify-self: start;
     height: 40px;
     margin-top: 22px;
+    padding: 0 18px;
+    background: var(--c-btn);
+}
+/* After Set all's field, where every one has a max of its own as well. */
+.viewport .press-values--all .account-setall-row ~ .account-btn {
+    grid-column: 3;
+    margin-left: 8px;
+}
+/* More for all of them (Exalt all, Unexalt all), on a line under the field's. */
+.press-values--all .press-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    grid-row: 5;
+    grid-column: 1 / -1;
+    gap: 8px;
+    margin-top: 12px;
+}
+.viewport .press-values--all .press-buttons > .account-btn {
+    height: 40px;
     padding: 0 18px;
     background: var(--c-btn);
 }
