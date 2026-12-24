@@ -43,9 +43,10 @@ const TILE_FROM = 108;
 const TILE_LEAST = 96;
 /**
  * How a page of few things lays its tiles out: `across` are the numbers of columns it looks good in, the widest first
- * (all of a line's, or lines that end even). The picture's box follows from what a tile gets.
+ * (all of a line's, or lines that end even). The picture's box follows from what a tile gets; `whole`: [width, height] of
+ * pictures too wide for it, drawn smaller where the tile is narrower instead of cut. Their names may be sentences.
  */
-export const roomOf = (press, across, from = TILE_FROM) => {
+export const roomOf = (press, across, from = TILE_FROM, whole = null) => {
     const { width } = press.room.val;
     const last = across[across.length - 1];
     const cols =
@@ -53,15 +54,17 @@ export const roomOf = (press, across, from = TILE_FROM) => {
         ((width - 12) / last >= TILE_LEAST ? last : Math.min(last, 2));
     const tile = width ? (width - 12) / cols : TILE_FROM;
     const box = tile >= 200 ? 120 : tile >= 150 ? 96 : tile >= 100 ? 72 : 64;
-    return { cols, roomy: tile >= 150, box: [box, box] };
+    if (!whole) return { cols, roomy: tile >= 150, box: [box, box], step: null };
+    const step = [1, 0.75].find((size) => whole[0] * size <= tile - 8) ?? 0.5;
+    return { cols, roomy: tile >= 150, box: whole.map((size) => Math.round(size * step)), step };
 };
 /** The grid for it. */
-export const FewGrid = ({ press, across, from, className = "" }, ...tiles) => {
-    const room = van.derive(() => JSON.stringify(roomOf(press, across, from)));
+export const FewGrid = ({ press, across, from, whole, className = "" }, ...tiles) => {
+    const room = van.derive(() => JSON.stringify(roomOf(press, across, from, whole)));
     const now = () => JSON.parse(room.val);
     return PressGrid(
         {
-            className: `press-few ${className}`.trim(),
+            className: joinClasses("press-few", whole && "press-few--whole", className),
             "data-roomy": () => String(now().roomy),
             style: () => {
                 const { cols, box } = now();
@@ -210,15 +213,15 @@ export const usePressLevels = ({
     const levelOf = ({ index }) => levels(index).val;
     const full = (thing) => thing.max !== null && levelOf(thing) >= thing.max;
 
-    const TileOf = (thing) =>
+    const TileOf = (thing, cols = across, whole = null) =>
         PressTile({
             press,
             id: String(thing.index),
             name: thing.name,
             note: () => note(thing, levelOf(thing)),
             art: () => {
-                const { box } = roomOf(press, across, from);
-                return pictureIn(pictureNow(thing), box, scale?.(box[0]) ?? null);
+                const { box, step } = roomOf(press, cols, from, whole);
+                return pictureIn(pictureNow(thing), box, step ?? scale?.(box[0]) ?? null);
             },
             search: thing.search ?? (thing.lines ?? []).join(" "),
             failed: () => failures.on(thing.index),
@@ -380,9 +383,12 @@ export const usePressLevels = ({
     );
     const side = PressSide({ press, list, name: one, rest, detail: detailOf, on: () => on() && things.val.length > 0 });
 
-    const PartOf = ({ id, title, things: own, across: cols = across, empty = "", note: partNote = null }) => {
+    const PartOf = ({ id, title, things: own, across: cols = across, whole, empty = "", note: partNote = null }) => {
         const grid = own.length
-            ? div({ class: bareOf(own) }, FewGrid({ press, across: cols, from }, ...own.map(TileOf)))
+            ? div(
+                  { class: bareOf(own) },
+                  FewGrid({ press, across: cols, from, whole }, ...own.map((thing) => TileOf(thing, cols, whole)))
+              )
             : null;
         if (part)
             return div(

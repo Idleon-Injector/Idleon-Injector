@@ -81,7 +81,7 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
   field is refused, never written as 0, and a number one line can't hold stops it before anything is written. A
   table's column counts as lines too: a column without a max needs Set all, a capped one counts as capped lines. A page of unrelated single numbers (Emperor) isn't a list, so it has
   no Set all. A table's Set all sets its Level column (a pet's DNA), never the quiet progress columns (EXP, Charge,
-  Amount). A table whose columns are equal (Cooking's Speed, Fire, Luck; a boat's Loot Value, Speed; a trap's Qty, EXP,
+  Amount). A table whose columns are equal (Cooking's Speed, Fire, Luck; a boat's Loot Value, Speed; a trap's Amount, EXP,
   Rare) has a small pick of them before the field, the same height, and the number goes into the picked column only
   (Lumi, #245). _test_
 - **All to:** every list whose lines each have their own pick (a step picker: a pet's Off | Normal | Pets+, a

@@ -19,7 +19,7 @@
  *   t[8] rare chance
  *
  * The character is picked under the title; its traps are tiles that say how far each is. A pressed one shows on the right
- * with its Qty, EXP and Rare and with Finish; with none pressed the same place sets one of the three for all of them or
+ * with its Amount, EXP and Rare and with Finish; with none pressed the same place sets one of the three for all of them or
  * finishes them all (the ones the top bar's search shows).
  */
 
@@ -49,7 +49,7 @@ const { div } = van.tags;
 
 // A trap's numbers a player can change, and where each lives in a trap.
 const FIELDS = [
-    { value: "qty", label: "Qty", index: 4 },
+    { value: "qty", label: "Amount", index: 4 },
     { value: "exp", label: "EXP", index: 7 },
     { value: "rare", label: "Rare", index: 8 },
 ];
@@ -236,7 +236,7 @@ const TrappingTab = () => {
         bulk,
         part: { page: "w3.traps", picked: selected },
         tools,
-        fieldWord: () => fieldNow().label,
+        fieldWord: "",
         where: () => `${traps.shown().filter(isDone).length} done`,
         note: (trap) => (isDone(trap) ? "Done" : `${percent(trap)}%`),
         bare: () => false,

@@ -628,7 +628,7 @@ const openLibrary = async () => {
     return { root, name, row: await pressField(root, name), id: talentNames.indexOf(name) };
 };
 
-test("Library: after a character switch, saves and Max books refuse instead of changing the new character", async () => {
+test("Library: after a character switch, saves and Max all refuse instead of changing the new character", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     const { root, name, row, id } = await openLibrary();
     const mainBooks = structuredClone(gga.SkillLevelsMAX);
@@ -643,9 +643,9 @@ test("Library: after a character switch, saves and Max books refuse instead of c
     assert.match(text(byClass(row, "save-state__label")[0]), /^Character changed\. Refresh\.$/);
     assert.deepEqual(gga.SkillLevelsMAX, altBooks, "the character in play keeps its books");
 
-    const maxBooks = buttonIn(root, "Max books");
+    const maxBooks = buttonIn(root, "Max all");
     click(maxBooks);
-    await until(() => settledButton(maxBooks), "Max books to finish");
+    await until(() => settledButton(maxBooks), "Max all to finish");
     assert.match(classes(maxBooks), /account-btn--error/);
     assert.deepEqual(gga.SkillLevelsMAX, altBooks, "the character in play keeps its books");
 
@@ -1441,23 +1441,23 @@ test("Library: a save queued behind another keeps to the character it was entere
     gga.SkillLevelsMAX = mainBooks;
 });
 
-// Review of #116, third round: Max books checked the character, then wrote to whoever was in play when the game wrote.
-test("Library: a switch while Max books writes leaves the new character's books alone", async () => {
+// Review of #116, third round: Max all checked the character, then wrote to whoever was in play when the game wrote.
+test("Library: a switch while Max all writes leaves the new character's books alone", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     const { root } = await openLibrary();
     const mainBooks = structuredClone(gga.SkillLevelsMAX);
     const hold = holdWrites();
     let altBooks;
     try {
-        const maxBooks = buttonIn(root, "Max books");
+        const maxBooks = buttonIn(root, "Max all");
         click(maxBooks);
-        await until(() => hold.held() === 1, "Max books to reach the game");
+        await until(() => hold.held() === 1, "Max all to reach the game");
         gga.UserInfo[0] = "Lumi_Alt";
         gga.SkillLevelsMAX = mainBooks.map((level) => (level > 0 ? 1 : level));
         altBooks = structuredClone(gga.SkillLevelsMAX);
         await quietly(async () => {
             hold.release();
-            await until(() => settledButton(maxBooks), "Max books to finish");
+            await until(() => settledButton(maxBooks), "Max all to finish");
         });
         assert.match(classes(maxBooks), /account-btn--error/);
         assert.deepEqual(gga.SkillLevelsMAX, altBooks, "the character in play keeps its books");

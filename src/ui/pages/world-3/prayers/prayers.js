@@ -57,15 +57,6 @@ export const calculateCapacity = (wizardLevel, thresholds, gemSlots) => {
     return Math.max(0, Math.min(12, Math.round(capacity + Number(gemSlots || 0))));
 };
 
-export const calculateGamingPercent = (gamingBits, letters) => {
-    if (typeof gamingBits !== "string") return 0;
-    const letterList = toIndexedArray(letters ?? []);
-    const bits = [9, 39, 53].map(
-        (index) => Boolean(letterList[index]) && gamingBits.includes(String(letterList[index]))
-    );
-    return 20 * bits.filter(Boolean).length;
-};
-
 export const equipmentPlan = (state, player, ids) => {
     const writes = [];
     player.saved.forEach((id, slot) => {
@@ -125,25 +116,13 @@ const PrayersTab = () => {
 
     const readSnapshot = async () => {
         const current = await readCharacterInPlay();
-        const [
-            rawNames,
-            rawLevels,
-            rawDefinitions,
-            rawActive,
-            gemSlots,
-            rawThresholds,
-            gamingBits,
-            letters,
-            rawTrials,
-        ] = await Promise.all([
+        const [rawNames, rawLevels, rawDefinitions, rawActive, gemSlots, rawThresholds, rawTrials] = await Promise.all([
             gga("GetPlayersUsernames"),
             gga("PrayersUnlocked"),
             readCList("PrayerInfo"),
             gga("PrayersActive"),
             gga("GemItemsPurchased[114]"),
             readCList("RANDOlist[9]"),
-            gga("Gaming[12]"),
-            gga("Number2Letter"),
             readCList("WorshipBASEinfos"),
         ]);
         const roster = toIndexedArray(rawNames);
@@ -188,7 +167,6 @@ const PrayersTab = () => {
             ...players.filter((player) => [32, 34, 35].includes(player.classId)).map((player) => player.level)
         );
         const capacity = calculateCapacity(wizardLevel, thresholds, gemSlots);
-        const gamingPercent = calculateGamingPercent(gamingBits, letters);
         return {
             current,
             players,
@@ -196,7 +174,6 @@ const PrayersTab = () => {
             definitions,
             trialNames: trials.map((key) => cleanName(unwrapH(trialMonsters[key])?.Name || key || "")),
             capacity,
-            gamingPercent,
         };
     };
 
@@ -526,16 +503,11 @@ const PrayersTab = () => {
         },
     });
 
-    // What the picked character's slots hold, and what Gaming gives with them all empty.
+    // What the picked character's slots hold.
     const slotsLine = () => {
         const player = selectedPlayer();
         if (!player) return "";
-        const used = `${player.prayers.filter((id) => id !== -1).length} / ${snapshot.val.capacity} slots used`;
-        if (!snapshot.val.gamingPercent) return used;
-        const gaming = `${snapshot.val.gamingPercent}% of owned bonuses and no curses`;
-        return player.prayers.every((id) => id === -1)
-            ? `${used}. Gaming gives ${gaming}.`
-            : `${used}. With every slot empty, Gaming gives ${gaming}.`;
+        return `${player.prayers.filter((id) => id !== -1).length} / ${snapshot.val.capacity} slots used`;
     };
 
     void load();
