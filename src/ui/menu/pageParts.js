@@ -63,7 +63,12 @@ export const PAGE_PARTS = {
         ["Mongo Multipliers", ""],
         ["King Worm", ""],
     ],
-    "account.storage-items": [["Add item", ""]],
+    "account.storage-tabs": [
+        ["Change item", ""],
+        ["Max", ""],
+        ["Another item", ""],
+        ["Add item", ""],
+    ],
     "account.wardrobe": [
         ["Make it perfect", "Best rolls"],
         ["Save as a set", "Your own"],

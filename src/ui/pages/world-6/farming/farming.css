@@ -296,13 +296,33 @@
     opacity: 0.18;
 }
 
-/* ---- The card: the ground is Storage's (.item-card) ---- */
+/*
+ * ---- The card: over the plots beside it like a character's list of names, a floating ground with its shadow. It moves
+ * nothing, and goes with its plot when the list scrolls. ----
+ */
 .viewport .field-card {
+    position: absolute;
     z-index: 6;
+    box-sizing: border-box;
     width: 20.5rem;
     max-width: 100%;
     padding: 12px;
     text-align: left;
+    border-radius: var(--radius-group);
+    background: var(--c-panel);
+    box-shadow: var(--shadow-float);
+    animation: character-picker-in 180ms var(--ease-soft);
+}
+.viewport .field-card:focus {
+    outline: none;
+}
+.viewport .field-card .game-picture {
+    margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .viewport .field-card {
+        animation: none;
+    }
 }
 /* A save's words lie over their row's name on the card's own ground. */
 .viewport .field-card .save-state {

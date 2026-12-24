@@ -733,7 +733,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
     // One card, over the tiles beside its own. Each plot's insides are made when it first opens and stay, so a save, its
     // Undo and a reason it failed are still there when it's opened again.
     // `row-detail`: its rows aren't lines of the list, so Set all takes a rank once, from its plot.
-    const card = div({ class: "item-card field-card row-detail", role: "group", hidden: () => !open.val });
+    const card = div({ class: "field-card row-detail", role: "group", hidden: () => !open.val });
     const views = new Map();
     const showCard = (key) => {
         if (!views.has(key)) {

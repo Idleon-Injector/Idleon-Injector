@@ -147,8 +147,6 @@ const TABS = [
     [ARMORY, "Nodes", "royal"],
     ["src/ui/pages/world-4/cooking/2-meals.js", undefined, "meal"],
     ["src/ui/pages/world-4/cooking/4-spices.js", undefined, "spice"],
-    ["src/ui/pages/account/storage/2-bags-chests.js", "Bags", "item"],
-    ["src/ui/pages/account/storage/2-bags-chests.js", "Chests", "item"],
     ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
     ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
     ["src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades", "grimoire"],

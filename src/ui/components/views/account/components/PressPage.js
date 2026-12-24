@@ -102,6 +102,8 @@ const stackFor = (big) => [big >= 5 ? 128 : 88, boxFor(big)[1]];
 export const bigBox = (press) => boxFor(press.sizes.val.big);
 export const stackBox = (press) => stackFor(press.sizes.val.big);
 
+// What the keys move between: a page's pictures, or the game's own slots (ItemSlot.js).
+const PRESSED = ".press-tile, .item-slot";
 const visible = (node) => node.getClientRects().length > 0;
 
 /**
@@ -662,11 +664,11 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         node.tabIndex = 0;
     };
     list.addEventListener("focusin", (e) => {
-        const tile = e.target.closest?.(".press-tile");
+        const tile = e.target.closest?.(PRESSED);
         if (tile) reach(tile);
     });
     list.addEventListener("keydown", (e) => {
-        if (!e.target.closest?.(".press-tile")) return;
+        if (!e.target.closest?.(PRESSED)) return;
         moveByKeys(
             e,
             [...press.tiles.values()].map(({ node }) => node)
@@ -709,6 +711,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const tile = press.sheet.val && press.tiles.get(press.open.val)?.node;
         if (!tile) return;
         requestAnimationFrame(() => {
+            side.scrollTop = 0; // where the last one was scrolled to is its own
             if (!visible(side) || !scroller) return;
             list.style.setProperty("--press-sheet", `${side.offsetHeight}px`);
             const under = tile.getBoundingClientRect().bottom + 12 - (window.innerHeight - side.offsetHeight);

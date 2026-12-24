@@ -643,7 +643,7 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
 - **A press on it while a save runs waits for the save's end**, so a number lands on the one it was typed for. A save
   that failed keeps the page where it is.
 - **One character row** (`createCharacterSelector`, built on it) wherever a page shows one character's things: Levels,
-  Items, Bags & Chests, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character.
+  Storage, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character.
 - **A cog opens its editor in place, under the board** (Lumi's pick, #251), the way a row's pick opens under its
   row: one group of the page's value rows, its line saying the slot and cog, the slot's state in plain words
   ("Unlocking 2K / 33K · Flag placed") and only the change it can take (Lock or Unlock). The same cog again or Escape
@@ -865,15 +865,20 @@ and Wardrobe and the three Clickers stay sidebar entries.
   it can't be switched (paid for, not out yet). Under it the items it gives, only those the game's code hands over; the
   rest is "the bonuses on the banner". Buy all asks first, since a full inventory loses what a pack gives. A pack without
   a picture is its name alone.
-- **Storage's bags and chests are switches** with their slots under the name, and a note after them where a bag is every
-  character's or can't be switched off ("+4 slots · Bought in the gem shop. The game adds it back."). Use all reaches
-  past the rows (every bag on every character), so the quiet words beside it say so; it waits while the search hides rows.
+- **Storage is one page with four tabs** (Chest, Inventory, Bags, Storage chests; Lumi picked it from the concept,
+  2026-12-24): what is carried and what gives the slots, on one press page. A bag or a storage chest is a tile in colour
+  while it is used, and its switch stands on the right with why it can't go off ("Bought in the gem shop. The game adds
+  it back."). Switching one reads the slots again, as its items moved. Use all reaches past the tiles (every bag on every
+  character), so the quiet words beside it say so; it waits while the search hides some.
 - **What a character holds is shown as the game's own slots** (`ItemSlot.js`, `item-slots.css`; Lumi picked it for
-  Storage's Items, 2026-12-21): square tiles in the game's order, the item's picture with its amount over the corner,
-  its name in the tile where there's no picture. A press opens a small card beside the slot, over its neighbours, so
-  nothing moves: the amount and Remove, or the item list on an empty one. A padlock on the corner is the player's own
-  lock; a faint one alone is a slot that isn't theirs yet. On a phone six fit a line, and adding opens over the page's
-  top.
+  Storage, 2026-12-21): square tiles in the game's order, the item's picture with its amount over the corner, its name in
+  the tile where there's no picture. A slot is pressed like any picture of a press page: the right side has the amount,
+  Change item and Remove, or the item list on an empty one. A padlock on the corner is the player's own lock in the game,
+  a faint one alone a slot that isn't theirs yet.
+- **What a slot held before stays one press away**: "Was Copper Bar" or "Copper Bar removed" with Undo, for that slot
+  only, whatever was changed after it. Taken meanwhile, the item goes in the first free slot and the page follows it there.
+- **A number belongs to the thing it was typed for.** An amount is saved only while the slot still holds that item, for
+  that character; typed and not saved, it goes away with Change item or Remove instead of saving on what comes next.
 - **The 3D Printer shows every character at once, as the game's printer does** (Lumi picked the layout "All
   characters"): a line each, five samples, the two prints, five samples. The same slots without their tiles: the pictures
   stand on the page with the amount under each, the prints larger and brighter, the samples a

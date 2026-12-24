@@ -1,223 +1,171 @@
-/* On a phone, why a flip was refused wraps beside its switch instead of squeezing the name. */
-@media (max-width: 760px) {
-    .viewport .storage-row .state-switch.is-failed .state-switch__words {
-        max-width: 8.5em;
-        line-height: 1.3;
-        white-space: normal;
-    }
-}
-
-/* Items (1-items.js): the slots stand in the list with their card over them. */
-.items-page {
-    --page-measure: 60rem;
-}
-.item-holder {
-    position: relative;
-    padding: 8px 0;
-}
-/* A search can leave less than the open card needs: the list keeps room for it. */
-.item-holder[data-card="slot"] {
-    min-height: 13rem;
-}
-.item-holder[data-card="list"] {
-    min-height: 25rem;
-}
-.item-card:focus {
-    outline: none;
-}
-.item-card .game-picture {
-    margin: 0;
-}
-
 /*
- * The open slot's card, over the slots beside it like a character's list of names: a floating ground with its
- * shadow. It moves nothing, and goes with its slot when the list scrolls.
+ * Storage (components/PressPage.js lays the page out): the game's slots as they are drawn there, fifteen to a line on a
+ * full window, and the bags and storage chests as tiles, in colour while they are used.
  */
-.item-card {
-    position: absolute;
-    z-index: 5;
-    box-sizing: border-box;
-    width: 20.5rem; /* a full stack (1,050,000,000) and Remove side by side */
-    max-width: 100%;
-    padding: 12px;
-    border-radius: var(--radius-group);
-    background: var(--c-panel);
-    box-shadow: var(--shadow-float);
-    animation: character-picker-in 180ms var(--ease-soft);
+.storage-page .item-slots {
+    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+    /* The ring of a pressed one at the list's edges. */
+    padding: 4px 2px;
 }
-@media (prefers-reduced-motion: reduce) {
-    .item-card {
-        animation: none;
-    }
+.storage-page .item-slot__amount {
+    font-size: 0.8125rem;
 }
-.item-card__view {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+/* A change it didn't take: the right side says why once it is pressed. */
+.storage-page .item-slot.is-failed:not(.is-open) {
+    box-shadow: inset 0 0 0 2px var(--c-danger);
 }
-.item-card__head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+.storage-page .press-tile__art img {
+    width: 72px;
+    height: 72px;
 }
-.item-card__picture {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 10px;
-    background: var(--c-panel-dim);
-}
-.item-card__words {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-.item-card__name {
-    overflow: hidden;
-    font-size: 1rem;
-    font-weight: 550;
-    line-height: 1.25;
-    color: var(--c-text-main);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.item-card__line {
-    display: flex;
+/* Over the list where the right side is a sheet. */
+.storage-line {
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    min-height: 20px;
+    gap: 12px;
 }
-.item-card__note {
-    font-size: 0.8125rem;
-    line-height: 1.25;
+.storage-line__words {
+    font-size: 0.875rem;
     color: var(--c-text-muted);
 }
-.item-card__note.is-failure,
-.item-card__why.is-failure {
-    color: var(--c-warning);
+.storage-page .picture-row {
+    margin-bottom: 14px;
 }
-.item-card__why {
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.35;
+
+/* ---- The right side ---- */
+.storage-slot:focus {
+    outline: none;
+}
+/* An empty or a closed slot in the picture's place. */
+.storage-blank,
+.storage-blank > span {
+    display: grid;
+    place-items: center;
+}
+.storage-blank {
+    width: calc(var(--art-w) * 1px);
+    height: calc(var(--art-h) * 1px);
+}
+.storage-blank > span {
+    width: 96px;
+    height: 96px;
+    border-radius: 14px;
+    background: var(--c-white-05);
     color: var(--c-text-muted);
 }
-.item-card__title {
-    padding: 0 2px;
-    font-size: 0.8125rem;
-    font-weight: 550;
-    line-height: 1.25;
-    color: var(--c-text-muted);
+.storage-blank svg {
+    width: 34px;
+    height: 34px;
 }
-/* What doesn't fit beside the amount goes under it, never over it. */
-.item-card__row {
+.storage-buttons {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
 }
-.item-card__amount {
-    flex: 1 1 auto;
+.press-field .storage-buttons {
+    grid-row: 3;
+    grid-column: 1 / -1;
 }
-.item-card__quiet {
-    padding: 0 2px;
-    font-size: 0.875rem;
-    line-height: 36px;
+/* An amount has up to thirteen signs, so its word takes only what it needs. */
+.viewport .storage-page .press-values.press-field {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+.viewport .press-values.press-field.has-buttons {
+    grid-template-rows: 40px 28px auto;
+}
+.viewport .storage-page .storage-buttons > .account-btn {
+    height: 40px;
+    padding: 0 18px;
+}
+.viewport .storage-page .storage-buttons > .account-btn.btn-quiet {
+    background: var(--c-btn);
+}
+.storage-aside {
+    margin-left: 6px;
+    font-size: 0.9375rem;
     color: var(--c-text-muted);
 }
-.item-card .is-removed .game-picture {
-    opacity: 0.4;
+/* Kept free, so nothing under it moves. */
+.storage-said {
+    min-height: 1.25rem;
+    margin: 12px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
 }
-.item-card .is-removed .item-card__quiet {
-    color: var(--c-text-main);
+.storage-said.is-failure {
+    color: var(--c-danger-soft-text);
 }
-
-/* The item to add: the field shows the pick, the list opens under it. */
-.viewport .item-card .item-card__pick {
-    width: 100%;
-    max-width: none;
-    height: 44px;
-    padding: 0 14px 0 8px;
-    justify-content: space-between;
-    border-radius: 10px;
-}
-.item-card__picked {
+/* What the slot held before, with the way back. */
+.storage-before {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 40px;
+    margin-top: 12px;
+    font-size: 0.9375rem;
+    color: var(--c-text-muted);
+}
+.storage-before__words {
     min-width: 0;
 }
-.item-card__picked > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.storage-pick__list > .storage-before {
+    margin: 0 0 12px;
 }
-.viewport .item-card .item-card__list {
+.storage-pick__list > .storage-buttons {
+    margin-top: 14px;
+}
+.storage-pick .press-head {
+    margin-bottom: 20px;
+}
+
+/* The list of items, open in the pressed slot's place. */
+.storage-items {
     margin: 0;
     padding: 0;
     background: none;
 }
-.viewport .item-card .pick-in-place__search {
+.storage-items .pick-in-place__search {
     box-sizing: border-box;
     width: 100%;
-    height: 36px;
+    height: 40px;
     border-radius: 10px;
 }
 /* The caret shows where the typing goes; the ring is for the keyboard only. */
-html:not([data-keyboard]) .viewport .item-card .pick-in-place__search:focus {
+html:not([data-keyboard]) .viewport .storage-items .pick-in-place__search:focus {
     outline: none;
     box-shadow: none;
 }
-/* Six items and half of the next, so it's seen to scroll; one height while typing, so the card keeps its size. */
-.viewport .item-card .pick-in-place__options {
-    height: var(--list-room, 260px);
+.viewport .storage-items .pick-in-place__options {
+    height: 420px;
     max-height: none;
-    margin: 0 -4px -4px;
+    margin: 8px -4px 0;
 }
-/* A picture before every name: no room is kept on the left for a dot, the picked one is filled instead. */
-.viewport .item-card .pick-in-place__option {
+.viewport .storage-items .pick-in-place__option {
     display: flex;
     flex: none;
     align-items: center;
-    gap: 10px;
-    min-width: 0;
-    height: 40px;
+    gap: 12px;
+    height: 44px;
     padding: 0 10px 0 4px;
     font-size: 0.9375rem;
 }
-.viewport .item-card .pick-in-place__option.is-picked {
-    background: var(--c-panel-dim);
-}
-.viewport .item-card .pick-in-place__option.is-picked::before {
-    display: none;
-}
-/* A second line under the name only where it's needed: the ID of a name two items share, or "Not out yet". */
-.viewport .item-card .pick-in-place__option-text {
-    flex: 1 1 auto;
-    gap: 0;
-}
-.viewport .item-card .pick-in-place__option-text .pick-in-place__option-label {
-    line-height: 1.2;
-}
-.viewport .item-card .pick-in-place__option-note {
-    font-size: 0.75rem;
-    line-height: 1.2;
-}
-.viewport .item-card .pick-in-place__option:disabled {
+.viewport .storage-items .pick-in-place__option:disabled {
     background: none;
-    cursor: default;
     opacity: 0.5;
 }
-
-/* On a phone, adding sits at the top of the page, over the rest of it dimmed (1-items.js, place). */
-.item-card.is-sheet {
-    position: fixed;
-    box-shadow: 0 0 0 100vmax var(--c-black-50);
+@media (max-height: 860px) {
+    .viewport .storage-items .pick-in-place__options {
+        height: 260px;
+    }
 }
-.item-card.is-sheet .pick-in-place__options {
-    height: min(300px, calc(100vh - 260px));
+@media (max-width: 480px) {
+    .storage-page .item-slots {
+        grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    }
+    .viewport .storage-items .pick-in-place__options {
+        height: 180px;
+    }
 }
