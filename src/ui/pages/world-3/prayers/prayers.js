@@ -1,33 +1,32 @@
 /**
  * Account-wide prayer levels and per-character equipment.
  *
- * One list in the game's order, each prayer's bonus first, its name and curse under it. The character whose prayers
- * Equip changes is picked on the line under the title. Unlock all, Max all and Unequip all sit in the tray and act on
- * the prayers the top bar's search shows; Unequip asks there first.
+ * A grid in the game's order. A pressed prayer shows on the right with its bonus, its curse, its level and whether the
+ * character picked on the line under the title has it on; with none pressed the same place unlocks, maxes or unequips the
+ * ones the top bar's search shows (components/PressLevels.js). Unequip all asks first.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { askAtField } from "../../../components/inPlace.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
+import { LevelNote, roomOf, usePressLevels } from "../../../components/views/account/components/PressLevels.js";
+import {
+    failedFlip,
+    notSaved,
+    PressHead,
+    PressSwitch,
+} from "../../../components/views/account/components/PressPage.js";
+import { BigPicture, PressField } from "../../../components/views/account/components/PressParts.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
     CHARACTER_CHANGED,
     bonusText,
     cleanName,
-    createStaticRowReconciler,
     getOrCreateState,
     readCharacterInPlay,
-    resolveNumberInput,
     unwrapH,
     useWriteStatus,
     writeManyVerified,
@@ -35,10 +34,18 @@ import {
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 
+// What a prayer gives and takes at a level, as the game's own list counts it.
+const prayerLines = ([bonus, curse, gives, takes], level) => {
+    const at = (value) => Math.round(Number(value) * Math.max(1, 1 + (level - 1) / 10));
+    return [bonusText(bonus, at(gives)), `Curse: ${bonusText(curse, at(takes))}`];
+};
+
 // The game's list starts with a stand-in and has rows still to come (no max level).
 const isPrayer = (data) => data[0] !== "Some_Prayer_Name0" && Number(data[9]) > 0;
 
-const { div, span } = van.tags;
+const { div } = van.tags;
+
+const ACROSS = [7, 6, 5, 4, 3];
 
 export const savedPath = (name, slot) => `PlayerDATABASE.h[${name}].h.Prayers[${slot}]`;
 
@@ -96,25 +103,21 @@ const PrayersTab = () => {
     const selected = van.state("");
     const snapshot = van.state(null);
     const message = van.state("");
-    const levelStates = new Map();
-    const metadataStates = new Map();
     const bulkStatus = useWriteStatus();
-    const rows = div({ class: "account-page-pane" });
-    // Each prayer's row, so the tools act only on the prayers the top bar's search shows.
-    const rowOf = new Map();
-    const shownIds = () =>
-        (snapshot.val?.definitions ?? []).map(({ id }) => id).filter((id) => shownBySearch(rowOf.get(id)));
-    const reconcileRows = createStaticRowReconciler(rows);
-    // Prayer<id>, the picture on the game's prayer list.
-    const pictures = rowPictures({ kind: "prayer" });
+    // Each prayer's Equipped switch: its last failed save, about the picked character.
+    const flips = new Map();
+    const flipOf = (id) => getOrCreateState(flips, id, null);
+    const forgetFlips = () => flips.forEach((flip) => (flip.val = null));
     const characterSelector = createCharacterSelector({
         id: "prayers-character",
         selected,
         disabled: () => busy.val || loading.val || Boolean(error.val),
-        // A change that failed says so over the prayers: they stay.
+        // A change that failed says so on this character's prayers: they stay.
         stay: () => Boolean(message.val),
         onChange: (event) => {
-            if (!busy.val) selected.val = event.target.value;
+            if (busy.val) return;
+            selected.val = event.target.value;
+            forgetFlips();
         },
         info: () => (snapshot.val ? slotsLine() : ""),
     });
@@ -197,17 +200,25 @@ const PrayersTab = () => {
         };
     };
 
-    const applySnapshot = (next) => {
+    const applySnapshot = async (next) => {
+        // The row over the prayers too, or it would push them down when it comes in.
+        await characterSelector.setCharacters(next.players.map((player) => player.name));
         if (!next.players.some((player) => player.name === selected.val)) selected.val = next.current;
         snapshot.val = next;
-        void characterSelector.setCharacters(next.players.map((player) => player.name));
-        next.definitions.forEach(({ id, data }) => {
-            getOrCreateState(levelStates, id).val = next.levels[id];
-            getOrCreateState(metadataStates, id, data).val = data;
-        });
-        reconcileRows(next.definitions.map(({ id }) => id).join("|"), () =>
-            next.definitions.map(({ id }) => renderRow(id))
-        );
+        await prayers.show([
+            {
+                things: next.definitions.map(({ id, data }) => ({
+                    index: id,
+                    name: cleanName(data[0]),
+                    lines: [bonusText(data[1]), `Curse: ${bonusText(data[2])}`],
+                    says: data.slice(1, 5),
+                    // Prayer<id>, the picture on the game's prayer list.
+                    picture: `prayer:${id}`,
+                    level: next.levels[id],
+                    max: Number(data[9]),
+                })),
+            },
+        ]);
     };
 
     const load = async () => {
@@ -215,15 +226,7 @@ const PrayersTab = () => {
         busy.val = true;
         message.val = "";
         try {
-            await runLoad(async () => {
-                const next = await readSnapshot();
-                // The row over the prayers too, or it would push them down when it comes in.
-                await Promise.all([
-                    pictures.load(next.definitions.map(({ id }) => String(id))),
-                    characterSelector.setCharacters(next.players.map((player) => player.name)),
-                ]);
-                applySnapshot(next);
-            });
+            await runLoad(async () => applySnapshot(await readSnapshot()));
         } finally {
             busy.val = false;
         }
@@ -302,7 +305,7 @@ const PrayersTab = () => {
                 touchedLive = false;
             }
             await writeBatch(plan.levels);
-            applySnapshot(await readSnapshot());
+            await applySnapshot(await readSnapshot());
             return { value: plan.value };
         } catch (caught) {
             // Asking again happens beside the field, before anything was written.
@@ -317,11 +320,9 @@ const PrayersTab = () => {
                     message.val += ` Prayer effect cache refresh failed: ${cacheError.message}`;
                 }
             }
-            await runLoad(async () => {
-                const next = await readSnapshot();
-                await characterSelector.setCharacters(next.players.map((player) => player.name));
-                applySnapshot(next);
-            });
+            await runLoad(async () => applySnapshot(await readSnapshot()));
+            // Said where it was pressed, with how much of it may have landed.
+            caught.message = message.val;
             throw caught;
         } finally {
             busy.val = false;
@@ -333,7 +334,7 @@ const PrayersTab = () => {
     const lockAsks = new Map();
     const askAtLevel = (id) => {
         if (!lockAsks.has(id)) {
-            const label = `${cleanName(getOrCreateState(metadataStates, id).val[0])} level`;
+            const label = `${prayers.things.val.find(({ index }) => index === id).name} level`;
             const field = () =>
                 [...document.querySelectorAll("input[aria-label]")].find(
                     (input) => input.getAttribute("aria-label") === label
@@ -406,57 +407,16 @@ const PrayersTab = () => {
         );
     };
 
-    const renderRow = (id) => {
-        const level = getOrCreateState(levelStates, id);
-        const metadata = getOrCreateState(metadataStates, id);
-        const equipmentStatus = useWriteStatus();
-        const isEquipped = () =>
-            Boolean(snapshot.val?.players.find((player) => player.name === selected.val)?.prayers.includes(id));
-        const row = EditableNumberRow({
-            valueState: level,
-            normalize: (raw) => resolveNumberInput(raw, { min: 0, max: Number(metadata.val[9]) }),
-            write: (next) => setLevel(id, next),
-            // Not while a save runs: the field keeps focus, and `execute` refuses a save that overlaps.
-            disabled: () => loading.val || Boolean(error.val) || !snapshot.val,
-            rowClass: () => `prayer-row ${pictures.rowClass()}`,
-            inputProps: { "aria-label": `${cleanName(metadata.val[0])} level` },
-            maxAction: { label: "Max", value: () => Number(metadata.val[9]) },
-            // The bonus first, then the name and the curse it brings, in the game's words.
-            renderInfo: () => [
-                pictures.of(String(id)),
-                span(
-                    { class: "prayer-row__titles" },
-                    RowTitles({ bonus: () => bonusText(metadata.val[1]), name: () => cleanName(metadata.val[0]) }),
-                    span({ class: "prayer-row__curse" }, () => `Curse: ${bonusText(metadata.val[2])}`)
-                ),
-            ],
-            cap: () => Number(metadata.val[9]),
-            renderBadge: () => (level.val === 0 ? "Locked" : isEquipped() ? "Equipped" : ""),
-            renderExtraActions: () =>
-                ActionButton({
-                    label: () => (isEquipped() ? "Unequip" : "Equip"),
-                    status: equipmentStatus.status,
-                    className: "prayer-row__equip-btn",
-                    disabled: () => unavailable() || (!isEquipped() && level.val === 0),
-                    onClick: () => {
-                        if (unavailable()) return;
-                        const wasEquipped = isEquipped();
-                        void equipmentStatus.run(() => toggleEquipment(id, wasEquipped));
-                    },
-                }),
-        });
-        rowOf.set(id, row);
-        return row;
-    };
-
     const selectedPlayer = () => snapshot.val?.players.find((entry) => entry.name === selected.val);
     const prayerWord = (n) => `prayer${n === 1 ? "" : "s"}`;
+    const isOn = (id) => Boolean(selectedPlayer()?.prayers.includes(id));
+    const shownIds = () => prayers.shown().map(({ index }) => index);
     // The shown prayers the picked character has on.
-    const equippedShown = () => shownIds().filter((id) => selectedPlayer()?.prayers.includes(id));
+    const equippedShown = () => shownIds().filter(isOn);
 
     // Unlock and Max all only raise (Max brings a level above its cap down to it: that is what Max means, Lumi
     // 2026-11-20, and Undo puts it back), so they run on one press. Unequip takes prayers off, so it asks first.
-    const tools = (_activeId, ask) => {
+    const tools = (ask) => {
         const unequipAll = ActionButton({
             label: "Unequip all",
             status: bulkStatus.status,
@@ -485,10 +445,70 @@ const PrayersTab = () => {
                 },
             });
         return [
-            div({ class: "tabbed-list__tool-group" }, raise("Unlock all", "unlock"), raise("Max all", "max")),
-            div({ class: "tabbed-list__tool-group" }, unequipAll),
+            div(
+                { class: "press-buttons is-alone" },
+                raise("Unlock all", "unlock"),
+                raise("Max all", "max"),
+                unequipAll
+            ),
         ];
     };
+
+    const usedSlots = () => selectedPlayer()?.prayers.filter((id) => id !== -1).length ?? 0;
+    const prayers = usePressLevels({
+        one: "Prayer",
+        word: prayerWord,
+        across: ACROSS,
+        state: { loading, error },
+        reload: load,
+        linesAt: ({ says }, level) => prayerLines(says, level),
+        bulk: bulkStatus,
+        // The levels are the account's; what is asked and equipped is the picked character's.
+        whose: () => selected.val,
+        tools,
+        // The ones the picked character has on say so; a locked one stands back.
+        note: ({ index, max }, level) => {
+            const failed = notSaved(failedFlip(flipOf(index), isOn(index)));
+            if (failed) return failed;
+            if (level === 0) return "Locked";
+            if (!isOn(index)) return LevelNote(level, max);
+            return roomOf(prayers.press, ACROSS).roomy ? `Equipped · ${level} / ${max}` : `Equipped · ${level}`;
+        },
+        detail: (prayer) => {
+            const { index, name, picture, max } = prayer;
+            const level = prayers.levels(index);
+            const write = useWriteStatus();
+            return div(
+                { class: "press-lines" },
+                PressHead({ art: BigPicture(prayers.press, picture), name, lines: prayers.linesFor(prayer) }),
+                PressField({
+                    thing: name,
+                    label: "Level",
+                    valueState: level,
+                    write: (next) => setLevel(index, next),
+                    max,
+                    maxAction: true,
+                    failure: prayers.failures.of(index),
+                    // Not while a save runs: the field keeps focus, and `execute` refuses a save that overlaps.
+                    inputProps: { disabled: () => loading.val || Boolean(error.val) || !snapshot.val },
+                }),
+                PressSwitch({
+                    label: "Equipped",
+                    thing: name,
+                    note: () => {
+                        if (level.val === 0) return "Unlock it first.";
+                        if (!isOn(index) && usedSlots() >= snapshot.val.capacity)
+                            return `All ${snapshot.val.capacity} slots are used.`;
+                        return `On ${selected.val}`;
+                    },
+                    checked: () => isOn(index),
+                    disabled: () => unavailable() || (!isOn(index) && level.val === 0),
+                    failed: flipOf(index),
+                    onFlip: (on) => write.run(() => toggleEquipment(index, !on)),
+                })
+            );
+        },
+    });
 
     // What the picked character's slots hold, and what Gaming gives with them all empty.
     const slotsLine = () => {
@@ -503,28 +523,19 @@ const PrayersTab = () => {
     };
 
     void load();
-    return PersistentAccountListPage({
+    return prayers.page({
         title: "Prayers",
-        rootClass: "tab-container scroll-container prayers-page",
         description: "Prayer levels and each character's prayers. Level 0 unequips a prayer everywhere first.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => busy.val || loading.val }),
+        // Only the player's own Refresh takes back what failed.
+        load: () => {
+            prayers.failures.clear();
+            forgetFlips();
+            return load();
+        },
+        busy: () => busy.val,
         toolbar: characterSelector.node,
-        state: { loading, error },
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            div({ class: "write-status", role: "status", "aria-live": "polite", hidden: () => !message.val }, message),
-            ListPanel({
-                body: rows,
-                tools,
-                toolsLabel: () => {
-                    const n = shownIds().length;
-                    return isSearching() ? `${n} matching ${prayerWord(n)}` : `All ${n} ${prayerWord(n)}`;
-                },
-            })
-        ),
-        initialWrapperClass: "account-list",
-        loadingText: "Reading prayers",
-        errorTitle: "Couldn't read prayers",
+        reads: "prayers",
+        className: "press-tall-2",
     });
 };
 

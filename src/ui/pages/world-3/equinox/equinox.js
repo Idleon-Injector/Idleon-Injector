@@ -17,25 +17,24 @@
  *   readComputed("dream", "BarFillRate", [0])  - fill rate
  *   readComputed("dream", "UpgUnlocked", [0])  - number of unlocked upgrades
  *   readComputed("dream", "UpgMaxLV", [i])     - max level for upgrade i
+ *
+ * The bar, the penguins and the clouds showing now are a line of tiles, the upgrades two lines under them, seven to a line
+ * as on the game's own screen. A pressed one shows on the right with its number and Fill bar or Complete; with none
+ * pressed the same place sets or maxes the upgrades (components/PressLevels.js).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
-import { CappedValue } from "../../../components/NumberInput.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed, readComputedMany, gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { LevelNote, PressRun, usePressLevels } from "../../../components/views/account/components/PressLevels.js";
+import { PressHead } from "../../../components/views/account/components/PressPage.js";
+import { PressAmount, BigPicture, SetAllLevels } from "../../../components/views/account/components/PressParts.js";
 import {
     bonusText,
     cleanName,
-    createStaticRowReconciler,
     getOrCreateState,
     toInt,
     toNum,
@@ -44,9 +43,15 @@ import {
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, p } = van.tags;
+const { div } = van.tags;
 
-const fmtInt = (value) => String(toInt(value, { mode: "floor" }));
+const ACROSS = [7, 6, 5, 4, 3];
+// The game shows five clouds at most, one for each level of the first upgrade.
+const CLOUDS = 5;
+// The clouds from this one on are drawn in their second colour.
+const SECOND_CLOUD = 36;
+const fmtInt = (value) => toInt(value, { mode: "floor" }).toLocaleString("en-US");
+const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
 
 // An upgrade's description up to its first full stop: what it does, in the game's words, with the game's own numbers
 // ("Defeating a Random Event boss lowers Meal upgrade cost by -20%"); the rest is detail and jokes.
@@ -57,105 +62,12 @@ const firstSentence = (raw) =>
         .replace(/\{/g, "")
         .replace(/\.$/, "");
 
-const getVisibleCloudIndexes = (firstUpgLevel, dreamChallengeArr, weeklyBossMap) => {
-    const visibleCount = Math.max(0, Math.min(5, toInt(firstUpgLevel, { mode: "floor" })));
-    const out = [];
-
-    for (let i = 0; i < dreamChallengeArr.length && out.length < visibleCount; i++) {
-        if (toNum(weeklyBossMap[`d_${i}`]) !== -1) out.push(i);
-    }
-
-    return out;
-};
-
-// The bar as one row: how full it is and how fast it fills, with Fill bar.
-const BarRow = ({ barFillState, barFillReqState, barFillRateState, fillBarStatus, doFillBar }) =>
-    AccountRow({
-        // How fast it fills supports the bar's value, so it sits under the name, small and muted.
-        info: RowTitles({ bonus: "Dream bar", name: () => `Fills ${fmtInt(barFillRateState.val)} an hour` }),
-        rowClass: "account-row--value",
-        controls: [
-            CappedValue({ value: () => barFillState.val, cap: () => barFillReqState.val, formatter: fmtInt }),
-            ActionButton({
-                label: "Fill bar",
-                status: fillBarStatus,
-                disabled: () => !barFillReqState.val || barFillState.val >= barFillReqState.val,
-                onClick: (e) => {
-                    e.preventDefault();
-                    doFillBar();
-                },
-            }),
-        ],
-    });
-
-// A cloud: its challenge first (the first sentence; the rest is the game's jokes), its reward under it, small.
-const CloudRow = ({ entry }) => {
-    const { status, run } = useWriteStatus();
-
-    const doComplete = async () => {
-        await run(async () => {
-            const path = `WeeklyBoss.h.d_${entry.cloudIndex}`;
-            const required = toInt(entry.requiredState.val, { mode: "floor" });
-            await writeVerified(path, required);
-            entry.progressState.val = required;
-        });
-    };
-
-    return AccountRow({
-        info: RowTitles({ bonus: entry.challenge, name: entry.reward }),
-        rowClass: "account-row--value",
-        controls: [
-            // Complete fills progress up to what the cloud requires: a capped value with no field.
-            CappedValue({
-                value: () => entry.progressState.val,
-                cap: () => entry.requiredState.val,
-                formatter: fmtInt,
-            }),
-            ActionButton({
-                label: "Complete",
-                status,
-                disabled: () => entry.progressState.val >= entry.requiredState.val,
-                onClick: (e) => {
-                    e.preventDefault();
-                    doComplete();
-                },
-            }),
-        ],
-    });
-};
-
-// The penguins from a past limited gem shop sale. The game sets no max, so neither does the row.
-const PenguinRow = ({ valueState, onAfterSet, rateError }) =>
-    ClampedLevelRow({
-        valueState,
-        integerMode: "floor",
-        write: async (count) => {
-            const verified = await writeVerified("OptionsListAccount[320]", count);
-            await onAfterSet();
-            return verified;
-        },
-        renderInfo: () =>
-            RowTitles({
-                bonus: "Bar fills 10% faster each",
-                name: "Pingy penguins",
-                // A count that saved but whose new fill rate couldn't be read: the next read that works clears it.
-                warning: () => (rateError.val ? "Couldn't read the new fill rate. Refresh to try again." : null),
-            }),
-    });
-
-const UpgradeRow = ({ entry, onAfterSet }) =>
-    ClampedLevelRow({
-        valueState: entry.levelState,
-        max: entry.maxLevelState,
-        integerMode: "floor",
-        write: async (nextLevel) => {
-            const path = `Dream[${entry.index + 2}]`;
-            const verified = await writeVerified(path, nextLevel);
-            await onAfterSet();
-            return verified;
-        },
-        renderInfo: () => RowTitles({ bonus: entry.bonus, name: entry.name }),
-    });
+// The clouds not claimed yet, the first five: how many of them show is the first upgrade's level.
+const nextClouds = (challenges, weeklyBoss) =>
+    challenges
+        .map((_, i) => i)
+        .filter((i) => toNum(weeklyBoss[`d_${i}`]) !== -1)
+        .slice(0, CLOUDS);
 
 const buildStaticMeta = async () => {
     const [rawDreamUpg, rawDreamChallenge] = await Promise.all([readCList("DreamUpg"), readCList("DreamChallenge")]);
@@ -167,240 +79,283 @@ const buildStaticMeta = async () => {
 };
 
 const EquinoxTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Equinox" });
-    const { status: fillBarStatus, run: fillBarRun } = useWriteStatus();
-
-    const barFillState = van.state(0);
-    const barFillReqState = van.state(0);
-    const barFillRateState = van.state(0);
-    const cloudCountState = van.state(0);
-    const penguinState = van.state(0);
+    const bulk = useWriteStatus();
+    const { loading, error, run } = useAccountLoad({ label: "Equinox", busy: () => bulk.status.val === "loading" });
+    const bar = van.state(0);
+    const barReq = van.state(0);
+    const barRate = van.state(0);
+    const penguins = van.state(0);
     const rateError = van.state(false);
+    // How many clouds show, and how far each is.
+    const cloudCount = van.state(0);
+    const cloudProgress = new Map();
+    const progressOf = ({ cloud }) => getOrCreateState(cloudProgress, cloud, 0);
     // Penguin counts saved: a load that read the count and rate before a save landed leaves the saved ones shown.
     let penguinSaves = 0;
-
-    const cloudProgressStates = new Map();
-    const cloudRequiredStates = new Map();
-    const upgradeLevelStates = new Map();
-    const upgradeMaxLevelStates = new Map();
-
-    const cloudRowsNode = div();
-    const upgradeRowsNode = div();
-
     let staticMeta = null;
 
-    const getCloudProgressState = (index) => getOrCreateState(cloudProgressStates, index);
-    const getCloudRequiredState = (index) => getOrCreateState(cloudRequiredStates, index);
-    const getUpgradeLevelState = (index) => getOrCreateState(upgradeLevelStates, index);
-    const getUpgradeMaxLevelState = (index) => getOrCreateState(upgradeMaxLevelStates, index);
-
-    const reconcileCloudRows = createStaticRowReconciler(cloudRowsNode);
-    const reconcileUpgradeRows = createStaticRowReconciler(upgradeRowsNode);
-
-    const updateCloudRows = (visibleIndexes, weeklyBossMap, dreamChallengeArr) => {
-        const clouds = visibleIndexes.map((index) => {
-            const row = toIndexedArray(dreamChallengeArr[index] ?? []);
-            return {
-                cloudIndex: index,
-                challenge: bonusText(row[0]) || `Cloud ${index + 1}`,
-                reward: cleanName(row[2]),
-                required: toInt(row[1], { mode: "floor" }),
-                progress: toInt(weeklyBossMap[`d_${index}`] ?? 0, { mode: "floor" }),
-            };
-        });
-
-        cloudCountState.val = clouds.length;
-
-        for (const cloud of clouds) {
-            getCloudProgressState(cloud.cloudIndex).val = cloud.progress;
-            getCloudRequiredState(cloud.cloudIndex).val = cloud.required;
-        }
-
-        reconcileCloudRows(clouds.map((cloud) => `${cloud.cloudIndex}:${cloud.challenge}`).join("|"), () =>
-            clouds.map((cloud) =>
-                CloudRow({
-                    entry: {
-                        cloudIndex: cloud.cloudIndex,
-                        challenge: cloud.challenge,
-                        reward: cloud.reward,
-                        progressState: getCloudProgressState(cloud.cloudIndex),
-                        requiredState: getCloudRequiredState(cloud.cloudIndex),
-                    },
-                })
-            )
-        );
-    };
-
-    const updateUpgradeRows = (upgrades) => {
-        for (const upgrade of upgrades) {
-            getUpgradeLevelState(upgrade.index).val = upgrade.level;
-            getUpgradeMaxLevelState(upgrade.index).val = upgrade.maxLevel;
-        }
-
-        reconcileUpgradeRows(
-            upgrades.map((upgrade) => `${upgrade.index}:${upgrade.name}:${upgrade.bonus}`).join("|"),
-            () =>
-                upgrades.map((upgrade) =>
-                    UpgradeRow({
-                        entry: {
-                            index: upgrade.index,
-                            name: upgrade.name,
-                            bonus: upgrade.bonus,
-                            levelState: getUpgradeLevelState(upgrade.index),
-                            maxLevelState: getUpgradeMaxLevelState(upgrade.index),
-                        },
-                        onAfterSet: refreshAfterUpgrade,
-                    })
-                )
-        );
-    };
-
+    // An upgrade's level changes what the bar needs, and the first one how many clouds show.
     const refreshAfterUpgrade = async () => {
         try {
-            const [rawDream, rawWeeklyBoss, newBarFillReq] = await Promise.all([
-                gga("Dream"),
-                gga("WeeklyBoss.h").catch(() => ({})),
-                readComputed("dream", "BarFillReq", [0]).catch(() => barFillReqState.val),
-            ]);
-
-            const dreamArr = toIndexedArray(rawDream ?? []);
-            const weeklyBossMap = rawWeeklyBoss ?? {};
-            barFillReqState.val = toInt(newBarFillReq, { mode: "floor" });
-
-            const visibleIndexes = getVisibleCloudIndexes(
-                toInt(dreamArr[2], { mode: "floor" }),
-                staticMeta?.dreamChallengeArr ?? [],
-                weeklyBossMap
-            );
-            updateCloudRows(visibleIndexes, weeklyBossMap, staticMeta?.dreamChallengeArr ?? []);
-        } catch (err) {
-            console.warn("[EquinoxTab] refreshAfterUpgrade failed", err);
+            const [firstLevel, req] = await Promise.all([gga("Dream[2]"), readComputed("dream", "BarFillReq", [0])]);
+            cloudCount.val = toInt(firstLevel, { mode: "floor" });
+            barReq.val = toInt(req, { mode: "floor" });
+        } catch (caught) {
+            console.warn("[EquinoxTab] refreshAfterUpgrade failed", caught);
         }
     };
-
-    // The penguins change how fast the bar fills: read the rate again.
-    // The count is saved either way; a failed read says so on the penguins' row.
+    // The penguins change how fast the bar fills: read the rate again. The count is saved either way; a failed read says
+    // so under their name.
     const refreshFillRate = async () => {
         penguinSaves++;
         try {
-            barFillRateState.val = toInt(await readComputed("dream", "BarFillRate", [0]), { mode: "floor" });
+            barRate.val = toInt(await readComputed("dream", "BarFillRate", [0]), { mode: "floor" });
             rateError.val = false;
-        } catch (err) {
-            console.warn("[EquinoxTab] refreshFillRate failed", err);
+        } catch (caught) {
+            console.warn("[EquinoxTab] refreshFillRate failed", caught);
             rateError.val = true;
         }
     };
 
-    const doFillBar = () =>
-        fillBarRun(async () => {
-            const req = barFillReqState.val;
-            if (!req) return;
+    const pathOf = ({ upgrade }) => `Dream[${upgrade + 2}]`;
+    const isUpgrade = ({ kind }) => kind === "upgrade";
+    const upgrades = () => equinox.shown().filter(isUpgrade);
+    const unread = () => loading.val || Boolean(error.val);
+    const saveUpgrade = async (thing, level) => {
+        const saved = await writeVerified(pathOf(thing), level);
+        await refreshAfterUpgrade();
+        return saved;
+    };
+    const tools = (ask, press) => [
+        SetAllLevels({
+            press,
+            ask,
+            word: upgradeWord,
+            bulk,
+            disabled: () => unread() || !upgrades().length,
+            lines: () =>
+                upgrades().map((thing) => ({
+                    index: thing.index,
+                    valueState: equinox.levels(thing.index),
+                    max: thing.max,
+                    path: pathOf(thing),
+                })),
+            onDone: (result, all) => {
+                if (result?.ok) for (const { index } of all) equinox.failures.of(index).val = "";
+                return refreshAfterUpgrade();
+            },
+        }),
+        div(
+            { class: "press-buttons" },
+            ActionButton({
+                label: "Max all",
+                status: bulk.status,
+                disabled: () => unread() || !upgrades().length,
+                onClick: async (e) => {
+                    e.preventDefault();
+                    await equinox.setLevels(upgrades(), ({ max }) => max);
+                    await refreshAfterUpgrade();
+                },
+            })
+        ),
+    ];
 
-            await writeVerified("Dream[0]", req);
-            barFillState.val = req;
-        });
+    const DETAILS = {
+        bar: (thing) => [
+            PressRun({
+                thing: thing.name,
+                label: "Progress",
+                note: () => `${fmtInt(bar.val)} / ${fmtInt(barReq.val)}`,
+                button: "Fill bar",
+                disabled: () => !barReq.val || bar.val >= barReq.val,
+                failure: equinox.failures.of(thing.index),
+                run: async () => {
+                    const req = barReq.val;
+                    await writeVerified("Dream[0]", req);
+                    bar.val = req;
+                },
+            }),
+        ],
+        // The penguins from a past limited gem shop sale. The game sets no max, so neither does the field.
+        penguins: (thing) => [
+            PressAmount({
+                thing: thing.name,
+                label: "Owned",
+                valueState: penguins,
+                write: async (count) => {
+                    const saved = await writeVerified("OptionsListAccount[320]", count);
+                    await refreshFillRate();
+                    return saved;
+                },
+                failure: equinox.failures.of(thing.index),
+            }),
+        ],
+        cloud: (thing) => [
+            PressRun({
+                thing: thing.name,
+                label: "Progress",
+                note: () => `${fmtInt(progressOf(thing).val)} / ${fmtInt(thing.required)}`,
+                button: "Complete",
+                disabled: () => progressOf(thing).val >= thing.required,
+                failure: equinox.failures.of(thing.index),
+                run: async () => {
+                    await writeVerified(`WeeklyBoss.h.d_${thing.cloud}`, thing.required);
+                    progressOf(thing).val = thing.required;
+                },
+            }),
+        ],
+    };
+    const NOTES = {
+        bar: () => (bar.val >= barReq.val ? "Full" : `${Math.floor((bar.val / barReq.val) * 100)}% full`),
+        penguins: () => `${fmtInt(penguins.val)} owned`,
+        cloud: (thing) =>
+            progressOf(thing).val >= thing.required
+                ? "Complete"
+                : LevelNote(toInt(progressOf(thing).val, { mode: "floor" }), thing.required),
+        upgrade: ({ max }, level) => LevelNote(level, max),
+    };
+    const equinox = usePressLevels({
+        one: "Equinox",
+        word: upgradeWord,
+        path: pathOf,
+        fresh: async () => {
+            const held = toIndexedArray(await gga("Dream"));
+            return Object.fromEntries(upgrades().map((thing) => [thing.index, held[thing.upgrade + 2]]));
+        },
+        across: ACROSS,
+        from: 118, // "Liquidvestment"
+        state: { loading, error },
+        reload: () => load(),
+        bulk,
+        tools,
+        acts: isUpgrade,
+        fieldWord: "Level",
+        note: (thing, level) => NOTES[thing.kind](thing, level),
+        bare: (thing, level) => isUpgrade(thing) && level === 0,
+        hidden: (thing) => thing.kind === "cloud" && thing.slot >= cloudCount.val,
+        row: (thing) => ({ integerMode: "floor", write: (level) => saveUpgrade(thing, level) }),
+        detail: (thing) =>
+            isUpgrade(thing)
+                ? null
+                : div(
+                      { class: "press-lines" },
+                      PressHead({
+                          art: BigPicture(equinox.press, thing.picture),
+                          name: thing.name,
+                          lines:
+                              thing.kind === "bar" ? [() => `Fills ${fmtInt(barRate.val)} an hour`] : linesFor(thing),
+                      }),
+                      ...DETAILS[thing.kind](thing)
+                  ),
+    });
+    // A count that saved but whose new fill rate couldn't be read: the next read that works clears it.
+    const linesFor = ({ kind, lines }) =>
+        kind === "penguins"
+            ? [...lines, () => (rateError.val ? "Couldn't read the new fill rate. Refresh to try again." : "")]
+            : lines;
 
-    const load = async () =>
+    const load = () =>
         run(async () => {
-            const penguinSavesBefore = penguinSaves;
-            const [meta, rawDream, rawWeeklyBoss, barFillReq, barFillRate, upgUnlocked, rawPenguins] =
-                await Promise.all([
-                    staticMeta ?? buildStaticMeta(),
-                    gga("Dream"),
-                    gga("WeeklyBoss.h"),
-                    readComputed("dream", "BarFillReq", [0]),
-                    readComputed("dream", "BarFillRate", [0]),
-                    readComputed("dream", "UpgUnlocked", [0]),
-                    gga("OptionsListAccount[320]"),
-                ]);
+            const savesBefore = penguinSaves;
+            const [meta, rawDream, rawWeeklyBoss, req, rate, unlocked, rawPenguins] = await Promise.all([
+                staticMeta ?? buildStaticMeta(),
+                gga("Dream"),
+                gga("WeeklyBoss.h"),
+                readComputed("dream", "BarFillReq", [0]),
+                readComputed("dream", "BarFillRate", [0]),
+                readComputed("dream", "UpgUnlocked", [0]),
+                gga("OptionsListAccount[320]"),
+            ]);
             staticMeta = meta;
-
-            const dreamArr = toIndexedArray(rawDream ?? []);
-            const weeklyBossMap = rawWeeklyBoss ?? {};
-            const upgradeCount = toInt(upgUnlocked, { mode: "floor" });
-            const computedResults = await readComputedMany(
+            const dream = toIndexedArray(rawDream ?? []);
+            const weeklyBoss = rawWeeklyBoss ?? {};
+            const count = toInt(unlocked, { mode: "floor" });
+            const maxes = await readComputedMany(
                 "dream",
                 "UpgMaxLV",
-                Array.from({ length: upgradeCount }, (_, index) => [index])
+                Array.from({ length: count }, (_, index) => [index])
             );
-
-            const upgrades = Array.from({ length: upgradeCount }, (_, index) => {
-                const item = computedResults[index];
-                if (!item?.ok) throw new Error(`UpgMaxLV failed for upgrade ${index}`);
-
-                const definition = toIndexedArray(staticMeta.dreamUpgArr[index] ?? []);
+            const upgradeThings = Array.from({ length: count }, (_, upgrade) => {
+                if (!maxes[upgrade]?.ok) throw new Error(`UpgMaxLV failed for upgrade ${upgrade}`);
+                const definition = toIndexedArray(meta.dreamUpgArr[upgrade] ?? []);
                 return {
-                    index,
-                    name: cleanName(definition[0], `Upgrade ${index + 1}`),
-                    bonus: firstSentence(definition[1]),
-                    maxLevel: toInt(item.value, { mode: "floor" }),
-                    level: toInt(dreamArr[index + 2], { mode: "floor" }),
+                    index: `upgrade:${upgrade}`,
+                    kind: "upgrade",
+                    upgrade,
+                    name: cleanName(definition[0], `Upgrade ${upgrade + 1}`),
+                    lines: [firstSentence(definition[1])].filter(Boolean),
+                    picture: `dream:Upg${upgrade}`,
+                    level: toInt(dream[upgrade + 2], { mode: "floor" }),
+                    max: toInt(maxes[upgrade].value, { mode: "floor" }),
                 };
             });
-            const visibleIndexes = getVisibleCloudIndexes(
-                toInt(dreamArr[2], { mode: "floor" }),
-                staticMeta.dreamChallengeArr,
-                weeklyBossMap
-            );
+            const clouds = nextClouds(meta.dreamChallengeArr, weeklyBoss).map((cloud, slot) => {
+                const row = toIndexedArray(meta.dreamChallengeArr[cloud] ?? []);
+                return {
+                    index: `cloud:${cloud}`,
+                    kind: "cloud",
+                    cloud,
+                    slot,
+                    // The game's own name for it.
+                    name: `Dream #${cloud + 1}`,
+                    // Its challenge first (the first sentence; the rest is the game's jokes), then its reward.
+                    lines: [bonusText(row[0]), cleanName(row[2])].filter(Boolean),
+                    picture: `dream:${cloud < SECOND_CLOUD ? "Cloud" : "Cloud2"}`,
+                    required: toInt(row[1], { mode: "floor" }),
+                    level: 0,
+                    max: null,
+                };
+            });
 
-            barFillState.val = toInt(dreamArr[0], { mode: "floor" });
-            barFillReqState.val = toInt(barFillReq, { mode: "floor" });
-            // An account that never bought one holds 0 or nothing. A count may be text ("3"), as the game reads the
-            // slot through its number conversion; anything but a whole count from 0 is a broken read.
+            // An account that never bought one holds 0 or nothing. A count may be text ("3"), as the game reads the slot
+            // through its number conversion; anything but a whole count from 0 is a broken read.
             const stored = rawPenguins ?? 0;
-            const penguins = Number(stored);
+            const owned = Number(stored);
             if (
                 !["number", "string"].includes(typeof stored) ||
                 String(stored).trim() === "" ||
-                !Number.isInteger(penguins) ||
-                penguins < 0
+                !Number.isInteger(owned) ||
+                owned < 0
             )
                 throw new Error(`Unexpected Pingy penguin count: ${JSON.stringify(rawPenguins)}`);
-            if (penguinSaves === penguinSavesBefore) {
-                barFillRateState.val = toInt(barFillRate, { mode: "floor" });
-                penguinState.val = penguins;
+            bar.val = toInt(dream[0], { mode: "floor" });
+            barReq.val = toInt(req, { mode: "floor" });
+            if (penguinSaves === savesBefore) {
+                barRate.val = toInt(rate, { mode: "floor" });
+                penguins.val = owned;
                 rateError.val = false;
             }
-            updateUpgradeRows(upgrades);
-            updateCloudRows(visibleIndexes, weeklyBossMap, staticMeta.dreamChallengeArr);
+            cloudCount.val = toInt(dream[2], { mode: "floor" });
+            for (const thing of clouds)
+                progressOf(thing).val = toInt(weeklyBoss[`d_${thing.cloud}`] ?? 0, { mode: "floor" });
+            const own = { level: 0, max: null };
+            await equinox.show([
+                {
+                    title: "Bar and clouds",
+                    note: () => (cloudCount.val > 0 ? "" : "No clouds showing. Equinox Dreams opens more."),
+                    things: [
+                        // The mirror the bar belongs to, as it stands in the game's town.
+                        { ...own, index: "bar", kind: "bar", name: "Dream bar", picture: "town:Mirror" },
+                        {
+                            ...own,
+                            index: "penguins",
+                            kind: "penguins",
+                            name: "Pingy penguins",
+                            lines: ["The bar fills 10% faster with each"],
+                            picture: "mob:penguin",
+                        },
+                        ...clouds,
+                    ],
+                },
+                { title: "Upgrades", things: upgradeThings },
+            ]);
         });
-
     load();
 
-    // One list, like the Anvil's: the bar, then the clouds showing now and the upgrades, each under its name.
-    const content = div(
-        { class: "account-list account-list--tabbed" },
-        ListPanel({
-            className: "field-columns",
-            setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
-            body: [
-                BarRow({ barFillState, barFillReqState, barFillRateState, fillBarStatus, doFillBar }),
-                PenguinRow({ valueState: penguinState, onAfterSet: refreshFillRate, rateError }),
-                AccountSection({
-                    title: "Clouds",
-                    body: [
-                        cloudRowsNode,
-                        p(
-                            { class: "equinox-empty", hidden: () => cloudCountState.val > 0 },
-                            "No clouds showing. Equinox Dreams opens more."
-                        ),
-                    ],
-                }),
-                AccountSection({ title: "Upgrades", body: upgradeRowsNode }),
-            ],
-        })
-    );
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return equinox.page({
         title: "Equinox",
         description: "The dream bar, the clouds showing now and upgrade levels. Claim a cloud's reward in the game.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the equinox",
-        errorTitle: "Couldn't read the equinox",
-        initialWrapperClass: "account-list",
-        body: content,
+        reads: "the equinox",
     });
 };
 
@@ -419,7 +374,7 @@ export default definePage({
     system: "Equinox",
     description: "Equinox bar, Pingy penguins, upgrade levels and cloud challenges.",
     // The penguins were a limited gem shop item, so search finds them by the shop's words too.
-    keywords: ["Dream", "Clouds", "Pingy", "Pengy", "Penguin", "Penguins", "Limited", "Gem shop", "FOMO"],
+    keywords: ["Dream", "Clouds", "Fill bar", "Pingy", "Pengy", "Penguin", "Penguins", "Limited", "Gem shop", "FOMO"],
     lines,
     linesChange: true,
     component: EquinoxTab,

@@ -2,9 +2,8 @@
 // shown, never typed: saves stay the number alone. Each test opens its own page and waits on the page's own requests
 // (not on the clock), so it holds up on a loaded machine.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, pressField, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -14,14 +13,9 @@ await loadUi(router);
 const sent = [];
 const inFlight = new Set();
 const answer = globalThis.fetch;
-// A test can hold a write until it has looked at the row mid-save.
-let holdWrites = null;
 globalThis.fetch = (url, options = {}) => {
     sent.push({ url: String(url), body: options.body ? JSON.parse(options.body) : null });
-    const reply = (async () => {
-        if (holdWrites && String(url).includes("/game/gga/write")) await holdWrites;
-        return answer(url, options);
-    })();
+    const reply = answer(url, options);
     inFlight.add(reply);
     // ponytail: a failed request is the page's to show; here it only has to leave the in-flight set.
     reply.then(
@@ -85,10 +79,17 @@ const leave = (row) => {
 };
 
 const prayers = () => openPage("src/ui/pages/world-3/prayers/prayers.js");
-const prayerRows = (root) => byClass(root, "prayer-row");
+const tileName = (tile) => text(byClass(tile, "press-tile__name")[0]);
+const noteOf = (tile) => text(byClass(tile, "press-tile__note")[0]);
+// The pressed one's line on the right.
+const pressed = async (root, name) => {
+    await until(() => pressedRow(root, name), `${name} to open`);
+    return pressedRow(root, name);
+};
+const prayerRow = (root, index) => pressField(root, tileName(byClass(root, "press-tile")[index]), "Level");
 
 test("prayers.js: the field shows the level with its cap, and Enter saves only the number", async () => {
-    const row = prayerRows(await prayers())[0];
+    const row = await prayerRow(await prayers(), 0);
     assert.match(capOf(row), /^\/ \d+$/, "the cap shows after the value");
     assert.doesNotMatch(shown(row), /\//, "the cap isn't part of the field's text");
 
@@ -107,7 +108,7 @@ test("prayers.js: the field shows the level with its cap, and Enter saves only t
 });
 
 test("prayers.js: leaving the field saves only the number", async () => {
-    const row = prayerRows(await prayers())[1];
+    const row = await prayerRow(await prayers(), 1);
     const before = sent.length;
     type(row, 4);
     leave(row);
@@ -121,7 +122,7 @@ test("prayers.js: leaving the field saves only the number", async () => {
 });
 
 test("prayers.js: a level typed over the cap is refused beside the field, and nothing is written", async () => {
-    const row = prayerRows(await prayers())[2];
+    const row = await prayerRow(await prayers(), 2);
     const cap = Number(capOf(row).replace("/ ", ""));
     const before = sent.length;
     type(row, cap + 84);
@@ -134,38 +135,13 @@ test("prayers.js: a level typed over the cap is refused beside the field, and no
     assert.equal(shown(row), String(cap + 84), "the typed text stays for the player to fix");
 });
 
-test("prayers.js: the state word sits before the field and steps aside while saving and while Undo shows", async () => {
-    const root = await prayers();
-    const row = prayerRows(root).find((candidate) => text(badgeOf(candidate)) === "Equipped");
-    assert.ok(row, "an equipped prayer says so");
-    const order = row.childNodes.filter((node) => node.nodeType === 1);
+test("prayers.js: an equipped prayer says so on its tile, with its level, and a locked one stands back", async () => {
+    const tiles = byClass(await prayers(), "press-tile");
     assert.ok(
-        order.indexOf(badgeOf(row)) === order.indexOf(byClass(row, "account-row__controls")[0]) - 1,
-        "the word is just before the field"
+        tiles.some((tile) => /^Equipped · \d+/.test(noteOf(tile))),
+        "an equipped prayer says so"
     );
-
-    // Mid-save: the write waits for the release below, so the row is looked at while the save is running.
-    let release;
-    holdWrites = new Promise((resolve) => (release = resolve));
-    type(row, 3);
-    pressEnter(row);
-    await new Promise((resolve) => setImmediate(resolve));
-    const whileSaving = classes(row);
-    release();
-    holdWrites = null;
-    await settled();
-
-    assert.ok(whileSaving.includes("is-saving"), "the row says it is saving");
-    assert.ok(classes(row).includes("is-undo-offered"), "Undo is offered after the save");
-    const css = await readFile(new URL("../src/ui/styles/_account-pages.css", import.meta.url), "utf8");
-    for (const state of ["is-saving", "is-undo-offered"])
-        assert.match(
-            css,
-            new RegExp(
-                `\\.${state} > \\.account-row__badge[\\s\\S]*?\\{\\s*(visibility: hidden|animation: save-state-hide)`
-            ),
-            `the word steps aside on .${state}`
-        );
+    for (const tile of tiles) assert.equal(noteOf(tile) === "Locked", classes(tile).includes("is-bare"));
 });
 
 test("stamps.js: the field shows the level alone, with no cap and no badge", async () => {
@@ -185,14 +161,12 @@ test("library.js: a talent's field is its max level over the book cap, and its p
     // A talent is named once in the game's list, so its name finds its id.
     const { normalCase } = await importRepo("src/ui/components/views/account/accountShared.js");
     const names = game.gga.CustomLists.h.TalentIconNames.map(normalCase);
-    const row = byClass(root, "talent-row").find(
-        (candidate) =>
-            capOf(candidate) !== "" &&
-            text(badgeOf(candidate)) === "" &&
-            names.filter((name) => name === text(byClass(candidate, "account-row__name")[0])).length === 1
+    const tile = byClass(root, "press-tile").find(
+        (each) => noteOf(each).includes(" / ") && names.filter((name) => name === tileName(each)).length === 1
     );
-    assert.ok(row, "a book talent is listed");
-    const talentId = names.indexOf(text(byClass(row, "account-row__name")[0]));
+    assert.ok(tile, "a book talent is listed");
+    const talentId = names.indexOf(tileName(tile));
+    const row = await pressed(root, tileName(tile));
 
     assert.equal(capOf(row), `/ ${bookCap}`, "the cap is what Max books sets");
     assert.equal(shown(row), String(game.gga.SkillLevelsMAX[talentId]), "the field is the max level");
@@ -206,19 +180,20 @@ test("library.js: a talent's field is its max level over the book cap, and its p
 // A talent the character hasn't unlocked has a max level of -1: the word says Locked and the field shows empty.
 const lockedLibraryRow = async () => {
     const root = await openPage("src/ui/pages/world-3/library/library.js");
-    const row = byClass(root, "talent-row").find((candidate) => text(badgeOf(candidate)) === "Locked");
-    assert.ok(row, "a locked talent is listed");
-    return row;
+    const tile = byClass(root, "press-tile").find((each) => noteOf(each) === "Locked");
+    assert.ok(tile, "a locked talent is listed");
+    return { row: await pressed(root, tileName(tile)), tile };
 };
 
 test("library.js: a locked talent says Locked and its field is empty, not -1, with the cap after it", async () => {
-    const row = await lockedLibraryRow();
+    const { row, tile } = await lockedLibraryRow();
     assert.equal(shown(row), "");
     assert.match(capOf(row), /^\/ \d+$/);
+    assert.equal(noteOf(tile), "Locked");
 });
 
 test("library.js: Enter or leaving a locked talent's untouched empty field writes nothing", async () => {
-    const row = await lockedLibraryRow();
+    const { row, tile } = await lockedLibraryRow();
     const before = sent.length;
     inputOf(row).listeners.focus({ target: inputOf(row) });
     pressEnter(row);
@@ -229,42 +204,45 @@ test("library.js: Enter or leaving a locked talent's untouched empty field write
     assert.deepEqual(writesSince(before), [], "the game was never written");
     assert.ok(!classes(row).includes("is-save-failed"), "and nothing is refused");
     assert.equal(shown(row), "");
-    assert.equal(text(badgeOf(row)), "Locked");
+    assert.equal(noteOf(tile), "Locked");
 });
 
 test("library.js: typing a level into a locked talent and leaving the field sets it", async () => {
-    const row = await lockedLibraryRow();
-    const talentId = Number(text(byClass(row, "account-row__index")[0]).slice(1));
+    const { row, tile } = await lockedLibraryRow();
     const before = sent.length;
     type(row, 50);
     leave(row);
     await settled();
 
     assert.deepEqual(
-        writesSince(before).map((entry) => [entry.path, entry.value]),
-        [[`gga.SkillLevelsMAX[${talentId}]`, 50]]
+        writesSince(before).map((entry) => [entry.path.replace(/\d+/, "N"), entry.value]),
+        [["gga.SkillLevelsMAX[N]", 50]]
     );
     assert.equal(shown(row), "50");
-    assert.equal(text(badgeOf(row)), "", "it isn't locked any more");
+    assert.match(noteOf(tile), /^50 \/ /, "it isn't locked any more");
 });
 
 test("library.js: a max level the game holds above the book cap is marked over max, and nothing is written", async () => {
-    const libraryRows = async () => byClass(await openPage("src/ui/pages/world-3/library/library.js"), "talent-row");
-    const idOf = (row) => Number(text(byClass(row, "account-row__index")[0]).slice(1));
+    const library = () => openPage("src/ui/pages/world-3/library/library.js");
     const wrapperOf = (row) => byClass(row, "number-input-wrapper")[0];
     const marked = (row) =>
         classes(wrapperOf(row)).includes("number-input-wrapper--over-max") &&
         inputOf(row).attributes.title === "over max";
-    const row = (await libraryRows()).find((candidate) => capOf(candidate) !== "" && text(badgeOf(candidate)) === "");
-    assert.ok(row, "a book talent is listed");
+    const root = await library();
+    const name = tileName(byClass(root, "press-tile").find((tile) => noteOf(tile).includes(" / ")));
+    const row = await pressed(root, name);
     assert.ok(!marked(row), "a level at or under the cap isn't marked");
-    const talentId = idOf(row);
+    const before = sent.length;
+    type(row, 3);
+    pressEnter(row);
+    await settled();
+    const talentId = Number(writesSince(before)[0].path.match(/\[(\d+)\]/)[1]);
     const bookCap = Number(capOf(row).replace("/ ", ""));
     const kept = game.gga.SkillLevelsMAX[talentId];
     game.gga.SkillLevelsMAX[talentId] = bookCap + 50;
     try {
         const before = sent.length;
-        const over = (await libraryRows()).find((candidate) => idOf(candidate) === talentId);
+        const over = await pressed(await library(), name);
         assert.equal(shown(over), String(bookCap + 50), "the value is shown as the game holds it");
         assert.ok(marked(over), "the field is marked over max");
         assert.deepEqual(writesSince(before), [], "the mark never writes");
