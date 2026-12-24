@@ -74,6 +74,14 @@ const files = {
     "assets/data/PachiBall0.png": picture("Ball", 22, 22),
     "assets/data/PachiShopBG.png": picture("ArcadeShop", 858, 470),
     "assets/data/UImain_a.png": picture("BarA", 960, 66),
+    "assets/data/WeekShop.png": picture("WeekShop", 359, 448),
+    "assets/data/aVials6.png": picture("Vial6", 104, 120),
+    "assets/data/aVialsOverlay6.png": picture("VialOverlay6", 104, 104),
+    "assets/data/aEmptyCauldronB3.png": picture("Cauldron3", 148, 88),
+    "assets/data/aBubbles05.png": picture("Brew05", 110, 58),
+    "assets/data/IslandSail0.png": picture("IslandSail0", 61, 37),
+    "assets/data/aSigLOCK.png": picture("SigilLock", 37, 37),
+    "assets/data/KillsSkullB.png": picture("KillsSkullB", 24, 26),
     "assets/data/Island0_x1.png": picture("Garbage", 36, 36),
     "assets/data/UImain_c.png": picture("BarC", 960, 66),
     "assets/data/DivGod0.png": picture("God0", 78, 78),
@@ -381,6 +389,52 @@ test("World 1's: a bribe's letter, the forge, and the page's own files", () => {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
+    }
+});
+
+test("World 2's: a vial and what stands before its item, a cauldron, an island's sign, and the page's own files", () => {
+    for (const [kind, name, label, width, height] of [
+        ["vial", "6", "Vial6", 104, 120],
+        ["vial", "Overlay6", "VialOverlay6", 104, 104],
+        ["cauldron", "CauldronB3", "Cauldron3", 148, 88],
+        ["brew", "05", "Brew05", 110, 58],
+        ["island-sign", "0", "IslandSail0", 61, 37],
+        ["page", "aSigLOCK", "SigilLock", 37, 37],
+        ["page", "KillsSkullB", "KillsSkullB", 24, 26],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "Nothing"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("a main bar's skin is a wide piece of the bar", () => {
+    assert.deepEqual(getGamePictures("skin", ["a", "z"]), {
+        png: "data:image/png;262x58;BarA[550,4]@0,0",
+        pictures: [{ x: 0, width: 262, height: 58 }, null],
+    });
+});
+
+test("the trophy comes without the shop's ground around it: up to the first black pixel from both sides", () => {
+    // Two rows of six pixels: ground, ground, black, gold, black, ground; then nothing but ground.
+    const ground = [0x30, 0x1e, 0x0e, 255];
+    const black = [0, 0, 0, 255];
+    const gold = [0xfe, 0xd8, 0x1b, 255];
+    const row = (...colours) => [...colours, ...Array(20).fill(ground)];
+    tiled = { data: [...row(ground, ground, black, gold, black, ground), ...row(...Array(6).fill(ground))].flat() };
+    for (let i = 2; i < 20; i++) tiled.data.push(...row(...Array(6).fill(ground)).flat());
+    try {
+        const { png, pictures } = getGamePictures("trophy", ["cup"]);
+        assert.deepEqual(pictures, [{ x: 0, width: 26, height: 20 }]);
+        const solid = png
+            .match(/;WeekShop\[13,10\]@0,0 ([\d,]+)@/)[1]
+            .split(",")
+            .map(Number);
+        assert.deepEqual(solid.slice(0, 6), [0, 0, 255, 255, 255, 0]);
+        assert.ok(!solid.slice(6).some(Boolean), "the ground is gone everywhere else");
+    } finally {
+        tiled = null;
     }
 });
 
