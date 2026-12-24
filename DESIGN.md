@@ -330,7 +330,8 @@ game's.
   (Copy report, the page's one main button; Open Discord to #ask-lumbot; paste in your lumbot thread). The report is
   folded away under one small "See what's in it" line, closed by default, because shown in full it scares a new player.
   Copy report builds a fresh report on each press; it greys while it builds, reads "✓ Copied" in place, and a failed
-  copy says "Couldn't copy. Try again." beside it.
+  copy says "Couldn't copy. Try again." beside it. The menu's keys stand beside the steps from 1280 px, under them in a
+  smaller window.
 - **Hover labels** only where there are no words: the icon rail's pictures, an icon-only button, and a question or refusal said at the control ("Click again to …"). A small rounded surface one step up, in
   normal case, no edge. A label the pointer gets also shows on keyboard focus.
 - **In the game** the menu opens from a small dark tab hanging from the top of the game, "Cheats" with a chevron down. Close is not on
@@ -505,8 +506,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
-number of several, everything at once) and `styles/press-page.css`.
+goals, World 3's buildings, salts, atoms, armor sets, prayers, talents, traps and dream upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+number of several, everything at once), `components/PressLevels.js` (a whole page of things with one level each) and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
@@ -586,6 +587,16 @@ number of several, everything at once) and `styles/press-page.css`.
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
   line's end (`PressSwitch`) with what it means under its word. Why a flip failed stands over that line, which keeps its
   room, and a switch that can't be used says why there. On a narrow side a long number takes the room of its − and +.
+- **A page of few things fills its place** (`PressLevels.js`): it names the numbers of columns it looks good in (the
+  game's own first), and gets the most that leave each tile 108 px, or what its longest word needs. The picture's box
+  follows. On the smallest phone it is two. _test (press-levels)_
+- **A row of characters or class pages over the grid shows one part at a time** (Traps, Library): another one closes what
+  was pressed, the tools say and change what is shown, and the search opens the part a match is in.
+- **A line says what the thing gives at the level it has** ("+177% Class EXP"), and follows a save, wherever the game's own
+  sum is known. A thing the game only gives a sentence for keeps the sentence.
+- **What can be done to a pressed thing once more than a number** (finish a trap, fill the dream bar) is a line like a
+  switch's (`PressRun`): its word, what it stands at under it, the button at the line's end. Why it failed stands over
+  that line. _test (press-levels)_
 - **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
   another page has its one button.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
@@ -650,8 +661,8 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
 - **A row that holds a list opens in place** with the shared `row-opener` (its name, a small chevron, `aria-expanded`)
   and `row-detail` (the rows it holds, a step in). Death Note's mobs open their characters' kills.
   The top bar's search counts only the outer rows; the rows inside go with the row that holds them.
-- **A table line can carry a state word** before its values (`ValueTableRow`'s `badge`): Refinery's "Polymer".
-- **Something a page either has or hasn't** (a hat on the rack, a set in the Smithy) is one list of all of them, each
+- **A table line can carry a state word** before its values (`ValueTableRow`'s `badge`): Weekly Bosses' "Active".
+- **Something a page either has or hasn't** (a hat on the rack) is one list of all of them, each
   with a switch, instead of an add pick and Remove buttons. Adding all runs on one press.
 - **A pick out of a list opens in place** (`PickInPlace`): no dropdown and no popup. Its opener is a soft filled shape
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when
@@ -786,7 +797,7 @@ The masterclasses use the World 6 pieces and the Page standards; one page builde
 Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`).
 
 - **Nine groups, nine tabs in one row** at the table measure (60rem), Dangerous last. On a wide window the rows run in two
-  columns.
+  columns, and in three where a list has 94rem (1920 px), so a tab is seen whole.
 - **A row is the cheats panel's row** (`CheatRow`): the short name, the command small under it, then its field and its
   switch or Run, which end as far from the list's right edge as the names start from its left. Every row is 56 px high.
   A field stands on the row's own line where it fits, under the name on a phone.
@@ -944,10 +955,11 @@ and Wardrobe and the three Clickers stay sidebar entries.
 ### Settings, and how strong a cheat is (decided 2026-12-22)
 
 - **Settings is one page** (`views/Config.js`), only for the injector itself: The game, Phone, then what is seldom touched
-  under More, and the way to Raw settings. A group's name stands left, its rows right, with hairlines and no boxes.
+  under More, and the way to Raw settings. A group's name stands left, its rows right, with hairlines and no boxes; from
+  1700 px The game is the left half, the rest the right one, each name over its rows.
 - **How strong a cheat is, is set at the cheat** (`Strength.js`), from the arrow on its name: beside a page it takes the
   cheats list's place, with Back and the cheat's switch on top; on a phone it takes the page's place; in the Cheats
-  area it opens under the row, on Home over the page, where a press
+  area and on Home it opens over the page, at its row, where a press
   elsewhere saves what was typed and closes it; a value that isn't saved keeps it open and says why. A row with no arrow
   has nothing to set.
 - **Its values are plain words** ("5× faster", "Free", "Normal"), all in `config/strengthWords.js`: a name of up to four

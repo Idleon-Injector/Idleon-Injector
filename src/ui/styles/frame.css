@@ -210,6 +210,9 @@
         align-content: start;
         gap: 0 32px;
     }
+    .viewport [data-columns="3"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .viewport [data-columns] > :not(.account-row) {
         grid-column: 1 / -1;
     }

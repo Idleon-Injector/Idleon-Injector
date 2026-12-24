@@ -20,7 +20,7 @@ export const VALUE_COMMANDS = {
         says: (name) => `Stop ${name} dropping`,
     },
     multiplestacks: {
-        label: "Chest stacks of an item",
+        label: "Chest stacks",
         noun: "item",
         amount: "Stacks",
         amountNeeded: true,
@@ -35,7 +35,7 @@ export const VALUE_COMMANDS = {
         says: (name) => `Buy ${name}`,
     },
     bulk: {
-        label: "Drop every item of a type",
+        label: "Drop all of a type",
         noun: "type",
         amount: "Amount",
         name: spaced,
