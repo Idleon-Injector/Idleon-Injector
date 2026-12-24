@@ -2,7 +2,8 @@
  * World 4 as the web game defines it (N.js, read 2026-11-19): every meal (CustomLists MealINFO), lab chip (ChipDesc),
  * jewel (JewelDesc), breeding upgrade (PetUpgradeINFO), the first four worlds of breeding pets (PetStats), the Tome
  * records (Tome, cut to name and scoring) in the game's order (NinjaInfo[32]), and Cooking Mastery's six upgrades
- * (RandoListo2[8] and [9]), so the World 4 pages show real names and bonuses on the fake game.
+ * (RandoListo2[8] and [9]), the arena's bonuses and the rounds they need (LabMainBonusDESC, RANDOlist[53] and [115]) and
+ * what the Rift unlocks (RiftStuff[1], read 2026-12-24), so the World 4 pages show real names and bonuses on the fake game.
  */
 
 export const MEALS = [
@@ -1032,3 +1033,59 @@ export const PET_NAMES = {
     w4c4: "Stilted_Seeker",
     Pet11: "Hedgehog",
 };
+
+export const ARENA_BONUSES = [
+    "UNLOCKS_3RD_MOB|BATTLE_SLOT",
+    "+25%_LIBRARY|VIP_MEMBERSHIP",
+    "1.20X_TOTAL|DAMAGE",
+    "NEW_POST_OFFICE|UPGRADE_CRATE",
+    "UNLOCKS_4TH_MOB|BATTLE_SLOT",
+    "1.5X_MONSTER|CASH",
+    "NEW_POST_OFFICE|UPGRADE_CRATE",
+    "-50%_KITCHEN|UPGRADE_COSTS",
+    "UNLOCKS_5TH_MOB|BATTLE_SLOT",
+    "NEW_POST_OFFICE|UPGRADE_CRATE",
+    "+60%_LIBRARY|VIP_MEMBERSHIP",
+    "CAN_EQUIP_3rd|LARGE_BUBBLE",
+    "UNLOCKS_6TH_MOB|BATTLE_SLOT",
+    "+20%_LINE_WIDTH|FOR_ALL_PLAYERS",
+    "2X_MONSTER_CASH",
+    "1.40X_TOTAL|DAMAGE",
+    "1.25X_GREY_DNA|FROM_TRASHING",
+    "5X_ORION|FEATHER_GAINS",
+    "+25%_RESEARCH|EXP_GAINS",
+    "1.30X_TOTAL|SPELUNKING_POW",
+    "+10%_HOURLY|LUMI_GAINS",
+    "10X_COOKING|SPEED",
+    "1.25X_GREY_DNA|FROM_TRASHING",
+    "4X_POPPY|FISH_GAINS",
+    "1.50X_TOTAL|SPELUNKING_POW",
+    "35%_RESEARCH|EXP_GAINS",
+    "3X_BUBBA|MEAT_GAINS",
+    "1.25X_GREY_DNA|FROM_TRASHING",
+    "20X_COOKING|SPEED",
+    "1.25X_GREY_DNA|FROM_TRASHING",
+    "+25%_HOURLY|LUMI_GAINS",
+    "1.20X_CLASS_EXP",
+];
+export const ARENA_ROUNDS = {
+    53: [2, 5, 8, 12, 15, 20, 25, 35, 50, 65, 80, 100, 125, 150, 175, 200],
+    115: [5, 10, 15, 20, 25, 35, 50, 60, 70, 85, 100, 125, 150, 175, 200, 250],
+};
+
+export const RIFT_UNLOCKS = [
+    "Trap_Box_Vacuum",
+    "Infinite_Stars",
+    "Skill_Mastery",
+    "Eclipse_Skulls",
+    "Stamp_Mastery",
+    "Eldritch_Artifact",
+    "Vial_Mastery",
+    "Construct_Mastery",
+    "Ruby_Cards",
+    "Killroy_Prime",
+    "Sneak_Mastery",
+    "Cooking_Mastery",
+    "Celestial_Skulls",
+    "Rift_Guy",
+];

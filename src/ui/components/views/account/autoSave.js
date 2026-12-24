@@ -31,6 +31,8 @@ const WASH_MS = 800;
 
 /** Whether a failed save's reason leaves open if it saved (NO_ANSWER, mayHaveSaved). */
 export const isMaybeSaved = (reason) => /may have saved/i.test(reason);
+/** The same for an undo's (MAYBE_UNDONE in undo.js). */
+export const isMaybeUndone = (reason) => /may be undone/i.test(reason);
 
 /** Short reason for a failed save, shown next to the field. */
 export const saveFailureReason = (error) => {
