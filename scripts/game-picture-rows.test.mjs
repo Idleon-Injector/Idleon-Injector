@@ -37,8 +37,8 @@ const rowsOf = (root) => {
     const closed = new Set(byClass(root, "account-page-pane--hidden").flatMap((pane) => byClass(pane, "account-row")));
     return allRowsOf(root).filter((row) => !closed.has(row));
 };
-// The items beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
-const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57"]);
+// The items and the card beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
+const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57", "A0"]);
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
@@ -57,7 +57,8 @@ const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = 
     const strips = new Map();
     game.page.getGamePictures = (kind, names) => {
         if (kind === "page" || (kind === "town" && !names.some((name) => town.includes(name)))) return null; // the pages' own pictures, beside their titles
-        asked.push([kind, ...names]);
+        // The menu asks for its own whenever it has a moment, in the middle of any test.
+        if (!names.every((name) => MENU.has(name))) asked.push([kind, ...names]);
         if (!pictures) return null;
         const png = `data:image/png;base64,${Buffer.from(`${kind}:${names.join(",")}`).toString("base64")}`;
         strips.set(

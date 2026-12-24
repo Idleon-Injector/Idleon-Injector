@@ -10,7 +10,7 @@ const { span } = van.tags;
  * a game, a quiet line icon (`drawing`: the system it goes by) stands in the same box, so nothing moves.
  */
 export const PagePicture = (name, size, drawing = name) => {
-    wantPicture(name);
+    wantPicture(name, size);
     return span({ class: "page-picture", "aria-hidden": "true" }, () => {
         const picture = pagePicture(name, size);
         if (picture) return picture; // it's in: the ones that come after it don't draw it again
