@@ -151,6 +151,7 @@ const PICTURE_KINDS = [
     "card-set",
     "item",
     "skull",
+    "dream",
     "talent",
     "royal",
     "dot",
@@ -190,6 +191,7 @@ const PICTURE_KINDS = [
     "farm-plant",
     "megacrop",
     "rank-star",
+    "garden",
     "ninja-upgrade",
     "jade-upgrade",
     "charm",
@@ -210,6 +212,7 @@ const PICTURE_KINDS = [
     "import",
     "plant",
     "hole",
+    "gaming",
     "captain",
     "boat",
     "rift-bonus",
@@ -224,6 +227,12 @@ const PICTURE_KINDS = [
     "cog",
     "summon-unit",
     "bribe",
+    "vial",
+    "cauldron",
+    "brew",
+    "island-sign",
+    "skin",
+    "trophy",
 ];
 
 const queryOf = (req, name) => new URL(req.url, "http://localhost").searchParams.get(name);
