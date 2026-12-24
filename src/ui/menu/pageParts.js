@@ -131,7 +131,6 @@ export const PAGE_PARTS = {
     ],
     "classes.tesseract": [
         ["Drop Rate", ""],
-        ["EXP", ""],
         ["AFK", ""],
     ],
     "w1.anvil": [
@@ -267,7 +266,6 @@ export const PAGE_PARTS = {
     ],
     "w3.traps": [
         ["Qty", ""],
-        ["EXP", ""],
         ["Rare", ""],
         ["Finish all", ""],
     ],
@@ -323,7 +321,6 @@ export const PAGE_PARTS = {
         ["Crown Chance", ""],
         ["King Tokens", ""],
         ["King Rat", ""],
-        ["Unlocked", ""],
     ],
     "w5.hole.caverns": [
         ["AFK hours", ""],
@@ -332,7 +329,6 @@ export const PAGE_PARTS = {
         ["Random bonuses", ""],
         ["Notes", ""],
         ["Strings", ""],
-        ["Unlocked", ""],
         ["Wishes", ""],
         ["Rupies", ""],
         ["Collectibles", ""],
