@@ -155,6 +155,18 @@ test("each masterclass has its own tab, switch and saving %, and its currencies 
     assert.deepEqual(held(2, ["Purple", "Brown"]), ["820K", "155K"]);
 });
 
+test("a currency says and switches its own tab's automation, not the Grimoire's", async () => {
+    const grimoire = kit.running("automation grimoire");
+    await openTab("Compass");
+    const stardust = await press("Stardust", pane(1));
+    assert.match(text(stardust), /Compass is off\./);
+    await kit.button(stardust, "Turn on").listeners.click({ preventDefault() {} });
+    await until(() => kit.running("automation compass"), "the Compass automation to start");
+    await kit.idle();
+    assert.equal(kit.running("automation grimoire"), grimoire, "the Grimoire's stays as it was");
+    assert.doesNotMatch(text(await press("Stardust", pane(1))), /is off\./);
+});
+
 test("the Compass tab marks what it doesn't show yet; those can still be switched on", async () => {
     const compass = await readComputed("automation", "compass");
     const hidden = compass.upgrades.find(({ open, level, max }) => !open && level < (max ?? Infinity));

@@ -330,13 +330,13 @@
     margin-top: 16px;
 }
 .auto-rest > .auto-notice {
-    grid-row: 8;
+    grid-row: 9;
     grid-column: 1 / -1;
 }
 
 /* What it did last, quietly, at the end. */
 .auto-did {
-    grid-row: 9;
+    grid-row: 10;
     grid-column: 1 / -1;
     margin-top: 34px;
 }
