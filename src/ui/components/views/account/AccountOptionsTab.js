@@ -1,13 +1,13 @@
 /**
- * Account Options Tab
- * Raw game attribute editor (OptionsListAccount).
+ * Advanced › Account Options: the game's OptionsListAccount, slot by slot. A line per slot (its number, its name over
+ * what it does, its value); the picked one stands beside the list with all of its note and its field, or opens under
+ * its line in a small window (detailSide.js, as in History).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import store from "../../../state/store.js";
 import { NumberInput } from "../../NumberInput.js";
 import { RefreshButton } from "./components/AccountPageChrome.js";
-import { RowTitles } from "./components/AccountRow.js";
 import { useAccountLoad } from "./accountLoadPolicy.js";
 import { gga } from "../../../services/api.js";
 import { createStaticRowReconciler, joinClasses, writeVerified } from "./accountShared.js";
@@ -15,12 +15,13 @@ import { SaveState, saveStateClass, useAutoSave } from "./autoSave.js";
 import { PersistentAccountListPage } from "./components/PersistentAccountListPage.js";
 import { StateSwitch } from "./components/StateSwitch.js";
 import { ListPanel } from "./tabShared.js";
+import { SideHead, usePicked } from "../detailSide.js";
 // The note the menu's search finds a slot by too.
 import { optionNote as noteOf } from "../../../menu/menuModel.js";
 
-const { div, input, label, span } = van.tags;
+const { button, div, input, label, p, span } = van.tags;
 
-/** The slot the menu's search last opened this page for: it shows even with Hide AI guesses on, until that is flipped. */
+/** The slot picked last, here or by the menu's search: it shows even with Hide AI guesses on, until that is flipped. */
 export const pickedSlot = van.state(null);
 
 // A slot the list doesn't name yet.
@@ -51,7 +52,8 @@ const normalizeForWrite = (type, rawValue) => {
     return rawValue;
 };
 
-const createOptionRow = (index, rawValue, schema) => {
+const createOptionRow = (index, rawValue, schema, picked) => {
+    const held = van.state(rawValue); // what the game holds, as last read
     const editorType = van.state(getOptionType(rawValue, schema));
     const currentValue = van.state(valueToDisplay(editorType.val, rawValue));
     const name = van.state(schema?.name ?? UNKNOWN);
@@ -71,10 +73,10 @@ const createOptionRow = (index, rawValue, schema) => {
                         await writeVerified(path, nextValue);
                     } catch (error) {
                         // It didn't land: the row shows what the game holds (unread, the last value read) and why.
-                        store.data.accountOptions[index] = await gga(path).catch(() => stored());
+                        held.val = store.data.accountOptions[index] = await gga(path).catch(() => stored());
                         throw error;
                     }
-                    store.data.accountOptions[index] = nextValue;
+                    held.val = store.data.accountOptions[index] = nextValue;
                 },
             };
         },
@@ -84,6 +86,7 @@ const createOptionRow = (index, rawValue, schema) => {
     const syncFromLoadedValue = (nextRawValue, nextSchema) => {
         const nextType = getOptionType(nextRawValue, nextSchema);
 
+        held.val = nextRawValue;
         editorType.val = nextType;
         name.val = nextSchema?.name ?? UNKNOWN;
         note.val = noteOf(nextSchema);
@@ -138,35 +141,75 @@ const createOptionRow = (index, rawValue, schema) => {
         );
     };
 
-    // A shared value row (#26): its slot quiet before the name, what it does under it, then the field at the right edge.
+    const isOpen = () => picked.is(index);
+    // A failure whose field isn't in sight is said on the slot's line.
+    const missed = () => (status.val === "error" && !isOpen() ? (undo.refused.val ? "Not undone" : "Not saved") : "");
+    const text = () => String(valueToDisplay(typeof held.val, held.val) ?? "");
+    const detailId = `account-option-${index}`;
     const node = div(
         {
-            class: () => joinClasses("option-item account-row account-row--value", saveStateClass(status.val, undo)),
+            class: () => joinClasses("account-row option-row", isOpen() && "is-open"),
             "data-index": index,
-            "data-change-label": () => `${name.val} (${index})`,
+            // The line cuts a long note short; the page's search reads all of it, and the warning.
+            "data-search": () => [note.val, warning.val].filter(Boolean).join(" "),
         },
-        div(
-            { class: "account-row__info" },
-            span({ class: "account-row__index" }, `#${index}`),
-            RowTitles({ name: () => name.val, note: () => note.val, warning: () => warning.val })
-        ),
-        div(
+        button(
             {
-                class: "account-row__controls option-input-wrapper",
-                ...handlers,
-                onfocusin: () => {
-                    isFocused = true;
-                },
-                onfocusout: (e) => {
-                    if (e.currentTarget.contains(e.relatedTarget)) return;
-                    isFocused = false;
-                    handlers.onfocusout(e);
+                type: "button",
+                class: "row-opener option-row__head",
+                "aria-expanded": () => String(isOpen()),
+                "aria-controls": detailId,
+                onclick: (event) => {
+                    picked.press(index, event);
+                    pickedSlot.val = picked.openId.val;
                 },
             },
-            SaveState({ status, reason, undo }),
-            () => renderEditor()
+            span({ class: "option-row__slot" }, `#${index}`),
+            span(
+                { class: "account-row__titles" },
+                span({ class: "account-row__bonus option-row__name" }, name),
+                span({ class: "account-row__name option-row__note" }, note)
+            ),
+            span({ class: () => joinClasses("option-row__value", missed() && "is-missed"), title: text }, () =>
+                missed() ? missed() : text()
+            )
         )
     );
+    // Drawn once it is picked: the list has hundreds of slots.
+    const draw = () => [
+        SideHead(name, `#${index}`),
+        p({ class: "option-detail__note" }, note),
+        p({ class: "option-detail__note is-warning", hidden: () => !warning.val }, () => warning.val ?? ""),
+        div(
+            {
+                class: () =>
+                    joinClasses("option-item account-row press-values press-field", saveStateClass(status.val, undo)),
+                "data-change-label": () => `${name.val} (${index})`,
+            },
+            div({ class: "account-row__info" }, span({ class: "press-field__word", "aria-hidden": "true" }, "Value")),
+            div(
+                {
+                    class: "account-row__controls option-input-wrapper",
+                    ...handlers,
+                    onfocusin: () => {
+                        isFocused = true;
+                    },
+                    onfocusout: (e) => {
+                        if (e.currentTarget.contains(e.relatedTarget)) return;
+                        isFocused = false;
+                        handlers.onfocusout(e);
+                    },
+                },
+                SaveState({ status, reason, undo }),
+                () => renderEditor()
+            )
+        ),
+    ];
+    const detail = div({ id: detailId, class: "row-detail option-detail", hidden: () => !isOpen() });
+    van.derive(() => {
+        if (isOpen() && !detail.childNodes.length) van.add(detail, ...draw());
+    });
+    picked.keep(node, detail, isOpen);
 
     syncFromLoadedValue(rawValue, schema);
     return { node, syncFromLoadedValue };
@@ -176,13 +219,17 @@ export const AccountOptionsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Account options" });
     // Off at start: every slot shows. The top bar's search does the rest.
     const hideAI = van.state(false);
+    const picked = usePicked("The picked option", "Pick an option to change it.");
+    van.derive(() => {
+        if (pickedSlot.val !== null) picked.openId.val = pickedSlot.val;
+    });
     const rowCache = new Map();
     const optionsListNode = div();
     const reconcileOptionRows = createStaticRowReconciler(optionsListNode);
     const shownCount = van.state(0);
 
     const getOptionRow = (index, rawValue, schema) => {
-        if (!rowCache.has(index)) rowCache.set(index, createOptionRow(index, rawValue, schema));
+        if (!rowCache.has(index)) rowCache.set(index, createOptionRow(index, rawValue, schema, picked));
         const row = rowCache.get(index);
         row.syncFromLoadedValue(rawValue, schema);
         return row;
@@ -231,6 +278,7 @@ export const AccountOptionsTab = () => {
                     checked: hideAI,
                     onchange: (e) => {
                         pickedSlot.val = null;
+                        picked.openId.val = null;
                         hideAI.val = e.target.checked;
                     },
                 }),
@@ -243,11 +291,12 @@ export const AccountOptionsTab = () => {
         errorTitle: "Couldn't read account options",
         initialWrapperClass: "account-list",
         body: div(
-            { class: "account-list account-list--tabbed" },
+            { class: "account-list account-list--tabbed options-panel" },
             ListPanel({
                 body: optionsListNode,
                 empty: () => (loading.val || shownCount.val ? null : "No account options found"),
-            })
+            }),
+            picked.side
         ),
     });
 };

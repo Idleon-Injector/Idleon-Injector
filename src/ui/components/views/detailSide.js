@@ -26,7 +26,8 @@ export const usePicked = (label, hint = "") => {
     let open = null; // { row, detail } of the line whose detail stands in the side
     // Its place in the list is a list's length away with Tab, so Escape goes back to it.
     const leave = (e) => {
-        if (e.key !== "Escape" || !open) return;
+        // In a field Escape takes the draft back.
+        if (e.key !== "Escape" || !open || e.target?.tagName === "INPUT") return;
         e.stopPropagation();
         open.row.querySelector(".row-opener")?.focus();
     };

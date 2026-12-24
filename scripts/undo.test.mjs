@@ -3,7 +3,7 @@
 // back to that character even when another is in play, and a refused undo keeps the log entry and says why.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pickedOption, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -611,9 +611,7 @@ test("a row's Undo shows the value the game got back, even when the row's copy w
 test("Account Options' Undo shows the value the game got back, even when the row's copy was stale", async () => {
     const { AccountOptionsTab } = await importRepo("src/ui/components/views/account/AccountOptionsTab.js");
     const root = AccountOptionsTab();
-    const optionRow = () => elements(root).find((node) => node.attributes["data-index"] === 254);
-    await until(optionRow, "Account Options to load");
-    const row = optionRow();
+    const row = await pickedOption(root, 254);
     const [wrapper] = byClass(row, "option-input-wrapper");
     const [field] = elements(wrapper).filter((node) => node.nodeName === "input");
     ola[254] = 15; // the game changed it; the row still shows its last read
@@ -1209,15 +1207,13 @@ test("account options: Poppy's bluefin (267) saves 5e50 as a number and refuses 
     try {
         const { AccountOptionsTab } = await importRepo("src/ui/components/views/account/AccountOptionsTab.js");
         const root = AccountOptionsTab();
-        const optionRow = () => elements(root).find((node) => node.attributes["data-index"] === 267);
-        await until(optionRow, "Account Options to load");
-        const [wrapper] = byClass(optionRow(), "option-input-wrapper");
+        const row = await pickedOption(root, 267);
+        const [wrapper] = byClass(row, "option-input-wrapper");
         const [field] = elements(wrapper).filter((node) => node.nodeName === "input");
         field.value = "5e50";
         field.listeners.input({ target: field });
         wrapper.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
         await until(() => ola[267] === 5e50, "5e50 to be saved as a number");
-        const row = optionRow();
         await until(() => /save-state--success/.test(saveState(row)), "the save's ✓");
         field.value = "abc";
         field.listeners.input({ target: field });
@@ -1225,6 +1221,11 @@ test("account options: Poppy's bluefin (267) saves 5e50 as a number and refuses 
         await until(() => /save-state--error/.test(saveState(row)), "the refusal");
         assert.equal(text(byClass(row, "save-state__label")[0]), "not a number");
         assert.equal(ola[267], 5e50, "the game keeps 5e50");
+        // Another slot picked: the line says it, where the refused field is out of sight.
+        const value = () => text(byClass(row, "option-row__value")[0]);
+        assert.equal(value(), "5e+50", "the open slot's line shows what the game holds");
+        await pickedOption(root, 268);
+        await until(() => value() === "Not saved", "the failure on the slot's line");
     } finally {
         ola[267] = before;
         store.data.accountSchema = schemaBefore;

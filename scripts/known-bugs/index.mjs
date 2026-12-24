@@ -175,6 +175,17 @@ export function pressedRow(root, name) {
     );
 }
 
+/** An Account Options slot, picked: its line, with its note and its field open under it. */
+export async function pickedOption(root, index) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const row = () => nodes(root).find((node) => node.attributes["data-index"] === index);
+    const part = (name) => nodes(row()).find((node) => String(node.attributes.class).split(" ").includes(name));
+    await until(row, `slot ${index} to be listed`);
+    part("option-row__head").listeners.click({});
+    await until(() => part("save-state"), `slot ${index} to open`);
+    return row();
+}
+
 /** Call a route the way TinyRouter would, and return the response. */
 export async function request(router, method, url, body = {}) {
     const response = {
