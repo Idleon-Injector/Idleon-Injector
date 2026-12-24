@@ -128,8 +128,9 @@ export const App = () => {
             const [, pin] = String(data).match(/^idleon-injector:cheat:(.+)$/) ?? [];
             if (!pin) return;
             store.openMenu({ view: "HOME" });
-            const row = `#home-tab [data-cheat="${CSS.escape(pin)}"]`;
-            revealFound(() => document.querySelector(`${row} .value-fields`) ?? document.querySelector(row), true, 120);
+            // Its field or Run by name: the row's Autostart comes first in the page and would take the cursor.
+            const controls = `#home-tab [data-cheat="${CSS.escape(pin)}"] .account-row__controls`;
+            revealFound(() => document.querySelector(`${controls} input, ${controls} button`), true, 120);
         });
     // The game page focuses the menu each time it opens it: pages that read the game by themselves go on (onScreen.js).
     if (inOverlay) window.addEventListener("focus", () => setClosedInGame(false));
