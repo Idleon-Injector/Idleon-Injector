@@ -81,8 +81,9 @@ const LIVE_ALL = /[$^~&#]/g;
 
 /**
  * What an upgrade gives, from the game's own text: `now(level)` the sentence with its number at that level, `short` the
- * same without one (for a search), `more` what else the text says. `{` in the text is the bonus, `}` the multiplier it
- * makes; `gives(level)` works the bonus out as the game does, and null says its number isn't known.
+ * same without one (for a search), `also(level)` what else the text says, `more` that without numbers. Every `{` in the
+ * text is the bonus and every `}` the multiplier it makes, as the game puts them in; `gives(level)` works the bonus out
+ * as the game does, and null says its number isn't known: then no sentence has one.
  */
 export const upgradeWords = (raw, gives = () => null) => {
     const all = String(raw ?? "")
@@ -95,21 +96,26 @@ export const upgradeWords = (raw, gives = () => null) => {
         ? known
         : all.map((sentence) => sentence.replace(/[$^~&#]x/g, "}x").replace(LIVE_ALL, "{"));
     const main = says.find((sentence) => /[{}]/.test(sentence)) ?? says[0] ?? "";
+    const others = says.filter((sentence) => sentence !== main);
+    const plain = (n) => (n < 1e6 ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : largeFormatter(n));
+    const fill = (sentence, level) => {
+        const bonus = known.length ? gives(level) : null;
+        if (bonus === null || !/[{}]/.test(sentence)) return null;
+        return sentence.replace(/[{]/g, plain(bonus)).replace(/[}]/g, plain(1 + bonus / 100));
+    };
+    const also = (level) =>
+        others
+            .map((sentence) => fill(sentence, level) ?? (/[{}]/.test(sentence) ? bonusText(sentence) : sentence))
+            .join(" ");
     const short = bonusText(main);
     return {
         short,
-        more: says.filter((sentence) => sentence !== main).join(" "),
+        also,
+        more: others.map((sentence) => (/[{}]/.test(sentence) ? bonusText(sentence) : sentence)).join(" "),
         now: (level) => {
-            const bonus = known.length ? gives(level) : null;
-            if (bonus === null || !/[{}]/.test(main)) return short;
-            const plain = (n) =>
-                n < 1e6 ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : largeFormatter(n);
             // "Also, 2x EXP": the sentence it follows stands under it, or nowhere.
-            const said = main
-                .replace(/^Also,?\s+/i, "")
-                .replace("{", plain(bonus))
-                .replace("}", plain(1 + bonus / 100));
-            return said.charAt(0).toUpperCase() + said.slice(1).replace(/\.$/, "");
+            const said = fill(main, level)?.replace(/^Also,?\s+/i, "");
+            return said ? said.charAt(0).toUpperCase() + said.slice(1).replace(/\.$/, "") : short;
         },
     };
 };
@@ -147,6 +153,9 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *     none, "*" for every field of a thing (`word` says what those are);
  *   `flip`: { on: "Unlock all", did: "unlocked", label?, disabled?(), write?(things) } for things with `on`: turns all of
  *     them on. `write` resolves to the ones that took.
+ * The page keeps its tiles while a read brings the same things (`key` in `load`), and what a thing works out by itself
+ * (`note`, `mark`, `lines` that are functions, `write`, `disabled`) stays the first read's: it asks a state for what can
+ * change, never what `read` had in hand.
  * A Thing is { id, name, full?, picture: "kind:name", words?, lines?, note?, mark?, bare?, search?, fields?, on?, switches? };
  * one the game never gives a level (its max is 0) comes without fields.
  *   `words`: upgradeWords; `lines`: other lines under the name (text, or functions of it);
@@ -180,13 +189,18 @@ export const UpgradesPage = ({
     // ---- What the game holds, by thing and field. ----
     const values = new Map();
     const maxes = new Map();
-    const flips = new Map(); // id -> its switch's last failed save
+    const flips = new Map(); // id (and an own switch's label) -> why its last flip failed
     const keyOf = (thing, field) => `${thing.id}|${field.key ?? field.path}`;
     const valueOf = (thing, field = thing.fields[0]) => getOrCreateState(values, keyOf(thing, field), 0);
     const maxOf = (thing, field = thing.fields[0]) => getOrCreateState(maxes, keyOf(thing, field), null);
     const failureOf = (thing, field) => failures.of(thing.id, field.key ?? field.path);
     const onOf = (thing) => getOrCreateState(values, `${thing.id}|on`, false);
-    const flipOf = (thing) => getOrCreateState(flips, thing.id, null);
+    const flipOf = (thing, own = null) => getOrCreateState(flips, own ? `${thing.id}|${own.label}` : thing.id, null);
+    const failedOn = (thing) =>
+        [
+            thing.on ? failedFlip(flipOf(thing), onOf(thing).val) : "",
+            ...(thing.switches ?? []).map((own) => failedFlip(flipOf(thing, own), own.checked())),
+        ].find(Boolean) ?? "";
     const has = (thing) => Boolean(thing.fields?.length);
 
     const live = van.state(new Map());
@@ -234,6 +248,9 @@ export const UpgradesPage = ({
         // The big ones stay as tall: a jellyfish is narrow and long.
         return [tile, group.large ? height : Math.round((height * tile) / width)];
     };
+    // The room the longest word of its names needs in a narrow tile (0.8125rem), so no name breaks inside a word.
+    const wordOf = (group) =>
+        Math.ceil(6.5 * Math.max(...group.things.flatMap(({ name }) => name.split(/[\s-]/)).map((w) => w.length)) - 6);
     // One bigger than its room comes down to it, whole; the others take the biggest whole step (pictureIn's own).
     const fitOf = (key, [width, height]) => {
         const pic = art.get(key);
@@ -275,8 +292,7 @@ export const UpgradesPage = ({
             picture: thing.picture,
             art: () => pictureIn(thing.picture, boxOf(group), fitOf(thing.picture, boxOf(group))),
             search: [thing.full, thing.words?.short, thing.words?.more, thing.search].filter(Boolean).join(" "),
-            failed: () =>
-                failures.on(thing.id) || (thing.on ? notSaved(failedFlip(flipOf(thing), onOf(thing).val)) : ""),
+            failed: () => failures.on(thing.id) || notSaved(failedOn(thing)),
             bare: () =>
                 thing.bare
                     ? thing.bare(has(thing) ? valueOf(thing).val : onOf(thing).val)
@@ -385,7 +401,7 @@ export const UpgradesPage = ({
                     if (group.board) return `--columns: ${group.board}`;
                     const [width, height] = boxOf(group);
                     const own = columnsOf(group);
-                    return `--art-w: ${width}; --art-h: ${height}${own ? `; --columns: ${own}` : ""}`;
+                    return `--art-w: ${width}; --art-h: ${height}; --word: ${wordOf(group)}px${own ? `; --columns: ${own}` : ""}`;
                 },
             },
             ...group.things.map((thing) => tileOf(group, thing))
@@ -430,7 +446,7 @@ export const UpgradesPage = ({
             ...(thing.words || gives
                 ? [() => live.val.get(thing.id) ?? thing.words?.now(has(thing) ? valueOf(thing).val : 0) ?? ""]
                 : []),
-            ...(thing.words?.more ? [thing.words.more] : []),
+            ...(thing.words?.more ? [() => thing.words.also(has(thing) ? valueOf(thing).val : 0)] : []),
             ...(thing.lines ?? []),
         ],
     });
@@ -519,7 +535,9 @@ export const UpgradesPage = ({
             PressHead(headOf(thing)),
             thing.on ? onSwitch(thing) : null,
             ...fields.map((field) => numberRow(thing, field, false)),
-            ...switches.map((own) => PressSwitch({ thing: thing.full ?? thing.name, ...own }))
+            ...switches.map((own) =>
+                PressSwitch({ thing: thing.full ?? thing.name, failed: flipOf(thing, own), ...own })
+            )
         );
     };
 
@@ -561,18 +579,23 @@ export const UpgradesPage = ({
     const short = () => capped().filter(({ max, valueState }) => valueState.val !== max);
     // Max all only raises (and brings a level above its max down to it), so it runs on one press. Not while the page is
     // read again: a max another upgrade moved shows only after that read.
-    const maxAll = () =>
-        bulk
-            .run(async () => {
-                if (unread()) return { cancelled: true };
-                await writeLines(capped().map((line) => ({ line, value: line.max })));
-            })
-            .then((result) => saidAll(result, capped()));
+    const maxAll = () => {
+        // The picked group may be another once it is saved.
+        const lines = capped();
+        const task = async () => {
+            if (unread()) return { cancelled: true };
+            await writeLines(lines.map((line) => ({ line, value: line.max })));
+        };
+        return bulk.run(task).then((result) => saidAll(result, lines));
+    };
 
-    const flipping = () => (job()?.set ? [] : now().filter((thing) => thing.on && !onOf(thing).val));
+    const isOff = (thing) => thing.on && !onOf(thing).val;
+    const flipping = () => (job()?.set ? [] : now().filter(isOff));
     const flipAll = () => {
+        // The group of this press, also when another one is picked while it waits for its turn.
         const { group } = job();
-        const which = () => flipping().filter((thing) => !thing.on.disabled?.(false));
+        const mine = now();
+        const which = () => mine.filter((thing) => isOff(thing) && !thing.on.disabled?.(false));
         const task = async () => {
             let all = which();
             if (unread() || !all.length) return { cancelled: true };
@@ -702,8 +725,17 @@ export const UpgradesPage = ({
 
     // ---- Reading ----
     const held = (id, key = "") => getOrCreateState(values, `${id}|${key}`, 0).val;
-    const load = () =>
-        run(async () => {
+    // A page with nothing to change at once has a thing open on the right, unless the player closed it.
+    const openOwn = () => {
+        const own = byId.get(opens);
+        if (own && inTab(own.group) && press.open.rawVal === null && !press.sheet.rawVal) press.open.val = opens;
+    };
+    onOther(() => activeTab.val, openOwn);
+    let isFirst = true;
+    const load = () => {
+        // What a question asked about (a max, a level to lower) may be another after the read.
+        rest.drop();
+        return run(async () => {
             const found = (await read({ held })).filter((group) => group.things.length);
             // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.
             const names = found.flatMap((group) => group.things.map((thing) => thing.picture));
@@ -729,9 +761,10 @@ export const UpgradesPage = ({
                     thing.picture,
                     thing.words?.short,
                     thing.lines?.filter((line) => typeof line === "string"),
-                    thing.fields?.map((field) => [field.path, field.label, (field.max ?? null) === null]),
-                    Boolean(thing.on),
-                    thing.switches?.length,
+                    [thing.words?.now(1), thing.words?.also(1)],
+                    thing.fields?.map((field) => [field.path, field.label, (field.max ?? null) === null, field.limit]),
+                    thing.on && [thing.on.path, thing.on.held],
+                    thing.switches?.map(({ label }) => label),
                 ]),
             ]);
             const make = () => {
@@ -744,11 +777,13 @@ export const UpgradesPage = ({
                             .filter((group) => !tabs || (group.tab ?? tabs[0].id) === tab)
                             .flatMap((group) => toNodes(partOf(group)))
                     );
-                if (opens && press.open.rawVal === null && !press.sheet.rawVal) press.open.val = opens;
+                if (isFirst) openOwn();
+                isFirst = false;
             };
             remake({ key, side, ids: found.flatMap((group) => group.things.map(({ id }) => id)), make });
             void readGives();
         });
+    };
     load();
     // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
     const refresh = () => {
