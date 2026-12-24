@@ -18,9 +18,9 @@ const textOf = (node) => {
     return "";
 };
 const prop = (object, key) => object.properties.find((p) => p.type === "Property" && p.key.name === key)?.value;
+// `visit` returns false for what isn't walked further.
 const walk = (node, visit) => {
-    if (!node || typeof node.type !== "string") return;
-    visit(node);
+    if (!node || typeof node.type !== "string" || visit(node) === false) return;
     for (const value of Object.values(node)) {
         if (Array.isArray(value)) value.forEach((child) => walk(child, visit));
         else if (value && typeof value === "object") walk(value, visit);
@@ -32,6 +32,9 @@ const FIELD_SIGNS = ["path", "writePath", "tooltip", "onClick", "index", "key", 
 // Buttons that only say what to do, not with what.
 const BARE =
     /^(add|all|buy|cancel|delete|done|lock|own|print|remove|reset|save|turn|undo|unlock|use)( again| all| it| them| on| off)?$|^not available$/i;
+// A thing in a picture grid stands there by its name; what its fields and switches are called shows only once it's pressed.
+const isThing = (node) =>
+    Boolean(prop(node, "name") && prop(node, "picture") && (prop(node, "fields") || prop(node, "on")));
 
 /** The parts one page file declares, each `[name, what it says about it]`, by name. */
 const partsOf = (code) => {
@@ -43,10 +46,12 @@ const partsOf = (code) => {
         }
         if (node.type !== "ObjectExpression") return;
         const name = textOf(prop(node, "label")) || textOf(prop(node, "name"));
-        if (!name || !FIELD_SIGNS.some((key) => prop(node, key))) return;
+        const pressed = isThing(node);
+        if (!name || !(pressed || FIELD_SIGNS.some((key) => prop(node, key)))) return !pressed;
         const about =
             ["tooltip", "description", "note", "search"].map((key) => textOf(prop(node, key))).find(Boolean) ?? "";
         parts.set(name, parts.get(name) || about);
+        return !pressed;
     });
     return parts;
 };
