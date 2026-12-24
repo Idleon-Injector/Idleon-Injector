@@ -181,7 +181,7 @@ const CapeVineTab = () => {
                     note: () => (isGolden(itemId) ? "Golden" : "\u00a0"),
                     on: {
                         label: "On vine",
-                        off: "Not on the vine",
+                        off: "Off vine",
                         path: VINE_PATH,
                         is: () => onVine(itemId),
                         note: () => (onVine(itemId) ? "Off takes it off your Slab too." : ""),
