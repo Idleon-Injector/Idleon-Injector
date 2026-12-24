@@ -29,7 +29,7 @@ import {
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { announce } from "../../../components/inPlace.js";
-import { NOT_GIVEN, givesOf, packWords } from "./packWords.js";
+import { NOT_GIVEN, givesOf, packWords } from "../../../components/views/account/packWords.js";
 
 const { div, img, p, span } = van.tags;
 

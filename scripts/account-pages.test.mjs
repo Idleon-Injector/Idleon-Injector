@@ -2263,7 +2263,7 @@ test("merit shop: a merit has its short name, one we have no name for its senten
 });
 
 test("bundles: every pack of the game says in words what it gives, but Robot Pack, which isn't sold", async () => {
-    const { givesOf } = await importRepo("src/ui/pages/account/bundles/packWords.js");
+    const { givesOf } = await importRepo("src/ui/components/views/account/packWords.js");
     const { knownBundles } = await importRepo("src/cheats/constants.js");
     assert.deepEqual(
         knownBundles.map(([, code]) => code).filter((code) => !givesOf(code)),

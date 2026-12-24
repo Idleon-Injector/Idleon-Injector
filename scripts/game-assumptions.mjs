@@ -39,7 +39,7 @@ const stringsOf = (text, name) => {
 const sorted = (list) => [...list].sort();
 /** The Bundles page's words for each pack: [code, its entry's text]. */
 const packWordsOf = (src) => {
-    const text = src("src/ui/pages/account/bundles/packWords.js").match(/packWords = \{([\s\S]*?)\n\};/)[1];
+    const text = src("src/ui/components/views/account/packWords.js").match(/packWords = \{([\s\S]*?)\n\};/)[1];
     return [...text.matchAll(/^ {4}(b\w\w_\w): (\{[\s\S]*?\}),$/gm)].map((m) => [m[1], m[2]]);
 };
 // { CardPack1: 4 } as "4 CardPack1".
@@ -156,7 +156,7 @@ export const ASSUMPTIONS = [
         },
     },
     {
-        where: "src/ui/pages/account/bundles/packWords.js (always)",
+        where: "src/ui/components/views/account/packWords.js (always)",
         what: "packs the game's own formulas give a bonus for",
         actual: (game) =>
             sorted(
@@ -178,7 +178,7 @@ export const ASSUMPTIONS = [
             ),
     },
     {
-        where: "src/ui/pages/account/bundles/packWords.js (also)",
+        where: "src/ui/components/views/account/packWords.js (also)",
         what: "event plays and arcade balls each gem pack adds",
         actual: (game) => {
             const flat = game.replace(/\n/g, "");
