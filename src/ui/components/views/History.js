@@ -1,8 +1,8 @@
 /**
  * History › Changes (#31): every value a page saved this game session, newest first. Each action that saved values (a
  * field, a button, a bulk action) is one line in the shared list panel: when, what, on which page, with Undo (Undo all
- * for several values) at its end, putting the old values back on the character each was saved on. A line opens in
- * place to show its values, old → new. Save copies (#32) are the next page in this area (SaveCopies.js).
+ * for several values) at its end, putting the old values back on the character each was saved on. The picked line's
+ * values, old → new, stand beside the list (detailSide.js): the newest's until one is picked. Save copies (#32) are the next page in this area (SaveCopies.js).
  */
 import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
@@ -17,6 +17,7 @@ import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
 import { ignoreHeldKey, isSecondPress } from "./account/autoSave.js";
 import { undoAction } from "./account/undo.js";
+import { SideHead, beside, usePicked } from "./detailSide.js";
 
 const { div, span, button, time, details, summary } = van.tags;
 
@@ -75,17 +76,18 @@ const Entry = (entry, oneCharacter, partly) => {
 let opened = 0;
 /**
  * One action, a line of the list: its time, what it was (the page under it, with how many values and whose), the one
- * value's change when it saved one, then Undo / Undo all. The line opens its values under it; one line is open at a time
- * (`openId`).
+ * value's change when it saved one, then Undo / Undo all. Pressed, it is the picked one: its values show beside the
+ * list, or under it in a small window, where a second press closes it (`picked`).
  */
-const Group = (data, openId) => {
+const Group = (data, picked) => {
     const state = van.state("idle"); // "idle" | "loading" | "refused" | "warned" (undone, with a warning)
     const reason = van.state("");
     const washed = van.state(false);
     let asked = null; // when the last refusal asked (a number moved on), so the next press is the yes
     const id = () => data.val.id;
     const detailId = `change-group-${++opened}`;
-    const isOpen = () => openId.val === id();
+    const isOpen = () => picked.is(id());
+    const said = () => (state.val === "refused" || state.val === "warned" ? reason.val : "");
     // "N more" stays as the player left it while the log refreshes (a save, an undo).
     let moreOpen = false;
     const left = () => data.val.entries.filter((entry) => !entry.undone);
@@ -96,6 +98,7 @@ const Group = (data, openId) => {
         const moved = asked !== null;
         if (moved && isSecondPress(event, asked)) return;
         asked = null;
+        picked.show(id());
         state.val = "loading";
         reason.val = "";
         try {
@@ -103,14 +106,23 @@ const Group = (data, openId) => {
             const { warning } = await undoAction(id(), { moved });
             reason.val = warning ?? "";
             state.val = warning ? "warned" : "idle";
+            if (warning) picked.say(id());
             washed.val = true;
             setTimeout(() => (washed.val = false), WASH_MS);
         } catch (error) {
-            asked = error?.ask ? performance.now() : null;
+            // Asked where nobody sees it (another line is picked by now), the next press asks again.
+            asked = error?.ask && (!beside.val || isOpen()) ? performance.now() : null;
             reason.val = sentence(error?.message || "not undone");
             state.val = "refused";
+            picked.say(id());
         }
     };
+    // So does a question left for another line.
+    van.derive(() => {
+        if (!beside.val || isOpen() || asked === null) return;
+        asked = null;
+        state.val = "idle";
+    });
 
     const undoButton = button(
         {
@@ -133,7 +145,7 @@ const Group = (data, openId) => {
             class: "row-opener change-group__head",
             "aria-expanded": () => String(isOpen()),
             "aria-controls": detailId,
-            onclick: () => (openId.val = isOpen() ? null : id()),
+            onclick: (event) => picked.press(id(), event),
         },
         time({ class: "change-group__time", datetime: () => new Date(data.val.time).toISOString() }, () =>
             clock(data.val.time)
@@ -180,25 +192,44 @@ const Group = (data, openId) => {
                 isOpen() && "is-open",
                 !left().length && "is-all-undone",
                 washed.val && "is-undone",
+                said() && !beside.val && "is-said",
                 state.val === "refused" && "is-refused"
             ),
         info: opener,
         controls: [
-            span({ class: "change-group__reason", role: "status", title: () => reason.val }, () =>
-                state.val === "refused" || state.val === "warned"
-                    ? reason.val
-                    : state.val === "loading"
-                      ? "Saving…"
-                      : left().length
-                        ? ""
-                        : `Undone${data.val.undoneAt ? ` ${hhmm(data.val.undoneAt)}` : ""}`
+            span(
+                {
+                    class: () => joinClasses("change-group__reason", said() && !beside.val && "is-said"),
+                    role: "status",
+                    title: () => reason.val,
+                },
+                // Beside the list the side has the whole of it.
+                () =>
+                    said() && !beside.val
+                        ? said()
+                        : state.val === "loading"
+                          ? "Saving…"
+                          : state.val === "refused"
+                            ? "Not undone"
+                            : left().length
+                              ? ""
+                              : `Undone${data.val.undoneAt ? ` ${hhmm(data.val.undoneAt)}` : ""}`
             ),
             undoButton,
         ],
     });
-    row.append(
-        // Drawn closed too (hidden), so its values stay with the line for search and screen readers.
-        div({ id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() }, () => {
+    // Its values are drawn once it is picked: a full log holds thousands, and the page has to open at once.
+    const drawn = van.state(false);
+    van.derive(() => isOpen() && (drawn.val = true));
+    const detail = div(
+        { id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() },
+        SideHead(
+            () => data.val.label || data.val.page || "WebUI",
+            () => [data.val.label && data.val.page, clock(data.val.time), ...characters()].filter(Boolean).join(" · "),
+            said
+        ),
+        () => {
+            if (!drawn.val) return div();
             const partly = left().length > 0 && left().length < data.val.entries.length;
             const entries = data.val.entries.map((entry) => Entry(entry, characters().length === 1, partly));
             const more = entries.splice(SHOWN);
@@ -217,8 +248,9 @@ const Group = (data, openId) => {
                       )
                     : null
             );
-        })
+        }
     );
+    picked.keep(row, detail, isOpen);
     return row;
 };
 
@@ -226,7 +258,7 @@ export const History = () => {
     const loaded = van.state(false);
     const failed = van.state("");
     const count = van.state(0);
-    const openId = van.state(null);
+    const picked = usePicked("The picked change");
     const groups = new Map();
     const list = div({ class: "change-log" });
 
@@ -237,7 +269,7 @@ export const History = () => {
             if (group) group.data.val = action;
             else {
                 const data = van.state(action);
-                groups.set(action.id, { data, node: Group(data, openId) });
+                groups.set(action.id, { data, node: Group(data, picked) });
             }
         }
         const ids = new Set(actions.map((action) => action.id));
@@ -246,7 +278,7 @@ export const History = () => {
                 group.node.remove();
                 groups.delete(id);
             }
-        if (!ids.has(openId.val)) openId.val = null;
+        if (!ids.has(picked.openId.val)) picked.openId.val = null;
         let at = list.firstChild;
         for (const action of actions) {
             const node = groups.get(action.id).node;
@@ -254,6 +286,7 @@ export const History = () => {
             else list.insertBefore(node, at);
         }
         count.val = actions.length;
+        picked.newestId.val = actions[0]?.id ?? null;
     };
 
     // Reads can overlap (a save during a read); only the newest one's answer is shown.
@@ -286,8 +319,7 @@ export const History = () => {
                 { class: "account-sub-tab-pane active history-pane" },
                 AccountTabHeader({
                     title: "Changes",
-                    description:
-                        "Every value saved from these pages this game session, newest first. Undo puts the old values back on the character they were saved on.",
+                    description: "Every value saved this game session. Undo puts it back on the same character.",
                 }),
                 () =>
                     failed.val
@@ -298,7 +330,7 @@ export const History = () => {
                                 subtitle: "Values you save on any page show here, ready to undo.",
                             })
                           : span(),
-                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: list }))
+                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: list }), picked.side)
             )
         )
     );

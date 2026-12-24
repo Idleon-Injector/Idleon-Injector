@@ -275,6 +275,10 @@ test("Your settings before 3.0 is the last line, and Put back makes the settings
     await until(() => title(lines().at(-1)) === "Your settings before 3.0", "the old file's line");
     const before3 = lines().at(-1);
     assert.match(under(before3), /^\d+ settings differ from now$/);
+    // Its settings say what they are beside the list too; a plain change's one setting is the head over it.
+    const openPart = (line) => classes(byClass(line, "change-group__open")[0]);
+    assert.doesNotMatch(openPart(before3), /is-named/);
+    assert.match(openPart(lines().find((line) => /: /.test(title(line)))), /is-named/);
     assert.equal(text(undoButton(before3)), "Put back");
     await undoButton(before3).listeners.click({});
     await until(() => title(lines()[0]) === "Put back your settings before 3.0", "the put back's own line");
@@ -343,4 +347,17 @@ test("a list of switches says entries added or taken away while off, not an orde
         { id: 2, on: true },
     ];
     assert.match(whatChanged({ path: fountain, before: order, after: [...order].reverse() }), /order changed/);
+});
+
+test("what the Wardrobe, the Attire Rack and the automations keep reads in words, not the file's keys", async () => {
+    const { whatChanged, valueText } = await importRepo("src/ui/components/views/ConfigHistory.js");
+    const wide = (...keys) => ["cheatConfig", "wide", ...keys];
+    assert.equal(whatChanged({ path: wide("wardrobe", "goldenfood", "1_Fiona"), after: 5 }), "Fiona's golden food");
+    assert.equal(whatChanged({ path: wide("wardrobe", "parts", "gear"), after: true }), "gear with Equip");
+    const outfits = wide("attire", "outfits");
+    assert.equal(whatChanged({ path: outfits, before: "all", after: "" }), "outfit bonuses");
+    assert.equal(valueText("", outfits), "none");
+    assert.equal(valueText("EquipmentGown1,EquipmentGown3", outfits), "2 outfits");
+    const daily = { path: ["startupCheats", "automation dailygifts"], before: false, after: true };
+    assert.equal(whatChanged(daily), "Daily Gifts automation turned on");
 });
