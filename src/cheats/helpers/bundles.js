@@ -152,15 +152,35 @@ const wasReceived = (code) => !has(code) && gga.BundlesReceived.h[code] !== unde
 export function returnBundle(code) {
     if (!wasReceived(code)) return false;
     gga.BundlesReceived.h[code] = 1;
+    noteGivenHere(code);
     return true;
 }
 
+// What the menu did to the packs' marks since the save was loaded: true for one it gave, false for one it un-bought.
+// Every load makes a new BundlesReceived, so the notes end with it.
+const notes = new WeakMap();
+const menuNotes = () => {
+    if (!notes.has(gga.BundlesReceived)) notes.set(gga.BundlesReceived, new Map());
+    return notes.get(gga.BundlesReceived);
+};
+
+/** Remember that the menu gave this pack, so nobody paid for it (the buy cheat, once it has sent it). */
+export const noteGivenHere = (code) => menuNotes().set(code, true);
+
 /**
- * Whether the server has the pack as bought with money. At every start the game hands such a pack out when it isn't
- * marked as received (N.js: 1!=BundlesReceived.h.bun_a&&1==getLoad("bun_a")&&addToMessageQueue(...)), so un-bought it
- * would come again with all its items.
+ * Why an owned pack can't be un-bought, "" when it can. At every start the game hands a pack out that was bought with
+ * money and isn't marked as received (N.js: 1!=BundlesReceived.h.bun_a&&1==getLoad("bun_a")&&addToMessageQueue(...)),
+ * so un-bought it would come again with all its items. getLoad answers from the save as the game loaded it, and with -1
+ * for every pack when that failed: a pack counts as free only when that save already had it, or the menu gave it since.
  */
-const isPaid = (code) => Number(firebase.getLoad(code)) === 1;
+function lockedBecause(code, loadedMarks) {
+    if (firebase.loadStatus() !== 1) return "The game didn't load its server save. Restart the game first.";
+    if (Number(firebase.getLoad(code)) === 1) return "Paid for. The game would hand its items out again.";
+    return (menuNotes().get(code) ?? Number(loadedMarks.h[code]) === 1)
+        ? ""
+        : "New since the game started, so it may be paid for. Restart the game first.";
+}
+const loadedMarks = () => (firebase.loadStatus() === 1 ? firebase.getLoadMap("BundlesReceived") : null);
 
 /**
  * The chest slots each pack's received mark adds, from chestSize(). Its items wait in them when it isn't bought.
@@ -184,7 +204,8 @@ const waitingItems = (code, size) =>
  */
 export function unbuyBundle(code) {
     if (!has(code)) throw new Error("Not bought.");
-    if (isPaid(code)) throw new Error("Paid for. The game would hand its items out again.");
+    const locked = lockedBecause(code, loadedMarks());
+    if (locked) throw new Error(locked);
     takeSlots(
         () => {
             gga.BundlesReceived.h[code] = 0;
@@ -192,6 +213,7 @@ export function unbuyBundle(code) {
         },
         { chestWaits: true }
     );
+    menuNotes().set(code, false);
     return { waiting: waitingItems(code, chestSize()) };
 }
 
@@ -271,21 +293,26 @@ export function getAllBundles() {
  * files have no picture for the pack (Robot Pack, game of 2026-11-21): the game lists it but doesn't sell it yet, and
  * buying it gives nothing but the received mark. `starter`: one of the offers menu's starter packs (its own tab).
  * `waiting`: items in the chest slots the pack would add, which come back when it's bought again (see unbuyBundle).
- * `paid`: see isPaid. `returns`: it was received before, so it comes back without its items (see returnBundle).
+ * `locked`: why it can't be un-bought (see lockedBecause). `unknown`: a pack newer than this menu, so what it gives isn't
+ * known. `outfit`: see outfitBundles. `returns`: it was received before, so it comes back without its items (see returnBundle).
  *
- * @returns {Array<{ code: string, name: string, owned: 0 | 1, paid: boolean, returns: boolean, slots: number, items: Array<{ item: string, name: string, amount: number }>, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
+ * @returns {Array<{ code: string, name: string, owned: 0 | 1, locked: string, unknown: boolean, outfit: boolean, returns: boolean, slots: number, items: Array<{ item: string, name: string, amount: number }>, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
  *   `slots`: see bundleSlots, none for one that returns; `items`: see bundleItems
  */
 export function getBundleCatalog() {
     const assets = gameContext["lime.utils.Assets"];
     const loaded = assets.getLibrary("default").cachedImages.h;
     const chest = chestSize();
+    const marks = loadedMarks();
+    const known = new Set(knownBundles.map(([, code]) => code));
 
     return getAllBundles().map(([name, code]) => ({
         code,
         name,
         owned: has(code),
-        paid: has(code) === 1 && isPaid(code),
+        locked: has(code) ? lockedBecause(code, marks) : "",
+        unknown: !known.has(code),
+        outfit: outfitBundles.has(code),
         returns: wasReceived(code),
         slots: wasReceived(code) ? 0 : (bundleSlots[code] ?? 0),
         items: Object.entries(bundleItems[code] ?? {}).map(([item, amount]) => ({
