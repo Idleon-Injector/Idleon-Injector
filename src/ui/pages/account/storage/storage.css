@@ -77,13 +77,8 @@
 .viewport .storage-page .press-values.press-field {
     grid-template-columns: max-content minmax(0, 1fr) auto;
 }
-/* Undo stands clear of Remove under it. */
 .viewport .press-values.press-field.has-buttons {
-    grid-template-rows: 40px 52px auto;
-}
-.viewport .press-values.press-field.has-buttons .save-state {
-    align-self: start;
-    margin-top: 13px;
+    grid-template-rows: 40px 28px auto;
 }
 .viewport .storage-page .storage-buttons > .account-btn {
     height: 40px;
