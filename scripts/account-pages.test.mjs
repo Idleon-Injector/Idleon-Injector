@@ -1135,9 +1135,76 @@ test("bundles: a flip whose buy fails says why on its switch; Buy all says why t
         await until(() => /Some packs didn't arrive/.test(packLine(root)), "Buy all to say why");
         assert.equal(flipReason(row), "the cheat didn't run");
         assert.equal(tileNote(root, row), "Not bought");
+        await button(root, "Refresh").listeners.click({});
+        await until(() => /^All \d+ packs · /.test(packLine(root)), "Refresh to take Buy all's back too");
     } finally {
         globalThis.fetch = realFetch;
     }
+});
+
+test("bundles: a pack that was or may be paid for stays on, and its switch says why", async () => {
+    const received = gga.BundlesReceived.h;
+    const kept = { ...received };
+    const { firebase } = await importRepo("src/cheats/core/globals.js");
+    const { getLoad, loadStatus } = firebase;
+    Object.assign(received, { bun_a: 1, bun_b: 1 });
+    const off = (row) => {
+        const { disabled } = switchOf(row).attributes;
+        return typeof disabled === "function" ? disabled() : disabled;
+    };
+    try {
+        firebase.getLoad = (code) => (code === "bun_a" ? 1 : -1);
+        const root = await openPage(BUNDLES, "press-tile");
+        const paid = await openPack(root, "bun_a");
+        await until(() => off(paid), "the paid pack's switch to stay");
+        assert.equal(switchNote(paid), "Paid for. The game would hand its items out again.");
+        const free = await openPack(root, "bun_b");
+        assert.equal(Boolean(off(free)), false);
+        firebase.loadStatus = () => 2;
+        await button(root, "Refresh").listeners.click({});
+        await until(() => off(free), "every pack to stay without the server's save");
+        assert.equal(switchNote(free), "The game didn't load its server save. Restart the game first.");
+    } finally {
+        Object.assign(firebase, { getLoad, loadStatus });
+        for (const code of Object.keys(received)) delete received[code];
+        Object.assign(received, kept);
+    }
+});
+
+test("bundles: before it is bought, a starter pack says what it puts on, and a new pack that nothing is known of it", async () => {
+    const received = gga.BundlesReceived.h;
+    const kept = { ...received };
+    for (const code of ["bon_w", "bon_x"]) delete received[code];
+    const { gameContext } = await importRepo("src/cheats/core/globals.js");
+    const messages = gameContext["scripts.CustomMapsREAL"].GemPopupBundleMessages().h;
+    messages.ban_z = "A pack from a later game update.";
+    try {
+        const root = await openPage(BUNDLES, "press-tile");
+        assert.match(switchNote(await openPack(root, "bon_w")), /^Puts its cape on\./);
+        assert.match(
+            switchNote(await openPack(root, "bon_x")),
+            /^Puts its cape and outfit on: take a worn outfit off first\./
+        );
+        const fresh = await openPack(root, "ban_z");
+        assert.match(text(fresh), /What it gives isn't known yet|Not out yet/);
+        assert.doesNotMatch(text(fresh), /Gives the bonuses/);
+    } finally {
+        delete messages.ban_z;
+        Object.assign(received, kept);
+    }
+});
+
+test("bundles: a pack whose picture doesn't load says Owned or Not owned in sight", async () => {
+    const catalog = game.page.getBundleCatalog;
+    game.page.getBundleCatalog = () => catalog().map((bundle) => ({ ...bundle, picture: true }));
+    const root = await openPage(BUNDLES, "press-tile").finally(() => (game.page.getBundleCatalog = catalog));
+    const [tile] = packTiles(root);
+    const word = () => byClass(tile, "press-tile__note")[0].childNodes.find((node) => node.nodeType === 1);
+    assert.equal(classes(word()), "sr-only");
+    elements(tile)
+        .find(({ nodeName }) => nodeName === "img")
+        .onerror();
+    await until(() => classes(word()) === "", "the word in the picture's stead");
 });
 
 // Robot Pack (bon_q) isn't sold yet: the game has no picture for it and buying gives nothing.
@@ -1495,14 +1562,14 @@ test("bundles: the count and Buy all follow the top bar's search, and a search c
 // What a pack gives is said on the right, with a pack that can't be taken back, and one that comes back without its items.
 test("bundles: a pack says what it gives, that a paid one stays, and that one received before brings no items", async () => {
     const catalog = game.page.getBundleCatalog;
-    const with_ = { bun_a: { owned: 1, paid: true }, bun_b: { owned: 0, returns: true, slots: 0 } };
+    const with_ = { bun_a: { owned: 1, locked: "Paid for." }, bun_b: { owned: 0, returns: true, slots: 0 } };
     game.page.getBundleCatalog = () => catalog().map((bundle) => ({ ...bundle, ...with_[bundle.code] }));
     try {
         const root = await openPage(BUNDLES, "press-tile");
         const paid = await openPack(root, "bun_a");
         assert.deepEqual(byClass(paid, "bundle-item__amount").map(text), ["1", "7"]);
         assert.equal(text(byClass(paid, "bundle-about")[0]), "And the bonuses on the banner. No gems or pets.");
-        assert.match(switchNote(paid), /^Paid for, so it stays/);
+        assert.match(switchNote(paid), /^Paid for/);
         const locked = switchOf(paid).attributes.disabled;
         assert.ok(typeof locked === "function" ? locked() : locked, "its switch is locked");
 
