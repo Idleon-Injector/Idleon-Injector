@@ -8,7 +8,7 @@
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
-import { AUTOMATIONS, aboutOf } from "../menu/automations.js";
+import { AUTOMATIONS, aboutOf, inMenuOrder } from "../menu/automations.js";
 import { AutomationPicture } from "./PagePicture.js";
 import { Said, useSaid } from "./inPlace.js";
 import { ago } from "../utils/numberFormat.js";
@@ -130,7 +130,7 @@ export const HomeAutomations = ({ load, settled }) => {
     };
     const read = async () => {
         try {
-            show((await readAutomations()).filter(({ cheat, on }) => on || kept.has(cheat)));
+            show(inMenuOrder(await readAutomations()).filter(({ cheat, on }) => on || kept.has(cheat)));
             failed.val = false;
         } catch {
             failed.val = true;

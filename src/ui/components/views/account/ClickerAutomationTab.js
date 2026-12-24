@@ -1,7 +1,7 @@
 /**
- * A clicker's tab on Automation › Clickers (Orion, Poppy): its switch and how much it may spend while saving, then its
- * upgrades, each with what it does (the game's own line), its level, next cost, a stop-at level,
- * "Save for it" and a switch. Locked upgrades say what unlocks them and can be switched on ahead.
+ * A clicker's tab on Automation › Clickers (Orion, Poppy): its upgrades as pictures, each with what it does (the game's own
+ * line), its level, next cost, a stop-at level, "Save for it" and a switch; with none pressed its switch and how much it
+ * may spend while saving. Locked upgrades say what unlocks them and can be switched on ahead.
  *
  * Reads readComputed("automation", key) ({ money, rate, upgrades }) and saves cheatConfig.automation[list] and
  * cheatConfig.automation[`${list}Saving`], `list` being the tab's id, plus the group's key for its second one (Poppy's
@@ -11,108 +11,94 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
-import { Said } from "../../inPlace.js";
-import { cleanName, createStaticRowReconciler, getOrCreateState } from "./accountShared.js";
+import { cleanName, getOrCreateState } from "./accountShared.js";
 import {
-    PickRow,
     SAVING_DETAIL,
-    SettingRow,
-    automationColumns,
     createAutomationPicks,
     createAutomationSetting,
     useAutomationTab,
     usePicksBulk,
 } from "./automation.js";
-import { AccountSection } from "./components/AccountSection.js";
+import { GroupPart, SavingField, pickThings } from "./automationPress.js";
 
 const { div } = van.tags;
 
-export const CLICKER_COLUMNS = automationColumns({
-    values: ["Level", "Next level"],
-    save: true,
-    stopAt: "Stop at level",
-});
-
 // One list of upgrades: `key` is what the game reads it by, `list` the setting that holds its picks, `cheat` the tab's
-// automation, and `currency` names what it pays with.
-const ClickerGroup = ({ key, list, cheat, currency, lockedText, entry, afterSave }) => {
+// automation, `currency` names what it pays with and `art` starts its pictures' names ("Orion").
+const ClickerGroup = ({ page, key, list, cheat, currency, art, lockedText, tab }) => {
+    const entry = tab.entries[0];
     // Switching an upgrade on switches the automation on too (now and at start), in the same save.
-    const picks = createAutomationPicks(list, { cheat, entry, afterSave });
-    const saving = createAutomationSetting(`${list}Saving`, { afterSave });
+    const picks = createAutomationPicks(list, { cheat, entry, afterSave: tab.afterSave });
+    const saving = createAutomationSetting(`${list}Saving`, { afterSave: tab.afterSave });
+    const things = pickThings({ picks, tab, save: true });
     const data = van.state(null); // the game's read: { money, rate, upgrades }
-    const ids = van.state([]);
     const upgrades = new Map(); // id -> state of the game's upgrade
-    const listNode = div();
-    const reconcile = createStaticRowReconciler(listNode);
+    const grid = page.group(key);
 
     const apply = (read, automation) => {
         picks.sync(automation[list]);
         saving.sync(automation[`${list}Saving`]);
-        reconcile(read.upgrades.map(({ id, name }) => `${id}:${name}`).join("|"), () =>
-            read.upgrades.map(({ id, name }) => {
-                const upgrade = getOrCreateState(upgrades, id, {});
-                return PickRow({
-                    picks,
+        for (const upgrade of read.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
+        grid.show(
+            read.upgrades.map(({ id, name }) =>
+                things.upgrade({
                     id: String(id),
                     name: cleanName(name),
-                    bonus: () => upgrade.val.bonus ?? "",
-                    detail: () => (upgrade.val.unlocked === false ? lockedText(upgrade.val) : ""),
-                    values: [
-                        { name: "Level", text: () => formatNumber(upgrade.val.level ?? 0) },
-                        {
-                            name: "Next level",
-                            quiet: true,
-                            text: () =>
-                                upgrade.val.unlocked === false
-                                    ? "Locked"
-                                    : formatNumber(Math.ceil(upgrade.val.cost ?? 0)),
-                        },
-                    ],
-                    save: true,
-                    stopAtTitle: "Stop at level",
-                });
-            })
+                    picture: `clicker:${art}${id}`,
+                    state: upgrades.get(id),
+                    price: (cost) => `${formatNumber(Math.ceil(cost))} ${currency}`,
+                    locked: lockedText,
+                })
+            )
         );
-        for (const upgrade of read.upgrades) getOrCreateState(upgrades, upgrade.id, {}).val = upgrade;
-        ids.val = read.upgrades.map(({ id }) => String(id));
         data.val = read;
     };
 
-    return { key, currency, picks, saving, ids, data, apply, listNode };
+    return { key, currency, art, picks, things, saving, data, apply, grid };
 };
 
 /**
- * One clicker's tab for the Automation page's TabbedList: `groups` are its lists of upgrades, as { key, name, currency,
- * lockedText(upgrade) }, all bought by the one automation "automation <id>"; `words` names one and many of their upgrades for the tray. Enable all and Disable all cover
- * every upgrade on the tab; Disable all asks in the tray first. Returns the tab ({ id, label, columns, bulk, body }) with
- * what the page shows of it: `stats()` beside the title, `description`, `state`, `load`, `busy` and `notices`.
+ * One clicker's tab for the Clickers page: `groups` are its lists of upgrades, as { key, name, currency, art,
+ * lockedText(upgrade) }, all bought by the one automation "automation <id>"; `words` names one and many of their upgrades. Enable
+ * all and Disable all cover every upgrade on the tab; Disable all asks first. Returns the tab ({ id, label, body }) with
+ * its `view` (AutomationPress) and what the page shows of it: `stats()` beside the title, `description`, `state`, `load`,
+ * `busy` and `clear`.
  */
-export const useClickerAutomation = ({ id, label, description, words, groups: specs }) => {
+export const useClickerAutomation = ({ page, id, label, description, words, groups: specs }) => {
     const groups = [];
     const cheat = `automation ${id}`;
+    const body = div();
     const tab = useAutomationTab({
         label: `${label} automation`,
         cheats: [cheat],
-        switchColumn: CLICKER_COLUMNS.on,
+        shownIn: [body],
         read: async (automation) => {
             const data = await Promise.all(groups.map(({ key }) => readComputed("automation", key)));
+            await page.ready(
+                groups.flatMap(({ art }, i) => data[i].upgrades.map((upgrade) => `clicker:${art}${upgrade.id}`))
+            );
             groups.forEach((group, i) => group.apply(data[i], automation));
         },
     });
     const [automation] = tab.entries;
     for (const spec of specs) {
         const list = spec.key === id ? id : id + spec.key[0].toUpperCase() + spec.key.slice(1);
-        groups.push(ClickerGroup({ ...spec, list, cheat, entry: automation, afterSave: tab.afterSave }));
+        groups.push(ClickerGroup({ ...spec, page, list, cheat, tab }));
     }
     const bulk = usePicksBulk({
-        targets: () => groups.map(({ picks, ids }) => [picks, ids.val]),
+        targets: () => groups.map(({ things, grid }) => [things.picks, grid.ids.val]),
         // With every upgrade on it still has work while the automation is off now or at start: switching it on.
         done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(cheat),
         words,
         waiting: tab.waiting,
         loading: () => tab.loading.val,
+        retry: "It's lost at the next start.",
     });
     const several = groups.length > 1;
+    van.add(
+        body,
+        ...groups.map(({ grid }, i) => (several ? GroupPart({ title: specs[i].name }, grid.node) : grid.node))
+    );
 
     tab.load();
 
@@ -120,8 +106,26 @@ export const useClickerAutomation = ({ id, label, description, words, groups: sp
         id,
         label,
         description,
-        columns: CLICKER_COLUMNS,
-        bulk,
+        body,
+        view: {
+            id,
+            tab,
+            bulk,
+            word: (n) => words[n === 1 ? 0 : 1],
+            things: () => groups.flatMap(({ grid }) => grid.things()),
+            settings: groups.map(({ saving }, i) =>
+                // The two lists' fields share one line of words, under the last.
+                SavingField({
+                    setting: saving,
+                    thing: label,
+                    ...(several && {
+                        of: specs[i].name,
+                        note: i ? `While saving: ${SAVING_DETAIL.toLowerCase()}` : "",
+                    }),
+                })
+            ),
+            resave: groups[0].picks.resave,
+        },
         stats: () =>
             groups.flatMap(({ data, currency }) =>
                 data.val
@@ -133,28 +137,7 @@ export const useClickerAutomation = ({ id, label, description, words, groups: sp
             ),
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
-        busy: () => tab.loading.val || bulk.busy(),
-        notices: Said({ said: tab.waiting.over(bulk.said), className: "said--line" }),
-        body: [
-            AccountSection({
-                title: "Settings",
-                body: [
-                    tab.switches,
-                    ...groups.map(({ saving, currency }) =>
-                        SettingRow({
-                            setting: saving,
-                            name: several ? `While saving ${currency}` : "While saving",
-                            title: "% of goal",
-                            detail: SAVING_DETAIL,
-                            column: CLICKER_COLUMNS.stopAt,
-                        })
-                    ),
-                ],
-            }),
-            CLICKER_COLUMNS.head("Upgrade"),
-            ...groups.map(({ listNode }, i) =>
-                several ? AccountSection({ title: specs[i].name, body: listNode }) : listNode
-            ),
-        ],
+        busy: bulk.busy,
+        clear: () => groups.forEach(({ things }) => things.clear()),
     };
 };
