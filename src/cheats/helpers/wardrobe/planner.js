@@ -90,6 +90,9 @@ export function planWardrobe(
     const writes = [],
         sections = [],
         notes = [];
+    // The loadout's picks in the parts it changes: in place (on already or going on), not possible, or asking for nothing.
+    const picks = { on: 0, refused: 0, empty: 0 };
+    const count = (id, on) => picks[[-1, "B", "Blank"].includes(id) ? "empty" : on ? "on" : "refused"]++;
     const put = (path, value) => {
         const keys = parsePath(path);
         const parent = keys.slice(0, -1).reduce((node, key) => node?.[key], a);
@@ -111,6 +114,15 @@ export function planWardrobe(
     };
     const names = ["Equipment & specials", "Tools", "Food"];
     const groupParts = ["gear", "tools", "food"];
+    // An own set's item in a slot with the rolls it was saved with (food has none); nothing for a set saved before those
+    // were kept, and for a ready-made one: their items are built new.
+    const savedItem = (group, slot) =>
+        preset.rolls && [preset.rolls.equipment, preset.rolls.tools, preset.amounts.map(() => ({}))][group][slot];
+    /** What the player has of a food: worn in any slot, else the amount it was saved with. */
+    const foodAmount = (id, slot) => {
+        const worn = [slot, ...a.EquipmentOrder[2].keys()].find((at) => a.EquipmentOrder[2][at] === id);
+        return worn === undefined ? preset.amounts[slot] : Number(a.EquipmentQuantity[2][worn]);
+    };
     const requested = [
         preset.equipment.map((id, slot) =>
             slot === 12
@@ -143,6 +155,7 @@ export function planWardrobe(
             }
             // Empty template food beyond the player's unlocked slots does not unlock or clear them.
             if (group === 2 && slot >= Number(a.FoodSlotsOwned)) {
+                count(id, false);
                 if (id !== "Blank")
                     notes.push(clean(definition(id).displayName) + ": food slot " + (slot + 1) + " is locked.");
                 rows.push("Locked - unchanged");
@@ -152,6 +165,7 @@ export function planWardrobe(
                 const name = clean(definition(id).displayName);
                 const fallback = group === 1 ? bestWardrobeTool(a, definitions, lists, slot) : "Blank";
                 if (fallback === "Blank") {
+                    count(id, false);
                     notes.push(name + ": not in the game yet. Kept current item.");
                     rows.push("Keep current item");
                     return;
@@ -169,14 +183,16 @@ export function planWardrobe(
                         `${clean(d.displayName)} doesn't go in ${names[group]} slot ${slot + 1}. Nothing changed.`
                     );
                 if (group < 2) {
+                    // An own set's item was worn by this class when it was saved.
                     if (
-                        (d.Class && d.Class !== "ALL" && d.Class !== baseClass.toUpperCase()) ||
+                        (!preset.rolls && d.Class && d.Class !== "ALL" && d.Class !== baseClass.toUpperCase()) ||
                         (/Arc0$|Tempest[0-8]$/.test(id) && !specialRolls[id])
                     ) {
                         notes.push(
                             clean(d.displayName) +
                                 ": class or special-equipment requirement not met; kept current item."
                         );
+                        count(id, false);
                         rows.push("Keep current item");
                         return;
                     }
@@ -209,6 +225,7 @@ export function planWardrobe(
                             current;
                         const fallback = group === 1 ? bestWardrobeTool(a, definitions, lists, slot) : "Blank";
                         if (fallback === "Blank") {
+                            count(id, false);
                             notes.push(reason + ". Kept current item.");
                             rows.push("Keep current item");
                             return;
@@ -225,6 +242,16 @@ export function planWardrobe(
                         : "Empty"
                     : clean(definition(id).displayName);
             if (id !== "Blank") pictures[slot] = id;
+            count(group === 1 && preset.tools[slot] === "BestTool" && id === "Blank" ? "BestTool" : id, id !== "Blank");
+            // An own set puts an item on as it was saved, whatever rolls the one worn has.
+            const asSaved = id !== "Blank" && id === requested[group][slot] && savedItem(group, slot);
+            if (asSaved) {
+                put(`EquipmentOrder[${group}][${slot}]`, id);
+                put(`EquipmentMap[${group}][${slot}].h`, asSaved);
+                put(`EquipmentQuantity[${group}][${slot}]`, group === 2 ? foodAmount(id, slot) : 1);
+                rows.push(row);
+                return;
+            }
             // An item already in its slot stays as it is, rolls and all: only a different one is rebuilt. A masterclass
             // item is rebuilt too, to the best roll the account drops; it is written only if its roll is below that.
             if (a.EquipmentOrder[group][slot] === id && !(group === 0 && specialRolls[id])) {
@@ -278,10 +305,12 @@ export function planWardrobe(
         for (const id of requested) {
             if (id < 0) continue;
             if (!(Number(a.PrayersUnlocked[id]) > 0) || result.length >= prayerSlots) {
-                if (report)
+                if (report) {
+                    count(id, false);
                     notes.push(
                         clean(lists.PrayerInfo[id]?.[0] || "Prayer " + id) + ": prayer or prayer slot not unlocked."
                     );
+                }
             } else result.push(id);
         }
         return result.concat(Array(12 - result.length).fill(-1));
@@ -292,6 +321,9 @@ export function planWardrobe(
         const activePrayers = availablePrayers(withCheat ? preset.prayersWithCheat : preset.prayers, true);
         if (a.PrayersActive.length !== 12 || saved.Prayers.length !== 12)
             throw new Error("Prayer layout is unavailable.");
+        // Those not unlocked are counted above; a loadout that has none asks for no prayer.
+        for (const id of activePrayers) if (id >= 0) count(id, true);
+        if (activePrayers.every((id) => id < 0)) count(-1);
         activePrayers.forEach((id, slot) => {
             put(`PrayersActive[${slot}]`, id);
             put(`${savedPath}Prayers[${slot}]`, id);
@@ -343,6 +375,7 @@ export function planWardrobe(
         }
         put(`Lab[${playerIndex + 1}][${slot}]`, chips[slot]);
     }
+    if (changing("chips")) preset.chips.forEach((id, slot) => count(id, chips[slot] === id));
     sections.push(
         changing("chips")
             ? {
@@ -371,6 +404,7 @@ export function planWardrobe(
             } else cards[slot] = id;
         }
         for (const slot of retained) if (!cards.includes(a.Cards[2][slot])) cards[slot] = a.Cards[2][slot];
+        for (let slot = 0; slot < 8; slot++) count(preset.cards[slot] || "B", cards[slot] === preset.cards[slot]);
         if (cards.length < 8) throw new Error("Equipped card layout is unavailable.");
         // Slot by slot on both copies, as the prayers: the game saves CardEquip from Cards[2], so Undo puts both back
         // through the same slots.
@@ -399,6 +433,7 @@ export function planWardrobe(
                 setMap = { ...a.Cards[3].h };
             } else setMap = { [set[0]]: value };
         }
+        count(preset.cardSet, preset.cardSet in setMap);
         put("Cards[3].h", setMap);
         put(`${savedPath}CSetEq.h`, { ...setMap });
         sections.push({
@@ -417,10 +452,11 @@ export function planWardrobe(
             if (preset.obolSlots && preset.obolSlots[group].length !== a.ObolEquippedOrder[group].length)
                 throw new Error("Saved obol layout does not match this character.");
             a.ObolEquippedOrder[group].forEach((current, slot) => {
-                if (/Locked/.test(current)) return;
                 const shape = lists.ObolShapes[Number(lists.ObolXYcoords[group]?.[slot]?.[2])];
                 const id = preset.obolSlots ? preset.obolSlots[group][slot] : preset.obols[shape];
-                if (id === "Keep" || id === current) return;
+                if (id === "Keep") return;
+                count(id, !/Locked/.test(current) && !(id !== current && unreleased.has(id)));
+                if (/Locked/.test(current) || (id === current && !(preset.rolls && id !== "Blank"))) return;
                 if (id === "Blank") {
                     put(`ObolEquippedOrder[${group}][${slot}]`, id);
                     put(`ObolEquippedMap[${group}][${slot}].h`, {});
@@ -430,7 +466,10 @@ export function planWardrobe(
                 if (unreleased.has(id)) return void notes.push(clean(d.displayName) + ": not in the game yet.");
                 if (d.typeGen !== "aObol" + shape) throw new Error("Obol shape does not match its destination.");
                 put(`ObolEquippedOrder[${group}][${slot}]`, id);
-                put(`ObolEquippedMap[${group}][${slot}].h`, perfectObolStats(d, primaryStat));
+                put(
+                    `ObolEquippedMap[${group}][${slot}].h`,
+                    preset.rolls?.obols[group][slot] ?? perfectObolStats(d, primaryStat)
+                );
             });
         }
         sections.push({
@@ -473,14 +512,16 @@ export function planWardrobe(
         );
     };
     const changed = writes.filter(({ path, value }) =>
-        wornSpecial(path) ? belowBest(now(path), value) : JSON.stringify(now(path)) !== JSON.stringify(value)
+        !preset.rolls && wornSpecial(path)
+            ? belowBest(now(path), value)
+            : JSON.stringify(now(path)) !== JSON.stringify(value)
     );
-    // The slots that change: an item, prayer, chip or card, or the card set; a masterclass item rebuilt where it is
-    // counts as its slot, once. Their copies (the saved character, the card preset) aren't slots, and the game's own
+    // The slots that change: an item, prayer, chip or card, or the card set; an item that only gets other rolls counts
+    // as its slot, once. Their copies (the saved character, the card preset) aren't slots, and the game's own
     // save brings them up to date when no slot changes.
     const changes = new Set(
         changed
-            .map(({ path }) => (wornSpecial(path) ? path.replace(/^EquipmentMap(.*)\.h$/, "EquipmentOrder$1") : path))
+            .map(({ path }) => path.replace(/^(Equipment|ObolEquipped)Map(\[.*)\.h$/, "$1Order$2"))
             .filter((path) =>
                 /^(EquipmentOrder|PrayersActive|Lab|Cards\[2\]|ObolEquippedOrder)\[|^Cards\[3\]/.test(path)
             )
@@ -488,12 +529,16 @@ export function planWardrobe(
     return {
         writes: changes ? changed : [],
         changes,
+        // Nothing to change because the loadout is on: not when none of it can go on, or every part is left out.
+        worn: !changes && (picks.on > 0 || (picks.empty > 0 && !picks.refused)),
         sections,
         world,
         baseClass,
         primaryStat,
         // One line per reason: a chip named for five slots says it once.
         notes: [...new Set(notes)],
+        // An own set saved with its food: Equip leaves the stacks as this plan has them.
+        ownFood: Boolean(preset.rolls),
         presetId: preset.id,
         name: preset.name,
         character,
@@ -540,19 +585,32 @@ export function unreleasedItems({ ItemToCraftNAME: names, ItemToCraftEXP: levels
     return new Set(inAnvil(false).filter((id) => !released.has(id)));
 }
 
+// The tools among the game's thousands of items, by type. Its list stays the same for as long as it runs, and going
+// through all of it for each tool slot of each loadout was half the time the Wardrobe took to open.
+const toolsOf = new WeakMap();
+function toolIds(definitions) {
+    let types = toolsOf.get(definitions);
+    if (!types) {
+        toolsOf.set(definitions, (types = Object.fromEntries(TOOL_TYPES.map((type) => [type, []]))));
+        for (const id of Object.keys(definitions)) types[definitions[id]?.h?.typeGen]?.push(id);
+    }
+    return types;
+}
+
 export function bestWardrobeTool(a, definitions, lists, slot) {
     const skill = [1, 3, 4, 6, 7, 9, 0][slot];
     const level = Number(a.Lv0[skill]);
     if (!Number.isFinite(level)) throw new Error("Tool skill level is unavailable.");
     const unreleased = unreleasedItems(lists);
-    const candidates = Object.entries(definitions).filter(
-        ([id, { h: d }]) =>
-            !unreleased.has(id) &&
-            d.typeGen === TOOL_TYPES[slot] &&
-            Number.isFinite(Number(d.lvReqToEquip)) &&
-            Number(d.lvReqToEquip) <= level &&
-            (d.Class === "ALL" || d.Class === wardrobeClass(Number(a.CharacterClass)).toUpperCase())
-    );
+    const candidates = (toolIds(definitions)[TOOL_TYPES[slot]] ?? [])
+        .map((id) => [id, definitions[id]])
+        .filter(
+            ([id, { h: d }]) =>
+                !unreleased.has(id) &&
+                Number.isFinite(Number(d.lvReqToEquip)) &&
+                Number(d.lvReqToEquip) <= level &&
+                (d.Class === "ALL" || d.Class === wardrobeClass(Number(a.CharacterClass)).toUpperCase())
+        );
     candidates.sort(
         ([, x], [, y]) =>
             Number(y.h.lvReqToEquip) - Number(x.h.lvReqToEquip) || Number(y.h.Weapon_Power) - Number(x.h.Weapon_Power)

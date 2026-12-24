@@ -14,6 +14,7 @@ class ValueMonitor {
         this.lastUpdates = new Map(); // For throttling
         this.pending = new Map(); // id -> the newest value held back by the throttle, sent when it ends
         this.throttleMs = 50;
+        this.isQuiet = false;
     }
 
     /**
@@ -142,12 +143,25 @@ class ValueMonitor {
     }
 
     /**
+     * `run()`, synchronous, with nothing reported: it sets values and puts them back before the game runs on.
+     */
+    quietly(run) {
+        const was = this.isQuiet;
+        this.isQuiet = true;
+        try {
+            return run();
+        } finally {
+            this.isQuiet = was;
+        }
+    }
+
+    /**
      * Broadcasts a value update via WebSocket with throttling.
      * @param {string} id
      * @param {any} value
      */
     broadcast(id, value) {
-        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+        if (this.isQuiet || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
 
         const now = Date.now();
         const wait = (this.lastUpdates.get(id) || 0) + this.throttleMs - now;

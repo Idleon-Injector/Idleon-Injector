@@ -130,6 +130,7 @@ export const wardrobeGga = (name = "Lumi", other = "Lumi_Alt") => {
         "Blank",
     ];
     const cards = ["babaMummy", "frogP", ...list(6, () => "B")];
+    const inventory = { _ScrollCircleINFO: { 43: ["Weapon_Power", "STR"].map((stat) => [stat, 0, 0, 0]) } };
     return {
         UserInfo: [name],
         GetPlayersUsernames: [name, other],
@@ -157,7 +158,7 @@ export const wardrobeGga = (name = "Lumi", other = "Lumi_Alt") => {
         MonsterDefinitionsGET: h(Object.fromEntries(CARDS.map((id, i) => [id, h({ Name: CARD_NAMES[i] })]))),
         ObolEquippedOrder: [
             ["ObolBronzePop", "Blank", "Blank", "Blank"],
-            ["Blank", "Blank", "LockedHexagon", "LockedSparkle"],
+            ["Blank", "Blank", "ObolLocked3", "ObolLocked4"],
         ],
         ObolEquippedMap: [list(4, () => h({})), list(4, () => h({}))],
         PlayerDATABASE: h({
@@ -172,9 +173,13 @@ export const wardrobeGga = (name = "Lumi", other = "Lumi_Alt") => {
             [other]: h({ CharacterClass: 7, Lv0: lv0(100) }),
         }),
         DNSM: h({ TotStatMAP: h({}), BoxRewards: h({ OneSlot: 0.5 }), PrayNonEq: 1 }),
-        // The game's stat caches are ready once Cards was opened.
+        // The game's stat caches are ready once Cards was opened, and what the obols add up to since the map loaded.
         PixelHelperActor: list(7, (i) =>
-            i === 6 ? { behaviors: { getBehavior: () => ({ _GenINFO: { 45: h({}) } }) } } : {}
+            i === 6
+                ? { behaviors: { getBehavior: () => ({ _GenINFO: { 45: h({}) } }) } }
+                : i === 0
+                  ? { behaviors: { getBehavior: () => inventory } }
+                  : {}
         ),
     };
 };
