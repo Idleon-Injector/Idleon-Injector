@@ -343,6 +343,28 @@ export const ASSUMPTIONS = [
         expected: 16,
     },
     {
+        where: "src/cheats/helpers/automation/farming.js (GMO)",
+        what: "the market's GMO upgrades, by row (cList.MarketInfo; FarmUpg is 2 + row), and the crops each asks for",
+        actual: (game) =>
+            readList(game, "MarketInfo").flatMap(([name, text], row) =>
+                /_GMO$/.test(name) ? [`${row} ${name} ${/you_have_(\w+)/.exec(text)[1]}`] : []
+            ),
+        expected: [
+            "9 EVOLUTION_GMO 200_of",
+            "10 SPEED_GMO 1000_of",
+            "12 EXP_GMO 2500_of",
+            "14 VALUE_GMO 10000_of",
+            "15 SUPER_GMO 100K",
+        ],
+    },
+    {
+        where: "src/cheats/helpers/automation/farming.js (MEDAL), src/cheats/cheats/automation.js (farmingFinalCrop)",
+        what: "the Medal seed's row and the last Glassy crop (cList.SeedInfo)",
+        actual: (game) =>
+            readList(game, "SeedInfo").flatMap(([name, row, , last]) => (row >= 5 ? [`${row} ${name} ${last}`] : [])),
+        expected: ["5 GLASSY 229", "6 MEDAL 329"],
+    },
+    {
         where: "src/ui/pages/world-4/breeding/4-territory.js (TERRITORY_COUNT)",
         what: "rows of cList.TerritoryInfo when TERRITORY_COUNT (26) was set",
         actual: (game) => readList(game, "TerritoryInfo").length,

@@ -186,6 +186,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
             ["w3.automation.construction", "Construction", false],
             ["w4.automation.cooking", "Cooking", false],
             ["account.automation.dailygifts", "Daily Gifts", false],
+            ["w6.automation.farming", "Farming", false],
             ["w5.automation.fountain", "Fountain", false],
             ["w5.automation.gaming", "Gaming", false],
             ["w5.automation.gamingloop", "Gaming Loop", false],
