@@ -25,6 +25,7 @@ import { Support } from "./views/Support.js";
 import { startChangeLog } from "../services/changeLog.js";
 import { mountAnnouncer } from "./inPlace.js";
 import { setClosedInGame } from "../state/onScreen.js";
+import { revealFound } from "../utils/index.js";
 import { Icons } from "../assets/icons.js";
 
 const { div, main, button, span } = van.tags;
@@ -120,10 +121,17 @@ export const App = () => {
     const sayReady = () => window.parent.postMessage("idleon-injector:ready", "*");
     if (inOverlay) sayReady();
     if (inOverlay)
-        window.addEventListener(
-            "message",
-            (e) => e.source === window.parent && e.data === "idleon-injector:ping" && sayReady()
-        );
+        window.addEventListener("message", ({ source, data }) => {
+            if (source !== window.parent) return;
+            if (data === "idleon-injector:ping") sayReady();
+            // A pin in the game's bar that needs a value: Home's Pinned has its row, with the field.
+            const [, pin] = String(data).match(/^idleon-injector:cheat:(.+)$/) ?? [];
+            if (!pin) return;
+            store.openMenu({ view: "HOME" });
+            // Its field or Run by name: the row's Autostart comes first in the page and would take the cursor.
+            const controls = `#home-tab [data-cheat="${CSS.escape(pin)}"] .account-row__controls`;
+            revealFound(() => document.querySelector(`${controls} input, ${controls} button`), true, 120);
+        });
     // The game page focuses the menu each time it opens it: pages that read the game by themselves go on (onScreen.js).
     if (inOverlay) window.addEventListener("focus", () => setClosedInGame(false));
 

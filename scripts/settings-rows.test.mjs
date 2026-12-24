@@ -40,6 +40,9 @@ test("Settings holds the injector's own settings, and none of the cheats'", () =
     assert.deepEqual(
         settings().sort(),
         [
+            "cheatConfig.barColor",
+            "cheatConfig.barPins",
+            "cheatConfig.barPlace",
             "cheatConfig.fpsLimit",
             "cheatConfig.ingameUI",
             "cheatConfig.steamachieve",
@@ -69,6 +72,30 @@ test("Restart to use this stands only at the setting that was changed, until it 
     );
     await flip(false);
     await until(() => said("injectorConfig.webUiOnNetwork") === "", "the word to go");
+});
+
+test("Pins in the bar: any number, nothing for automatic, and words are refused", async () => {
+    const field = elements(row("cheatConfig.barPins")).find((n) => n.nodeName === "input");
+    assert.equal(field.attributes.placeholder ?? field.placeholder, "Automatic");
+    const stored = async () => (await fetchConfig()).cheatConfig.barPins;
+    const type = (value) => {
+        field.value = value;
+        field.listeners.input({ target: field });
+        byClass(row("cheatConfig.barPins"), "account-row__controls").listeners.keydown({
+            key: "Enter",
+            target: field,
+            preventDefault() {},
+        });
+    };
+    type("12");
+    await until(async () => (await stored()) === 12, "12 to save");
+    type("a few");
+    await until(() => /Needs a number up to 999/.test(text(row("cheatConfig.barPins"))), "the reason");
+    assert.equal(await stored(), 12);
+    type("0");
+    await until(async () => (await stored()) === 0, "0 to save");
+    type("");
+    await until(async () => (await stored()) === "", "automatic to save");
 });
 
 test("Reset names its setting", () => {
