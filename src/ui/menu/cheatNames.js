@@ -40,8 +40,8 @@ export const CHEAT_NAMES = {
     "multiply carrycap": { label: "Carry capacity", hint: "times" },
 
     // Items & drops
-    "qnty inv": { label: "First inventory slot's amount", hint: "amount" },
-    "qnty chest": { label: "First chest slot's amount", hint: "amount" },
+    "qnty inv": { label: "First inventory slot", hint: "amount" },
+    "qnty chest": { label: "First chest slot", hint: "amount" },
     "upstones rng": { label: "Upgrade stones always work" },
     "upstones use": { label: "Upgrade stones use no slot" },
     "upstones misc": { label: "Mystery stones hit misc" },
