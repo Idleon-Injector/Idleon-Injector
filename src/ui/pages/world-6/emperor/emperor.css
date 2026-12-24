@@ -1,22 +1,45 @@
-/* Emperor: how many entries come back a day, small and muted under the row's name. */
-.emperor-daily {
-    font-size: 0.8125rem;
-    color: var(--c-text-muted);
+/* Emperor: ten rewards, five to a line with larger pictures than a list of hundreds; fewer where a name needs the room. */
+.emperor-rewards {
+    grid-template-columns: repeat(auto-fill, minmax(max(104px, calc((100% - 4 * 2px) / 5)), 1fr));
+    gap: 18px 2px;
 }
-
-/* Reset's question: the answer sits beside the row's name, and Reset keeps its room unseen, so nothing moves. */
-.emperor-ask {
+@media (min-width: 481px) {
+    /* The columns leave "Deathbringer" its room, so it keeps the size of the names beside it. */
+    [data-narrow-tiles] .emperor-rewards .press-tile__name.has-long-word {
+        font-size: 0.8125rem;
+    }
+}
+/* The signs are of many sizes: each stands in the middle of the same box, so the names stand on one line. */
+.emperor-rewards .press-tile__art {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 6px 12px;
+    justify-content: center;
+    height: 100px;
 }
-
-.emperor-answer {
-    display: inline-flex;
-    gap: 6px;
+.press-side .press-head__art > .page-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(104px, calc(var(--press-side, 400px) * 0.36), 150px);
+    height: 150px;
 }
-
-.viewport .emperor-tab .account-btn.is-asking {
-    visibility: hidden;
+.press-side .press-head__art > .page-picture canvas {
+    max-width: 100%;
+}
+/* Three numbers under each other: the fields end on one line, whatever the button after them. */
+.viewport .emperor-numbers .press-values.press-field {
+    grid-template-columns: clamp(76px, calc(var(--press-side, 400px) * 0.3), 122px) minmax(0, 1fr) clamp(
+            66px,
+            calc(var(--press-side, 400px) * 0.21),
+            84px
+        );
+}
+.viewport .emperor-numbers .press-field > .account-row__controls > .account-btn {
+    padding: 0;
+}
+.emperor-about {
+    margin: -26px 0 18px clamp(76px, calc(var(--press-side, 400px) * 0.3), 122px);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
 }

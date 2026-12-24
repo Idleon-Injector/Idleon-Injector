@@ -3,16 +3,8 @@
  * icons beside them, no boxes. Its sizes go by the list's own width (FarmField.js sets --columns, --pitch and --s, how many
  * times the game's own size a plant is).
  */
-.farming-tab {
-    --page-measure: 60rem;
-}
-.farming-tab [data-open-tab="plots"] > .tabbed-list {
+.viewport .farming-tab .account-list > .tabbed-list[data-alone] {
     max-width: 1270px;
-}
-
-/* The Crop Depot's seeds are lists of their own, parted as the parts of one list are (_account-pages.css). */
-.crop-depot > div + div {
-    margin-top: 10px;
 }
 
 /* Land Rank reaches under the cheats' place: an open cheat's settings lie over it as a card, not through it. */

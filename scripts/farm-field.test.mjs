@@ -10,6 +10,7 @@ const fixture = fakeGameData();
 const { router, game } = await createFakeApi(fixture);
 await loadUi(router, { pagesEnd: true });
 globalThis.requestAnimationFrame = () => {};
+Object.getPrototypeOf(globalThis.document.createElement("i")).getClientRects ??= () => [];
 // The page's Escape and press outside are heard on the document.
 const heard = new Map();
 globalThis.document.addEventListener = (type, listener) => heard.set(type, [...(heard.get(type) ?? []), listener]);
@@ -619,7 +620,7 @@ test("a tile's second press, Escape and a press outside close its card", async (
     assert.equal(card.getAttribute?.("aria-label") ?? card.attributes["aria-label"], "Plot 2");
     click(plot(root, 2));
     await settled(false);
-    const keydown = { key: "Escape", preventDefault() {} };
+    const keydown = { key: "Escape", preventDefault() {}, target: { closest: () => null } };
     click(plot(root, 1));
     await settled(true);
     const send = (type, e) => heard.get(type).forEach((listener) => listener(e));
