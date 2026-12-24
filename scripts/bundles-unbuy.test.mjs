@@ -271,8 +271,8 @@ test("buy: a pack un-bought before comes back without its items, one never recei
         );
         assert.equal(gga.BundlesReceived.h.bun_b, 1);
         assert.deepEqual(sent, [], "the game isn't asked for its items again");
-        assert.equal(runCheat("buy bun_a", {}).ok, true);
-        assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_a"]]);
+        assert.equal(runCheat("buy bun_i", {}).ok, true);
+        assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_i"]]);
     } finally {
         delete game.firebase.addToMessageQueue;
         restore();
@@ -372,6 +372,25 @@ test("catalog: a pack from a newer game is marked, and so are the packs that put
     }
 });
 
+// Seen in the game: Lava Supporter Pack with a full inventory never came, and the page couldn't say why.
+test("catalog: every pack that gives items needs a slot for each of them", () => {
+    const short = getBundleCatalog()
+        .filter(({ slots, items, outfit }) => !outfit && slots < items.length) // a starter pack's go on the character
+        .map(({ code, slots, items }) => [code, slots, items.length]);
+    assert.deepEqual(short, []);
+});
+
+test("buy: Lava Supporter Pack asks for its slots before it is sent", async () => {
+    await importRepo("src/cheats/cheats/standalone.js");
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const restore = account({ packs: { bon_x: 1, bon_y: 1 }, me: full(0, 59) });
+    try {
+        assert.deepEqual(runCheat("buy bun_a", {}), { ok: false, message: "Needs 2 free inventory slots." });
+    } finally {
+        restore();
+    }
+});
+
 test("catalog: a pack lists the items the game gives with it, and none where it gives only bonuses", () => {
     const items = (code) =>
         getBundleCatalog()
@@ -382,8 +401,38 @@ test("catalog: a pack lists the items the game gives with it, and none where it 
         ["Quest64", 250],
     ]);
     assert.deepEqual(items("bun_i"), []);
+    assert.deepEqual(items("ban_r"), [
+        ["EquipmentNametag46", 1],
+        ["Quest113", 500],
+    ]);
     assert.deepEqual(items("bon_x"), [
         ["EquipmentCape14", 1],
         ["EquipmentGown5", 1],
     ]);
+});
+
+test("catalog: an item says what wearing it gives, by the game's own definition of it", () => {
+    const { h } = gga.ItemDefinitionsGET;
+    const had = h.EquipmentCape18;
+    h.EquipmentCape18 = {
+        h: {
+            displayName: "Chains",
+            UQ1txt: "%_CLASS_EXP_MULTI",
+            UQ1val: 100,
+            UQ2txt: "%_DROP_RATE_MULTI",
+            UQ2val: "40",
+        },
+    };
+    try {
+        const [item] = getBundleCatalog().find(({ code }) => code === "bon_g").items;
+        assert.deepEqual(item.bonuses, [
+            { key: "%_CLASS_EXP_MULTI", value: 100 },
+            { key: "%_DROP_RATE_MULTI", value: 40 },
+        ]);
+        h.EquipmentCape18 = { h: { displayName: "Chains", UQ1txt: "0", UQ1val: 0 } };
+        assert.deepEqual(getBundleCatalog().find(({ code }) => code === "bon_g").items[0].bonuses, []);
+    } finally {
+        if (had) h.EquipmentCape18 = had;
+        else delete h.EquipmentCape18;
+    }
 });

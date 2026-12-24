@@ -146,7 +146,9 @@ export const ASSUMPTIONS = [
             const text = src("src/cheats/helpers/bundles.js").match(/bundleSlots = \{([^}]*)\}/)[1];
             const slots = Object.fromEntries([...text.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], Number(m[2])]));
             // The starter packs ask for none; the injector keeps one free so their cape doesn't replace an item.
-            for (const pack of ["bon_w", "bon_x", "bon_y"]) delete slots[pack];
+            // bun_a asks for one in its own way.
+            for (const pack of ["bon_w", "bon_x", "bon_y", "bun_a"]) delete slots[pack];
+            if (slots.bun_n) slots.bun_n = 2; // it gives four: the injector keeps a slot for each
             return slots;
         },
     },
