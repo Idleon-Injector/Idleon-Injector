@@ -18,6 +18,10 @@ const files = {
     "assets/data/CardSet0.png": picture("Set0", 28, 36),
     // In the game's files but not loaded.
     "assets/data/CardsC9.png": null,
+    "assets/data/BribeOafk.png": picture("BribeOafk", 315, 80),
+    "assets/data/ForgeB.png": picture("ForgeB", 114, 100),
+    "assets/data/ExaltFrag.png": picture("ExaltFrag", 31, 22),
+    "assets/data/Coins5.png": picture("Coins5", 21, 21),
     "assets/data/EquipmentHats38.png": picture("Hats38", 36, 36),
     "assets/data/StampA1.png": picture("StampA1", 30, 30),
     "assets/data/EquipmentNametagReplica10.png": picture("Nametag", 40, 20),
@@ -358,6 +362,20 @@ test("World 3's and 6's pictures, each by the number its own screen draws it wit
         ["essence", "8", "Stone8", 25, 26],
     ]) {
         assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("World 1's: a bribe's letter, the forge, and the page's own files", () => {
+    for (const [kind, name, label, width, height] of [
+        ["bribe", "Oafk", "BribeOafk", 315, 80],
+        ["page", "ForgeB", "ForgeB", 114, 100],
+        ["page", "ExaltFrag", "ExaltFrag", 31, 22],
+        ["page", "Coins5", "Coins5", 21, 21],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "Nothing"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
