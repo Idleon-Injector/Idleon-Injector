@@ -197,7 +197,7 @@ const StampsTab = () => {
             failed: () => failures.on(USES),
             small: true,
         });
-    const grids = PAGES.map(() => BoxGrid({ box: BOX }));
+    const grids = PAGES.map(() => BoxGrid({ box: BOX, longWords: true }));
     const uses = BoxGrid({ box: [40, 40], className: "stamps-uses" });
 
     // ---- A pressed one ----
