@@ -108,11 +108,11 @@ const visible = (node) => node.getClientRects().length > 0;
 
 /**
  * Arrow keys move through pictures laid out in lines: Left and Right one, Up and Down to the nearest one in the next
- * line, Home and End to the ends. They only move; Enter or Space presses.
+ * line, Home and End to the ends, past what can't be pressed now. They only move; Enter or Space presses.
  */
 export const moveByKeys = (e, items) => {
     if (e.altKey || e.ctrlKey || e.metaKey || !/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) return;
-    const shown = items.filter(visible);
+    const shown = items.filter((item) => visible(item) && !item.disabled);
     const at = shown.indexOf(e.target);
     if (at < 0) return;
     e.preventDefault();
@@ -391,7 +391,7 @@ export const PressChoices = ({
 
 /**
  * One switch of a pressed thing on a line of its own (`press-lines`): its word, a line under it for what it means, and
- * the switch at the end. Why a flip failed takes that line, so nothing under it moves.
+ * the switch at the end. Why a flip failed stands over that line, which keeps its room, so nothing under it moves.
  *
  * @param {object} opts
  * @param {string} opts.label
@@ -419,8 +419,11 @@ export const PressSwitch = ({
             div(
                 { class: joinClasses("press-switch__line", action && "has-action") },
                 p(
-                    { class: () => joinClasses("press-switch__note", reason() && "is-failed") },
-                    () => reason() || note()
+                    {
+                        class: () => joinClasses("press-switch__note", reason() && "is-failed"),
+                        "data-note": () => (reason() ? note() : ""),
+                    },
+                    span(() => reason() || note())
                 ),
                 action
             ),
@@ -575,7 +578,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             // The open one stands last and stays, however many before it say why they failed.
             if (made.size <= KEPT || old === id) break;
             // One that still saves says how that went, and one that failed why.
-            if (was.querySelector(".is-saving, .is-save-failed")) continue;
+            if (was.querySelector(".is-saving, .is-save-failed, .state-switch.is-failed")) continue;
             was.remove();
             made.delete(old);
             unfollow(old);
@@ -620,6 +623,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             box.style.setProperty("--press-name", roomy ? "1.625rem" : "1.375rem");
             box.style.setProperty("--press-head-gap", roomy ? "24px" : "18px");
             box.toggleAttribute("data-press-sheet", sheet);
+            // Which numbers take the room of their − and + (press-page.css).
+            box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
             press.sheet.val = sheet;
             press.sizes.val = sizes;

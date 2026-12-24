@@ -1,0 +1,83 @@
+// The parts every page of pictures uses (PressPage.js): what is pressed shows on the right, and the keys move between them.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+
+const { router } = await createFakeApi();
+await loadUi(router);
+const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+const { moveByKeys, PressSide, PressSwitch, usePress } = await importRepo(
+    "src/ui/components/views/account/components/PressPage.js"
+);
+
+const NOTE = "Keeps going while you play another character, and after the game was closed";
+const text = (node) => (node?.nodeType === 3 ? node.data : (node?.childNodes ?? []).map(text).join(""));
+const elements = (node) => (node?.nodeType === 1 ? [node, ...node.childNodes.flatMap(elements)] : []);
+const byClass = (root, name) =>
+    elements(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
+/** A switch the game refuses. */
+const refused = (thing) =>
+    PressSwitch({
+        label: "On",
+        thing,
+        note: () => NOTE,
+        checked: () => false,
+        onFlip: async () => ({ ok: false, error: new Error("game kept old value") }),
+    });
+const flip = async (row) => {
+    const box = elements(row).find((node) => node.attributes?.role === "switch");
+    box.checked = true;
+    await box.listeners.change({ target: box });
+};
+const noteOf = (row) => byClass(row, "press-switch__note")[0];
+
+test("a flip that failed still says why after many others were pressed", async () => {
+    const press = usePress();
+    const made = {};
+    const side = PressSide({
+        press,
+        list: van.tags.div(),
+        name: "Thing",
+        rest: van.tags.div(),
+        detail: (id) => (made[id] = refused(id)),
+    });
+    const shown = () => byClass(side, "press-side__one").find((node) => !node.attributes.hidden);
+    const open = async (id) => {
+        press.open.val = id;
+        await until(() => shown()?.childNodes.includes(made[id]), `${id} on the right`);
+    };
+    await open("first");
+    const first = made.first;
+    await flip(first);
+    await until(() => text(noteOf(first)) === "game kept old value", "the reason");
+    for (let i = 0; i < 15; i++) await open(`thing ${i}`);
+    press.open.val = "first";
+    await until(() => shown().childNodes.includes(first), "the same one again, not one made anew");
+    assert.equal(text(noteOf(first)), "game kept old value");
+});
+
+test("why a flip failed stands over the line it takes the place of, which keeps its room", async () => {
+    const row = refused("Mining");
+    assert.deepEqual([text(noteOf(row)), noteOf(row).attributes["data-note"]], [NOTE, ""]);
+    await flip(row);
+    await until(() => text(noteOf(row)) === "game kept old value", "the reason");
+    assert.equal(noteOf(row).attributes["data-note"], NOTE, "drawn unseen under it (press-page.css)");
+});
+
+test("the arrow keys pass over what can't be pressed now", () => {
+    let on = null;
+    const items = ["one", "two", "three"].map((id) => ({
+        id,
+        disabled: id === "two",
+        getClientRects: () => [{}],
+        focus: () => (on = id),
+    }));
+    const press = (key, target) => moveByKeys({ key, target, preventDefault() {} }, items);
+    press("ArrowRight", items[0]);
+    assert.equal(on, "three");
+    press("ArrowLeft", items[2]);
+    assert.equal(on, "one");
+    press("End", items[0]);
+    assert.equal(on, "three");
+});

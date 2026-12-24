@@ -474,8 +474,18 @@
     gap: 12px;
     min-height: 42px;
 }
+/* Why a flip failed stands over the note, unseen under it, so the lines below stay whatever each one's length. */
 .press-switch__note.is-failed {
+    display: grid;
     color: var(--c-danger-soft-text);
+}
+.press-switch__note.is-failed::before {
+    content: attr(data-note);
+    visibility: hidden;
+}
+.press-switch__note.is-failed::before,
+.press-switch__note.is-failed > span {
+    grid-area: 1 / 1;
 }
 .press-side .press-switch .state-switch,
 .press-side .automation-row .toggle-switch {
@@ -508,11 +518,28 @@
     margin-top: 0;
 }
 .viewport .press-values.press-field .number-input-wrapper {
+    /* What the word, Max, − and + leave the number, at the least. */
+    --room: calc(var(--press-side, 400px) - 236px);
     min-width: 0;
 }
 .viewport .press-values.press-field .number-input-wrapper input {
     min-width: 0;
-    font-size: clamp(0.9375rem, calc(var(--press-side, 400px) * 0.0425), 1.0625rem);
+    font-size: max(
+        0.6875rem,
+        min(
+            clamp(0.9375rem, calc(var(--press-side, 400px) * 0.0425), 1.0625rem),
+            calc(var(--room) * 1.7 / var(--chars, 1))
+        )
+    );
+}
+/* On a narrow side a long number takes the room of its − and + (as in a tile, number-input.css), on a small phone any. */
+.viewport [data-press-tight="long"] .press-field .number-input-wrapper[data-signs="most"],
+.viewport [data-press-tight="all"] .press-field .number-input-wrapper {
+    --room: calc(var(--press-side, 400px) - 166px);
+}
+.viewport [data-press-tight="long"] .press-field .number-input-wrapper[data-signs="most"] > .number-input-btn,
+.viewport [data-press-tight="all"] .press-field .number-input-wrapper > .number-input-btn {
+    display: none;
 }
 .viewport .press-values.press-field .number-input-wrapper .number-input-btn {
     margin: 0 clamp(2px, calc(var(--press-side, 400px) * 0.0125), 5px);

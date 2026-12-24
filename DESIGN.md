@@ -561,8 +561,8 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   the page, each with words of its sentence: another sentence in its place shows in full, never under a wrong name.
 - **Several numbers or switches of one thing stand under each other** (`press-lines`): its picture and name, then a line
   for each: a number with its word before it and its save's line under it (`press-values press-field`), a switch at the
-  line's end (`PressSwitch`) with what it means under its word. Why a flip failed takes that line, and a switch that
-  can't be used says why there.
+  line's end (`PressSwitch`) with what it means under its word. Why a flip failed stands over that line, which keeps its
+  room, and a switch that can't be used says why there. On a narrow side a long number takes the room of its − and +.
 - **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
   another page has its one button.
 - **What is made after a read or a press goes through `buildNodes`** (`PressTile` and `PressSide` do it themselves), and
