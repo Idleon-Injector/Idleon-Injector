@@ -57,6 +57,7 @@ import {
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
+import { offerUndo } from "../../../components/views/account/UndoAllOffer.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 
@@ -240,49 +241,86 @@ const AttireRackPage = () => {
         chosen.val = chosenIn(config);
     };
 
-    // `next(chosen)`: the outfits to give, from the saved choice. Built after a fresh read, so a choice saved from
-    // Raw settings meanwhile isn't overwritten. `write`: the status it runs under (the cards have their own). One runs
-    // at a time, its cheat switch and read-back included: an older flip's late answer can't turn the cheat back or put
-    // its older choice on the cards after a newer one.
-    const writeChoice = (next, write = choiceWrite) =>
+    // `plan(config)`: what to save, { value, atStart, on }: the choice, whether it's on at start, and the cheat now. From
+    // the config as it is in the save's turn, so a choice saved from Raw settings meanwhile isn't overwritten. `write`:
+    // the status it runs under (the cards have their own). One runs at a time, its cheat switch and read-back included:
+    // an older flip's late answer can't turn the cheat back or put its older choice on the cards after a newer one.
+    // Answers what `run` does; with `failed`, that gets the failure instead, and the button and tray say nothing.
+    const saveChoice = (plan, write, failed = null) =>
         inTurn(() =>
-            write.run(
-                async () => {
-                    choiceSaid.clear();
+            write.run(async () => {
+                choiceSaid.clear();
+                try {
                     await readChoice();
-                    const ids = outfits.val.map(({ id }) => id);
-                    let value;
-                    // Chosen outfits also turn the cheat on at every start; none takes it off that list.
+                    let saved;
                     const { result, config } = await saveConfigPart((now) => {
-                        // From the config as it is in the save's turn, so a choice saved meanwhile isn't overwritten.
-                        const wanted = next(chosenIn(now));
-                        value =
-                            ids.length && ids.every((id) => wanted.has(id))
-                                ? "all"
-                                : ids.filter((id) => wanted.has(id)).join(",");
+                        saved = plan(now);
                         return {
-                            cheatConfig: { wide: { attire: { outfits: value } } },
-                            startupCheats: startupWith(now.startupCheats, ATTIRE_CHEAT, value !== ""),
+                            cheatConfig: { wide: { attire: { outfits: saved.value } } },
+                            startupCheats: startupWith(now.startupCheats, ATTIRE_CHEAT, saved.atStart),
                         };
                     });
                     if (result.message.includes("kept its old settings")) throw new Error(result.message);
-                    await executeCheatAction(ATTIRE_CHEAT, value !== "");
+                    await executeCheatAction(ATTIRE_CHEAT, saved.on);
                     choiceSaves++;
                     await readChoice(config);
-                    // All on or All off saved every one, whatever its own last flip said.
-                    if (write === choiceWrite) forgetFlips();
-                },
-                {
+                } catch (caught) {
                     // Part of it may have landed (the session took the choice): the cards show what is saved now, and a
-                    // read started before it (a reload) is older than this one.
-                    onError: (caught) => {
-                        choiceSaid.say("failed", caught.message);
-                        choiceSaves++;
-                        void readChoice().catch(() => {});
-                    },
+                    // read started before it (a reload) is older than this one. A switch says why it failed for as long
+                    // as the game holds what it holds then, so it's read before the switch hears of it.
+                    choiceSaves++;
+                    await readChoice().catch(() => {});
+                    if (!failed) throw caught;
+                    failed(caught);
+                    return { cancelled: true };
                 }
-            )
+            })
         );
+    const choiceNow = (now) => ({
+        value: now.cheatConfig?.wide?.attire?.outfits ?? "all",
+        atStart: (now.startupCheats ?? []).includes(ATTIRE_CHEAT),
+        on: enabled.rawVal,
+    });
+    // `next(chosen)`: the outfits to give, from the saved ones. Chosen outfits also turn the cheat on at every start;
+    // none takes it off that list.
+    const choose = (next) => (now) => {
+        const ids = outfits.val.map(({ id }) => id);
+        const wanted = next(chosenIn(now));
+        const all = ids.length && ids.every((id) => wanted.has(id));
+        const value = all ? "all" : ids.filter((id) => wanted.has(id)).join(",");
+        return { value, atStart: value !== "", on: value !== "" };
+    };
+    // All on and All off: every outfit at once, with an Undo beside the button (`from`). A failure is said on the line
+    // over them (Refresh takes it back), so the tray and the button say none.
+    const chooseAll = async (next, from) => {
+        let was;
+        let set;
+        let refused = null;
+        await saveChoice(
+            (now) => {
+                was = choiceNow(now);
+                return (set = choose(next)(now));
+            },
+            choiceWrite,
+            (caught) => (refused = caught)
+        );
+        if (refused) return choiceSaid.say("failed", refused.message);
+        // Every one is saved, whatever its own last flip said.
+        forgetFlips();
+        offerUndo(from, async () => {
+            let kept = null;
+            await saveChoice(
+                (now) => {
+                    const held = choiceNow(now);
+                    if (Object.keys(set).some((key) => held[key] !== set[key])) throw new Error("changed since");
+                    return was;
+                },
+                cardWrite,
+                (caught) => (kept = caught)
+            );
+            if (kept) throw kept;
+        });
+    };
 
     // All off takes every bonus away, now and at start, so it asks in the tray first.
     const clearChoice = (from, ask) => {
@@ -297,17 +335,20 @@ const AttireRackPage = () => {
             from,
             lowers: () => [...chosen.val],
             again: () => clearChoice(from, ask),
-            onConfirm: () => writeChoice(() => new Set()),
+            onConfirm: () => chooseAll(() => new Set(), from),
         });
     };
 
     // A switch's flip: on gives the outfit's bonus, off stops it, from the choice as it is saved when the save runs.
     const flipOutfit = (id, on) =>
-        writeChoice((chosenNow) => {
-            if (on) chosenNow.add(id);
-            else chosenNow.delete(id);
-            return chosenNow;
-        }, cardWrite);
+        saveChoice(
+            choose((chosenNow) => {
+                if (on) chosenNow.add(id);
+                else chosenNow.delete(id);
+                return chosenNow;
+            }),
+            cardWrite
+        );
 
     // An outfit in the grid: the first thing it gives under its name.
     const renderOutfit = (outfit) => {
@@ -316,10 +357,20 @@ const AttireRackPage = () => {
             press,
             id: outfit.id,
             name: outfit.name,
-            note: () => gives[0] ?? "",
+            // Given is clear and not given dim, which only a screen reader needs in words, or a page without pictures.
+            note: () =>
+                span(
+                    span({ class: "attire-outfit__on" }, isChosen(outfit.id) ? "On" : "Off", gives.length ? " · " : ""),
+                    gives[0] ?? ""
+                ),
             art: () => attireAt(outfit.id, outfitTile(press)),
             search: gives.join(" "),
-            failed: () => (failedFlip(flipOf(outfit.id), isChosen(outfit.id)) ? "Not saved" : ""),
+            failed: () =>
+                failedFlip(flipOf(outfit.id), isChosen(outfit.id))
+                    ? isChosen(outfit.id) && !enabled.val
+                        ? "Not given"
+                        : "Not saved"
+                    : "",
             bare: () => !isChosen(outfit.id),
         });
     };
@@ -340,8 +391,10 @@ const AttireRackPage = () => {
                 label: "Give its bonuses",
                 thing: outfit.name,
                 note: () => {
+                    // Worn, the game gives its bonuses itself, whatever the menu does.
+                    if (wornNow() === outfit.id) return `${current.val} wears it now.`;
                     if (isChosen(outfit.id) && !enabled.val) return "Outfit bonuses are off, so it isn't given.";
-                    return wornNow() === outfit.id ? `${current.val} wears it now.` : "As if worn. Not in dungeons.";
+                    return "As if worn. Not in dungeons.";
                 },
                 checked: () => isChosen(outfit.id),
                 disabled: () => loading.val,
@@ -369,7 +422,7 @@ const AttireRackPage = () => {
                 disabled: () => busy() || !outfits.val.length || (allChosen.val && enabled.val),
                 onClick: (e) => {
                     e.preventDefault();
-                    return writeChoice(() => new Set(outfits.val.map(({ id }) => id)));
+                    return chooseAll(() => new Set(outfits.val.map(({ id }) => id)), e.currentTarget);
                 },
             }),
             ActionButton({
@@ -858,6 +911,10 @@ const AttireRackPage = () => {
                 content: [
                     div(
                         { class: "press-line", hidden: () => !press.sheet.val },
+                        // The right side says it beside the outfits; a sheet covers them, so here it says so too.
+                        div({ class: "attire-all__on" }, () =>
+                            !enabled.val && chosen.val.size ? "Off, so none is given" : choiceLine()
+                        ),
                         PressAll(press, () => `Change all ${outfits.val.length} outfits`)
                     ),
                     outfitGrid,

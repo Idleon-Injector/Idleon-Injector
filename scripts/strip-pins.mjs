@@ -17,7 +17,7 @@ const HEADER = `// Each cheat as Home's Pinned shows it, for the strip in the ga
 // menu's lists (src/ui/menu); don't edit it.
 //
 // PINS: command: [name, "kind:name" of its picture (see getGamePictures), its line icon in LINES, flags, the picture's box].
-// Flags: "?" needs a value or a second press, so the menu asks; "1" only the picture's largest part.`;
+// Flags: "?" needs a value or a second press, or answers with a list, so the menu opens; "1" only the picture's largest part.`;
 
 /** A drawn icon as text; the test's page has no outerHTML. */
 const markup = ({ nodeName, nodeType, childNodes = [], attributes = {}, data, textContent }) => {
@@ -54,7 +54,9 @@ export async function stripPins() {
             ""
         );
         const dangerous = (cheat ?? entriesOf(cheats, command)[0])?.dangerous;
-        const asks = values || cheat?.needsParam || (dangerous && !cheat?.toggle);
+        // A list of every bag or chest is read in the menu too.
+        const lists = /^(bags|chests) status$/.test(command);
+        const asks = values || lists || cheat?.needsParam || (dangerous && !cheat?.toggle);
         const { picture: file = "", box, whole } = gamePictureOf(picture) ?? {};
         pins[command] = [name, file, drawing, `${asks ? "?" : ""}${whole ? "1" : ""}`, ...(box ? [box] : [])];
     }

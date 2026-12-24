@@ -100,14 +100,16 @@ export const cheatRows = [];
  * Declare a cheat: one row per command, or one row per group with its subcheats. Copy cheats/_example.js.
  *
  * A row with `fn` and no `subcheats` is a command: `fn(params, on)` gets the words after its name.
+ * With `toggle: true` it's an on/off cheat all the same: its `fn` sets its state in cheatState to `on`, or flips it.
  * Any other row is a toggle (cheatState[name]), or a group whose subcheats toggle cheatState[name][sub]; a
- * subcheat with its own `fn` gets [subName, ...params]. Whatever `fn` returns or throws, the player gets
+ * subcheat with its own `fn` gets [subName, ...params] and `on`. Whatever `fn` returns or throws, the player gets
  * `{ ok, message }` (see runCheat).
  *
  * @param {object} row
  * @param {string} row.name - The command ("drop"), or the group's first word ("w1")
  * @param {string} row.message - What it does, shown in the CLI and the WebUI
  * @param {Function} [row.fn] - Runs the command (otherwise it's a toggle)
+ * @param {boolean} [row.toggle] - An on/off cheat with an `fn` of its own
  * @param {boolean} [row.needsParam] - The command takes words after its name (true for `configurable`)
  * @param {boolean} [row.configurable] - A toggle that also takes a number or boolean, stored in cheatConfig
  * @param {boolean} [row.dangerous] - Can damage the account; subcheats inherit it
@@ -138,7 +140,7 @@ export function defineCheat(row) {
  * @param {boolean} [cheatDef.needsParam=false] - Whether this cheat needs/accepts a parameter input
  * @param {Function} [cheatDef.suggestions] - Returns CLI/WebUI choices using current game data
  * @param {boolean} [cheatDef.dangerous] - Can damage the account
- * @param {boolean} [cheatDef.toggle] - An on/off cheat (a row with no `fn`), not a command that runs once
+ * @param {boolean} [cheatDef.toggle] - An on/off cheat, not a command that runs once
  */
 function registerCheat({
     name,
@@ -203,7 +205,7 @@ function registerCheats(cheatMap, higherKeys = [], parentCategory = null, parent
     // Create the cheat handler function
     const fn = function (params, on) {
         if ("fn" in cheatMap) {
-            return cheatMap.fn.call(this, higherKeys.concat(cheatMap.name).concat(params).splice(1));
+            return cheatMap.fn.call(this, higherKeys.concat(cheatMap.name).concat(params).splice(1), on);
         }
 
         // Handle configurable cheats with value input
@@ -273,7 +275,7 @@ function registerCheats(cheatMap, higherKeys = [], parentCategory = null, parent
             needsParam,
             suggestions: cheatMap.suggestions,
             dangerous,
-            toggle: !("fn" in cheatMap),
+            toggle: cheatMap.toggle ?? !("fn" in cheatMap),
         });
     }
 

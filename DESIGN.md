@@ -514,13 +514,15 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
   A thing that is only done or not (an achievement) has one quiet button there instead ("Mark as done", then "Mark as
   not done"), with ✓ and Undo under it like a number.
 - **Owned or not is a switch on the right** (the Event Shop): "Owned" at the left, the switch over the cheats' switches.
-  In the grid an owned one is clear and the others dim, with no word. What it does, its price and a note are on the right.
+  In the grid an owned one is clear and the others dim, with a word only for a screen reader or without pictures. What it does, its price and a note are on the right.
 - **A code is a name** (Daily Gifts): the code first and big, what it gives small under it, its picture made of the
   things it gives. A used one is dim and says "Redeemed" there. One that gives nothing is a letter, "Just a message".
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
   over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
   until one is typed (Lumi missed it when it only came with the number). A page whose things each have their own end
-  has one button there instead (Max all, Complete all).
+  has one button there instead (Max all, Complete all). A change to the settings there has its Undo too (`offerUndo`).
+- **A max is the game's own list's**, never one a normal player can't reach (nine stages for Achievement Hunter). A save
+  above it is done ("9 / 9"), with no warning, and no button lowers it.
 - **A few big things stand four to a line in one box each** (the Task Board's tasks and merits: 96 px, 72 in a sheet,
   three to a line on a phone). A task's picture is the badge of its stage. A thing the game has only a sentence for gets
   a short name of ours, found by its picture ("Boss Keys"), and says the sentence on the right. Every tab of a page has
@@ -533,7 +535,8 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 - **Under 1024 px, or where the page has under 760 px, it is a sheet** over the page's foot, beside the sidebar: the
   cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. The page scrolls as one
   there, title and rows too, so the grid gets the window. "Change all 16 cards" (or "Give
-  everyone") on the page opens it for everything.
+  everyone") on the page opens it for everything. The press that opened it presses nothing in it: a key still held down
+  and the second press of a double one don't count (`PressSide`).
 - **Keys:** Tab reaches the grid once, arrows move in it, Enter opens and goes on in what it opened, Escape goes back to
   the picture.
 - **Pictures are asked for and painted near the screen only** (`usePress`'s `want`), so hundreds open at once. Without

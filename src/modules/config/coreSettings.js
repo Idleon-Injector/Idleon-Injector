@@ -27,7 +27,7 @@ module.exports = {
             description: "Where the Cheats button sits in the game's top bar: left, middle or right",
         },
         barPins: {
-            default: "",
+            default: null, // a number typed in stays at the next start: the start check asks a null default for no type
             description:
                 "How many pinned cheats the top bar shows; the rest are behind +N. Empty: as many as look good",
         },

@@ -33,4 +33,21 @@ test("the menu says it started, and says it again when the game page asks", asyn
     message({ source: {}, data: "idleon-injector:ping" });
     message({ source: parent, data: "something else" });
     assert.equal(posted.length, 2);
+
+    // Closed by the bar's button: the pages stop reading the game until it's opened again.
+    const { onScreen } = await importRepo("src/ui/state/onScreen.js");
+    message({ source: {}, data: "idleon-injector:closed" });
+    assert.equal(onScreen(), true);
+    message({ source: parent, data: "idleon-injector:closed" });
+    assert.equal(onScreen(), false);
+    listeners.focus.forEach((listener) => listener({}));
+    assert.equal(onScreen(), true);
+
+    // What closes the bar's tray: a press in the menu, and Escape.
+    posted.length = 0;
+    const fire = (type, event) => listeners[type].forEach((listener) => listener(event));
+    fire("pointerdown", {});
+    fire("keydown", { key: "a" });
+    fire("keydown", { key: "Escape" });
+    assert.deepEqual(posted, ["idleon-injector:pressed", "idleon-injector:pressed"]);
 });
