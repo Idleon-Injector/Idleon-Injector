@@ -104,7 +104,11 @@ export const upgradeWords = (raw, gives = () => null) => {
             if (bonus === null || !/[{}]/.test(main)) return short;
             const plain = (n) =>
                 n < 1e6 ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : largeFormatter(n);
-            const said = main.replace("{", plain(bonus)).replace("}", plain(1 + bonus / 100));
+            // "Also, 2x EXP": the sentence it follows stands under it, or nowhere.
+            const said = main
+                .replace(/^Also,?\s+/i, "")
+                .replace("{", plain(bonus))
+                .replace("}", plain(1 + bonus / 100));
             return said.charAt(0).toUpperCase() + said.slice(1).replace(/\.$/, "");
         },
     };

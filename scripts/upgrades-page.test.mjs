@@ -64,6 +64,8 @@ test("an upgrade says the game's sentence with its number at this level, and onl
     assert.doesNotMatch(damage.short, /[{}$]|\d/);
     assert.doesNotMatch(damage.now(4) + damage.more, /Total Bonus/, "a number nobody can work out isn't said");
     assert.equal(upgradeWords("}x Pearl gain", (level) => 25 * level).now(2), "1.5x Pearl gain");
+    const linked = upgradeWords("Links all players! Also, }x Divinity EXP!", (level) => 10 * level);
+    assert.deepEqual([linked.now(4), linked.more], ["1.4x Divinity EXP!", "Links all players!"]);
     assert.doesNotMatch(upgradeWords("+{% Damage").now(4), /[{}]|\d/, "no number without the game's sum");
     assert.equal(upgradeWords(undefined).now(1), "");
 });
