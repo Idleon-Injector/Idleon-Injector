@@ -2,7 +2,7 @@
 // in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, pressedRow, pressNamed, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, pressOne, until, pressNamed } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -850,38 +850,6 @@ const WORLDS = [
             ["Loot Pile", { treasure: 18 }, "The Maw treasure 2", "treasure:34"],
         ],
     ],
-    ["world-7/clam-work/clam-work.js", [[null, { item: 1 }, "Pearls", "item:ClamPearl0"]]],
-    ["world-7/coral-reef/1-coral.js", [[null, { reef: 5 }, "The Gallery gives higher", "reef:D1"]]],
-    ["world-7/gallery/1-trophy.js", [[null, { item: 10 }, "Trophy", "item:Trophy1"]]],
-    ["world-7/gallery/2-nametag.js", [[null, { item: 10 }, "Nametag", "item:EquipmentNametag1"]]],
-    ["world-7/glimbo/glimbo.js", [[null, { item: 22 }]]],
-    [
-        "world-7/jelly-operator/jelly-operator.js",
-        [
-            ["Upgrades", { jelly: 40 }, "Unlock the Amoeba Cell!", "jelly:Upg0"],
-            ["Cells", { jelly: 8 }],
-        ],
-    ],
-    [
-        "world-7/legend-talents/legend-talents.js",
-        [[null, { "legend-talent": 40 }, "Super Talent PTS", "legend-talent:1"]],
-    ],
-    [
-        "world-7/menagerie/menagerie.js",
-        [
-            // No pictures of its own: one of the next tab's tells whether the game hands them over.
-            ["Overview", { menagerie: 1 }],
-            ["Unlocks", { menagerie: 24 }],
-            ["Boosts", { menagerie: 25 }, "Drop Rate", "menagerie:IconP24"],
-            ["Missions", { menagerie: 34 }],
-            ["Side jellies", { menagerie: 6, cave: 14 }, "Spelunking progress", "menagerie:Jelly6"],
-        ],
-    ],
-    ["world-7/minehead/minehead.js", [[null, { minehead: 30 }]]],
-    ["world-7/research/observations.js", [[null, { observation: 43 }, "Happy Tree", "observation:42"]]],
-    ["world-7/spelunking/1-caves.js", [[null, { cave: 115 }, "Sedimeadow", "cave:Door1"]]],
-    ["world-7/spelunking/2-shop.js", [[null, { cave: 68 }, "Discovering the POW", "cave:ShopUpg1"]]],
-    ["world-7/spelunking/3-lore.js", [[null, { cave: 7 }]]],
     [
         "world-7/sushi-station/sushi.js",
         [
@@ -1073,16 +1041,6 @@ test("Boats: a boat whose levels change shows its next look at once", async () =
     }
 });
 
-test("Lore: a boss that didn't come shows after Refresh", async () => {
-    askGame({ missing: ["Boss1"] });
-    const root = await open("src/ui/pages/world-7/spelunking/3-lore.js");
-    const hidden = () => allRowsOf(root).filter((row) => !shows(row)).length;
-    await until(() => hidden() > 0, "a chapter without its boss");
-    askGame({});
-    click(button(root, "Refresh"));
-    await until(() => hidden() === 0, "its picture");
-});
-
 test("a strip's pictures are painted together, each its own; at another size only the one that's asked", async () => {
     askGame({ missing: ["Own2"], blank: ["Own3"] });
     const { GamePicture, loadPictures } = await importRepo("src/ui/components/views/account/components/GamePicture.js");
@@ -1146,3 +1104,48 @@ test("task board: each world's keeper at the game's own size, its portal where t
     assert.equal(drawn(keepers()[1])[0].attributes.width, 10);
     assert.equal(byClass(keepers()[4], "page-picture").length, 1, "Lava Larry's world keeps its portal");
 });
+
+// World 7's pages of pictures (UpgradesPage.js): a thing by the place the game draws it from, on every tab.
+for (const [file, name, picture] of [
+    ["clam-work/clam-work.js", "Pearls", "item:ClamPearl0"],
+    ["coral-reef/1-coral.js", "Paragorgia Coral", "reef:D1"],
+    ["gallery/1-trophy.js", null, "item:Trophy1"],
+    ["gallery/2-nametag.js", null, "item:EquipmentNametag1"],
+    ["legend-talents/legend-talents.js", "Super Duper Talents", "legend-talent:1"],
+    ["menagerie/menagerie.js", "Cave Shortcuts", "menagerie:IconO1"],
+    ["minehead/minehead.js", "Base Damage I", "minehead:0"],
+    ["research/observations.js", "Bored Tree", "observation:0"],
+    ["spelunking/1-caves.js", "Sedimeadow", "cave:Door1"],
+    ["spelunking/2-shop.js", "Discovering the POW", "cave:ShopUpg1"],
+    ["spelunking/3-lore.js", null, "cave:Boss0"],
+])
+    test(`${file}: each thing has its own picture, one that didn't come has it after Refresh, and none keep no room`, async () => {
+        const load = async () => {
+            const root = (await importRepo(`src/ui/pages/world-7/${file}`)).default.component();
+            await until(() => byClass(root, "press-tile").length > 0, "the grid");
+            return root;
+        };
+        // Pressed, it is big on the right (a tile paints only near the screen).
+        const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
+        const shown = async (root) => {
+            const { one } = await pressOne(root, name ?? nameOf(byClass(root, "press-tile")[0]));
+            return elements(one)
+                .filter(({ nodeName }) => nodeName === "img")
+                .map((node) => value(node.attributes.src));
+        };
+        art.clear();
+        askGame({ pictures: false });
+        assert.ok(byClass(await load(), "no-pictures").length, "names and numbers stand alone");
+
+        art.clear();
+        const [kind, own] = picture.split(":");
+        askGame({ missing: [own] });
+        const root = await load();
+        await until(() => !byClass(root, "no-pictures").length, "the pictures");
+        assert.ok(!(await shown(root)).includes(`painted:${picture}`), `${kind} ${own} didn't come`);
+        const asked = askGame({});
+        click(button(root, "Refresh"));
+        await until(async () => (await shown(root)).includes(`painted:${picture}`), picture);
+        const names = asked.flatMap(([of, ...batch]) => batch.map((each) => `${of}:${each}`));
+        assert.equal(new Set(names).size, names.length, "each asked once");
+    });
