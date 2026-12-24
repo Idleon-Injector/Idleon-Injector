@@ -78,6 +78,7 @@
         grid-column: 2;
     }
     .settings-page .tabbed-list__body > .settings-group:nth-child(2) {
+        margin-top: 0;
         padding-top: 0;
         border-top: 0;
     }

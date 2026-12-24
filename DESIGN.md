@@ -330,7 +330,8 @@ game's.
   (Copy report, the page's one main button; Open Discord to #ask-lumbot; paste in your lumbot thread). The report is
   folded away under one small "See what's in it" line, closed by default, because shown in full it scares a new player.
   Copy report builds a fresh report on each press; it greys while it builds, reads "✓ Copied" in place, and a failed
-  copy says "Couldn't copy. Try again." beside it.
+  copy says "Couldn't copy. Try again." beside it. The menu's keys stand beside the steps from 1280 px, under them in a
+  smaller window.
 - **Hover labels** only where there are no words: the icon rail's pictures, an icon-only button, and a question or refusal said at the control ("Click again to …"). A small rounded surface one step up, in
   normal case, no edge. A label the pointer gets also shows on keyboard focus.
 - **In the game** the menu opens from a small dark tab hanging from the top of the game, "Cheats" with a chevron down. Close is not on
@@ -777,7 +778,7 @@ The masterclasses use the World 6 pieces and the Page standards; one page builde
 Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`).
 
 - **Nine groups, nine tabs in one row** at the table measure (60rem), Dangerous last. On a wide window the rows run in two
-  columns.
+  columns, and in three where a list has 94rem (1920 px), so a tab is seen whole.
 - **A row is the cheats panel's row** (`CheatRow`): the short name, the command small under it, then its field and its
   switch or Run, which end as far from the list's right edge as the names start from its left. Every row is 56 px high.
   A field stands on the row's own line where it fits, under the name on a phone.
@@ -935,10 +936,11 @@ and Wardrobe and the three Clickers stay sidebar entries.
 ### Settings, and how strong a cheat is (decided 2026-12-22)
 
 - **Settings is one page** (`views/Config.js`), only for the injector itself: The game, Phone, then what is seldom touched
-  under More, and the way to Raw settings. A group's name stands left, its rows right, with hairlines and no boxes.
+  under More, and the way to Raw settings. A group's name stands left, its rows right, with hairlines and no boxes; from
+  1700 px The game is the left half, the rest the right one, each name over its rows.
 - **How strong a cheat is, is set at the cheat** (`Strength.js`), from the arrow on its name: beside a page it takes the
   cheats list's place, with Back and the cheat's switch on top; on a phone it takes the page's place; in the Cheats
-  area it opens under the row, on Home over the page, where a press
+  area and on Home it opens over the page, at its row, where a press
   elsewhere saves what was typed and closes it; a value that isn't saved keeps it open and says why. A row with no arrow
   has nothing to set.
 - **Its values are plain words** ("5× faster", "Free", "Normal"), all in `config/strengthWords.js`: a name of up to four
