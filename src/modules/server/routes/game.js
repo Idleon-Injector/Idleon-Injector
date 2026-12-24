@@ -212,6 +212,7 @@ const PICTURE_KINDS = [
     "hole",
     "captain",
     "boat",
+    "rift-bonus",
     "cave",
     "legend-talent",
     "reef",
