@@ -73,15 +73,23 @@ export const useOpenSettings = (rowOf) => {
         set val(next) {
             void close(next);
         },
-        /** A key on those lists; Escape closes them at once, as it takes back what was typed. */
+        /** Opens a cheat's settings whatever the ones left behind say: the menu's search leads there. */
+        open(next) {
+            left = null;
+            asks++;
+            openId.val = next;
+        },
+        /**
+         * A key on those lists; Escape closes them at once, as it takes back what was typed, or after a save that still
+         * runs in them.
+         */
         onkeydown: (e) => {
             leave();
             if (e.key !== "Escape" || !settings()) return;
             e.preventDefault();
             e.stopPropagation();
             row().querySelector(".row-opener").focus({ preventScroll: true });
-            asks++;
-            openId.val = null;
+            void close();
         },
     };
 };

@@ -226,6 +226,12 @@
 .settings-row .number-input-wrapper.settings-row__text {
     width: 24rem;
 }
+/* In a half of the page it leaves its name's words whole. */
+@media (min-width: 1700px) {
+    .settings-row .number-input-wrapper.settings-row__text {
+        width: min(24rem, 50vw - 38rem);
+    }
+}
 .settings-row .settings-row__text input {
     padding: 0 14px;
     font-size: 0.9375rem;
