@@ -926,8 +926,11 @@ export const UpgradesPage = ({
                 ...(group.picture ? [group.picture] : []),
                 ...group.things.map(pictureOf),
             ]);
-            // Each group's first ones stand on the right as well, however far down its tiles are.
-            const first = found.flatMap((group) => group.things.slice(0, 3).map(pictureOf));
+            // Each group's first ones stand on the right as well, however far down its tiles are, and its picks' own.
+            const first = found.flatMap((group) => [
+                ...group.things.slice(0, 3).map(pictureOf),
+                ...[group.flip, ...(group.sets ?? [])].flatMap((pick) => pick?.picture ?? []),
+            ]);
             await wantPictures([...new Set([...names.slice(0, 40), ...first])]);
             void wantPictures(looks);
             pictures.val = names.some((name) => art.get(name));

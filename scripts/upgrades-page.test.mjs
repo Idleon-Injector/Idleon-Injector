@@ -635,3 +635,23 @@ test("a field with a least number refuses less", async () => {
     assert.equal(held[LEVELS][0], 7);
     assert.match(text(rows[0]), /min 5/);
 });
+
+test("a pick with its own picture has it asked for with the first ones, however far down its group stands", async (t) => {
+    const helper = game.page.getGamePictures;
+    t.after(() => (game.page.getGamePictures = helper));
+    const asked = [];
+    game.page.getGamePictures = (kind, names) => (asked.push(...names.map((name) => `${kind}:${name}`)), null);
+    held[LEVELS] = [1, 2];
+    const field = (i) => ({ key: `f${i}`, label: `F${i}`, path: `Spelunk[${LEVELS}][${i}]`, value: 1 });
+    await open(() => [
+        {
+            id: "all",
+            sets: [
+                { field: "f0", label: "F0", picture: "spice:7" },
+                { field: "f1", label: "F1", picture: "spice:8" },
+            ],
+            things: [upgrade(0, null, { fields: [field(0), field(1)] })],
+        },
+    ]);
+    assert.deepEqual(asked.filter((name) => /^spice:/.test(name)).sort(), ["spice:7", "spice:8"]);
+});
