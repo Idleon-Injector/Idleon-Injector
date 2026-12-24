@@ -164,7 +164,8 @@ const offer = (action, anchor) => {
         if (reason.val) setTimeout(() => self.node.isConnected !== false && settle());
     };
     const settle = () => {
-        self.node.style.width = self.node.style.height = "";
+        // Measured by what it says, not by the room where it stands now.
+        Object.assign(self.node.style, { left: "0", width: "max-content", height: "" });
         over.val = place(self.node, anchor);
     };
 
