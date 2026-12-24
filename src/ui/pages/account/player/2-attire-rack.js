@@ -35,7 +35,7 @@ import { useAccountLoad } from "../../../components/views/account/accountLoadPol
 import {
     buildNodes,
     getOrCreateState,
-    normalCase,
+    itemBonusText,
     oneAtATime,
     resolveValue,
     useWriteStatus,
@@ -80,11 +80,6 @@ const STATS_CHEAT = "wide attirestats";
 const WITH_STATS = { cheat: STATS_CHEAT };
 
 const words = (key) => String(key).replace(/_/g, " ");
-// An outfit's bonus in normal case, as the game names it: "%_DROP_RATE" is "+2% Drop Rate" (EXP stays EXP).
-const bonusLine = ({ key, value }) => {
-    const percent = String(key).startsWith("%");
-    return `+${value}${percent ? "%" : ""} ${normalCase(String(key).replace(/^%_?/, ""))}`;
-};
 // What an outfit gives of the four stats, those it gives alike together ("+10 STR, AGI, WIS, LUK"), then the others.
 const FOUR = ["STR", "AGI", "WIS", "LUK"];
 const statLines = ({ stats }) => {
@@ -379,7 +374,7 @@ const AttireRackPage = () => {
 
     // An outfit in the grid: the first thing it gives under its name.
     const renderOutfit = (outfit) => {
-        const gives = [...outfit.bonuses.map(bonusLine), ...statLines(outfit)];
+        const gives = [...outfit.bonuses.map(itemBonusText), ...statLines(outfit)];
         return PressTile({
             press,
             id: outfit.id,
@@ -421,7 +416,7 @@ const AttireRackPage = () => {
                 art: AttireArt(outfit.id, () => outfitBig(press.sizes.val.big)),
                 name: outfit.name,
                 lines: [
-                    ...outfit.bonuses.map((bonus) => span({ class: "attire-outfit__bonus" }, bonusLine(bonus))),
+                    ...outfit.bonuses.map((bonus) => span({ class: "attire-outfit__bonus" }, itemBonusText(bonus))),
                     ...statLines(outfit),
                 ],
             }),
