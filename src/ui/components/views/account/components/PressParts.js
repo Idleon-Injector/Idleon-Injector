@@ -265,42 +265,6 @@ export const PressSteps = ({ thing, label, steps, valueState, failure, save, rea
 };
 
 /**
- * A pick out of a few words that belongs to a pressed thing (a colour's Black Stars, a captain's bonus): its word and the
- * steps on one line, and under it a line for why the last pick failed, whose room is always kept. A pick saves as it is
- * made and shows at once; one that failed shows what the game holds again (`read`).
- */
-export const PressSteps = ({ thing, label, steps, valueState, failure, save, read, disabled = null }) => {
-    const { run } = useWriteStatus();
-    const picked = van.state(valueState.val);
-    van.derive(() => (picked.val = valueState.val));
-    const pick = async (value) => {
-        failure.val = "";
-        picked.val = value;
-        const { ok, error } = await run(() => save(value));
-        // One picked meanwhile says how it went by itself.
-        if (picked.val !== value) return;
-        if (ok) valueState.val = value;
-        else {
-            valueState.val = await read().catch(() => valueState.val);
-            if (picked.val === value) picked.val = valueState.val;
-            failure.val = saveFailureReason(error);
-        }
-    };
-    return div(
-        { class: "press-steps", "data-change-label": `${thing} · ${label}` },
-        span({ class: "press-field__word" }, label),
-        StepPicker({
-            name: `${thing} ${label.toLowerCase()}`,
-            steps,
-            picked: () => picked.val,
-            onPick: pick,
-            ...(disabled && { disabled }),
-        }),
-        p({ class: "press-pick__said", role: "status" }, () => failure.val)
-    );
-};
-
-/**
  * Set all on a press page: a level, "Same for all" in the empty field, and Enter in it is its button. `press` says whose
  * levels they are; the rest is SetAllTool's.
  */
