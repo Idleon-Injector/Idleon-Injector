@@ -12,7 +12,7 @@
 import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, countOn, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 export const gaming = (name, index = 0) => events(579)._customBlock_GamingStatType(name, index, 0);
 const cleanName = (name) => String(name).replace(/_/g, " ");
@@ -59,15 +59,10 @@ const UPGRADES = [
     })),
 ];
 
-let bought = 0; // levels bought since the automation turned on
-let harvested = 0;
-let digs = 0;
-
 function buy(upgrade) {
     // The engine only picks what the bits pay for, at this same price.
     gga.Gaming[0] = Number(gga.Gaming[0]) - upgrade.cost();
     upgrade.setLevel(Math.round(Number(upgrade.level()) + 1));
-    bought++;
     logDone("Bought", upgrade.name(), { to: Number(upgrade.level()), many: "upgrades" });
 }
 
@@ -125,7 +120,6 @@ function harvest(station) {
     plots.forEach((plot, i) => {
         if (Number(gga.OptionsListAccount[583 + Math.max(0, Number(plot[1]) - 2)]) !== 0) return;
         any = harvestPlot(station, i) || any;
-        harvested++;
     });
     if (any) logDone("Harvested", "the garden");
 }
@@ -137,7 +131,6 @@ function harvest(station) {
 function dig(station) {
     if (!unlocked(1) || Number(gga.GamingSprout[26][1]) < 3600 || station._GenINFO[43][1] !== 0) return;
     trigger(station, "j1", "_customEvent_W5stuffzz");
-    digs++;
     // The game locks the shovel as it takes the dig.
     if (station._GenINFO[43][1] !== 0) logDone("Dug", "with the shovel");
 }
@@ -156,10 +149,6 @@ export function getAutomationGaming() {
         })),
     };
 }
-
-export const startGaming = () => {
-    bought = harvested = digs = 0;
-};
 
 export function runGaming() {
     if (!inMap()) return;
@@ -197,18 +186,11 @@ export const gamingPicks = () => [
 ];
 
 export function gamingStatus() {
-    if (!inMap()) return "Waiting for a character to be in game";
+    const wait = gamingWaiting();
+    if (wait) return wait;
+    if (!buying()) return "Tending the garden";
     const goal = nextGoal(buyable());
-    const parts = [
-        !buying()
-            ? NONE_ON
-            : goal
-              ? `Saving for ${UPGRADES.find(({ id }) => id === goal.id).name()} (${notate(goal.cost)} bits)`
-              : "Buying cheapest first",
-    ];
-    if (!openStation()) parts.push(OPEN_GAMING);
-    if (bought) parts.push(bought === 1 ? "1 level bought" : `${bought} levels bought`);
-    if (harvested) parts.push(`${harvested} harvested`);
-    if (digs) parts.push(digs === 1 ? "1 dig" : `${digs} digs`);
-    return parts.join("; ");
+    if (!goal) return buyingLine();
+    const { name } = UPGRADES.find(({ id }) => id === goal.id);
+    return buyingLine([{ name: name(), cost: `${notate(goal.cost)} bits` }]);
 }

@@ -79,9 +79,6 @@ export const armory = masterclass({
     extra: (id) => ({ unlockAt: Number(cList.ArmoryUpg[shelf(id)][6]) }),
 });
 
-let rolls = 0; // parchments rolled since the automation turned on
-let raised = 0; // statue levels those won
-
 // "}千_TOTAL_DAMAGE": the name comes after the 千.
 const statueName = (s) => String(cList.Research[40][s]).replace(/^.*千/, "");
 const statueIds = () => cList.Research[40].flatMap((line, s) => (/^\d+$/.test(String(line)) ? [] : [s]));
@@ -128,13 +125,11 @@ function rollStatues() {
         }
         if (Math.random() < royal("StatueUpgOdds", s, 0)) {
             gga.RoyalG[0][s] = Math.round(Number(gga.RoyalG[0][s]) + 1);
-            raised++;
             won++;
             logDone("Raised", statueName(s), { to: gga.RoyalG[0][s], many: "statues" });
         }
     }
     if (!rolled) return;
-    rolls += rolled;
     if (!won) logDone("Rolled", rolled === 1 ? "a statue once" : `statues ${rolled} times`);
     storage()._TRIGGERtext = "z";
     gga.PixelHelperActor[5].shout("_customEvent_PostOfficeIMG");
@@ -142,7 +137,6 @@ function rollStatues() {
 
 export const startArmory = () => {
     armory.start();
-    rolls = raised = 0;
 };
 
 export function runArmory() {
@@ -161,11 +155,8 @@ export function armoryStatus() {
     const statues = statuesOn();
     const upgrades = armory.status();
     if (!statues || !inMap()) return upgrades;
-    const rolling = `${statues === 1 ? "1 statue" : `${statues} statues`}`;
-    const done = rolls
-        ? `; ${rolls === 1 ? "1 roll" : `${rolls} rolls`}, ${raised === 1 ? "1 level" : `${raised} levels`} since it started`
-        : "";
-    return upgrades.startsWith("No ") ? `Rolling ${rolling}${done}` : `${upgrades}; rolling ${rolling}${done}`;
+    const rolling = statues === 1 ? "1 statue" : `${statues} statues`;
+    return upgrades.startsWith("No ") ? `Rolling ${rolling}` : `${upgrades}; rolling ${rolling}`;
 }
 
 /** The Armory for the Masterclasses page, with the statues (each with its line, level and odds) and the parchments held. */

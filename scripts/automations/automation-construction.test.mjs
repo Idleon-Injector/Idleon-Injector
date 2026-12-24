@@ -180,7 +180,7 @@ test("a finished build is completed at once and paid with its salt, one level pe
     assert.deepEqual(world.removed, [["Refinery1", 50, "InventoryStorage"]]);
     assert.equal(gga.ItemQuantity[0], 0, "the inventory's 5 go first");
     assert.equal(salt("Refinery1"), 955, "then 45 from the chest");
-    assert.equal(automation().status, "Building; 1 level paid since it started");
+    assert.equal(automation().status, "Filling free slots, completing and paying");
     assert.deepEqual(didOf("w3.automation.construction"), ["Built Building 4 to 2"]);
     assert.deepEqual(standsOf("w3.automation.construction").picks, [{ what: "building", on: 1, total: 27 }]);
     // Back into a free slot for its next level; nothing is paid twice.
@@ -417,7 +417,7 @@ test("nothing happens outside a character's map, or with no building switched on
     context["com.stencyl.Engine"].engine.scene = { name: "Town" };
     tick();
     assert.equal(builtTo(0), 2);
-    assert.equal(automation().status, "Building; 1 level paid since it started");
+    assert.equal(automation().status, "Filling free slots, completing and paying");
     await cheat(CHEAT, false);
 });
 

@@ -359,13 +359,13 @@ test("wide mtx: gems stay and the counters still rise; wide gembuylimit doesn't 
     }
 });
 
-test("a reset that is due but hasn't run buys nothing; after it, buying starts again from 0", async () => {
+test("a reset that is due but hasn't run buys nothing; after it, it buys again", async () => {
     setGame();
     await run(() => {
         only("SAND_OF_TIME");
         tick();
         assert.equal(gga.GemItemsPurchased[138], 6);
-        assert.equal(gemShop().status, "Buying 1 item; 6 bought today");
+        assert.equal(gemShop().status, "Buying cheapest first");
 
         // The day ended: the game's timer is at 0 and its reset runs a moment later.
         gga.TimeAway.h.ShopRestock = 0;
@@ -377,7 +377,6 @@ test("a reset that is due but hasn't run buys nothing; after it, buying starts a
         gga.OptionsListAccount[39] = -1;
         tick();
         assert.equal(gga.GemItemsPurchased[138], 0, "weekly reset due");
-        assert.equal(gemShop().status, "Buying 1 item", "the count starts again with the day");
 
         gga.OptionsListAccount[39] = 6;
         tick();

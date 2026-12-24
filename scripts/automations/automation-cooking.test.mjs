@@ -96,7 +96,7 @@ test("a spice levels its switched-on upgrades cheapest first, up to the stop-at,
         [0, 0, 0],
     ]);
     assert.equal(gga.Meals[3][2], 15);
-    assert.equal(cooking().status, "Levelling 2 kitchen upgrades; 4 levels bought since it started");
+    assert.equal(cooking().status, "Buying cheapest first");
     assert.deepEqual(didOf("w4.automation.cooking"), ["Raised Kitchen 1 Luck to 3", "Raised Kitchen 2 Speed to 1"]);
     assert.deepEqual(standsOf("w4.automation.cooking").picks, [
         { what: "kitchen upgrade", on: 2, total: 9 },
@@ -145,6 +145,7 @@ test("a saved-for upgrade goes first when affordable; the others spend only savi
     });
     await cheat("automation cooking", true);
     tick();
+    assert.match(cooking().status, /^Saving for Kitchen 2 Speed, \d+ spice$/);
     // Saved-for kitchen 2 Speed (25) before the cheaper kitchen 1 Luck (10); the 5 left buys nothing.
     assert.deepEqual([levels()[0][2], levels()[1][0]], [0, 1]);
     assert.equal(gga.Meals[3][2], 5);

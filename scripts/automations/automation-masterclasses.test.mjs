@@ -115,7 +115,7 @@ test("the Compass waits while its menu is open and says so; nothing else does", 
     gga.MenuType2 = 0;
     mock.timers.tick(1000);
     assert.equal(gga.Compass[0][0], 1);
-    assert.equal(automation("automation compass").status, "Buying 1 upgrade; 1 level bought since it started");
+    assert.equal(automation("automation compass").status, "Buying cheapest first");
     assert.equal(didOf("classes.automation.compass")[0], "Bought Pathfinder to 1");
     await cheat("automation compass", false);
 });
@@ -344,7 +344,7 @@ test("statues never roll without a parchment, though the game's own check is for
     mock.restoreAll();
 });
 
-test("a statue at its stop-at rolls no more, and the status counts rolls", async () => {
+test("a statue at its stop-at rolls no more", async () => {
     setArmory({ parchments: 10, random: [0.9, 0.1] });
     state.updateCheatConfig({
         automation: {
@@ -359,7 +359,7 @@ test("a statue at its stop-at rolls no more, and the status counts rolls", async
     mock.timers.tick(1000);
     assert.deepEqual(gga.RoyalG[0], [2, 2, 0], "statue 1 rolled once and levelled; statue 0 was already at 2");
     assert.equal(gga.ChestQuantity[0], 9);
-    assert.equal(automation("automation armory").status, "Rolling 2 statues; 1 roll, 1 level since it started");
+    assert.equal(automation("automation armory").status, "Rolling 2 statues");
     assert.equal(didOf("classes.automation.armory")[0], "Raised Speed to 2");
     await cheat("automation armory", false);
     mock.restoreAll();

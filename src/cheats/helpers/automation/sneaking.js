@@ -14,12 +14,10 @@
 import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, countOn, inMap, nextGoal } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, countOn, inMap, nextGoal } from "./engine.js";
 
 const ninja = (...args) => events(579)._customBlock_Ninja(...args);
 const notate = (...args) => events(124)._customBlock_NotateNumber(...args);
-
-let bought = 0; // levels bought since the automation turned on
 
 const knowledgeOpen = () => gga.Ninja[100][0] >= 0.08;
 
@@ -37,7 +35,6 @@ function buy(i) {
     talents.h[430] = (Number(talents.h[430]) || 0) + 1;
     if (i === 16) gga.Ninja[102][8] = ninja("NLbonuses", 16, 0); // Star Sweeping: refresh the daily revives
     if (i === 14 && gga.QuestComplete.h.Lafu_Shi3 === 0) gga.QuestStatus.h.Lafu_Shi3[1] = 1;
-    bought++;
     logDone("Bought", cList.NinjaUpg[i][4], { to: gga.Ninja[103][i], many: "upgrades" });
 }
 
@@ -86,10 +83,6 @@ export function getAutomationSneaking() {
     };
 }
 
-export const startSneaking = () => {
-    bought = 0;
-};
-
 export function runSneaking() {
     if (inMap() && knowledgeOpen())
         buyCheapestFirst(buyable, () => gga.Ninja[102][1], cheatConfig.automation.sneakingSaving);
@@ -110,9 +103,7 @@ export function sneakingStatus() {
     const wait = sneakingWaiting();
     if (wait) return wait;
     const goal = nextGoal(buyable());
-    const doing = goal
-        ? `Saving for ${cList.NinjaUpg[goal.id][4].replace(/_/g, " ")} (${notate(goal.cost, "Big")} jade)`
-        : "Buying cheapest first";
-    if (!bought) return doing;
-    return `${doing}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;
+    if (!goal) return buyingLine();
+    const name = cList.NinjaUpg[goal.id][4].replace(/_/g, " ");
+    return buyingLine([{ name, cost: `${notate(goal.cost, "Big")} jade` }]);
 }
