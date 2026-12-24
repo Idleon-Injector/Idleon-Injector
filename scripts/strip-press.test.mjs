@@ -36,6 +36,9 @@ test("perfect obols takes the on or off it is asked for", () => {
     assert.match(runCheat("wide perfectobols", {}, false).message, /^Deactivated/);
     assert.equal(runCheat("wide perfectobols", {}, false).ok, true);
     assert.equal(isOn("wide perfectobols"), false, "asked twice, still off");
+    // No character in play here: the roll fails, so it isn't on either.
+    assert.equal(runCheat("wide perfectobols", {}, true).ok, false);
+    assert.equal(isOn("wide perfectobols"), false);
 });
 
 test("a cheat that ran once shows what it answered", () => {
