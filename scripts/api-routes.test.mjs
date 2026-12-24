@@ -474,7 +474,7 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     assert.equal(overlap, false);
 });
 
-test("the menu may ask for each kind of world 5's and 7's pictures", async () => {
+test("the menu may ask for each kind of world 5's and 7's pictures, and the Rift's", async () => {
     const router = new TinyRouter();
     const asked = [];
     setupGameRoutes(router, {
@@ -491,6 +491,7 @@ test("the menu may ask for each kind of world 5's and 7's pictures", async () =>
         "sushi",
         "jelly",
         "menagerie",
+        "rift-bonus",
     ]);
     await Promise.all(kinds.map((kind) => request(router, "GET", `/api/game/pictures?kind=${kind}&names=3`)));
     assert.deepEqual(asked, kinds);
