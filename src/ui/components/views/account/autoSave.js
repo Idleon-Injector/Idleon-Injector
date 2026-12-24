@@ -9,18 +9,12 @@ import {
     undoesItself,
     withAction,
 } from "../../../services/changeLog.js";
+import { ignoreHeldKey, isSecondPress } from "../../inPlace.js";
 import { undoAction } from "./undo.js";
 
-const { span, button } = van.tags;
+export { ANSWER_AFTER, ignoreHeldKey, isSecondPress } from "../../inPlace.js";
 
-// An answer can stand where the button that asked stood: a press made before the question stood there this long is the
-// second one of a double press, and no answer. It counts from when it was pressed, as a busy page hears of it late.
-export const ANSWER_AFTER = 400;
-// Nor is a key held down since it asked: only a new press answers.
-export const ignoreHeldKey = (e) => {
-    if (e.repeat && e.key === "Enter") e.preventDefault();
-};
-export const isSecondPress = (event, askedAt) => Boolean(event?.isTrusted) && event.timeStamp - askedAt < ANSWER_AFTER;
+const { span, button } = van.tags;
 
 /** How long a ✓ stays once nothing (Undo) keeps it. */
 export const SUCCESS_MS = 2400;
@@ -31,6 +25,8 @@ const WASH_MS = 800;
 
 /** Whether a failed save's reason leaves open if it saved (NO_ANSWER, mayHaveSaved). */
 export const isMaybeSaved = (reason) => /may have saved/i.test(reason);
+/** The same for an undo's (MAYBE_UNDONE in undo.js). */
+export const isMaybeUndone = (reason) => /may be undone/i.test(reason);
 
 /** Short reason for a failed save, shown next to the field. */
 export const saveFailureReason = (error) => {

@@ -177,6 +177,20 @@ test("a risky button asks in place: Click again, then the second click runs it, 
     assert.equal(clickAgain(button, "disable 13 bribes."), false, "a click after that asks again");
 });
 
+test("the second click of a double click doesn't answer Click again; the question waits for one of its own", async (t) => {
+    const { clickAgain } = await importRepo("src/ui/components/inPlace.js");
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const button = globalThis.document.createElement("button");
+    const asked = performance.now();
+    const click = (after) =>
+        clickAgain(button, "set 37 showdowns won to 0.", { event: { isTrusted: true, timeStamp: asked + after } });
+
+    assert.equal(click(0), false, "the first click asks");
+    assert.equal(click(150), false, "a double click's second one is no answer");
+    assert.equal(button.attributes["data-again"], "Click again", "the question still stands");
+    assert.equal(click(3000), true, "a click after that is");
+});
+
 test("a second click on other targets asks again, even when the question reads the same", async (t) => {
     const { clickAgain } = await importRepo("src/ui/components/inPlace.js");
     t.mock.timers.enable({ apis: ["setTimeout"] });

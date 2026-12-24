@@ -8,8 +8,6 @@ export const PAGE_PARTS = {
         ["Happiness", ""],
         ["Pats this hour", ""],
         ["Spare Coins", ""],
-        ["Levelling now", "One at a time."],
-        ["Emulsified", "One at a time. Needs 6 Megaflesh."],
         ["Smoker", ""],
         ["No gift", ""],
     ],
@@ -67,8 +65,6 @@ export const PAGE_PARTS = {
         ["Tarrific Resets", ""],
         ["Mongo Multipliers", ""],
         ["King Worm", ""],
-        ["Shiny Fish", ""],
-        ["Spirals", ""],
     ],
     "account.storage-tabs": [
         ["Change item", ""],
@@ -182,6 +178,7 @@ export const PAGE_PARTS = {
         ["Liquid Nitrogen", ""],
         ["Trench Seawater", ""],
         ["Toxic Mercury", ""],
+        ["Amount", ""],
         ["Cap upgrade", ""],
         ["Rate upgrade", ""],
         ["Draconic cauldrons", ""],
@@ -190,16 +187,13 @@ export const PAGE_PARTS = {
         ["Player", ""],
     ],
     "w2.islands": [
-        ["Trash", ""],
         ["Garbage", ""],
         ["Bottles", ""],
         ["Docks Bottle Days", ""],
         ["Garbage %", ""],
         ["Bottles %", ""],
-        ["Rando", ""],
         ["Loot %", ""],
         ["Double Boss %", ""],
-        ["Shimmer", ""],
         ["Dummy DPS", ""],
         ["Shimmers", ""],
         ["Base STR", ""],
@@ -209,7 +203,6 @@ export const PAGE_PARTS = {
         ["Total Damage %", ""],
         ["Class EXP %", ""],
         ["Skill Efficiency %", ""],
-        ["Fractal", ""],
         ["AFK hours", ""],
     ],
     "w2.killroy": [
@@ -273,6 +266,7 @@ export const PAGE_PARTS = {
     "w4.breeding.arena": [
         ["Best round", ""],
         ["Best Crucible round", ""],
+        ["Reached", ""],
     ],
     "w4.breeding.pets": [
         ["DNA", ""],
@@ -281,28 +275,21 @@ export const PAGE_PARTS = {
     ],
     "w4.breeding.territory": [
         ["Territories unlocked", ""],
-        ["Spice claims used today", ""],
+        ["Spice claims today", ""],
     ],
     "w4.breeding.upgrades": [["Dead cells", ""]],
-    "w4.capevine": [
-        ["Vine", ""],
-        ["Capes", ""],
-    ],
+    "w4.capevine": [["Golden Vines", ""]],
     "w4.cooking.mastery": [
         ["Mastery rank", ""],
         ["Mastery EXP", ""],
         ["Lifetime ladles used", ""],
-    ],
-    "w4.cooking.meals": [
-        ["Ribbon", ""],
-        ["Mastery", ""],
     ],
     "w4.cooking.tables": [
         ["Speed", ""],
         ["Fire", ""],
         ["Luck", ""],
     ],
-    "w4.rift": [["Rift levels completed", ""]],
+    "w4.rift": [["Levels completed", ""]],
     "w5.divinity": [
         ["Gods unlocked", ""],
         ["Gods", ""],
@@ -359,25 +346,13 @@ export const PAGE_PARTS = {
         ["Pearls", ""],
         ["Worker Class", ""],
         ["Scurge", ""],
-        ["Clamworks", ""],
     ],
-    "w7.coralreef.coralkid": [["Singularity", ""]],
-    "w7.menagerie": [
-        ["Unlocked", ""],
-        ["Progress", ""],
-        ["The Red Jellyfish's caves", ""],
-    ],
-    "w7.research.observations": [
-        ["Unlocked", ""],
-        ["Insight Lv", ""],
-        ["Insight EXP", ""],
-    ],
+    "w7.menagerie": [["Progress", ""]],
     "w7.spelunking.caves": [
         ["Deepest", ""],
         ["Manic deepest", ""],
         ["Biggest haul", ""],
         ["Grand discoveries", ""],
-        ["Other", ""],
     ],
     "w7.sushistation": [
         ["Bucks", ""],

@@ -12,6 +12,7 @@ import { isSearching } from "../../../../menu/pageSearch.js";
 import {
     getOrCreateState,
     joinClasses,
+    oneAtATime,
     largeFormatter,
     largeParser,
     resolveNumberInput,
@@ -194,14 +195,21 @@ export const PressAmount = ({ thing, label, max = Infinity, float = false, ...ro
 
 /**
  * A pick out of pictures that belongs to a pressed thing (a statue's tier): PressChoices, and under it a line for why the
- * last pick failed, whose room is always kept. A press while another saves waits for its turn. `box` is the pictures' size,
+ * last pick failed, whose room is always kept. A pick shows at once; one while another saves waits for its turn. `box` is the pictures' size,
  * `save(id)` writes the pick; `failure` as in useFailures.
  */
-export const PressPick = ({ thing, label, box, failure, save, className = "", ...choices }) => {
+export const PressPick = ({ thing, label, box, failure, save, picked, className = "", ...choices }) => {
     const { run } = useWriteStatus();
+    const inTurn = oneAtATime();
+    const newest = van.state(null);
     const pick = async (id) => {
+        const mine = { id };
         failure.val = "";
-        const { ok, error } = await run(() => save(id));
+        newest.val = mine;
+        const { ok, error } = await run(() => inTurn(() => save(id)));
+        // One picked meanwhile says how it went by itself.
+        if (newest.rawVal !== mine) return;
+        newest.val = null;
         failure.val = ok ? "" : saveFailureReason(error);
     };
     return div(
@@ -210,7 +218,12 @@ export const PressPick = ({ thing, label, box, failure, save, className = "", ..
             style: `--art-w: ${box[0]}; --art-h: ${box[1]}`,
             "data-change-label": `${thing} · ${label}`,
         },
-        PressChoices({ ...choices, name: `${thing} ${label.toLowerCase()}`, onPick: pick }),
+        PressChoices({
+            ...choices,
+            picked: () => (newest.val ? newest.val.id : picked()),
+            name: `${thing} ${label.toLowerCase()}`,
+            onPick: pick,
+        }),
         p({ class: "press-pick__said", role: "status" }, () => failure.val)
     );
 };
