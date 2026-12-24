@@ -140,7 +140,8 @@ Which kind a button is:
 - **Labels are in normal case,** like "Max all omega". Proper names keep theirs (Auto Play, Pets+).
 - **A quiet toggle that is on** (Watching, Saved) keeps its hover fill.
 - **"Click again"** (a risky press asking to be sure) lies over the button in the same shape, in the colours its kind has
-  on hover, and its wash drains away. A list with tabs asks over the list instead (Lists with tabs, below).
+  on hover, and its wash drains away. The second press of a double one is no answer. A list with tabs asks over the
+  list instead (Lists with tabs, below).
 - Tabs, navigation, on/off switches and tiles aren't action buttons. An on/off state is a switch (see Page layout).
 - **Icon-only buttons** stay bare until pointed at. **Disabled** ones fade, `cursor: not-allowed`.
 - **Focus:** a 2 px accent outline, 2 px out, on keyboard focus only (`:focus-visible`). **Press:** `scale(0.95)`.
@@ -553,6 +554,10 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   ("The ones before it come with it."). The number itself is a small tile over them. _test (upgrades-page)_
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
+- **A tab with several groups can start its pick with "All"** (Summoning's colours, the crop seeds), picked at rest; a
+  group shows its own sign there (a colour's essence stone). A tab that is no list of things (Farming's field) keeps its
+  own page (Farming's field): what changes all of it still stands on the right, the cheats under it, so no tab moves
+  them. A long name takes a line more, never a cut. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats

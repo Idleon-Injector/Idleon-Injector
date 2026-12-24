@@ -675,7 +675,7 @@ const PrinterTab = () => {
             busy.val ||
             (!loading.val &&
                 hasDrafts() &&
-                !clickAgain(e.currentTarget, "refresh Printer and discard every character's drafts."))
+                !clickAgain(e.currentTarget, "refresh Printer and discard every character's drafts.", { event: e }))
         )
             return;
         busy.val++;
