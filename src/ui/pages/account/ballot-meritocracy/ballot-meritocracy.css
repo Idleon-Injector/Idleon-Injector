@@ -60,6 +60,12 @@
 .votes-notice[hidden] {
     display: none;
 }
+.votes-notice .said--line {
+    margin-top: 0;
+}
+.press-side .votes-notice {
+    margin-top: 16px;
+}
 .votes-page .press-values__where > .account-btn:not([hidden]) {
     display: flex;
     margin-top: 10px;

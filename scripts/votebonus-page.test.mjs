@@ -228,8 +228,10 @@ const click = async (label, root = page) => {
     await kit.idle();
 };
 const where = () => text(byClass(page, "press-values__where")[0]);
-const notice = () => {
-    const node = byClass(page, "votes-notice")[0];
+// Beside the list the pressed bonus says it, on a phone the list's head.
+const noticeOf = async (name) => byClass((await press(name)).parentNode, "votes-notice")[0];
+const notice = async (name) => {
+    const node = await noticeOf(name);
     return node.attributes.hidden ? "" : text(node);
 };
 const turnOn = (row) => byClass(row, "account-btn").find((node) => /Turn on/.test(text(node)));
@@ -247,18 +249,21 @@ test("a save the file lacks can be sent again as it is, wherever the page stands
     await kit.flip(await press(GP), false);
     fake.failSave = false;
     assert.match(
-        notice(),
+        await notice(GP),
         /Not saved to the config file\. It's lost at the next start\..*Save again/,
         "over a pressed one"
     );
-    assert.doesNotMatch(notice(), /Enable all/);
+    assert.doesNotMatch(await notice(GP), /Enable all/);
+    assert.match(await notice(SHINY), /Save again/, "with another pressed too");
     const before = commands.length;
-    await click("Save again", byClass(page, "votes-notice")[0]);
+    await click("Save again", await noticeOf(GP));
     assert.equal(fileSent().length, ALL - 1, "the picks as they are");
     assert.equal(fake.cheats["wide votebonus"], false, "the cheat stays off");
     assert.equal(commands.length, before);
-    assert.equal(notice(), "");
+    assert.equal(await notice(GP), "");
     assert.equal(await isOn(GP), false);
+    assert.doesNotMatch(noteOf(tile(GP)), /Not saved/);
+    assert.equal(await note(GP), "Weekly bonuses are off: nothing here counts.");
 });
 
 test("a bulk save the file lacks goes once it is sent again", async () => {

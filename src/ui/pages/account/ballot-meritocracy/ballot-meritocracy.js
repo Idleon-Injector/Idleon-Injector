@@ -299,6 +299,14 @@ const BallotMeritocracyPage = () => {
             held.some(({ id, on }) => id === "all" && on) ? ids.val.map((id) => ({ id, on: true })) : held,
     });
 
+    /** A save that worked wrote every pick to the file: a bonus that lacked only that is saved now. */
+    const written = () => {
+        for (const bonus of bonuses.values()) {
+            if (bonus.fileLacks) bonus.failed.val = null;
+            bonus.fileLacks = false;
+        }
+    };
+
     // ---- A pressed bonus ----
     const detail = (id) => {
         const bonus = bonuses.get(id);
@@ -346,6 +354,8 @@ const BallotMeritocracyPage = () => {
             failed: bonus.failed,
             onFlip: async (on) => {
                 const saved = await write.run(() => picks.set(id, { on }, late.onLate));
+                bonus.fileLacks = Boolean(saved.error?.fileOnly);
+                if (saved.ok) written();
                 // Switching one on puts the cheat on too, now and at start.
                 if (saved.ok && on) bonus.refused.val = "";
                 return saved;
@@ -359,7 +369,8 @@ const BallotMeritocracyPage = () => {
                 name: bonus.name,
                 lines: [() => bonus.text.val, twin ? "The game lists this one twice." : null].filter(Boolean),
             }),
-            row
+            row,
+            Notice(() => !press.sheet.val)
         );
     };
 
@@ -374,6 +385,7 @@ const BallotMeritocracyPage = () => {
             throw error;
         });
         saved();
+        written();
     };
     const bulk = usePicksBulk({
         targets: () => [[{ ...picks, setAll }, ids.val]],
@@ -397,7 +409,9 @@ const BallotMeritocracyPage = () => {
                 e.preventDefault();
                 const before = bulk.said.val;
                 const { ok } = await resaving.run(() => picks.resave(tab.waiting.onLate));
-                if (ok) resaved.val = before;
+                if (!ok) return;
+                resaved.val = before;
+                written();
             },
         });
     const shown = () =>
@@ -439,11 +453,20 @@ const BallotMeritocracyPage = () => {
         tray.node
     );
 
+    // What the part for all of them says, said too while a bonus stands in its place (under it, where nothing moves) or it
+    // is a sheet (over the list).
+    const Notice = (here) =>
+        div(
+            { class: "votes-notice", hidden: () => !said.val || !here() },
+            Said({ said, className: "said--line" }),
+            SaveAgain()
+        );
     const all = () => `Change all ${shown().length} ${shown().length === 1 ? "bonus" : "bonuses"}`;
     const list = div(
         { class: () => joinClasses("tabbed-list no-tabs has-tools", isSearching() && "is-searching") },
         div(
             { class: "tabbed-list__head" },
+            Notice(() => press.sheet.val),
             div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, all))
         ),
         div(
@@ -479,15 +502,6 @@ const BallotMeritocracyPage = () => {
         rootClass: "tab-container scroll-container press-page",
         title: "Ballot & Meritocracy",
         description: "The weekly bonuses, every week instead of one.",
-        // What the part for all of them says, while another stands in its place or it is a closed sheet.
-        topNotices: div(
-            {
-                class: "votes-notice",
-                hidden: () => !said.val || (press.open.val === null && !press.sheet.val),
-            },
-            Said({ said, className: "said--line" }),
-            SaveAgain()
-        ),
         actions: RefreshButton({ onRefresh: refresh, disabled: () => tab.loading.val || bulk.busy() }),
         state: { loading: tab.loading, error: tab.error },
         loadingText: "Reading the bonuses",
