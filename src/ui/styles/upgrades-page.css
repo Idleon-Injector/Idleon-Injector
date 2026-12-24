@@ -1,0 +1,180 @@
+/*
+ * A page of things with a number or an on and off (components/UpgradesPage.js), on the press page's parts
+ * (press-page.css): what the page has besides on a line over the groups, then each group's pictures, in one box each so
+ * their names stand on one line.
+ */
+.upgrades-page .press-grid {
+    --art-scale: 1;
+}
+/* What the page has besides: small tiles, each over one and a half of the grid's. */
+.upgrades-page .press-grid.press-stats {
+    grid-template-columns: repeat(auto-fill, minmax(min(188px, calc(50% - 1px)), 1fr));
+    gap: 2px;
+}
+.viewport .press-stats .press-tile {
+    justify-content: start;
+    padding-left: var(--row-pad);
+}
+/* A page of a few things: bigger pictures, side by side from the list's start. */
+.upgrades-page .press-grid.press-grid--large {
+    grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(33.3% - 2px)), 1fr));
+}
+/* As many to a line as the game shows. */
+.upgrades-page .press-grid.press-grid--own {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+/* The game's board: squares with only their level on them, a wash rising with it. */
+.upgrades-page .press-grid.press-grid--board {
+    grid-template-columns: repeat(var(--columns), minmax(0, 60px));
+    gap: 4px;
+    justify-content: center;
+}
+.viewport .press-grid--board .press-tile {
+    aspect-ratio: 1;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 9px;
+    background: var(--c-well-hover);
+}
+.press-grid--board .press-tile.is-bare {
+    background: var(--c-panel-dim);
+}
+.press-grid--board .press-tile__art {
+    display: none;
+}
+.press-grid--board .press-tile__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.viewport .press-grid--board .press-tile__note {
+    display: grid;
+    flex: 1;
+    width: 100%;
+    margin: 0;
+}
+.press-square {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(var(--c-accent-20), var(--c-accent-20)) bottom / 100% var(--fill) no-repeat;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+/* The wash lies over the tile's own ring. */
+.press-grid--board .press-tile.is-open::after,
+.press-grid--board .press-tile:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px var(--c-accent);
+}
+.press-grid--board .is-bare .press-square {
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
+.press-grid--board .is-failed .press-tile__note {
+    align-items: center;
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+}
+/* No line over the grid names its first part, so the part does. */
+.upgrades-page .press-part:first-child > .account-section__header {
+    display: flex;
+    padding-top: 0;
+}
+.upgrades-page .press-part > .account-section__header > .press-all {
+    margin-left: auto;
+}
+.press-page:not([data-press-sheet]) .press-part > .account-section__header.is-unnamed {
+    display: none;
+}
+.press-level.is-short > span {
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+/* On is clear and off is dim: only a screen reader needs the word, or a page without pictures. */
+.upgrades-page:not(.no-pictures) .press-state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* What a number gives, on a line over it (a chapter's pages). */
+.viewport .press-values.press-field.has-about {
+    grid-template-rows: auto 40px 28px;
+}
+.press-field.has-about > .account-row__info {
+    display: contents;
+}
+.press-field__about {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin-bottom: 6px;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    color: var(--c-text-body);
+}
+.press-field.has-about .press-field__word {
+    grid-row: 2;
+    grid-column: 1;
+    align-self: center;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    color: var(--c-text-muted);
+}
+.viewport .press-values.press-field.has-about .number-input-wrapper {
+    grid-row: 2;
+}
+.viewport .press-values.press-field.has-about .save-state {
+    grid-row: 3;
+}
+
+/* ---- Everything at once ---- */
+.press-jobs__row {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+.viewport .press-values .press-choices.press-jobs {
+    flex-wrap: wrap;
+    gap: 14px 22px;
+    justify-content: flex-start;
+}
+.viewport .press-values .press-choices.press-jobs.is-many {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+    gap: 14px 6px;
+}
+.upgrades-page .press-jobs .press-choice__art,
+.upgrades-page .press-jobs .press-choice__art img {
+    --art-w: 96;
+    --art-h: 66;
+    --art-scale: 1;
+}
+.upgrades-page .press-jobs.is-many .press-choice__art,
+.upgrades-page .press-jobs.is-many .press-choice__art img {
+    --art-w: 56;
+}
+.upgrades-page .press-values--all .account-setall-row[hidden] {
+    display: none;
+}
+/* Max all after the number for all, as Max after a number. */
+.viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn {
+    grid-column: 1;
+    margin-left: 0;
+}
+.viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-beside {
+    grid-column: 3;
+    margin-left: 8px;
+}
+@media (max-width: 480px) {
+    .viewport .press-stats .press-tile {
+        padding-left: 6px;
+    }
+}

@@ -175,6 +175,42 @@ export function pressedRow(root, name) {
     );
 }
 
+/**
+ * Presses the picture called `name` on such a page and hands back what stands on the right for it: `tile`, its `rows`
+ * (a number each: `rows.Level`, or `rows[0]`) and its switches by their words (`switches.Unlocked`, each { box, note }).
+ */
+export async function pressOne(root, name) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const text = (node) =>
+        typeof node === "string" ? node : (node?.data ?? [...(node?.childNodes ?? [])].map(text).join(""));
+    const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
+    const nameOf = (tile) =>
+        text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
+    let tile;
+    await until(() => (tile = find(root, "press-tile").find((node) => nameOf(node) === name)), `a picture ${name}`);
+    // The first one on the right is what changes everything at once.
+    const open = () =>
+        find(root, "press-side__one")
+            .slice(1)
+            .find((node) => !node.attributes.hidden);
+    if (!String(tile.attributes.class).includes("is-open"))
+        tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
+    await until(() => open() && String(tile.attributes.class).includes("is-open"), `${name} on the right`);
+    const one = open();
+    const rows = [];
+    for (const row of nodes(one).filter((node) => /press-(values|field)( |$)/.test(String(node.attributes.class)))) {
+        rows.push(row);
+        rows[text(find(row, "press-field__word")[0] ?? find(row, "press-values__label")[0])] ??= row;
+    }
+    const switches = {};
+    for (const row of find(one, "press-switch"))
+        switches[text(find(row, "press-switch__word")[0])] = {
+            box: nodes(row).find((node) => node.attributes.role === "switch"),
+            note: () => text(find(row, "press-switch__note")[0]),
+        };
+    return { tile, one, rows, switches };
+}
+
 /** Call a route the way TinyRouter would, and return the response. */
 export async function request(router, method, url, body = {}) {
     const response = {
