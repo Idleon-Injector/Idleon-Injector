@@ -11,7 +11,7 @@ import { VIEWS } from "../state/constants.js";
 import { AUTOMATIONS, aboutOf } from "../menu/automations.js";
 import { AutomationPicture } from "./PagePicture.js";
 import { Said, useSaid } from "./inPlace.js";
-import { ago } from "./views/copyShared.js";
+import { ago } from "../utils/numberFormat.js";
 import { buildNodes } from "./views/account/accountShared.js";
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import {

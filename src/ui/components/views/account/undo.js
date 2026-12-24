@@ -100,6 +100,7 @@ const RUNS_ON = new Set([
     "Bubba[0][10]", // Bubba: Nickels
     "Bubba[0][11]", // Bubba: Quarters
     "Bubba[0][12]", // Bubba: Dollars
+    "Dream[0]", // Equinox: the dream bar
 ]);
 /** Actions the server refused after the player's yes: a write that isn't in History (Search) came later. Asked no more. */
 const refusedAfterYes = new Set();

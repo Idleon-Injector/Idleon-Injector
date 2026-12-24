@@ -59,6 +59,13 @@ const files = {
     "assets/data/FarmPlant42.png": picture("Plant42", 86, 78),
     "assets/data/FarmStickerM6.png": picture("Megacrop6", 40, 40),
     "assets/data/RankStar6.png": picture("Star6", 86, 22),
+    "assets/data/GamingFert.png": picture("Garden", 600, 150),
+    "assets/data/GamingMut.png": picture("Mutation", 40, 40),
+    "assets/data/Cooking_x1.png": picture("Ladle", 36, 36),
+    "assets/data/CookingF1.png": picture("Flame", 13, 16),
+    "assets/data/CookingNew.png": picture("New", 60, 30),
+    "assets/data/GemP43.png": picture("GemP43", 70, 70),
+    "assets/data/GemP53.png": picture("GemP53", 70, 70),
     "assets/data/NjUpgI16.png": picture("Ninja16", 4, 2),
     "assets/data/NjUpgI17.png": picture("Ninja17", 4, 2),
     "assets/data/NjJupg43.png": picture("Jade43", 132, 78),
@@ -74,6 +81,14 @@ const files = {
     "assets/data/PachiBall0.png": picture("Ball", 22, 22),
     "assets/data/PachiShopBG.png": picture("ArcadeShop", 858, 470),
     "assets/data/UImain_a.png": picture("BarA", 960, 66),
+    "assets/data/WeekShop.png": picture("WeekShop", 359, 448),
+    "assets/data/aVials6.png": picture("Vial6", 104, 120),
+    "assets/data/aVialsOverlay6.png": picture("VialOverlay6", 104, 104),
+    "assets/data/aEmptyCauldronB3.png": picture("Cauldron3", 148, 88),
+    "assets/data/aBubbles05.png": picture("Brew05", 110, 58),
+    "assets/data/IslandSail0.png": picture("IslandSail0", 61, 37),
+    "assets/data/aSigLOCK.png": picture("SigilLock", 37, 37),
+    "assets/data/KillsSkullB.png": picture("KillsSkullB", 24, 26),
     "assets/data/Island0_x1.png": picture("Garbage", 36, 36),
     "assets/data/UImain_c.png": picture("BarC", 960, 66),
     "assets/data/DivGod0.png": picture("God0", 78, 78),
@@ -92,12 +107,15 @@ const files = {
     "assets/graphics/1x/sprite-359-42.png": picture("Raft", 70, 64),
     "assets/graphics/1x/sprite-359-19.png": picture("Captains", 324, 385),
     "assets/graphics/1x/sprite-359-20.png": picture("Boats", 135, 120),
+    "assets/graphics/1x/sprite-359-46.png": picture("RiftBonuses", 160, 156),
     "assets/graphics/1x/sprite-673-58.png": picture("Statues", 390, 510),
     "assets/graphics/1x/sprite-673-49.png": picture("Fires", 376, 329),
     "assets/data/Sushi12.png": picture("Sushi12", 40, 40),
     "assets/data/Cog1B2.png": picture("Cog1B2", 36, 36),
     "assets/data/SummMob7.png": picture("SummMob7", 70, 66),
     "assets/graphics/1x/sprite-84-7.png": picture("Scripticus", 207, 156),
+    "assets/data/Dream_Cloud.png": picture("Dream_Cloud", 60, 40),
+    "assets/data/Dream_Cloud2.png": picture("Dream_Cloud2", 60, 44),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -129,6 +147,19 @@ for (const [id, letters] of [
             },
         },
     };
+// Equinox's font: its first upgrade "a" and its last "n".
+fonts[221] = {
+    font: {
+        _glyphs: { h: { 97: { tileID: 0 }, 109: { tileID: 1 }, 110: { tileID: 1 } } },
+        _tileset: {
+            __bitmapData: { image: { buffer: { __srcImage: { label: "font221" } } } },
+            __data: [
+                { x: 4, y: 6, width: 50, height: 48 },
+                { x: 60, y: 6, width: 52, height: 46 },
+            ],
+        },
+    },
+};
 // Font 106, loaded: its letters "[" (an open place) and U+20B9 (an open town).
 const loadedFonts = {
     106: {
@@ -156,6 +187,7 @@ const sprites = {
         animation(85, "Owl", 3, 3),
         animation(19, "Captain", 12, 11),
         animation(20, "CaptBoat", 3, 3),
+        animation(46, "RiftBonus", 4, 4),
     ],
     6730: [animation(57, "RGstatC", 3, 3), animation(58, "RGstat", 3, 3), animation(49, "Charfire", 8, 7)],
 };
@@ -283,6 +315,20 @@ test("Death Note skulls are letters 0 to 7 of the game's font, cut from its shee
     }
 });
 
+test("Equinox's upgrades are letters a to m of the game's font, and a dream's cloud one of its two files", () => {
+    assert.deepEqual(getGamePictures("dream", ["Upg0", "Upg12", "Upg13", "Cloud", "Cloud2", "toString"]), {
+        png: "data:image/png;222x48;font221[4,6]@0,0 font221[60,6]@50,0 Dream_Cloud@102,0 Dream_Cloud2@162,0",
+        pictures: [
+            { x: 0, width: 50, height: 48 },
+            { x: 50, width: 52, height: 46 },
+            null, // the fourteenth has an empty letter
+            { x: 102, width: 60, height: 40 },
+            { x: 162, width: 60, height: 44 },
+            null,
+        ],
+    });
+});
+
 test("the world map's place dots are letters of a font the game has loaded; asking never loads it", () => {
     assert.deepEqual(getGamePictures("dot", ["open", "locked", "townopen", "toString", "["]), {
         png: "data:image/png;52x24;font106[3,94]@0,0 font106[185,4]@23,0",
@@ -384,6 +430,52 @@ test("World 1's: a bribe's letter, the forge, and the page's own files", () => {
     }
 });
 
+test("World 2's: a vial and what stands before its item, a cauldron, an island's sign, and the page's own files", () => {
+    for (const [kind, name, label, width, height] of [
+        ["vial", "6", "Vial6", 104, 120],
+        ["vial", "Overlay6", "VialOverlay6", 104, 104],
+        ["cauldron", "CauldronB3", "Cauldron3", 148, 88],
+        ["brew", "05", "Brew05", 110, 58],
+        ["island-sign", "0", "IslandSail0", 61, 37],
+        ["page", "aSigLOCK", "SigilLock", 37, 37],
+        ["page", "KillsSkullB", "KillsSkullB", 24, 26],
+    ]) {
+        assert.deepEqual(getGamePictures(kind, [name, "Nothing"]), {
+            png: `data:image/png;${width}x${height};${label}@0,0`,
+            pictures: [{ x: 0, width, height }, null],
+        });
+    }
+});
+
+test("a main bar's skin is a wide piece of the bar", () => {
+    assert.deepEqual(getGamePictures("skin", ["a", "z"]), {
+        png: "data:image/png;262x58;BarA[550,4]@0,0",
+        pictures: [{ x: 0, width: 262, height: 58 }, null],
+    });
+});
+
+test("the trophy comes without the shop's ground around it: up to the first black pixel from both sides", () => {
+    // Two rows of six pixels: ground, ground, black, gold, black, ground; then nothing but ground.
+    const ground = [0x30, 0x1e, 0x0e, 255];
+    const black = [0, 0, 0, 255];
+    const gold = [0xfe, 0xd8, 0x1b, 255];
+    const row = (...colours) => [...colours, ...Array(20).fill(ground)];
+    tiled = { data: [...row(ground, ground, black, gold, black, ground), ...row(...Array(6).fill(ground))].flat() };
+    for (let i = 2; i < 20; i++) tiled.data.push(...row(...Array(6).fill(ground)).flat());
+    try {
+        const { png, pictures } = getGamePictures("trophy", ["cup"]);
+        assert.deepEqual(pictures, [{ x: 0, width: 26, height: 20 }]);
+        const solid = png
+            .match(/;WeekShop\[13,10\]@0,0 ([\d,]+)@/)[1]
+            .split(",")
+            .map(Number);
+        assert.deepEqual(solid.slice(0, 6), [0, 0, 255, 255, 255, 0]);
+        assert.ok(!solid.slice(6).some(Boolean), "the ground is gone everywhere else");
+    } finally {
+        tiled = null;
+    }
+});
+
 test("what stands for a cheat on Home: a cog, a unit of the summoning battle, and Scripticus as he stands in town", () => {
     for (const [kind, name, label, width, height] of [
         ["cog", "1B2", "Cog1B2", 36, 36],
@@ -444,6 +536,37 @@ test("a plot's rank star comes without the bar it stands on, and keeps what it c
     for (let row = 0; row < 22; row++)
         for (let column = 0; column < 22; column++)
             assert.equal(seen[row * 22 + column], column <= 14, `${column},${row}`);
+});
+
+test("what Gaming's garden levels comes without the ground it's painted on", () => {
+    // White, the grey shade under it, and dark ground.
+    const data = Uint8ClampedArray.from([255, 255, 255, 255, 127, 120, 90, 255, 40, 80, 30, 255]);
+    tiled = { data };
+    try {
+        assert.deepEqual(getGamePictures("garden", ["0", "mutation", "3", "toString"]).pictures, [
+            { x: 0, width: 105, height: 66 },
+            { x: 105, width: 27, height: 26 },
+            null,
+            null,
+        ]);
+    } finally {
+        tiled = null;
+    }
+    assert.deepEqual([data[3], data[7], data[11]], [255, 0, 0]);
+});
+
+test("the pictures only one page shows: a kitchen's upgrades and a gem shop item without one of its own", () => {
+    assert.deepEqual(getGamePictures("page", ["Cooking_x1", "CookingF1", "CookingNew", "GemP43", "GemP44", "GemP53"]), {
+        png: "data:image/png;249x70;Ladle@0,0 Flame@36,0 New@49,0 GemP43@109,0 GemP53@179,0",
+        pictures: [
+            { x: 0, width: 36, height: 36 },
+            { x: 36, width: 13, height: 16 },
+            { x: 49, width: 60, height: 30 },
+            { x: 109, width: 70, height: 70 },
+            null,
+            { x: 179, width: 70, height: 70 },
+        ],
+    });
 });
 
 test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
@@ -608,6 +731,62 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
     }
 });
 
+test("Gaming's signs are letters, its drawings come clean, and the Hole's letters too", () => {
+    for (const [id, letters] of [
+        [585, [0x3a, 0xa5]],
+        [675, [0x6d, 0x72]],
+        [324, [0x8a87]],
+    ])
+        fonts[id] = {
+            font: {
+                _glyphs: { h: Object.fromEntries(letters.map((letter, i) => [letter, { tileID: i }])) },
+                _tileset: {
+                    __bitmapData: { image: { buffer: { __srcImage: { label: `font${id}` } } } },
+                    __data: letters.map((_, i) => ({ x: 10 * i, y: 0, width: 24, height: 2 })),
+                },
+            },
+        };
+    files["assets/data/GamingMut.png"] = picture("Mutations", 640, 440);
+    files["assets/data/GamingBG.png"] = picture("Screen", 800, 440);
+    files["assets/data/GamingRatCrown.png"] = picture("Crown", 26, 22);
+    globals.cList.HolesInfo = { 51: ["\u8a87"] };
+    // White, the screen's grey, its shadow.
+    tiled = { data: Uint8ClampedArray.from([255, 255, 255, 255, 80, 80, 80, 255, 36, 36, 36, 255]) };
+    try {
+        assert.deepEqual(getGamePictures("gaming", ["DNA", "RatKing", "Crown", "Bits", "GamingFert", "toString"]), {
+            png: "data:image/png;74x22;font585@0,0 font585[10,0]@24,0 Crown@48,0",
+            pictures: [
+                { x: 0, width: 24, height: 2 },
+                { x: 24, width: 24, height: 2 },
+                { x: 48, width: 26, height: 22 },
+                null, // a font the game doesn't have
+                null,
+                null,
+            ],
+        });
+        // A garden drawing goes without its ground, and the evolution's without the end of a word in its corner.
+        assert.deepEqual(getGamePictures("garden", ["evolve", "palette"]), {
+            png: "data:image/png;148x77;Mutations[508,121]@0,0 Screen[729,367]@94,0 255,0,0@0,0 -3x11@0,0 255,0,0@94,0",
+            pictures: [
+                { x: 0, width: 94, height: 77 },
+                { x: 94, width: 54, height: 50 },
+            ],
+        });
+        // Six harp strings, C to A; the measurements by the game's own row of signs. A file of the Hole stays itself.
+        assert.deepEqual(
+            getGamePictures("hole", ["String0", "String5", "String6", "Measure0", "Measure1", "UIbuildUpg3"]).png,
+            "data:image/png;132x60;font675@0,0 font675[10,0]@24,0 font324@48,0 Schematic3@72,0"
+        );
+    } finally {
+        tiled = null;
+        delete files["assets/data/GamingMut.png"];
+        delete files["assets/data/GamingBG.png"];
+        delete files["assets/data/GamingRatCrown.png"];
+        delete globals.cList.HolesInfo;
+        for (const id of [585, 675, 324]) delete fonts[id];
+    }
+});
+
 test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", () => {
     assert.deepEqual(getGamePictures("captain", ["0", "2", "8", "-1", "x"]), {
         png: "data:image/png;54x35;Captains@0,0 Captains[0,105]@27,0",
@@ -616,6 +795,13 @@ test("a captain by rarity and a boat by the frame its levels give it; no frame p
     assert.deepEqual(getGamePictures("boat", ["5", "9"]), {
         png: "data:image/png;45x40;Boats[90,40]@0,0",
         pictures: [{ x: 0, width: 45, height: 40 }, null],
+    });
+});
+
+test("what the Rift unlocks, each as its sign stands there: never the lock, no frame past the sheet", () => {
+    assert.deepEqual(getGamePictures("rift-bonus", ["0", "13", "15", "-1", "x"]), {
+        png: "data:image/png;80x39;RiftBonuses[40,0]@0,0 RiftBonuses[80,117]@40,0",
+        pictures: [{ x: 0, width: 40, height: 39 }, { x: 40, width: 40, height: 39 }, null, null, null],
     });
 });
 
@@ -763,9 +949,19 @@ test("the server lets the menu ask for every kind of picture there is", () => {
     const kinds = ["FILES", "PARTS"].flatMap((list) =>
         [...between(made, `const ${list} = {`, "\n};").matchAll(/^ {4}"?([\w-]+)"?:/gm)].map((match) => match[1])
     );
-    assert.ok(kinds.length > 60);
-    assert.deepEqual(
-        kinds.filter((kind) => !allowed.includes(`"${kind}"`)),
-        []
+    kinds.push(
+        ...[...between(made, "const DRAWN = new Map([", "\n]);").matchAll(/^ {4}\["([\w-]+)"/gm)].map(
+            (match) => match[1]
+        )
     );
+    assert.ok(kinds.length > 75);
+    const names = (text) => [...text.matchAll(/"([^"]+)"/g)].flatMap((match) => match[1].trim().split(" "));
+    assert.deepEqual(
+        [...new Set(kinds)].sort(),
+        names(allowed)
+            .filter((kind) => kind !== "background")
+            .sort()
+    );
+    const pages = names(between(made, "const PAGE_FILES = (", ").split"));
+    assert.equal(new Set(pages).size, pages.length, "a page's file stands in the list once");
 });
