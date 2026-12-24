@@ -43,7 +43,15 @@
     line-height: 1.25rem;
     color: var(--c-text-muted);
 }
-/* Why Fix failed, after its button. */
-.emperor-not-fixed:not(:empty) {
-    margin-left: 12px;
+/* The notice's Fix after its words, or under them where both don't fit, with room at its line's end for an Undo. */
+.emperor-notices .warning-banner__content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+.emperor-fix {
+    position: relative;
+    display: flex;
+    flex: 1 0 190px;
 }

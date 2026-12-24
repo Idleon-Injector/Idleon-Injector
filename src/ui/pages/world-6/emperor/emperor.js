@@ -333,6 +333,7 @@ const EmperorTab = () => {
         if (!current) return div();
         const outOfDate = !cacheMatches(current);
         return div(
+            { class: "emperor-notices" },
             current.cheatEnabled
                 ? WarningBanner(span({ role: "status" }, "The w6 emperor cheat is on. Turn it off to edit entries."))
                 : null,
@@ -341,17 +342,22 @@ const EmperorTab = () => {
                 : null,
             outOfDate
                 ? WarningBanner(
-                      span({ role: "status" }, "The game's rewards don't fit the showdowns won."),
-                      ActionButton({
-                          label: "Fix",
-                          status: repair.status,
-                          onClick: async () => {
-                              notFixed.val = "";
-                              const { ok, error } = await repair.run(() => saveProgress(null));
-                              if (!ok) notFixed.val = saveFailureReason(error);
-                          },
-                      }),
-                      span({ class: "emperor-not-fixed", role: "alert" }, () => notFixed.val)
+                      span({ role: "status" }, "The game's rewards don't fit the showdowns won.", () =>
+                          span({ class: "emperor-not-fixed" }, notFixed.val && ` ${notFixed.val}`)
+                      ),
+                      // A Fix with no answer may have saved: its Undo stands at the end of this line.
+                      div(
+                          { class: "emperor-fix", "data-undo-at-end": "" },
+                          ActionButton({
+                              label: "Fix",
+                              status: repair.status,
+                              onClick: async () => {
+                                  notFixed.val = "";
+                                  const { ok, error } = await repair.run(() => saveProgress(null));
+                                  if (!ok) notFixed.val = saveFailureReason(error);
+                              },
+                          })
+                      )
                   )
                 : null
         );
