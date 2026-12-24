@@ -375,8 +375,7 @@ export const NO_ANSWER = "No answer from the game. It may have saved.";
  * got there fails as it did, also with the injector closed since before the write (`change.unreachable`).
  * The game's cached totals built from the values go along too (`clear`), so they are cleared whether the page hears it.
  * The error is marked `unsure` when nobody knows (then the change stays in the log, and `write` is what readAnswer asks
- * later), and `unreachable` when the server can't be
- * asked at all.
+ * later), and `unreachable` when the server can't be asked at all.
  */
 async function sendWrite(endpoint, body, writes, change) {
     const write = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
