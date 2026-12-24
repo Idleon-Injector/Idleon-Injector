@@ -316,6 +316,20 @@ test("Max all takes back Not saved where it saved, not on the group picked meanw
     assert.equal(held[LEVELS][1], 4);
 });
 
+test("Set all's question calls a number a level only where it is one", async () => {
+    held[LEVELS] = [7, 9];
+    const amount = (i) => ({ ...upgrade(i, null), fields: [{ ...upgrade(i, null).fields[0], label: "Amount" }] });
+    const { rest } = await open(() => [{ id: "a", things: [amount(0), amount(1)] }]);
+    const field = input(rest);
+    field.value = "1";
+    field.listeners.input({ target: field });
+    click(button(rest, "Set all"));
+    await until(
+        () => /Lower 2 upgrades to 1\?/.test(text(rest)),
+        () => `the question (${text(rest)})`
+    );
+});
+
 test("a Set all question goes with a Refresh: its levels may be others by then", async () => {
     held[LEVELS] = [30, 5];
     const { root, rest } = await open(() => [{ id: "a", things: [upgrade(0, null), upgrade(1, null)] }]);
@@ -553,6 +567,104 @@ test("a page's own nodes stand under a thing's fields, and a picture may follow 
     const { one } = await pressOne(root, "Upgrade 0");
     assert.ok(elements(one).some((node) => node.nodeName.toLowerCase() === "hr"));
     assert.ok(input(one), "with its level");
+});
+
+test("a tab's \"All\" is its first pick and changes every group of that tab, no other tab's", async () => {
+    held[LEVELS] = [1, 2, 3];
+    const { root, rest } = await open(
+        () => [
+            { id: "a", tab: "one", label: "First", things: [upgrade(0, 10)] },
+            { id: "b", tab: "one", label: "Second", things: [upgrade(1, 20)] },
+            { id: "c", tab: "two", label: "Third", things: [upgrade(2, 30)] },
+        ],
+        {
+            title: "Test Tabs", // the tab a page was left on is kept by its title
+            tabs: [
+                { id: "one", label: "One", all: "All" },
+                { id: "two", label: "Two", all: "All" },
+            ],
+        }
+    );
+    const picks = () => byClass(root, "press-choice").map((node) => text(node).trim());
+    await until(
+        () => picks().join() === "All,First,Second",
+        () => `the picks (${picks()})`
+    );
+    assert.match(text(rest), /2 upgrades/);
+    click(button(rest, "Max all"));
+    await until(() => held[LEVELS][1] === 20, "both groups");
+    await settle();
+    assert.deepEqual(held[LEVELS], [10, 20, 3]);
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Two")
+        .listeners.click({});
+    await until(() => !picks().length, "a tab of one group has nothing to pick");
+    assert.match(text(rest), /All 1 upgrade/);
+});
+
+test("a tab that is a page of its own loads with the page, and Refresh reads it again", async () => {
+    held[LEVELS] = [1];
+    let loads = 0;
+    const content = globalThis.document.createElement("hr");
+    const { root } = await open(() => [{ id: "a", tab: "things", things: [upgrade(0, 10)] }], {
+        title: "Test Part",
+        tabs: [
+            { id: "own", label: "Own", part: { content, load: async () => loads++ } },
+            { id: "things", label: "Things" },
+        ],
+    });
+    assert.ok(elements(root).includes(content));
+    assert.equal(loads, 1);
+    const refresh = button(root, "Refresh");
+    await until(() => !refresh.attributes.disabled, "the first read");
+    click(refresh);
+    await until(() => loads === 2, "its second read");
+    assert.equal(byClass(root, "press-tile").length, 1, "the other tab's things are there");
+});
+
+test("a tab of its own that can't be read says so there, and the other tabs work on", async () => {
+    held[LEVELS] = [1];
+    let broken = true;
+    const content = globalThis.document.createElement("hr");
+    const load = async () => {
+        if (broken) throw new Error("The field is gone");
+    };
+    let all = null; // what its rest is made with
+    const rest = (opts) => {
+        all = opts;
+        return Object.assign(globalThis.document.createElement("hr"), { drop() {}, clear() {} });
+    };
+    const { root } = await open(() => [{ id: "a", tab: "things", things: [upgrade(0, 10)] }], {
+        title: "Test Broken Part",
+        tabs: [
+            { id: "own", label: "Own", part: { content, load, rest } },
+            { id: "things", label: "Things" },
+        ],
+    });
+    const refresh = button(root, "Refresh");
+    const read = () => until(() => !refresh.attributes.disabled, "the read");
+    await read();
+    assert.match(text(root), /Couldn't read OwnThe field is gone/);
+    assert.equal(content.hidden, true);
+    assert.equal(all.hidden(), true, "what changes all of it goes too");
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Things")
+        .listeners.click({});
+    const things = byClass(root, "press-values--all")[0];
+    await until(() => button(things, "Max all") && !button(things, "Max all").attributes.disabled, "Max all to be on");
+    click(button(things, "Max all"));
+    await until(() => held[LEVELS][0] === 10, "the other tab to save");
+    await read();
+
+    broken = false;
+    click(refresh);
+    await until(() => !/Couldn't read Own/.test(text(root)), "the next read to clear it");
+    assert.equal(content.hidden, false);
+    assert.equal(all.hidden(), true, "another tab is open");
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Own")
+        .listeners.click({});
+    assert.equal(all.hidden(), false);
 });
 
 // Three doors that open as Spelunk[72][0] goes up: at 1, 5 and 9.

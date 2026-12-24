@@ -142,8 +142,6 @@ const SUMMONING = "src/ui/pages/world-6/summoning/1-summoning.js";
 const TABS = [
     [ARMORY, "Resources", "royal"],
     [ARMORY, "Nodes", "royal"],
-    ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", undefined, "vault"],
-    ["src/ui/pages/automation/masterclasses/masterclasses.js", "Compass", "compass"],
     ["src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades", "grimoire"],
     ["src/ui/pages/classes/compass/compass.js", "Elemental", "compass"],
     ["src/ui/pages/classes/compass/compass.js", "Nomadic", "compass"],
@@ -1028,6 +1026,8 @@ for (const [file, kind, page] of [
     ["src/ui/pages/account/event-shop/event-shop.js", "event-shop", "eventshop-page"],
     ["src/ui/pages/account/player/1-levels.js", "class", "levels-page"],
     ["src/ui/pages/account/player/2-attire-rack.js", "item", "attire-page"],
+    ["src/ui/pages/automation/upgrade-vault/upgrade-vault.js", "vault", "automation, upgrade vault"],
+    ["src/ui/pages/automation/masterclasses/masterclasses.js", "grimoire", "automation, masterclasses"],
 ])
     test(`${page}: a picture is asked near the screen, once; without any, no room is kept`, async () => {
         const load = async () => {
