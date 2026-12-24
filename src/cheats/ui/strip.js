@@ -91,10 +91,21 @@ const faceOf = (command) => {
     return { name, picture, line, asks: flags.includes("?"), whole: flags.includes("1"), box };
 };
 const isToggle = (command) => !!cheats[command]?.toggle;
-const isOn = (command) => {
-    let state = getcheatStateList();
-    for (const word of command.split(" ")) state = state?.[word];
-    return state === true;
+export const isOn = (command) => {
+    const words = command.split(" ");
+    const name = words.pop();
+    const parent = words.reduce((state, word) => state?.[word], getcheatStateList());
+    // A cheat with subcheats keeps its own flag beside them, as "<name>s".
+    return parent?.[typeof parent?.[name] === "object" ? `${name}s` : name] === true;
+};
+/** What a cheat that ran once had to say, "" for nothing but that it's done. */
+export const answerOf = (message) => {
+    if (message === "Done") return "";
+    try {
+        return JSON.parse(message)?.message ?? message; // the Sushi commands answer as data
+    } catch {
+        return message;
+    }
 };
 
 const typedNumber = (typed) => (/^\d+$/.test(String(typed ?? "").trim()) ? Number(typed) : null);
@@ -153,9 +164,14 @@ export function createStrip(container, { toggleMenu, openAt }) {
         const { picture, box, whole } = faceOf(pin.dataset.cheat);
         const [kind, name] = picture.split(":");
         if (!name) return true; // it has none: its line icon stays
-        const game = drawGamePictures(kind, [name]);
-        const place = game?.strip && game.pictures[0];
-        const art = place && pinPicture(game.strip, box ?? [0, 0, place.width, place.height], whole, room.density);
+        let art;
+        try {
+            const game = drawGamePictures(kind, [name]);
+            const place = game?.strip && game.pictures[0];
+            art = place && pinPicture(game.strip, box ?? [0, 0, place.width, place.height], whole, room.density);
+        } catch {
+            return true; // a picture the browser won't let be read: its line icon stays, and so does the strip
+        }
         if (!art) return false;
         art.on.className = "cheat-on";
         art.off.className = "cheat-off";
@@ -241,7 +257,9 @@ export function createStrip(container, { toggleMenu, openAt }) {
         console.log("[Cheats] pressed", command, next);
         if (!ok) return say(pin, message, "", "is-failed");
         if (!toggle) pin.classList.add("is-done"); // until its tick has faded
-        showName(pin);
+        const answer = toggle ? "" : answerOf(message);
+        if (answer) say(pin, answer, "", "is-answer");
+        else showName(pin);
     };
 
     /* ---------- the tray ---------- */
@@ -390,7 +408,6 @@ export function createStrip(container, { toggleMenu, openAt }) {
 
     /* ---------- what it hears ---------- */
     open.onclick = () => {
-        closeTray();
         hideName();
         toggleMenu();
     };
@@ -398,6 +415,8 @@ export function createStrip(container, { toggleMenu, openAt }) {
     for (const part of [strip, shelf]) {
         // A press keeps the keyboard in the game, or its Space would press the pin again. (Tab still gets here.)
         part.addEventListener("mousedown", (event) => event.preventDefault());
+        // Enter held down presses once.
+        part.addEventListener("keydown", (event) => event.key === "Enter" && event.repeat && event.preventDefault());
         part.addEventListener("click", (event) => {
             const pin = event.target.closest(".cheat-pin");
             if (pin) press(pin);
@@ -407,7 +426,7 @@ export function createStrip(container, { toggleMenu, openAt }) {
             const pin = event.target.closest(".cheat-pin");
             if (!pin) return;
             pin.classList.remove("is-done");
-            if (named === pin) showName(pin);
+            if (named === pin && !said.matches(".is-answer")) showName(pin);
         });
     }
     const point = ({ target }) => {

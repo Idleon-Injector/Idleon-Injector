@@ -2,6 +2,7 @@
 // "Restart to use this" stands only at a setting that isn't what the injector started with. Raw settings lists every
 // setting as the file has it, but no map a page fills and no pins, and only takes code where code belongs.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -95,7 +96,7 @@ test("Pins in the bar: any number, nothing for automatic, and words are refused"
     type("0");
     await until(async () => (await stored()) === 0, "0 to save");
     type("");
-    await until(async () => (await stored()) === "", "automatic to save");
+    await until(async () => (await stored()) === null, "automatic to save");
 });
 
 test("Reset names its setting", () => {
@@ -205,4 +206,30 @@ test("Raw settings keeps what was typed, but no edit that was taken back", async
     await until(() => /t \* 3/.test(text(rawRow(key))), "the list to read it");
     await pick(key);
     assert.equal(value(), "(t) => t * 3", "what is saved now");
+});
+
+test("Bar colour: six swatches in the bar's own colours, each with its name, the picked one named beside them", async () => {
+    const steps = elements(row("cheatConfig.barColor")).filter((n) => n.attributes?.role === "radio");
+    assert.deepEqual(
+        steps.map((n) => n.attributes["aria-label"]),
+        ["Black", "The game's own", "Lavender", "Red", "Brown", "Blue"]
+    );
+    const picked = () => text(byClass(row("cheatConfig.barColor"), "settings-row__picked"));
+    assert.equal(picked(), "Black");
+    steps[2].listeners.click({});
+    await until(async () => (await fetchConfig()).cheatConfig.barColor === "lavender", "the save");
+    assert.equal(picked(), "Lavender");
+
+    // The game's side has the colours (it can't share them with the page): the swatches show the same ones.
+    const { cheatConfig } = await importRepo("src/cheats/core/state.js");
+    const { barColours } = await importRepo("src/cheats/ui/strip.js");
+    const css = readFileSync(new URL("../src/ui/styles/config.css", import.meta.url), "utf8");
+    for (const barColor of ["black", "lavender", "red", "brown", "blue"]) {
+        cheatConfig.barColor = barColor;
+        const swatch = css.match(new RegExp(`\\.bar-colour--${barColor} \\{([^}]+)\\}`))[1];
+        for (const colour of barColours(null)) assert.ok(swatch.includes(colour), `${barColor}: ${colour}`);
+    }
+    cheatConfig.barColor = "game";
+    const own = css.match(/\.bar-colour--game \{([^}]+)\}/)[1];
+    for (const style of [0, 1, 2]) assert.ok(own.includes(barColours(style)[0]), `the game's own ${style}`);
 });

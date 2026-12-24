@@ -705,6 +705,33 @@ for (const [kind, character] of PLACES) {
         assert.deepEqual([order[0], order[4], quantity[4]], ["EquipmentRings13", "Copper", 7]);
     });
 
+    test(`change: in ${place} undo never takes gear with other stats than it was put with`, (t) => {
+        gearAt4(t);
+        const [order, quantity, stats] = lists(kind, character);
+        const before = everything();
+        const undoRefused = () => {
+            const held = everything();
+            assert.throws(() => undoRemove(), {
+                message: "The Silver Stopwatch here changed since. Move it in the game, then undo.",
+            });
+            assert.equal(everything(), held);
+        };
+        const swap = () => changeSlotItem(kind, 4, seen(kind, 4, character), "EquipmentRings13", 1, character);
+        swap();
+        stats[4].h.STR = 3; // upgraded
+        undoRefused();
+        stats[4] = map({ ...GEAR, STR: 9 }); // the player's own of the same kind, in its place
+        undoRefused();
+        // Moved away, it leaves the old one its slot.
+        [order[4], quantity[4], stats[4]] = ["Blank", 0, map()];
+        assert.equal(undoRemove().slot, 4);
+        assert.equal(everything(), before);
+        // As it was put, it goes.
+        swap();
+        undoRemove();
+        assert.equal(everything(), before);
+    });
+
     test(`remove: in ${place} a slot that holds something else by now stays as it is`, (t) => {
         gearAt4(t);
         const [order, quantity, stats] = lists(kind, character);
