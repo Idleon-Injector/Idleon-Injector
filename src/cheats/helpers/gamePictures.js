@@ -144,6 +144,10 @@ const SKULL_FONT = 474;
 // a town's two.
 const DOT_FONT = 106;
 const DOTS = { here: "'", open: "[", locked: "]", townhere: "\u00a5", townopen: "\u20b9" };
+// Equinox: an upgrade ("Upg0" to "Upg13") is a letter of font 221, "a" for the first; a dream's cloud is a file, and the
+// ones from the 37th dream on have the second (checked in the code of game 146).
+const DREAM_FONT = 221;
+const DREAM_CLOUDS = { Cloud: "Dream_Cloud", Cloud2: "Dream_Cloud2" };
 // The signs the Sushi Station's screen writes as letters: beside its Bucks and its Fuel, and on a perfect sushi, each
 // [font, letter] (checked 2026-12-22, game 146).
 const SUSHI_SIGNS = { Bucks: [472, "\u7b52"], Fuel: [223, "\u501f"], Perfect: [650, "\u8077"] };
@@ -351,6 +355,16 @@ const letterPicture = (resource, letter) => {
 const skullPicture = (name) =>
     /^[0-7]$/.test(name) ? letterPicture(gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT), name) : null;
 
+/** What Equinox's screen shows: an upgrade ("Upg0") or a dream's cloud ("Cloud", "Cloud2"). */
+const dreamPicture = (name) => {
+    if (Object.prototype.hasOwnProperty.call(DREAM_CLOUDS, name))
+        return filePicture(`assets/data/${DREAM_CLOUDS[name]}.png`);
+    const [, n] = name.match(/^Upg(\d|1[0-3])$/) ?? [];
+    if (!n) return null;
+    const letter = String.fromCharCode("a".charCodeAt(0) + Number(n));
+    return letterPicture(gameContext["com.stencyl.Data"].get().resources.get(DREAM_FONT), letter);
+};
+
 /** One of the world map's place dots. The game has their font loaded from the start; asking for it here never loads it. */
 const dotPicture = (name) =>
     Object.prototype.hasOwnProperty.call(DOTS, name)
@@ -418,16 +432,26 @@ const clearBar = (pen, { x, width, height }) => {
  * An item is only an id the game's item list has, and a page's picture, a town's or a background only one of the names
  * above, so those kinds are no way to any other file. A mob is a monster by its key (frogG), standing still.
  *
- * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat",
- * "clicker" or "background"
+ * @param {string} kind - a key of FILES or PARTS, "mob", "skull", "dream", "dot", "page", "town", "royal-statue", "captain",
+ * "boat", "clicker" or "background"
  * @param {string[]} names - at most MOST_PICTURES; one for a background, which comes as its own file
  * @returns {{ strip?: HTMLCanvasElement, png?: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function drawGamePictures(kind, names) {
     const known =
-        ["mob", "skull", "dot", "page", "town", "royal-statue", "captain", "boat", "clicker", "background"].includes(
-            kind
-        ) ||
+        [
+            "mob",
+            "skull",
+            "dream",
+            "dot",
+            "page",
+            "town",
+            "royal-statue",
+            "captain",
+            "boat",
+            "clicker",
+            "background",
+        ].includes(kind) ||
         Object.prototype.hasOwnProperty.call(PARTS, kind) ||
         Object.prototype.hasOwnProperty.call(FILES, kind);
     if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
@@ -438,6 +462,7 @@ export function drawGamePictures(kind, names) {
             if (kind === "item" && !Object.prototype.hasOwnProperty.call(itemDefs, name)) return null;
             if (kind === "mob") return getMonsterStill(name);
             if (kind === "skull") return skullPicture(name);
+            if (kind === "dream") return dreamPicture(name);
             if (kind === "dot") return dotPicture(name);
             if (kind === "town") return townPicture(name);
             if (kind === "royal-statue") return royalStatuePicture(name);

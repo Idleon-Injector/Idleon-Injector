@@ -151,6 +151,7 @@ const PICTURE_KINDS = [
     "card-set",
     "item",
     "skull",
+    "dream",
     "talent",
     "royal",
     "dot",
