@@ -235,9 +235,12 @@ const ensureNow = async (cheat, entry = null, why = null) => {
     await changeStartup(cheat, true);
 };
 
-/** Turn an automation on or off, now and at every start; `startup` as its entry says it (false: never at start). */
-export const switchAutomation = (cheat, on, onLate = null, startup = true) =>
-    inTurn(() => switchNow(cheat, on, null, startup), onLate);
+/**
+ * Turn an automation on or off, now and at every start; `startup` as its entry says it (false: never at start). With
+ * `entry` (a state, as AutomationRow's) the game's answer shows there before any read.
+ */
+export const switchAutomation = (cheat, on, onLate = null, startup = true, entry = null) =>
+    inTurn(() => switchNow(cheat, on, entry, startup), onLate);
 
 /** Make sure an automation runs, now and at every start; one already running is only put in the startup cheats. */
 export const ensureOn = (cheat, onLate = null) => inTurn(() => ensureNow(cheat), onLate);

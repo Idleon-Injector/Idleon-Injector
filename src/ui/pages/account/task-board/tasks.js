@@ -38,6 +38,7 @@ import { PersistentAccountListPage } from "../../../components/views/account/com
 import { PictureRow, ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
 import {
     bigBox,
+    notSaved,
     paintAt,
     PressAll,
     PressGrid,
@@ -413,7 +414,7 @@ const TaskBoardTab = () => {
             picture: item.entry.picture,
             art: () => pictureIn(pictureOf(item), press.sheet.val ? SMALL_BOX : BOX),
             search: item.entry.all,
-            failed: () => (failureOf(item).val ? "Not saved" : ""),
+            failed: () => notSaved(failureOf(item).val),
             // A task without a stage has a badge of its own.
             bare: () => item.tab !== "tasks" && countOf(item) === 0,
         });
@@ -465,7 +466,7 @@ const TaskBoardTab = () => {
             picture: `task:${entry.picture}`,
             art: () => achievementAt(entry, press.narrow.val ? NARROW_TILE : TILE),
             search: `${entry.asks} ${entry.gives}`,
-            failed: () => (failureOf(item).val ? "Not saved" : ""),
+            failed: () => notSaved(failureOf(item).val),
             bare: () => !isDone(item),
         });
 

@@ -102,11 +102,12 @@
     min-width: 0;
 }
 
-/* A failed save says why where the words were, in the danger colour, until the next flip. */
+/* A failed save says why where the words were, whole and in the danger colour, until the next flip. */
 .state-switch.is-failed .state-switch__words {
     max-width: 16em;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
     color: var(--c-danger-soft-text);
 }
 
@@ -157,6 +158,10 @@
        the field its space. */
     .account-row__controls .state-switch__words {
         min-width: 0;
+    }
+    /* Why a flip failed leaves the row's name its room. */
+    .account-row__controls .state-switch.is-failed .state-switch__words {
+        max-width: 9em;
     }
 }
 

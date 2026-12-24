@@ -46,6 +46,7 @@ import { RefreshButton } from "../../../components/views/account/components/Acco
 import { classesOf } from "../../../components/views/account/components/CharacterSelector.js";
 import {
     failedFlip,
+    notSaved,
     paintAt,
     PressAll,
     PressChoices,
@@ -366,11 +367,10 @@ const AttireRackPage = () => {
             art: () => attireAt(outfit.id, outfitTile(press)),
             search: gives.join(" "),
             failed: () =>
-                failedFlip(flipOf(outfit.id), isChosen(outfit.id))
-                    ? isChosen(outfit.id) && !enabled.val
-                        ? "Not given"
-                        : "Not saved"
-                    : "",
+                notSaved(
+                    failedFlip(flipOf(outfit.id), isChosen(outfit.id)),
+                    isChosen(outfit.id) && !enabled.val ? "Not given" : "Not saved"
+                ),
             bare: () => !isChosen(outfit.id),
         });
     };
@@ -661,7 +661,7 @@ const AttireRackPage = () => {
             // An attire that landed with only its stats owed is worn: that's another failure.
             failed: () => {
                 const wrong = state.write.status.val === "error";
-                if (wrong && state.draft.val !== state.item.val) return "Not saved";
+                if (wrong && state.draft.val !== state.item.val) return notSaved(state.write.reason.val);
                 return owedLine.val?.name === name || (wrong && owed.has(name)) ? "Stats not updated" : "";
             },
         });

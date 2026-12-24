@@ -32,6 +32,7 @@ import { amountText } from "../../../components/views/account/components/Clicker
 import {
     bigBox,
     pictureIn,
+    notSaved,
     PressAll,
     PressGrid,
     PressHead,
@@ -146,7 +147,7 @@ const PlayerTab = () => {
             name: title,
             note: () => (index === null ? amountText : String)(getOrCreateState(values, index).val ?? 0),
             art: () => pictureIn(pictureOf(index), tileBox()),
-            failed: () => (failureOf(index).val ? "Not saved" : ""),
+            failed: () => notSaved(failureOf(index).val),
             small: true,
             warning: index === 0 ? WARNING : "",
         });

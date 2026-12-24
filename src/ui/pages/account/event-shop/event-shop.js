@@ -24,6 +24,8 @@ import { PersistentAccountListPage } from "../../../components/views/account/com
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import {
     pictureAt,
+    failedFlip,
+    notSaved,
     PressAll,
     PressGrid,
     PressHead,
@@ -129,7 +131,7 @@ const EventShopTab = () => {
             picture: String(index),
             art: () => picture(index, TILE),
             search: effect,
-            failed: () => (failed.val && !failed.val.gone && failed.val.on === owned.val ? "Not saved" : ""),
+            failed: () => notSaved(failedFlip(failed, owned.val)),
             bare: () => !owned.val,
         });
     };

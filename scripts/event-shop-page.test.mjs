@@ -312,6 +312,33 @@ test("a save that failed is said on the item's picture too, and Refresh takes it
     await until(() => !/Not saved/.test(text(page.tileOf("Menagerie Shell"))), "Refresh to take it back");
 });
 
+test("a save nobody could confirm is never called not saved, on the picture or to a screen reader", async (t) => {
+    const page = await open();
+    const realFetch = globalThis.fetch;
+    const kept = gga.OptionsListAccount[311];
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        gga.OptionsListAccount[311] = kept;
+    });
+    let gone = false;
+    globalThis.fetch = async (url, options) => {
+        if (!gone && String(url).includes("/gga/write")) {
+            gone = true;
+            await realFetch(url, options);
+        }
+        if (gone) throw new TypeError("Failed to fetch");
+        return realFetch(url, options);
+    };
+    await page.flip("Item 5", /Not owned/.test(text(page.tileOf("Item 5"))));
+    const detail = await page.detail("Item 5");
+    await until(() => /may have saved/.test(text(detail)), "the reason");
+    const reason = "No answer from the game. It may have saved. Refresh.";
+    const [status] = byClass(detail, "account-write-feedback");
+    assert.equal(text(status), reason, "read out as it stands there");
+    assert.match(text(page.tileOf("Item 5")), /May have saved/);
+    assert.doesNotMatch(text(page.tileOf("Item 5")) + text(detail), /Not saved/);
+});
+
 test("after a Refresh, an undo elsewhere leaves why an item wasn't saved", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     gga.Menagerie = [];

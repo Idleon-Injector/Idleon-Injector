@@ -40,6 +40,7 @@ import {
     bigBox,
     failedFlip,
     pictureIn,
+    notSaved,
     PressAll,
     PressChoices,
     PressGrid,
@@ -371,10 +372,14 @@ const BubbaTab = () => {
         return pictureIn(thing.picture(), box, picture && picture.width * own > box[0] ? 1 : own);
     };
     const failedOf = (thing) =>
-        thing.fields.some(({ path }) => failureOf(path).val) ||
-        Boolean(thing.last && !thing.last.hidden() && failureOf(thing.last.key).val) ||
-        (thing.switches ?? []).some(({ path, value }) => failedFlip(flipOf(thing, path), valueOf(path) === value)) ||
-        Boolean(thing.gift && failureOf(thing.gift.path).val);
+        [
+            ...thing.fields.map(({ path }) => failureOf(path).val),
+            thing.last && !thing.last.hidden() && failureOf(thing.last.key).val,
+            thing.gift && failureOf(thing.gift.path).val,
+            ...(thing.switches ?? []).map(({ path, value }) =>
+                failedFlip(flipOf(thing, path), valueOf(path) === value)
+            ),
+        ].find(Boolean);
     // What the search finds a thing by: its words on the right too.
     const wordsOf = (thing, part) =>
         [
@@ -393,7 +398,7 @@ const BubbaTab = () => {
             note: thing.note,
             art: () => tileArt(thing, part),
             search: wordsOf(thing, part),
-            failed: () => (failedOf(thing) ? "Not saved" : ""),
+            failed: () => notSaved(failedOf(thing)),
             bare: thing.bare,
             small: part === "values",
         });

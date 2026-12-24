@@ -44,6 +44,7 @@ import {
     bigBox,
     failedFlip,
     pictureIn,
+    notSaved,
     PressAll,
     PressGrid,
     PressHead,
@@ -727,7 +728,7 @@ const StoragePage = () => {
             art: () => pictureIn(`item:${first.item}`, TILE, 1),
             // The game's code stays off the page; the search finds it by that too ("InvBag5").
             search: `${first.name} ${first.item}`,
-            failed: () => (failedFlip(failed, entry.val.used) ? "Not saved" : ""),
+            failed: () => notSaved(failedFlip(failed, entry.val.used)),
             bare: () => !entry.val.used,
         });
         return { tabId, item: first.item, name: first.name, entry, failed, node };

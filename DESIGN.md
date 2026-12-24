@@ -542,7 +542,8 @@ goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
 - **Pictures are asked for and painted near the screen only** (`usePress`'s `want`), so hundreds open at once. Without
   pictures from the game the same page shows names and numbers, with no room kept.
 - **A save that failed is said in both places:** the reason under its field, "Not saved" under its picture, so it isn't
-  lost once another one is pressed.
+  lost once another one is pressed. When nobody knows whether it saved, neither place says "Not saved": the picture says
+  "May have saved".
 - **A thing that is mostly a number is a small tile** (`PressTile`'s `small`; Lumi, 2026-12-23): its picture, and beside
   it its name with the number under it. No field and no line at rest: it is pressed and changed on the right like any
   other. Two to a line on a phone. Every one has a picture from the game (Money: the gold coin); without the game's
