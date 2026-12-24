@@ -187,7 +187,7 @@
     height: 18px;
 }
 
-/* In a list (the Cheats page) it opens under the cheat's row; on Home it floats there (home.css). */
+/* In a list it floats at the cheat's row (home.css). */
 .system-cheats__row > .row-detail {
     order: 6;
     flex: 1 0 100%;

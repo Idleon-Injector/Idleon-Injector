@@ -8,7 +8,7 @@
  * - Behind it lies the page's light or its world's landscape (PageLight.js).
  * - One thing scrolls. The wheel moves it from anywhere, and so do Page Up, Page Down, Home and End outside a field. A
  *   page with a panel over its list (an automation's Settings) scrolls the two as one, the list's tabs and tools staying.
- * - On a wide window a list page lays its rows in two columns; a table page keeps one.
+ * - On a wide window a list page lays its rows in two columns, the Cheats area in three; a table page keeps one.
  *
  * It works on the open page's DOM, as the page search does, so no page has code for it. What it finds it says in
  * `data-` attributes; how that looks is in styles/frame.css.
@@ -30,6 +30,8 @@ const DESKTOP = "(min-width: 1024px)";
 const LIST = 48;
 const TABLE = 60;
 const TWO_COLUMNS = { min: 68, max: 76 };
+// The Cheats area has nothing beside it: from here its short rows run in three.
+const THREE_COLUMNS = 94;
 // Lists at a table page's width: their rows are plain, so a wide window gives them two columns as well.
 const LIST_VIEWS = [VIEWS.CHEATS.id, VIEWS.ACCOUNT_OPTIONS.id];
 // Views that take the whole window beside the sidebar.
@@ -154,10 +156,15 @@ export const PageBar = ({ bar, panel }, close) => {
         const isList = (own === LIST && view.id === VIEWS.PAGES.id) || LIST_VIEWS.includes(view.id);
         let width = room;
         let inset = 0;
+        let columns = 2;
         if (own && wide) {
             width = isList ? twoColumns : own * rem;
             // Every page starts at the same place, whatever its width.
             inset = Math.max(0, beside(TWO_COLUMNS.max * rem));
+            if (view.id === VIEWS.CHEATS.id && room - inset >= THREE_COLUMNS * rem) {
+                width = room - inset;
+                columns = 3;
+            }
         } else if (own && room >= LIST * rem + SIDE.gap + SIDE.min) {
             inset = Math.max(0, beside(LIST * rem));
             width = Math.min(own * rem, room);
@@ -192,11 +199,11 @@ export const PageBar = ({ bar, panel }, close) => {
         viewport.style.setProperty("--search-width", `${searchWidth}px`);
         viewport.style.setProperty("--page-inset", `${inset}px`);
         page.style.setProperty("--page-measure", `${width / rem}rem`);
-        return wide && isList;
+        return wide && isList ? columns : 0;
     };
 
     /** What stands under the bar: the page's panel, or what its description parts from (Home's two lists). */
-    const markPage = (page, found, twoColumns) => {
+    const markPage = (page, found, columns) => {
         const top = docked.header.closest(".account-page-top, .search-page-top") ?? docked.header;
         const under = [];
         for (let node = top.nextElementSibling; node; node = node.nextElementSibling) if (says(node)) under.push(node);
@@ -222,11 +229,11 @@ export const PageBar = ({ bar, panel }, close) => {
         // Two panels, or one the page wraps in a box of its own (the 3D Printer's characters): their whole box scrolls.
         const stack = panels[0]?.closest(".account-list");
         if (stack && (panels.length > 1 || panels[0].parentElement !== stack)) found.set(stack, { stack: "" });
-        if (twoColumns && panels.length) markColumns(panels[panels.length - 1], found);
+        if (columns && panels.length) markColumns(panels[panels.length - 1], found, columns);
     };
-    // Rows run in two columns, read across; two on one line. A table, and a list the search has cut
+    // Rows run in two or three columns, read across; as many on one line. A table, and a list the search has cut
     // down to one row, keep one.
-    const markColumns = (list, found) => {
+    const markColumns = (list, found, columns) => {
         const rows = [...list.querySelectorAll(".account-row")].filter(shown);
         if (rows.some((row) => row.matches(".account-row--head"))) return;
         const inRow = (row) => row.parentElement.closest(".account-row");
@@ -236,24 +243,22 @@ export const PageBar = ({ bar, panel }, close) => {
         for (const group of new Set(rows.filter((row) => !inRow(row)).map((row) => row.parentElement))) {
             const cells = [...group.children].filter(shown);
             if (cells.filter((node) => node.matches(".account-row")).length < 2) continue;
-            found.set(group, { columns: "2", fields });
-            // A row whose neighbour opened (a skull pick, a cheat's settings) keeps its own height, its words in place.
+            found.set(group, { columns: String(columns), fields });
+            // Its settings float over the page: no row there is ever higher than its neighbours for it.
+            if (group.matches(".cheats-rows")) continue;
+            // A row whose neighbour opened (a skull pick) keeps its own height, its words in place.
             const opened = (cell) => Boolean(cell.querySelector('[aria-expanded="true"]'));
-            let n = 0;
-            let left = null;
+            let line = [];
+            const endLine = () => {
+                for (const cell of line)
+                    if (line.some((other) => other !== cell && opened(other))) found.set(cell, { beside: "" });
+                line = [];
+            };
             for (const cell of cells) {
-                if (!cell.matches(".account-row")) {
-                    n = 0;
-                    continue;
-                }
-                found.set(cell, { cell: n % 2 ? "right" : "left" });
-                if (n % 2) {
-                    if (opened(cell)) found.get(left).beside = "";
-                    if (opened(left)) found.get(cell).beside = "";
-                }
-                left = cell;
-                n++;
+                if (cell.matches(".account-row")) line.push(cell);
+                if (line.length === columns || !cell.matches(".account-row")) endLine();
             }
+            endLine();
         }
     };
 

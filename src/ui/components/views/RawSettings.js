@@ -18,7 +18,7 @@ import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { saveWarning } from "../config/SettingRow.js";
 import { useShownConfig, WithConfig } from "./Config.js";
 
-const { aside, button, code, div, h3, p, section, span, textarea } = van.tags;
+const { aside, button, code, div, h3, p, section, span, textarea, wbr } = van.tags;
 
 const at = (config, key) => key.split(".").reduce((node, part) => node?.[part], config);
 const nest = (key, value) => key.split(".").reduceRight((inner, part) => ({ [part]: inner }), value);
@@ -129,7 +129,11 @@ export const RawSettings = () => {
             },
             span(
                 { class: "account-row__info" },
-                span({ class: "raw-row__key" }, from ? key.slice(from.length + 1) : key),
+                // A long key breaks after a dot, never inside a word (a phone).
+                span(
+                    { class: "raw-row__key" },
+                    ...(from ? key.slice(from.length + 1) : key).split(/(?<=\.)/).flatMap((part) => [part, wbr()])
+                ),
                 span({ class: "account-row__name raw-row__name" }, labelOf(key))
             ),
             span({ class: "raw-row__value" }, () => textOf(stored(key)).replace(/\s+/g, " "))

@@ -2,6 +2,31 @@
    Three steps in one list, each the shared row with its number before it, then one small line that
    opens the report itself. The page frame and header are History's (history-pane). */
 
+/* What helps, and the menu's keys after it: under it, or beside it where the window has room. */
+.support-help {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+@media (min-width: 1280px) {
+    #support-tab {
+        --page-measure: 96rem;
+    }
+    .support-parts {
+        display: flex;
+        gap: 64px;
+        align-items: flex-start;
+    }
+    .support-help {
+        flex: 1 1 0;
+    }
+    .support-parts > .support-keys {
+        flex: 0 0 23rem;
+        margin-top: 0;
+    }
+}
+
 .support-page .tabbed-list {
     min-height: 0;
     flex: none;
