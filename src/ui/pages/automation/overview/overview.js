@@ -1,13 +1,14 @@
 /**
  * Automation › Overview, the section's home: every automation declared with a label, with its switch and what it is
  * doing, so everything running can be seen and stopped in one place, as big as Home shows the ones that are on. A new
- * system shows here by declaring its automation; this page needs no edit. Each one's own page says what it buys.
+ * system shows here by declaring its automation; this page needs no edit. They stand in the sidebar's order. Each one's own page says what it buys.
  *
  * On the right, where every automation page has them, Enable all and Disable all and what was done last.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage, whenShown } from "../../../menu/menuModel.js";
+import { inMenuOrder } from "../../../menu/automations.js";
 import { fetchConfig } from "../../../services/api.js";
 import { AutomationPicture } from "../../../components/PagePicture.js";
 import { announce, useSaid } from "../../../components/inPlace.js";
@@ -60,7 +61,8 @@ const OverviewPage = () => {
 
     // The page's read, as a step: it reads after every switch asked for before it.
     const readList = async () => {
-        const [automations, { startupCheats = [] }] = await Promise.all([readAutomations(), fetchConfig()]);
+        const [found, { startupCheats = [] }] = await Promise.all([readAutomations(), fetchConfig()]);
+        const automations = inMenuOrder(found);
         for (const automation of automations) {
             if (!entries.has(automation.cheat)) entries.set(automation.cheat, van.state(automation));
             else showAutomation(entries.get(automation.cheat), automation);
