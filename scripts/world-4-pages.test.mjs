@@ -554,6 +554,28 @@ test("Eggs: a pressed egg gets the rarity picked for it, or none", async (t) => 
     assert.equal(gga.Breeding[0][1], 0);
 });
 
+test("Eggs: the rarity picked last is the one an egg ends with, also back to the one it had", async (t) => {
+    const before = [...gga.Breeding[0]];
+    t.after(() => (gga.Breeding[0] = before));
+    gga.Breeding[0] = gga.Breeding[0].map(() => 3);
+    const root = await openPage("src/ui/pages/world-4/breeding/1-eggs.js");
+    const { one } = await pressOne(root, "Egg 2");
+    const pick = (rarity) =>
+        click(byClass(one, "press-choice").find((node) => String(node.attributes["data-id"]) === String(rarity)));
+    for (const picks of [
+        [8, 5],
+        [8, 5, 8],
+        [3, 8],
+    ]) {
+        const last = picks[picks.length - 1];
+        const saves = picks.map(pick);
+        await until(() => text(byClass(one, "is-picked")[0]).trim() === String(last), "the newest pick to show");
+        await Promise.all(saves);
+        await until(() => noteOf(root, "Egg 2") === `Rarity ${last}`, `the egg to show ${last}`);
+        assert.equal(gga.Breeding[0][1], last);
+    }
+});
+
 test("an egg picked while Max all is answered keeps the rarity picked for it (#222)", async (t) => {
     const before = [...gga.Breeding[0]];
     t.after(() => (gga.Breeding[0] = before));

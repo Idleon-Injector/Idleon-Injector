@@ -135,7 +135,7 @@ const ArenaTab = () => {
                     did: "reached",
                     picture: record.picture,
                     off: { label: "Clear all", verb: "Clear" },
-                    write: opened.write,
+                    ...opened.flip,
                 },
                 things: rounds.map((need, n) => ({
                     id: `${id}:${n}`,

@@ -84,7 +84,7 @@ const read = async (ctx) => {
                 on: "Unlock all",
                 did: "unlocked",
                 off: { label: "Lock all", verb: "Lock" },
-                write: opened.write,
+                ...opened.flip,
             },
             things: TERRITORIES.map((name, index) => ({
                 id: String(index),
