@@ -9,6 +9,8 @@ import { cheatState } from "./state.js";
 const TROUBLE_S = 600;
 const SAVE_EVERY_S = 240; // CloudSaveCD goes past it only where the game holds its save back: in a dungeon
 
+const SAVE_NOW_MS = 15000;
+
 // The game's words for the newest save, 0 again as each one begins.
 const ON_ITS_WAY = 0;
 const SAVED = 1;
@@ -28,15 +30,36 @@ export const onCloudSaveTrouble = (show) => {
     told = 0;
 };
 
+// The save asked for by saveNow: whether the game sent it, and who waits for it.
+let asked = null;
+
 const status = () => {
     const now = firebase.saveStatus?.();
     if (now === SAVED) saved = begun;
+    if (asked?.sent && now !== ON_ITS_WAY) asked.done(now === SAVED);
     return now;
 };
 
 /** The game sent a save (hooks/firebase.js). */
 export function cloudSaveBegun() {
     begun = played;
+    if (asked) asked.sent = true;
+}
+
+/**
+ * Has the game make its regular save (cloud and PC) with its next second, as some of its own items do.
+ * @returns {Promise<boolean>} true once it got through; false if it was refused or took longer than SAVE_NOW_MS, as it
+ *   does offline and in a dungeon, where the game holds its saves back
+ */
+export async function saveNow() {
+    if (!gga.CloudSaveCD || cheatState.cloudz || otherAccount()) return false;
+    gga.CloudSaveCD[0] = SAVE_EVERY_S + 1;
+    const through = await new Promise((done) => {
+        asked = { sent: false, done };
+        setTimeout(done, SAVE_NOW_MS, false);
+    });
+    asked = null;
+    return through;
 }
 
 /**

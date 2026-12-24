@@ -21,7 +21,7 @@ gga.CloudsaveTimer = 5000;
 gga.CustomLists = { h: {} };
 gga.ItemDefinitionsGET = { h: {} };
 await setup();
-const { cloudSaveTrouble, onCloudSaveTrouble } = await importRepo("src/cheats/core/cloudSave.js");
+const { cloudSaveTrouble, onCloudSaveTrouble, saveNow } = await importRepo("src/cheats/core/cloudSave.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { getHookFailures } = await importRepo("src/cheats/core/hooks.js");
 
@@ -162,4 +162,45 @@ test("the strip in the game's bar is told once a minute while it lasts, and once
     assert.equal(told.at(-1), null);
     assert.equal(told.filter((minutes) => minutes === null).length, 1);
     onCloudSaveTrouble(null);
+});
+
+// The crash rescue's save before it loads a game without pictures again.
+test("a save asked for goes with the next second, once, and is answered when it got through", async () => {
+    const before = begun;
+    let answered;
+    const save = saveNow().then((through) => (answered = through));
+    play(1 / 60);
+    assert.equal(begun, before + 1);
+    await Promise.resolve();
+    assert.equal(answered, undefined, "sent, not through yet");
+    play(1 / 60);
+    await save;
+    assert.equal(answered, true);
+    play(1);
+    assert.equal(begun, before + 1, "the next one is 4 minutes away again");
+});
+
+test("a save asked for that can't get through: a no, at the latest after 15 s", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    answer = 2;
+    const refused = saveNow();
+    play(2 / 60);
+    assert.equal(await refused, false);
+
+    answer = 0;
+    const offline = saveNow();
+    play(15 / 60);
+    t.mock.timers.tick(15_000);
+    assert.equal(await offline, false);
+
+    [answer, inDungeon] = [1, true];
+    const before = begun;
+    const dungeon = saveNow();
+    play(15 / 60);
+    t.mock.timers.tick(15_000);
+    assert.equal(await dungeon, false);
+    assert.equal(begun, before, "the game holds its saves back there");
+
+    set("cloudz");
+    assert.equal(await saveNow(), false);
 });

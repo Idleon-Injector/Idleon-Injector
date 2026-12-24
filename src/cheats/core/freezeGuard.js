@@ -40,7 +40,7 @@ defineHook(
  * character would be saved over the real one. The game stops there, as without the guard.
  * The game clears PixelHelperActor at character select and while it writes the local save; a map fills it.
  */
-const inPlay = () =>
+export const inPlay = () =>
     !savingToCloud && !!gga.PixelHelperActor?.[0] && gga.FamilyValuesMap?.h.SwapPlayerStatus === "Login";
 
 /**

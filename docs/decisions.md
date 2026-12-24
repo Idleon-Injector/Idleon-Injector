@@ -176,18 +176,22 @@ Source: [Server Monitors](../src/modules/server/monitor.js).
 
 ## Bring a crashed game back, never a slow one
 
-Decision: the injector loads the game page again when its process died, or when its picture loop has ended (two checks,
-10 seconds apart). After two reloads less than 10 minutes apart it stops and says so.
+Decision: the injector loads the game page again when its process died, when its picture loop has ended, or when its
+pictures are gone (the last two: two checks, 10 seconds apart). After two reloads less than 10 minutes apart it stops
+and says so.
 
-Why: neither state heals by itself, and nothing saves in it, so a reload loses nothing more. The loop is asked, not
-timed, so a slow, loading or saving game is never taken for a dead one.
+Why: none of these heals by itself. In the first two nothing saves, so a reload loses nothing more; in the third the
+game still runs, so it makes one more save first. Nothing is judged by time or by how the screen looks: the loop is
+asked, and lost pictures are told by a canvas of our own and a sample of the game's, painted before and empty now. So a
+slow, loading or saving game is never taken for a dead one.
 
-Alternative: reload after a time without an answer, or when the picture stays white.
+Alternative: heal the pictures in place. The cut frames could be cut again, but text, map layers and pictures the game
+painted itself exist nowhere else.
 
-Trade-off: a white picture whose loop still runs looks the same as loading, so it is left to the player.
-`injectorConfig.crashRescue` turns it off.
+Trade-off: a run that no save keeps (a dungeon) ends with the reload. `injectorConfig.crashRescue` turns it off.
 
-Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js).
+Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js),
+[picture watch](../src/cheats/core/pictureWatch.js).
 
 ## Share Royal Guard behavior outside views
 
