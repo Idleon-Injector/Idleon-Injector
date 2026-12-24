@@ -798,9 +798,11 @@ test("an older Apply recheck doesn't put its plan under a loadout picked meanwhi
         void click(apply);
         await until(() => holdPreview === null, "the recheck to wait");
         pick(page, second);
-        await until(() => /^(?!Loadout$)/.test(changeLabel(page)), "the second pick's preview");
-        const secondLabel = changeLabel(page);
-        assert.notEqual(secondLabel, firstLabel);
+        let secondLabel;
+        await until(() => {
+            secondLabel = changeLabel(page);
+            return secondLabel !== "Loadout" && secondLabel !== firstLabel;
+        }, "the second pick's preview");
         release();
         await until(() => String(button(page, "Apply").attributes["aria-busy"]) === "false", "Equip to end");
         await new Promise((resolve) => setTimeout(resolve, 50));
