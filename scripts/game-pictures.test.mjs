@@ -98,6 +98,8 @@ const files = {
     "assets/data/Cog1B2.png": picture("Cog1B2", 36, 36),
     "assets/data/SummMob7.png": picture("SummMob7", 70, 66),
     "assets/graphics/1x/sprite-84-7.png": picture("Scripticus", 207, 156),
+    "assets/data/Dream_Cloud.png": picture("Dream_Cloud", 60, 40),
+    "assets/data/Dream_Cloud2.png": picture("Dream_Cloud2", 60, 44),
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
@@ -129,6 +131,19 @@ for (const [id, letters] of [
             },
         },
     };
+// Equinox's font: its first upgrade "a" and its last "n".
+fonts[221] = {
+    font: {
+        _glyphs: { h: { 97: { tileID: 0 }, 110: { tileID: 1 }, 111: { tileID: 1 } } },
+        _tileset: {
+            __bitmapData: { image: { buffer: { __srcImage: { label: "font221" } } } },
+            __data: [
+                { x: 4, y: 6, width: 50, height: 48 },
+                { x: 60, y: 6, width: 52, height: 46 },
+            ],
+        },
+    },
+};
 // Font 106, loaded: its letters "[" (an open place) and U+20B9 (an open town).
 const loadedFonts = {
     106: {
@@ -281,6 +296,20 @@ test("Death Note skulls are letters 0 to 7 of the game's font, cut from its shee
     } finally {
         fonts[474] = { font: { _glyphs: { h: {} }, _tileset: { __bitmapData: { image: fontSheet }, __data: {} } } };
     }
+});
+
+test("Equinox's upgrades are letters a to n of the game's font, and a dream's cloud one of its two files", () => {
+    assert.deepEqual(getGamePictures("dream", ["Upg0", "Upg13", "Upg14", "Cloud", "Cloud2", "toString"]), {
+        png: "data:image/png;222x48;font221[4,6]@0,0 font221[60,6]@50,0 Dream_Cloud@102,0 Dream_Cloud2@162,0",
+        pictures: [
+            { x: 0, width: 50, height: 48 },
+            { x: 50, width: 52, height: 46 },
+            null, // the game has fourteen
+            { x: 102, width: 60, height: 40 },
+            { x: 162, width: 60, height: 44 },
+            null,
+        ],
+    });
 });
 
 test("the world map's place dots are letters of a font the game has loaded; asking never loads it", () => {
