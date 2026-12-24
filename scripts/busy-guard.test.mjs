@@ -391,8 +391,11 @@ test("Slab: a reload asked for while two item switches save waits for both", asy
     const before = gga.Cards[1];
     t.after(() => (gga.Cards[1] = before));
     gga.Cards[1] = [...before];
-    const root = await openPage("src/ui/pages/world-5/slab/slab.js", (r) => switchRows(r, "").length > 1);
-    const [first, second] = switchRows(root, "");
+    const root = await openPage("src/ui/pages/world-5/slab/slab.js", (r) => paneOf(r, "slab"));
+    const tiles = byClass(paneOf(root, "slab"), "press-tile").filter(isOff).slice(0, 2);
+    const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
+    const first = await switchOn(root, tiles[0], nameOf(tiles[0]));
+    const second = await switchOn(root, tiles[1], nameOf(tiles[1]));
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -402,7 +405,7 @@ test("Slab: a reload asked for while two item switches save waits for both", asy
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.equal(gga.Cards[1].length, before.length + 2, "both flips landed");
-    await until(() => wordsOf(first) === "Registered" && wordsOf(second) === "Registered", "both rows to show it");
+    await until(() => !tiles.some(isOff), "both pictures to show it");
 });
 
 // ---- Worlds 4 to 7 -------------------------------------------------------------------------------------------------

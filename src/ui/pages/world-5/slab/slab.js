@@ -6,73 +6,123 @@
  *   gga.GreenStacks     - the items greenstacked (the game shows them on the Slab: "Added greenstack display to Slab")
  *   cList.SlabItemSort  - every item, in the Slab's order
  *
- * One page, two tabs: the Slab's registrations and the Greenstacks, each its own list with its filter (Missing only,
- * on the line under the title) and its tools. One read of the game fills both.
+ * One page, two tabs: the Slab's registrations and the Greenstacks, every item's own picture in the Slab's order, dark
+ * while it is missing. The game holds each as one list of items, so one switch writes the whole list, read again first.
  */
 
-import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { ItemRegistrationPart } from "../../../components/views/account/ItemRegistrationTab.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList, toolsPerTab, loadParts } from "../../../components/views/account/tabShared.js";
-
-const { div } = van.tags;
+import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { toIndexedArray } from "../../../utils/index.js";
+import { cleanName, writeVerified } from "../../../components/views/account/accountShared.js";
+import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 
 const TABS = [
     {
         id: "slab",
         label: "Slab",
-        historyPath: "Cards[1]",
+        path: "Cards[1]",
+        words: ["Registered", "Not registered"],
+        all: { on: "Register all", did: "registered", off: { label: "Unregister all", verb: "Unregister" } },
         keywords: ["Item Registration", "Registered Items", "Register"],
+        listOf: (raw) =>
+            toIndexedArray(raw)
+                .map((itemId) => String(itemId ?? "").trim())
+                .filter(Boolean),
     },
     {
         id: "greenstacks",
         label: "Greenstacks",
-        historyPath: "GreenStacks",
+        path: "GreenStacks",
+        words: ["Greenstacked", "Not greenstacked"],
+        all: { on: "Greenstack all", did: "greenstacked", off: { label: "Clear all", verb: "Clear" } },
         keywords: ["Greenstack", "Greenstacks", "Green stack"],
+        listOf: (raw) => {
+            if (!Array.isArray(raw)) throw new Error("The Greenstack list looks wrong. Refresh.");
+            return raw;
+        },
     },
 ];
 
-const SlabTab = () => {
-    const parts = new Map();
-    const busy = () => [...parts.values()].some((part) => part.busy());
-    const { loading, error, run, reload, pending: reloadPending } = useAccountLoad({ label: "Slab", busy });
-    const pending = () => loading.val || reloadPending.val || Boolean(error.val);
-    const load = () => run(() => loadParts(parts));
-    // A part's reload after a bulk write that landed in part waits for the writes still queued (#470).
-    for (const tab of TABS)
-        parts.set(tab.id, ItemRegistrationPart({ label: tab.label, historyPath: tab.historyPath, pending, reload }));
-    const activeId = van.state(TABS[0].id);
+const readList = async ({ label, path, listOf }) => {
+    const raw = await gga(path);
+    if (raw === null || raw === undefined) throw new Error(`Couldn't read the ${label} list. Refresh.`);
+    return listOf(raw);
+};
 
-    load();
+/** Puts items in the game's list, or takes them out; what the game added to it meanwhile stays. */
+const setItems = async (tab, itemIds, isIn) => {
+    const list = await readList(tab);
+    const [has, asked] = [new Set(list), new Set(itemIds)];
+    const next = isIn
+        ? list.concat(itemIds.filter((itemId) => !has.has(itemId)))
+        : list.filter((itemId) => !asked.has(itemId));
+    if (next.length === list.length) return;
+    try {
+        await writeVerified(tab.path, next);
+    } catch (caught) {
+        // One value (the whole list): it landed or it didn't, and reading it again says which.
+        const now = await readList(tab).catch(() => {
+            throw new Error("Not checked. Refresh.");
+        });
+        const holds = new Set(now);
+        if (!itemIds.every((itemId) => holds.has(itemId) === isIn)) throw caught;
+    }
+};
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+const readItems = async () => {
+    const ids = toIndexedArray((await readCList("SlabItemSort")) ?? [])
+        .map((itemId) => String(itemId ?? "").trim())
+        .filter(Boolean);
+    if (!ids.length) throw new Error("Couldn't read the Slab items.");
+    const itemIds = [...new Set(ids)];
+    const definitions = await readGgaEntries("ItemDefinitionsGET.h", itemIds, ["displayName"]);
+    return itemIds.map((itemId) => ({ itemId, name: cleanName(definitions[itemId]?.displayName, itemId) }));
+};
+
+const Slab = () =>
+    UpgradesPage({
         title: "Slab",
         description: "Which items the Slab has registered, and which you've greenstacked.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy() }),
-        // The open tab's filter.
-        toolbar: TABS.map((tab) => div({ hidden: () => activeId.val !== tab.id }, parts.get(tab.id).filter)),
-        state: { loading, error },
-        loadingText: "Reading the Slab",
-        errorTitle: "Couldn't read the Slab",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Slab",
-                page: "w5.slab",
-                activeId,
-                busy,
-                tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),
-                tools: toolsPerTab(Object.fromEntries(TABS.map((tab) => [tab.id, parts.get(tab.id).tools]))),
-                toolsLabel: (active) => parts.get(active.val).toolsLabel(),
-            })
-        ),
+        page: "w5.slab",
+        what: "Item",
+        word: (n) => `item${n === 1 ? "" : "s"}`,
+        tabs: TABS.map(({ id, label }) => ({ id, label })),
+        read: async () => {
+            const [items, ...lists] = await Promise.all([readItems(), ...TABS.map(readList)]);
+            return TABS.map((tab, i) => {
+                const { id, path, words, all } = tab;
+                const has = new Set(lists[i]);
+                return {
+                    id,
+                    tab: id,
+                    missing: "Missing only",
+                    flip: {
+                        ...all,
+                        write: async (things, isIn) => {
+                            await setItems(
+                                tab,
+                                things.map(({ itemId }) => itemId),
+                                isIn
+                            );
+                        },
+                    },
+                    things: items.map(({ itemId, name }) => ({
+                        id: `${id}-${itemId}`,
+                        itemId,
+                        name,
+                        picture: `item:${itemId}`,
+                        on: {
+                            label: words[0],
+                            off: words[1],
+                            path,
+                            value: has.has(itemId),
+                            write: (isIn) => setItems(tab, [itemId], isIn),
+                        },
+                    })),
+                };
+            });
+        },
     });
-};
 
 export default definePage({
     id: "w5.slab",
@@ -80,5 +130,5 @@ export default definePage({
     system: "Slab",
     description: "Slab registrations and Greenstacks.",
     tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
-    component: SlabTab,
+    component: Slab,
 });

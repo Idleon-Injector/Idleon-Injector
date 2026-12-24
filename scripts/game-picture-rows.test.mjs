@@ -934,72 +934,63 @@ for (const [file, tabs] of WORLDS) {
     });
 }
 
-test("Slab: 1983 items ask only for the pictures near the rows on screen; one without a picture keeps its room", async () => {
-    const watch = globalThis.IntersectionObserver;
+test("Slab: 1983 items come a few at a time and ask for no more pictures than the first ones", async () => {
     const list = game.cList?.SlabItemSort ?? game.gga.CustomLists.h.SlabItemSort;
     const was = [...list];
-    const watched = [];
-    let seen;
+    try {
+        list.splice(0, list.length, ...Array.from({ length: 1983 }, (_, i) => `Slab${i}`));
+        const asked = askGame({});
+        const root = await openTiles("src/ui/pages/world-5/slab/slab.js");
+        const tiles = () => byClass(root, "press-tile").length;
+        assert.ok(tiles() < 400, `the first ones of each tab (${tiles()})`);
+        await until(() => tiles() === 1983 + 80, "the rest of the open tab, and no more of the closed one");
+        click(button(root, "Greenstacks"));
+        await until(() => tiles() === 2 * 1983, "the rest of the other, once it is opened");
+        const names = asked.flatMap(([kind, ...batch]) => (kind === "item" ? batch : []));
+        assert.ok(names.length <= 43, `${names.length} asked`);
+    } finally {
+        list.splice(0, list.length, ...was);
+    }
+});
+
+test("a grid's pictures are asked a lot after another, without the ones scrolled past meanwhile", async () => {
+    const { usePress, PressTile } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+    const watch = globalThis.IntersectionObserver;
+    let scroll;
     globalThis.IntersectionObserver = class {
         constructor(call) {
-            seen ??= (rows) => call(rows);
+            scroll = (tiles, isIntersecting) => call(tiles.map((target) => ({ target, isIntersecting })));
         }
-        observe(row) {
-            watched.push(row);
-        }
-        unobserve() {}
+        observe() {}
         disconnect() {}
     };
     try {
-        const items = Array.from({ length: 1983 }, (_, i) => `Slab${i}`);
-        list.splice(0, list.length, ...items);
-        const asked = askGame({ missing: ["Slab1001"] });
-        const root = (await importRepo("src/ui/pages/world-5/slab/slab.js")).default.component();
-        await until(() => allRowsOf(root).length >= items.length, "the rows");
-        const names = () => asked.flatMap(([kind, ...batch]) => (kind === "item" ? batch : []));
-        await until(() => names().length > 0, "the first pictures");
-        assert.ok(names().length <= 20, "the first rows' only");
-
-        const rowOf = (name) => watched.find((row) => text(row).includes(name));
-        const scroll = (from, to, isIntersecting) =>
-            seen(items.slice(from, to).map((name) => ({ target: rowOf(name), isIntersecting })));
-        scroll(1000, 1010, true);
-        await until(() => names().includes("Slab1029"), "the rows close by");
-        const near = names().filter((name) => Number(name.slice(4)) >= 20);
-        assert.deepEqual(near.map((name) => Number(name.slice(4))).sort((a, b) => a - b)[0], 980);
-        assert.equal(near.length, 50, "the ten on screen, and twenty each way");
-        assert.equal(near[0], "Slab1000", "the ones on screen first");
-        const rowAt = (name) => allRowsOf(rowOf(name))[0];
-        const art_ = (name) => byClass(rowAt(name), "game-picture__art").map((node) => value(node.attributes.src));
-        await until(() => art_("Slab1005")[0] === "painted:item:Slab1005", "a row's picture");
-        assert.ok(shows(rowAt("Slab1001")), "no icon in the game: its room stays");
-        assert.ok(!art_("Slab1001")[0]?.startsWith("painted:"));
-
-        // Rows that have left the screen before the next look aren't asked for.
-        scroll(1000, 1010, false);
-        scroll(400, 405, true);
-        scroll(400, 405, false);
-        scroll(1500, 1505, true);
-        await until(() => names().includes("Slab1524"), "the new rows");
-        assert.ok(!names().includes("Slab402"));
-        assert.equal(new Set(names()).size, names().length, "none is asked twice");
-
-        // One that didn't come is asked again after a Refresh, once it's near; not by scrolling alone.
-        const before = names().length;
-        scroll(1500, 1505, false);
-        scroll(1000, 1010, true);
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        assert.equal(names().length, before);
-        const later = askGame({});
-        click(button(root, "Refresh"));
-        await until(() => art_("Slab1001")[0] === "painted:item:Slab1001", "the picture that failed");
-        assert.deepEqual(
-            later.flatMap(([kind, ...batch]) => (kind === "item" ? batch : [])),
-            ["Slab1001"]
+        const asked = [];
+        const answers = [];
+        const want = (names) => (asked.push(names), new Promise((resolve) => answers.push(resolve)));
+        const press = usePress({ want, whose: () => "the account" });
+        const [a, b, c, d] = ["a", "b", "c", "d"].map((id) =>
+            PressTile({ press, id, name: id, picture: `item:${id}` })
         );
+        press.lookIn({ contains: () => true });
+        scroll([a], true);
+        await until(() => asked.length, "the first lot");
+        scroll([b, c], true); // while the first is on its way
+        scroll([b], false);
+        scroll([d], true);
+        answers.shift()();
+        await until(() => asked.length === 2, "the second lot");
+        assert.deepEqual(asked, [["item:a"], ["item:c"]], "b was scrolled past");
+        assert.equal(press.tiles.get("a").near.val, true);
+        // Back at b: it is asked now.
+        answers.shift()();
+        await until(() => asked.length === 3, "the third lot");
+        scroll([b], true);
+        answers.shift()();
+        await until(() => asked.length === 4, "b's");
+        assert.deepEqual(asked.slice(2), [["item:d"], ["item:b"]]);
     } finally {
         globalThis.IntersectionObserver = watch;
-        list.splice(0, list.length, ...was);
     }
 });
 
@@ -1139,44 +1130,3 @@ for (const [file, name, picture] of [
         const names = asked.flatMap(([of, ...batch]) => batch.map((each) => `${of}:${each}`));
         assert.equal(new Set(names).size, names.length, "each asked once");
     });
-
-test("a grid's pictures are asked a lot after another, without the ones scrolled past meanwhile", async () => {
-    const { usePress, PressTile } = await importRepo("src/ui/components/views/account/components/PressPage.js");
-    const watch = globalThis.IntersectionObserver;
-    let scroll;
-    globalThis.IntersectionObserver = class {
-        constructor(call) {
-            scroll = (tiles, isIntersecting) => call(tiles.map((target) => ({ target, isIntersecting })));
-        }
-        observe() {}
-        disconnect() {}
-    };
-    try {
-        const asked = [];
-        const answers = [];
-        const want = (names) => (asked.push(names), new Promise((resolve) => answers.push(resolve)));
-        const press = usePress({ want, whose: () => "the account" });
-        const [a, b, c, d] = ["a", "b", "c", "d"].map((id) =>
-            PressTile({ press, id, name: id, picture: `item:${id}` })
-        );
-        press.lookIn({ contains: () => true });
-        scroll([a], true);
-        await until(() => asked.length, "the first lot");
-        scroll([b, c], true); // while the first is on its way
-        scroll([b], false);
-        scroll([d], true);
-        answers.shift()();
-        await until(() => asked.length === 2, "the second lot");
-        assert.deepEqual(asked, [["item:a"], ["item:c"]], "b was scrolled past");
-        assert.equal(press.tiles.get("a").near.val, true);
-        // Back at b: it is asked now.
-        answers.shift()();
-        await until(() => asked.length === 3, "the third lot");
-        scroll([b], true);
-        answers.shift()();
-        await until(() => asked.length === 4, "b's");
-        assert.deepEqual(asked.slice(2), [["item:d"], ["item:b"]]);
-    } finally {
-        globalThis.IntersectionObserver = watch;
-    }
-});
