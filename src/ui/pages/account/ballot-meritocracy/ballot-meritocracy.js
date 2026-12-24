@@ -2,7 +2,8 @@
  * Account › Ballot & Meritocracy (#5): both lists' bonuses as the game's own pictures, in colour while they count. The
  * game gives one of each list a week; `wide votebonus` ("Weekly bonuses") gives every switched-on one too. A pressed
  * bonus shows on the right (PressPage.js): the game's sentence and its own switch. With none pressed the same place has
- * the cheat's switch, and Enable all and Disable all for every bonus or the ones the top bar's search shows.
+ * the cheat's switch, and Enable all and Disable all for every bonus or the ones the top bar's search shows. What isn't
+ * known (whether the cheat runs, or the Ballot's week before its menu loads) is said as such, never as "doesn't count".
  *
  * Reads readComputed("votebonus", "status") (each bonus in the game's words, and the week's one) and saves
  * cheatConfig.wide.votebonus, one { id: "ballot4", on } per bonus. Its default, { id: "all", on: true }, is every bonus
@@ -31,7 +32,8 @@ import {
     stackBox,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
-import { ListPanel, ToolsTray } from "../../../components/views/account/tabShared.js";
+import { ignoreHeldKey, ToolsTray } from "../../../components/views/account/tabShared.js";
+import { Said } from "../../../components/inPlace.js";
 import {
     AutomationRow,
     createAutomationPicks,
@@ -148,14 +150,25 @@ const BallotMeritocracyPage = () => {
     // The cheat isn't an automation, so its entry is the page's: what the cheat states say, read with the page.
     const main = van.state(null);
     const mainNode = div({ class: "votes-main" });
-    const bonuses = new Map(); // id -> { id, kind, name, picture, text, gain, week, failed, tile }
+    const bonuses = new Map(); // id -> { id, kind, name, picture, text, gain, gives, stands, failed, refused, tile }
     const ids = van.state([]);
     const pictures = van.state(false);
     const press = usePress({ want: loadPictures });
-    const lists = LISTS.map(({ kind, label }) => ({ kind, label, week: van.state(""), grid: PressGrid() }));
+    const lists = LISTS.map(({ kind, label }) => ({
+        kind,
+        label,
+        week: van.state(""),
+        unknown: van.state(false),
+        grid: PressGrid(),
+    }));
 
     const isOn = ({ id }) => picks.get(id).on.val;
-    const counts = (bonus) => bonus.week.val || (Boolean(main.val?.on) && isOn(bonus));
+    /** Whether a bonus counts now: null while that isn't known. */
+    const counts = (bonus) => {
+        const byCheat = isOn(bonus) && (main.val ? main.val.on : false);
+        if (bonus.gives.val || byCheat) return true;
+        return bonus.gives.val === null || byCheat === null ? null : false;
+    };
 
     const tileOf = (bonus) =>
         PressTile({
@@ -165,9 +178,14 @@ const BallotMeritocracyPage = () => {
             // Colour or not says whether it counts; the words are for a screen reader, and for a page without pictures.
             note: () =>
                 span(
-                    { class: bonus.week.val ? "votes-week" : "" },
+                    { class: bonus.gives.val ? "votes-week" : "" },
                     bonus.gain.val,
-                    counts(bonus) ? "" : span({ class: "votes-off" }, " Doesn't count")
+                    counts(bonus)
+                        ? ""
+                        : span(
+                              { class: "votes-off" },
+                              counts(bonus) === null ? " Not known if it counts" : " Doesn't count"
+                          )
                 ),
             picture: bonus.picture,
             art: () => pictureIn(bonus.picture, TILE, 2),
@@ -180,11 +198,14 @@ const BallotMeritocracyPage = () => {
     const show = (status) => {
         const read = LISTS.flatMap(({ kind }) =>
             status[kind].bonuses.map(({ id, text }, index) => {
-                const { active } = status[kind]; // the Ballot's is null before its menu loads
-                return { id, kind, index, text, name: nameOf(kind, index, text), week: active === index };
+                // The Ballot's is null before its menu loads. Its second bonus stands in for a winner out of reach.
+                const { active, standIn } = status[kind];
+                const stands = index === 1 && Boolean(standIn);
+                const gives = active === null ? null : active === index || stands;
+                return { id, kind, index, text, name: nameOf(kind, index, text), gives, stands };
             })
         );
-        for (const { id, kind, index, text, name, week } of read) {
+        for (const { id, kind, index, text, name, gives, stands } of read) {
             if (!bonuses.has(id))
                 bonuses.set(id, {
                     id,
@@ -192,16 +213,23 @@ const BallotMeritocracyPage = () => {
                     picture: pictureOf(kind, index),
                     text: van.state(""),
                     gain: van.state(""),
-                    week: van.state(false),
+                    gives: van.state(false),
+                    stands: van.state(false),
                     failed: van.state(null),
+                    refused: van.state(""), // what "Turn on" couldn't do
                 });
             const bonus = bonuses.get(id);
             bonus.name = name;
             bonus.text.val = text;
             bonus.gain.val = gainOf(text);
-            bonus.week.val = week;
+            bonus.gives.val = gives;
+            bonus.stands.val = stands;
         }
-        for (const list of lists) list.week.val = read.find(({ kind, week }) => week && kind === list.kind)?.name ?? "";
+        for (const list of lists) {
+            const own = read.filter(({ kind }) => kind === list.kind);
+            list.unknown.val = status[list.kind].active === null;
+            list.week.val = own.find(({ gives, stands }) => gives && !stands)?.name ?? "";
+        }
         // An amount follows the multipliers, which the switches change: only other bonuses make the tiles again.
         const now = JSON.stringify(read.map(({ id, name }) => [id, name]));
         if (now === signature) return;
@@ -237,7 +265,10 @@ const BallotMeritocracyPage = () => {
                         entry: main,
                         // Queued, so it reads after every save asked for before it (a bonus save already calls
                         // tab.afterSave in turn).
-                        onSwitched: () => inTurn(tab.afterSave, tab.waiting.onLate),
+                        onSwitched: () => {
+                            for (const { refused } of bonuses.values()) refused.val = "";
+                            return inTurn(tab.afterSave, tab.waiting.onLate);
+                        },
                         what: "cheat",
                     })
                 );
@@ -246,7 +277,10 @@ const BallotMeritocracyPage = () => {
                 const first = status.ballot.bonuses.map((_, index) => pictureOf("ballot", index));
                 await loadPictures(first);
                 pictures.val = first.some((key) => art.get(key));
-            } else void press.again();
+            } else
+                void press.again().then(() => {
+                    pictures.val ||= [...bonuses.values()].some(({ picture }) => art.get(picture));
+                });
             ids.val = LISTS.flatMap(({ kind }) => status[kind].bonuses.map(({ id }) => id));
             picks.sync(cheatConfig.wide.votebonus);
             show(status);
@@ -265,35 +299,51 @@ const BallotMeritocracyPage = () => {
             held.some(({ id, on }) => id === "all" && on) ? ids.val.map((id) => ({ id, on: true })) : held,
     });
 
+    /** A save that worked wrote every pick to the file: a bonus that lacked only that is saved now. */
+    const written = () => {
+        for (const bonus of bonuses.values()) {
+            if (bonus.fileLacks) bonus.failed.val = null;
+            bonus.fileLacks = false;
+        }
+    };
+
     // ---- A pressed bonus ----
     const detail = (id) => {
         const bonus = bonuses.get(id);
         const write = useWriteStatus();
         const late = useStillWaiting();
         // While the cheat is off no bonus counts, whatever its own switch says: said here, with the way out beside it.
-        const paused = () => !main.val?.on && !bonus.week.val;
+        const paused = () => Boolean(main.val) && main.val.on === false && !bonus.gives.val;
         const turning = useWriteStatus();
-        const refused = van.state("");
         const turnOn = ActionButton({
             label: "Turn on",
             status: turning.status,
-            buttonProps: { hidden: () => !paused() },
+            buttonProps: { hidden: () => !paused(), onkeydown: ignoreHeldKey },
             onClick: async (e) => {
                 e.preventDefault();
-                refused.val = "";
+                bonus.refused.val = "";
                 const { ok, error } = await turning.run(() =>
-                    switchAutomation(CHEAT, true, late.onLate).finally(() => inTurn(tab.afterSave))
+                    switchAutomation(CHEAT, true, late.onLate, true, main).finally(() => inTurn(tab.afterSave))
                 );
-                if (!ok) refused.val = error.message;
+                if (!ok)
+                    bonus.refused.val = main.val.on
+                        ? `On now, but not at the next start: ${error.message}`
+                        : error.message;
                 // The button goes with what it was for: the keys stay on the line.
-                else if (document.activeElement === turnOn || document.activeElement === document.body)
+                if (!paused() && [turnOn, document.body].includes(document.activeElement))
                     row.querySelector("input").focus({ preventScroll: true });
             },
         });
         const note = () => {
             if (late.notice.val) return late.notice.val;
-            if (bonus.week.val) return "This week's bonus: it counts either way.";
-            return paused() ? refused.val || `${ALL} are off: nothing here counts.` : "";
+            if (bonus.refused.val) return bonus.refused.val;
+            if (bonus.stands.val) return "It counts now: this week's one needs a world you haven't reached.";
+            if (bonus.gives.val) return "This week's bonus: it counts either way.";
+            if (main.val.on === null) return `Not known if ${ALL.toLowerCase()} are on: press Refresh.`;
+            if (!paused()) return "";
+            return bonus.gives.val === null
+                ? `${ALL} are off. This week's one isn't known yet.`
+                : `${ALL} are off: nothing here counts.`;
         };
         const row = PressSwitch({
             label: COUNT,
@@ -302,7 +352,14 @@ const BallotMeritocracyPage = () => {
             action: turnOn,
             checked: () => isOn(bonus),
             failed: bonus.failed,
-            onFlip: (on) => write.run(() => picks.set(id, { on }, late.onLate)),
+            onFlip: async (on) => {
+                const saved = await write.run(() => picks.set(id, { on }, late.onLate));
+                bonus.fileLacks = Boolean(saved.error?.fileOnly);
+                if (saved.ok) written();
+                // Switching one on puts the cheat on too, now and at start.
+                if (saved.ok && on) bonus.refused.val = "";
+                return saved;
+            },
         });
         const twin = [...bonuses.values()].find((other) => other !== bonus && other.text.val === bonus.text.val);
         return div(
@@ -312,24 +369,65 @@ const BallotMeritocracyPage = () => {
                 name: bonus.name,
                 lines: [() => bonus.text.val, twin ? "The game lists this one twice." : null].filter(Boolean),
             }),
-            row
+            row,
+            Notice(() => !press.sheet.val)
         );
     };
 
     // ---- Nothing pressed: every bonus, or the ones the top bar's search shows. ----
+    // Once the game took it, no bonus it covered is "Not saved" any more.
+    const setAll = async (covered, on, onLate) => {
+        const saved = () => {
+            for (const id of covered) bonuses.get(id).failed.val = null;
+        };
+        await picks.setAll(covered, on, onLate).catch((error) => {
+            if (error.fileOnly) saved();
+            throw error;
+        });
+        saved();
+        written();
+    };
     const bulk = usePicksBulk({
-        targets: () => [[picks, ids.val]],
+        targets: () => [[{ ...picks, setAll }, ids.val]],
         // With every bonus on it still has work while the cheat is off now or at start: switching it on.
         done: (on, total) => on === total && Boolean(main.val?.on) && tab.atStart(CHEAT),
         words: ["bonus", "bonuses"],
         waiting: tab.waiting,
         loading: () => tab.loading.val,
-        retry: "Enable all or Disable all saves it again.",
+        retry: "It's lost at the next start.",
     });
+    // The game has the picks and the file doesn't: this sends them once more as they are, which neither Enable all nor
+    // Disable all does.
+    const resaving = useWriteStatus();
+    const resaved = van.state(null); // what was said before it worked
+    const SaveAgain = () =>
+        ActionButton({
+            label: "Save again",
+            status: resaving.status,
+            buttonProps: { hidden: () => !(picks.fileBehind() && said.val?.kind === "failed") },
+            onClick: async (e) => {
+                e.preventDefault();
+                const before = bulk.said.val;
+                const { ok } = await resaving.run(() => picks.resave(tab.waiting.onLate));
+                if (!ok) return;
+                resaved.val = before;
+                written();
+            },
+        });
     const shown = () =>
         ids.val.map((id) => bonuses.get(id)).filter((bonus) => bonus?.tile && shownBySearch(bonus.tile));
     const stacked = (at) => (isSearching() ? shown()[STACK.indexOf(at)] : shown()[at]);
-    const said = tab.waiting.over(bulk.said);
+    const said = tab.waiting.over({
+        get val() {
+            return bulk.said.val === resaved.val ? null : bulk.said.val;
+        },
+    });
+    const countLine = () => {
+        const now = shown().map(counts);
+        const n = now.filter(Boolean).length;
+        const words = `${n} ${n === 1 ? "counts" : "count"} now`;
+        return now.includes(null) ? `At least ${words}` : words;
+    };
     const tray = ToolsTray({ activeId: van.state(""), toolsLabel: bulk.label, tools: (_, ask) => bulk.tools(ask) });
     const rest = div(
         { class: "press-values press-values--all" },
@@ -347,38 +445,56 @@ const BallotMeritocracyPage = () => {
             {
                 class: () => joinClasses("press-values__where", said.val?.kind === "failed" && "is-said"),
                 hidden: () => Boolean(tray.asking.val),
-                role: "status",
             },
-            () => said.val?.text ?? `${shown().filter(counts).length} count now`
+            span({ role: "status" }, () => said.val?.text ?? countLine()),
+            SaveAgain()
         ),
         mainNode,
         tray.node
     );
 
-    const list = ListPanel({
-        body: lists.map(({ kind, label, week, grid }) =>
-            div(
-                { class: "account-section press-part" },
-                div(
-                    { class: "account-section__header" },
-                    h2({ class: "account-section__title" }, label),
-                    span(
-                        { class: "votes-now", hidden: () => !week.val },
-                        "This week ",
-                        span(() => week.val)
-                    ),
-                    kind === "ballot" ? PressAll(press, "Change all") : null
-                ),
-                grid
-            )
+    // What the part for all of them says, said too while a bonus stands in its place (under it, where nothing moves) or it
+    // is a sheet (over the list).
+    const Notice = (here) =>
+        div(
+            { class: "votes-notice", hidden: () => !said.val || !here() },
+            Said({ said, className: "said--line" }),
+            SaveAgain()
+        );
+    const all = () => `Change all ${shown().length} ${shown().length === 1 ? "bonus" : "bonuses"}`;
+    const list = div(
+        { class: () => joinClasses("tabbed-list no-tabs has-tools", isSearching() && "is-searching") },
+        div(
+            { class: "tabbed-list__head" },
+            Notice(() => press.sheet.val),
+            div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, all))
         ),
-    });
+        div(
+            { class: "tabbed-list__body" },
+            ...lists.map(({ label, week, unknown, grid }) =>
+                div(
+                    { class: "account-section press-part" },
+                    div(
+                        { class: "account-section__header" },
+                        h2({ class: "account-section__title" }, label),
+                        span({ class: "votes-now", hidden: () => !week.val && !unknown.val }, "This week ", () =>
+                            span({ class: week.val ? "votes-now__name" : "" }, week.val || "isn't known yet")
+                        )
+                    ),
+                    grid
+                )
+            )
+        )
+    );
     const side = PressSide({ press, list, name: "Bonus", rest, detail });
 
     tab.load();
     // The player's own Refresh takes back what failed.
     const refresh = () => {
-        for (const { failed } of bonuses.values()) failed.val = null;
+        for (const { failed, refused } of bonuses.values()) {
+            failed.val = null;
+            refused.val = "";
+        }
         return tab.load();
     };
 
