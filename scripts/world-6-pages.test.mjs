@@ -534,6 +534,37 @@ test("Undo of an Endless wins save clears the game's win bonuses too", async () 
     assert.equal("SummWinBonus" in gga.DNSM.h, false, "the bonuses are cleared");
 });
 
+test("Win all and Buy all are one step each in History, and one Undo puts everything back", async (t) => {
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const won = [...gga.Summon[1]];
+    const bought = String(gga.Ninja[102][9]);
+    t.after(() => ((gga.Summon[1] = won), (gga.Ninja[102][9] = bought)));
+    for (const { page, tab, label, holds, before } of [
+        { page: SUMMONING, tab: "Battles", label: "Win all", holds: () => [...gga.Summon[1]], before: won },
+        {
+            page: SNEAKING,
+            tab: "Jade Emporium",
+            label: "Buy all",
+            holds: () => String(gga.Ninja[102][9]),
+            before: bought,
+        },
+    ]) {
+        const known = new Set((await fetchChanges()).actions.map(({ id }) => id));
+        const { root } = await openPane(page, tab);
+        click(buttonNamed(restOf(root), label));
+        await until(() => holds().length > before.length, label);
+        const steps = async () => (await fetchChanges()).actions.filter(({ id }) => !known.has(id));
+        await until(async () => (await steps()).length > 0, "its entry in History");
+        const made = await steps();
+        assert.equal(made.length, 1, `${label}: one step`);
+        gga.DNSM.h.SummWinBonus = [1, 2, 3];
+        await undoAction(made[0].id);
+        assert.deepEqual(holds(), before, `${label}: all back`);
+        if (label === "Win all") assert.equal("SummWinBonus" in gga.DNSM.h, false, "the win bonuses follow");
+    }
+});
+
 // ---- Beanstalk ---------------------------------------------------------------------------------------------------
 
 test("Beanstalk: a Refresh that read the game before a save landed doesn't put the old level back", async () => {
