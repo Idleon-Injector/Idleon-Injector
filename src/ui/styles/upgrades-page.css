@@ -270,7 +270,8 @@
     grid-column: 2 / -1;
     justify-self: end;
     height: 32px;
-    margin: 8px 0 0;
+    /* Set all's 8px, less the grid's own 2px between lines. */
+    margin: 6px 0 0;
     padding: 0 14px;
 }
 .upgrades-page .press-pair .account-btn.is-under:not([hidden]) ~ .press-values__line {
