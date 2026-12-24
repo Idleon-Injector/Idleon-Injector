@@ -149,6 +149,8 @@ export const setAllLines = (container) => linesIn(container, shownBySearch);
  * @param {(line: *) => {val: *}} [opts.stateOf] a line's value state
  * @param {(line: *) => number|null} [opts.maxOf] a line's max, null for none
  * @param {string|(() => string)} [opts.placeholder] the field's label ("Level"), or what gives it for the open tab
+ * @param {() => boolean} [opts.isLevel] whether the number is a level, for the question ("to level 5"): by default when
+ *   the field says so
  * @param {(result: object, lines: Array) => void} [opts.onDone] called with how the write went (useWriteStatus' run
  *   result) and the lines it was for
  * @param {() => *} [opts.askedFor] what else the question is about (the character in play): when it differs at the
@@ -161,6 +163,7 @@ export const SetAllTool = ({
     write = null,
     bulk = useWriteStatus(),
     placeholder = "Level",
+    isLevel = () => resolveValue(placeholder) === "Level",
     disabled = false,
     stateOf = (line) => line.valueState,
     maxOf = (line) => line.max,
@@ -241,7 +244,7 @@ export const SetAllTool = ({
         if (!o)
             return ask({
                 ...asked,
-                question: `Lower ${l} ${word(l)} to ${resolveValue(placeholder) === "Level" ? `level ${number}` : number}?`,
+                question: `Lower ${l} ${word(l)} to ${isLevel() ? `level ${number}` : number}?`,
                 confirmLabel: l === 1 ? "Lower it" : "Lower them",
                 onConfirm: run(all, n, false),
             });

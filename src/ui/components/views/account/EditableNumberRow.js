@@ -118,15 +118,27 @@ export const EditableNumberRow = ({
     const isUnset = (value) => unset !== null && value === unset;
     const formatCommittedValue = (value) =>
         isUnset(value) ? "" : typeof formatter === "function" ? formatter(value ?? 0) : String(value ?? 0);
-    const { inputValue, status, reason, undo, handlers, run, isDisabled, applyValue, focus, blur, cancel } =
-        useNumericEditor({
-            valueState,
-            normalize,
-            write,
-            format: formatCommittedValue,
-            whole: inputMode === "int",
-            disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
-        });
+    const {
+        inputValue,
+        status,
+        reason,
+        undo,
+        handlers,
+        run,
+        isDisabled,
+        applyValue,
+        focus,
+        blur,
+        cancel,
+        failedBefore,
+    } = useNumericEditor({
+        valueState,
+        normalize,
+        write,
+        format: formatCommittedValue,
+        whole: inputMode === "int",
+        disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
+    });
 
     if (dropWhenOff) {
         let off = false;
@@ -137,6 +149,8 @@ export const EditableNumberRow = ({
         });
     }
     if (failure) {
+        // The row was made again after a save failed: it goes on saying why.
+        if (failure.rawVal) failedBefore(failure.rawVal);
         // A refused undo isn't one: the value was saved, and the row says why it stays.
         van.derive(() => (failure.val = status.val === "error" && !undo.refused.val ? reason.val : ""));
         // The page took it back (All to saved it, a Refresh read it): the row lets go of it too.

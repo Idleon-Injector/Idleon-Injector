@@ -343,7 +343,10 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
                 return;
             }
             if (isEditField(e.target)) label = labelOf(e.target) || label;
-            void save(e.target);
+            // Chromium says the focus left while a row is being taken off the page (a read made its list again): nobody
+            // committed that draft, and it may be another character's by now. After an ordinary leaving this runs at once.
+            const { currentTarget: row, target: field } = e;
+            queueMicrotask(() => (row?.isConnected === false ? revert?.() : void save(field)));
         },
     };
 
@@ -353,6 +356,8 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         save,
         run,
         cancel,
+        /** Say from the start why this field's last save failed: its row was made again since. */
+        failedBefore: (why) => settle("error", why),
         handlers,
         isBusy: () => saveLoops > 0,
         undo: { offer, washed, refused, reason, run: undo, hold },

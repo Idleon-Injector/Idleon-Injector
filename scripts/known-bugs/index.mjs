@@ -169,7 +169,10 @@ export function pressedRow(root, name) {
     const tile = find(root, "press-tile").find((node) => nameOf(node) === name);
     if (!tile) return undefined;
     if (!find(tile, "is-open").length) tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
-    return find(root, "press-values").find((node) => text(find(node, "press-head__name")[0]) === name);
+    // Its line, or its lines where it has several.
+    return [...find(root, "press-lines"), ...find(root, "press-values")].find(
+        (node) => text(find(node, "press-head__name")[0]) === name
+    );
 }
 
 /** Call a route the way TinyRouter would, and return the response. */
