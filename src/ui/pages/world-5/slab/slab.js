@@ -21,7 +21,7 @@ const TABS = [
         id: "slab",
         label: "Slab",
         path: "Cards[1]",
-        words: ["Registered", "Not registered"],
+        words: ["Registered", "Missing"],
         all: { on: "Register all", did: "registered", off: { label: "Unregister all", verb: "Unregister" } },
         keywords: ["Item Registration", "Registered Items", "Register"],
         listOf: (raw) =>
@@ -33,7 +33,7 @@ const TABS = [
         id: "greenstacks",
         label: "Greenstacks",
         path: "GreenStacks",
-        words: ["Greenstacked", "Not greenstacked"],
+        words: ["Greenstacked", "Missing"],
         all: { on: "Greenstack all", did: "greenstacked", off: { label: "Clear all", verb: "Clear" } },
         keywords: ["Greenstack", "Greenstacks", "Green stack"],
         listOf: (raw) => {

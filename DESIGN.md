@@ -751,7 +751,7 @@ World 5 uses the same pieces; two shared pages moved onto them:
   cavern's picture on the right. A number that comes alone has no "all" on the right.
 - **The Slab and the Greenstack** are every item in the game's order, dark while it is missing, searched from the top
   bar. "Missing only" (off at the start) stands over the grid; Register all then adds just those shown. An item switched
-  on stays until it is closed, so nothing moves under the pointer. A grid of hundreds is made a few tiles at a time, and
+  on stays in its place until the next read, so nothing moves under the pointer. A grid of hundreds is made a few tiles at a time, and
   asks for the pictures near the window only. _test (world-5-pages, game-picture-rows)_
 - **The menu follows the game's screens:** Sailing and Gaming are one page each, the game's screens as tabs (Sailing:
   Boats, Captains, Islands, Artifacts, Loot Pile; Gaming: Garden, Imports, Rat King, Superbits, Palette), not entries in
