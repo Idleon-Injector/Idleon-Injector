@@ -35,15 +35,15 @@
 }
 /* What it is doing stands under its level, a line each, and the lines are always kept: one can be doing both. */
 .bubba-part--charisma .press-tile__note {
-    min-height: 2.8rem;
-    line-height: 1.15;
+    min-height: 3rem;
 }
 .bubba-doing {
     display: block;
+    line-height: 0.9375rem;
 }
 /* A wide tile has the room to say it is levelling beside its level. */
 .is-wide .bubba-part--charisma .press-tile__note {
-    min-height: 1.9rem;
+    min-height: 2.05rem;
 }
 .is-wide .bubba-doing--levelling {
     display: inline;
