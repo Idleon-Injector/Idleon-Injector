@@ -326,10 +326,8 @@ export default () => ({
                         i % 4 === 3 ? "Leaf|Stick|Rock|Log" : "Blank420q",
                         "5",
                         "1|0|Well_done",
-                        "10",
-                        "100",
-                        "1000",
-                        "5000",
+                        // Ten stages, as every task of the game has but one.
+                        ..."10,100,1000,5000,10000,20000,50000,100000,200000,500000".split(","),
                     ])
                 ),
                 // Per world: [description, its second line, ..., [5] max purchases, cost, .., .., turns, picture, per
