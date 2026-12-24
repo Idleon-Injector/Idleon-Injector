@@ -21,6 +21,7 @@ const files = {
     "assets/data/BribeOafk.png": picture("BribeOafk", 315, 80),
     "assets/data/ForgeB.png": picture("ForgeB", 114, 100),
     "assets/data/ExaltFrag.png": picture("ExaltFrag", 31, 22),
+    "assets/data/SignStar2a.png": picture("SignStar2a", 30, 30),
     "assets/data/Coins5.png": picture("Coins5", 21, 21),
     "assets/data/EquipmentHats38.png": picture("Hats38", 36, 36),
     "assets/data/StampA1.png": picture("StampA1", 30, 30),
@@ -373,6 +374,7 @@ test("World 1's: a bribe's letter, the forge, and the page's own files", () => {
         ["bribe", "Oafk", "BribeOafk", 315, 80],
         ["page", "ForgeB", "ForgeB", 114, 100],
         ["page", "ExaltFrag", "ExaltFrag", 31, 22],
+        ["page", "SignStar2a", "SignStar2a", 30, 30],
         ["page", "Coins5", "Coins5", 21, 21],
     ]) {
         assert.deepEqual(getGamePictures(kind, [name, "Nothing"]), {
