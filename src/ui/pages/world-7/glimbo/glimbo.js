@@ -1,118 +1,32 @@
-import van from "../../../vendor/van-1.6.0.js";
+/**
+ * World 7 - Glimbo
+ *
+ * What Glimbo trades for (Research[27][n], an item's id), each with how often it was traded (Research[12][n]).
+ */
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import {
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-    toInt,
-} from "../../../components/views/account/accountShared.js";
+import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
+import { cleanName, toInt } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
-
-const GLIMBO_LEVELS_PATH = "Research[12]";
-
-const GlimboRow = ({ entry, levelState, pictures }) =>
-    SimpleNumberRow({
-        entry: {
-            ...entry,
-            leading: () => pictures.of(entry.itemId),
-            rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
-        },
-        valueState: levelState,
-    });
-
-const GlimboTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Glimbo" });
-    const entriesState = van.state([]);
-    const levelStates = new Map();
-    const pictures = rowPictures({ kind: "item", box: 48, size: 40 });
-    const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
-
-    const buildEntries = async (rawItemIds) => {
-        const itemIds = toIndexedArray(rawItemIds ?? [])
-            .map((entry) => String(entry ?? "").trim())
-            .filter(Boolean);
-        const itemDefs = itemIds.length
-            ? await readGgaEntries("ItemDefinitionsGET.h", itemIds, ["displayName", "DisplayName", "Name", "name"])
-            : {};
-
-        return itemIds.map((itemId, index) => {
-            const definition = itemDefs[itemId] ?? {};
-
-            return {
-                index,
-                path: `${GLIMBO_LEVELS_PATH}[${index}]`,
-                itemId,
-                name: cleanName(
-                    definition.displayName ?? definition.DisplayName ?? definition.Name ?? definition.name,
-                    itemId
-                ),
-                formatted: false,
-                showIndex: false,
-            };
-        });
-    };
-
-    const reconcileGlimboRows = () => {
-        reconcileRows(entriesState.val.map((entry) => entry.itemId).join("|"), () =>
-            entriesState.val.map((entry) =>
-                GlimboRow({
-                    entry,
-                    pictures,
-                    levelState: getOrCreateState(levelStates, entry.index),
-                })
-            )
-        );
-    };
-
-    const load = async () =>
-        run(async () => {
-            entriesState.val = await buildEntries(await readCList("Research[27]"));
-            await pictures.load(entriesState.val.map((entry) => entry.itemId));
-            reconcileGlimboRows();
-
-            const levels = toIndexedArray((await gga(GLIMBO_LEVELS_PATH)) ?? []);
-            for (const entry of entriesState.val) {
-                getOrCreateState(levelStates, entry.index).val = toInt(levels[entry.index], { min: 0 });
-            }
-        });
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Glimbo",
-        description: "Glimbo's trade levels, one per item.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading Glimbo",
-        errorTitle: "Couldn't read Glimbo",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                body: listNode,
-                empty: () => (entriesState.val.length ? null : "No trades found"),
-                setAll: { word: (n) => (n === 1 ? "trade" : "trades") },
-            })
-        ),
-    });
+const readTrades = async () => {
+    const ids = toIndexedArray((await readCList("Research[27]")) ?? [])
+        .map((id) => String(id ?? "").trim())
+        .filter(Boolean);
+    const items = ids.length ? await readGgaEntries("ItemDefinitionsGET.h", ids, ["displayName"]) : {};
+    return ids.map((id) => ({ id, name: cleanName(items[id]?.displayName, id) }));
 };
 
-// Its lines, for the menu's search.
-const lines = async () => {
-    const ids = toIndexedArray((await readCList("Research[27]")) ?? []).map(String);
-    const items = await readGgaEntries("ItemDefinitionsGET.h", ids, ["displayName"]);
-    return ids.map((id) => [cleanName(items[id]?.displayName)]);
+const read = async () => {
+    const [trades, rawLevels] = await Promise.all([readTrades(), gga("Research[12]")]);
+    const levels = toIndexedArray(rawLevels ?? []);
+    const things = trades.map(({ id, name }, index) => ({
+        id: String(index),
+        name,
+        picture: `item:${id}`,
+        fields: [{ path: `Research[12][${index}]`, value: toInt(levels[index], { min: 0 }) }],
+    }));
+    return [{ id: "trades", things }];
 };
 
 export default definePage({
@@ -121,6 +35,15 @@ export default definePage({
     system: "Glimbo",
     description: "Glimbo trade levels.",
     keywords: ["Trades"],
-    lines,
-    component: GlimboTab,
+    // Its lines, for the menu's search.
+    lines: async () => (await readTrades()).map(({ name }) => [name]),
+    component: () =>
+        UpgradesPage({
+            title: "Glimbo",
+            description: "The level of Glimbo's trade for each item.",
+            what: "Trade",
+            word: (n) => (n === 1 ? "trade" : "trades"),
+            read,
+            empty: "No trades found",
+        }),
 });

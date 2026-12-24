@@ -3,7 +3,7 @@
 // the game holds.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -25,13 +25,10 @@ const elements = (node, out = []) => {
 };
 const classes = (node) => String(typeof node.attributes.class === "function" ? "" : node.attributes.class);
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
-// The picked square of a board (BoardEditor): its row, the ones picked before kept hidden.
-const openSquareOf = (root) =>
-    byClass(root, "board-editor__square").find((square) => !square.attributes.hidden) ??
-    byClass(root, "board-editor")[0];
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
-const findRow = (root, label) =>
-    byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
+const tilesOf = (root) => byClass(root, "press-tile");
+const nameOfTile = (tile) => text(byClass(tile, "press-tile__name")[0]);
+const isBare = (tile) => classes(tile).includes("is-bare");
 const buttonNamed = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
 const writesSince = (start) => requests.slice(start).filter((entry) => entry.includes("/write"));
@@ -73,74 +70,73 @@ const hold = (part) => {
     };
 };
 const OBSERVATIONS = "src/ui/pages/world-7/research/observations.js";
-// An observation's line: its Insight Lv and Insight EXP fields, then its Unlocked switch.
-const observationTiles = (root) =>
-    byClass(root, "account-row").filter((row) => elements(row).some((node) => node.attributes.role === "switch"));
+const openObservation = async (i) => {
+    const root = await openPage(OBSERVATIONS, (node) => tilesOf(node).length > 3);
+    return pressOne(root, nameOfTile(tilesOf(root)[i]));
+};
 
 test("Observations: leaving Insight Lv or Insight EXP saves what was typed", async () => {
-    const root = await openPage(OBSERVATIONS, (node) => observationTiles(node).length > 3);
-    const tile = observationTiles(root)[1];
-    const [level, exp] = inputs(tile);
+    const { rows } = await openObservation(1);
+    const [level, exp] = rows.map((row) => inputs(row)[0]);
     focus(level);
     type(level, 42);
-    leave(tile, level);
-    await settled(tile);
+    leave(rows[0], level);
+    await settled(rows[0]);
     assert.equal(Research[4][1], 42);
 
-    // Typed in EXP, then Tab to Insight Lv and out of the tile.
     focus(exp);
     type(exp, 777);
-    leave(tile, exp, level);
+    leave(rows[1], exp, level);
     focus(level);
-    leave(tile, level);
+    leave(rows[0], level);
     await until(() => Research[3][1] === 777, "the EXP to save");
     assert.equal(exp.value, "777");
 });
 
 test("Observations: saving Insight Lv keeps the Insight EXP the game gained since the page read", async () => {
-    const root = await openPage(OBSERVATIONS, (node) => observationTiles(node).length > 3);
-    const tile = observationTiles(root)[2];
-    const [level] = inputs(tile);
+    const {
+        rows: [row],
+    } = await openObservation(2);
+    const [level] = inputs(row);
     Research[3][2] = 99999;
     const start = requests.length;
     focus(level);
     type(level, 3);
-    press(tile, level, "Enter");
-    await settled(tile);
-    assert.equal(stateOf(tile), "success");
+    press(row, level, "Enter");
+    await settled(row);
+    assert.equal(stateOf(row), "success");
     assert.equal(Research[4][2], 3);
     assert.equal(Research[3][2], 99999, "the EXP the game gained stays");
     assert.equal(writesSince(start).length, 1, "only Insight Lv is written");
 });
 
 test("Research Grid: Refresh while a level saves keeps the typed level, and leaving again writes nothing", async () => {
-    const GRID = "src/ui/pages/world-7/research/grid.js";
-    const tiles = (root) => byClass(root, "research-grid-tile").filter((tile) => tile.attributes.disabled === false);
-    const root = await openPage(GRID, (node) => tiles(node).length > 3);
-    // A square picked opens its row under the board.
-    const card = () => byClass(openSquareOf(root), "account-row")[0];
-    const tile = tiles(root)[3];
-    tile.listeners.click({});
-    await until(card, "the square's row");
-    const index = Number(tile.attributes["data-square"]);
+    const root = await openPage("src/ui/pages/world-7/research/grid.js", (node) => tilesOf(node).length > 3);
+    const name = nameOfTile(tilesOf(root)[3]);
+    const {
+        rows: [row],
+    } = await pressOne(root, name);
+    const index = game.gga.CustomLists.h.ResGridSquares.findIndex(
+        (square) => String(square[0]).replace(/_/g, " ") === name
+    );
     const max = Number(game.gga.CustomLists.h.ResGridSquares[index][1]);
     const next = Research[0][index] === max ? 0 : max;
-    const [field] = inputs(card());
+    const [field] = inputs(row);
 
     focus(field);
     type(field, next);
     const release = hold("/write");
-    leave(card(), field);
+    leave(row, field);
     // Refresh reads the game while the save's write waits.
     await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
     release();
-    await settled(card());
+    await settled(row);
     assert.equal(Research[0][index], next);
     assert.equal(field.attributes.value, String(next), "the field keeps the saved level");
 
     const start = requests.length;
     focus(field);
-    leave(card(), field);
+    leave(row, field);
     await tick();
     assert.deepEqual(writesSince(start), [], "leaving the untouched field writes nothing");
     assert.equal(Research[0][index], next);
@@ -191,24 +187,29 @@ test("Sushi Tools: Refresh during a settings save keeps the typed setting, and t
 });
 
 const MENAGERIE = "src/ui/pages/world-7/menagerie/menagerie.js";
-const menagerieRead = (node) => Boolean(findRow(node, "Lumi balance"));
-// The unlocks are the page's switches, in the game's order.
-const unlockRow = (root, n) =>
-    byClass(root, "account-row").filter((row) => elements(row).some((node) => node.attributes.role === "switch"))[n];
+const menagerieRead = (node) => tilesOf(node).length > 60;
+const openTab = (page, label) =>
+    elements(page)
+        .find((node) => node.attributes.role === "tab" && text(node) === label)
+        .listeners.click();
 
-test("Menagerie: fields stay usable while a save runs, and a second Enter saves too", async () => {
+test("Menagerie: fields stay usable while a save runs, a second Enter saves too, and each offers its Undo", async () => {
     const root = await openPage(MENAGERIE, menagerieRead);
-    const rank = findRow(root, "Shell rank");
-    const exp = findRow(root, "Unspent Shell EXP");
+    const {
+        rows: [rank],
+    } = await pressOne(root, "Shell Rank");
     const [rankField] = inputs(rank);
+    const {
+        rows: [exp],
+    } = await pressOne(root, "Unspent Shell EXP");
     const [expField] = inputs(exp);
     focus(rankField);
     type(rankField, 77);
     const release = hold("/write");
     press(rank, rankField, "Enter");
     await tick();
-    assert.equal(rankField.attributes.disabled, false, "the field the player saved stays usable");
-    assert.equal(expField.attributes.disabled, false, "the other fields stay usable");
+    assert.ok(!rankField.attributes.disabled, "the field the player saved stays usable");
+    assert.ok(!expField.attributes.disabled, "the other fields stay usable");
     focus(expField);
     type(expField, 1234);
     press(exp, expField, "Enter");
@@ -219,102 +220,66 @@ test("Menagerie: fields stay usable while a save runs, and a second Enter saves 
     assert.equal(stateOf(exp), "success");
     assert.equal(Menagerie[0][2], 77);
     assert.equal(Menagerie[0][1], 1234);
-});
-
-test("Menagerie: a save made while another runs offers its Undo beside its row too", async () => {
-    const root = await openPage(MENAGERIE, menagerieRead);
-    const rank = findRow(root, "Shell rank");
-    const exp = findRow(root, "Unspent Shell EXP");
-    const [rankField] = inputs(rank);
-    const [expField] = inputs(exp);
     const undoShown = (row) => byClass(row, "save-state__undo")[0]?.attributes.hidden === false;
-    focus(rankField);
-    type(rankField, Menagerie[0][2] === 55 ? 56 : 55);
-    const release = hold("/write");
-    try {
-        press(rank, rankField, "Enter");
-        await tick();
-        focus(expField);
-        type(expField, Menagerie[0][1] === 4321 ? 4322 : 4321);
-        press(exp, expField, "Enter");
-    } finally {
-        release();
-    }
-    await until(() => undoShown(rank), "the first save's Undo");
-    await until(() => undoShown(exp), "the second save's Undo");
+    await until(() => undoShown(rank) && undoShown(exp), "an Undo beside each");
 });
 
-test("Menagerie: switching an unlock off takes back the line saying all were saved", async () => {
+const openUnlocks = async () => {
     const root = await openPage(MENAGERIE, menagerieRead);
-    const line = () => byClass(root, "account-write-feedback").find((node) => text(node).includes("All 25"));
-    await buttonNamed(root, "Unlock all").listeners.click({ preventDefault() {} });
-    await until(line, "the bulk line");
-    const row = unlockRow(root, 3);
-    await until(() => inputs(row)[0].attributes.disabled === false, "the page to read again");
-    inputs(row)[0].listeners.change({ target: { checked: false } });
-    await until(() => Menagerie[2][3] === 0, "the unlock to switch off");
-    assert.equal(line(), undefined);
-});
-
-// The line beside Unlock all, not a switch's own saving/saved read-out inside its row.
-const unlockLine = (root) => {
-    const inRows = new Set(byClass(root, "account-row").flatMap((row) => elements(row)));
-    return byClass(root, "account-write-feedback")
-        .filter((node) => !inRows.has(node))
-        .map(text)
-        .join("");
+    openTab(root, "Unlocks");
+    const first = nameOfTile(tilesOf(byClass(root, "press-grid").find((grid) => tilesOf(grid).length === 25))[0]);
+    const { tile, switches } = await pressOne(root, first);
+    return { root, tile, box: switches.Unlocked.box };
 };
 
-test("Menagerie: an unlock switched off while Unlock all saves doesn't leave 'All 25 unlocks saved.'", async () => {
-    const root = await openPage(MENAGERIE, menagerieRead);
-    for (let i = 0; i < 25; i++) Menagerie[2][i] = i === 3 ? 1 : 0;
-    await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => inputs(unlockRow(root, 3))[0].attributes.checked === true, "unlock #3 to show On");
+test("Menagerie: an unlock switched off while Unlock all saves ends off, and the count says so", async () => {
+    for (let i = 0; i < 25; i++) Menagerie[2][i] = i === 0 ? 1 : 0;
+    const { root, box, tile } = await openUnlocks();
     const release = hold("/write");
     try {
         buttonNamed(root, "Unlock all").listeners.click({ preventDefault() {} });
-        await until(() => unlockLine(root) === "Saving…", "Unlock all to start");
-        inputs(unlockRow(root, 3))[0].listeners.change({ target: { checked: false } });
+        await tick();
+        box.listeners.change({ target: { checked: false } });
     } finally {
         release();
     }
-    await until(
-        () => unlockLine(root) !== "Saving…" && buttonNamed(root, "Unlock all").attributes.disabled === false,
-        "both saves to finish"
-    );
-    assert.equal(Menagerie[2][3], 0);
-    assert.equal(unlockLine(root), "");
+    await until(() => Menagerie[2].filter((held) => held === 1).length === 24, "both to land");
+    await until(() => isBare(tile), "its picture to show it off");
+    assert.equal(Menagerie[2][0], 0);
+    assert.match(text(byClass(root, "press-side__one")[0]), /24 unlocked/);
 });
 
-test("Menagerie: Undo all after Unlock all takes back 'All 25 unlocks saved.'", async () => {
-    const root = await openPage(MENAGERIE, menagerieRead);
+test("Menagerie: Undo all after Unlock all shows every unlock as the game holds it again", async () => {
     for (let i = 0; i < 25; i++) Menagerie[2][i] = 0;
+    const { root, tile } = await openUnlocks();
     const { lastBulkAction } = await importRepo("src/ui/services/changeLog.js");
     const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
     lastBulkAction.val = null;
     buttonNamed(root, "Unlock all").listeners.click({ preventDefault() {} });
-    await until(() => unlockLine(root) === "All 25 unlocks saved." && lastBulkAction.val, "Unlock all to save");
+    await until(() => !isBare(tile) && lastBulkAction.val, "Unlock all to save");
+    assert.ok(Menagerie[2].every((held) => held === 1));
     await undoAction(lastBulkAction.val.action.id);
-    await until(() => inputs(unlockRow(root, 3))[0].attributes.checked === false, "the page to read the undo");
+    await until(() => isBare(tile), "the page to read the undo");
     assert.equal(Menagerie[2][3], 0);
-    assert.equal(unlockLine(root), "");
 });
 
 // The game's mission list (cList, not the save): v145 has 34, and the next update may add more.
 const missionList = game.gga.CustomLists.h.Research[52];
-const missionRows = (root) =>
-    byClass(root, "account-row").filter((row) =>
-        /^Mission \d+ completions$/.test(String(inputs(row)[0]?.attributes["aria-label"]))
-    );
+const missionTiles = (root) =>
+    tilesOf(root).filter((tile) => /^Done /.test(text(byClass(tile, "press-tile__note")[0])));
 
 test("Menagerie: all 34 missions show, and the 34th saves to its own slot", async () => {
     assert.equal(missionList.length, 34);
     const root = await openPage(MENAGERIE, menagerieRead);
-    const rows = missionRows(root);
-    assert.equal(rows.length, 34);
-    const last = rows[33];
-    assert.match(text(last), /Claim 340 Celestial Skulls from the Rift/);
-    assert.match(text(last), /99 of 340/);
+    openTab(root, "Missions");
+    const tiles = missionTiles(root);
+    assert.equal(tiles.length, 34);
+    const {
+        one,
+        rows: [last],
+    } = await pressOne(root, nameOfTile(tiles[33]));
+    await until(() => /Claim 340 Celestial Skulls from the Rift/.test(text(one)), "the mission with its goal");
+    assert.match(text(one), /Now at 99/);
     const [field] = inputs(last);
     focus(field);
     type(field, 7);
@@ -326,11 +291,13 @@ test("Menagerie: all 34 missions show, and the 34th saves to its own slot", asyn
 
 test("Menagerie: a mission the game adds later shows without a page change", async () => {
     const root = await openPage(MENAGERIE, menagerieRead);
+    openTab(root, "Missions");
     missionList.push("Find_{_new_things");
     try {
         await buttonNamed(root, "Refresh").listeners.click({ preventDefault() {} });
-        await until(() => missionRows(root).length === 35, "the 35th mission to show");
-        assert.match(text(missionRows(root)[34]), /Find 350 new things/);
+        await until(() => missionTiles(root).length === 35, "the 35th mission to show");
+        const { one } = await pressOne(root, nameOfTile(missionTiles(root)[34]));
+        await until(() => /Find 350 new things/.test(text(one)), "its own words");
     } finally {
         missionList.pop();
     }
@@ -370,27 +337,26 @@ test("Menagerie: an unlock list the game moved or emptied refuses to load, not a
     }
 });
 
-// Caves: every object with a Discovered switch (the Hat Rack's way). A flip is a click: the change log hears it first.
+// Caves: every object is a picture, clear once discovered, with its switch on the right. A flip is a click: the change
+// log hears it first.
 const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
 const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
 const { default: appStore } = await importRepo("src/ui/state/store.js");
 const clicks = globalThis.document.createElement("div");
 startChangeLog(appStore.app, clicks);
-const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
-const objectRows = (root) => byClass(root, "account-row").filter((row) => switchOf(row));
-const objectRow = (root, id) =>
-    objectRows(root).find((row) => text(byClass(row, "account-row__name")[0]) === id.replace(/_/g, " "));
-const flip = (row, on) => {
-    clicks.listeners.pointerdown({ target: switchOf(row) });
-    return switchOf(row).listeners.change({ target: { checked: on } });
+const cavesRead = (node) => tilesOf(node).length > 20;
+const objectTiles = (root) =>
+    tilesOf(root).filter((tile) => /^(Not found|Discovered)$/.test(text(byClass(tile, "press-tile__note")[0])));
+const flip = ({ box }, on) => {
+    clicks.listeners.pointerdown({ target: box });
+    return box.listeners.change({ target: { checked: on } });
 };
-const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
-const cavesRead = (node) => objectRows(node).length > 3;
+const objectOf = async (root, id) => (await pressOne(root, id.replace(/_/g, " "))).switches.Discovered;
 
 test("Spelunking Caves: switching an object off takes it off the game's list at once", async () => {
     const root = await openPage(CAVES, cavesRead);
     const read = [...Spelunk[6]];
-    await flip(objectRow(root, read[0]), false);
+    await flip(await objectOf(root, read[0]), false);
     await until(() => Spelunk[6].length === read.length - 1, "the object to come off");
     assert.equal(Spelunk[6].includes(read[0]), false);
     assert.deepEqual([...Spelunk[6]], read.slice(1), "the others stay");
@@ -400,7 +366,7 @@ test("Spelunking Caves: switching an object off takes it off the game's list at 
 test("Spelunking Caves: discovering and taking off keep objects the game destroyed since the page read", async () => {
     const root = await openPage(CAVES, cavesRead);
     const read = [...Spelunk[6]];
-    const off = objectRows(root).find((row) => wordsOf(row) === "");
+    const off = await objectOf(root, nameOfTile(objectTiles(root).find(isBare)));
     Spelunk[6].push("Rock_5_1");
     await flip(off, true);
     await until(() => Spelunk[6].length === read.length + 2, "the object to be added");
@@ -408,16 +374,16 @@ test("Spelunking Caves: discovering and taking off keep objects the game destroy
 
     Spelunk[6].push("Rock_6_2");
     const first = Spelunk[6][0];
-    await flip(objectRow(root, first), false);
+    await flip(await objectOf(root, first), false);
     await until(() => !Spelunk[6].includes(first), "the first object to come off");
     assert.ok(Spelunk[6].includes("Rock_6_2"), "taking one off keeps the game's new object");
     Spelunk[6] = read;
 });
 
-test("Spelunking Caves: a refused switch goes back and says why on its row", async () => {
+test("Spelunking Caves: a refused switch goes back and says why", async () => {
     const root = await openPage(CAVES, cavesRead);
     const before = [...Spelunk[6]];
-    const row = objectRow(root, before[0]);
+    const object = await objectOf(root, before[0]);
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) => {
         if (!String(url).includes("/write")) return realFetch(url, options);
@@ -430,13 +396,13 @@ test("Spelunking Caves: a refused switch goes back and says why on its row", asy
     const realError = console.error;
     console.error = () => {};
     try {
-        await flip(row, false);
-        await until(() => !["Discovered", ""].includes(wordsOf(row)), "the refusal to show");
+        await flip(object, false);
+        await until(() => /./.test(object.note()), "the refusal to show");
     } finally {
         globalThis.fetch = realFetch;
         console.error = realError;
     }
-    assert.ok(objectRows(root).includes(row), "the row that asked is still on the page");
+    assert.ok(object.box.attributes.checked, "it shows as the game has it");
     assert.ok(Spelunk[6].includes(before[0]), "the object is still on the game's list");
     Spelunk[6] = before;
 });
@@ -445,11 +411,11 @@ test("Spelunking Caves: a switch the game no longer needs writes nothing", async
     const root = await openPage(CAVES, cavesRead);
     const before = [...Spelunk[6]];
     const start = requests.length;
-    const row = objectRow(root, before[0]);
+    const on = await objectOf(root, before[0]);
     Spelunk[6] = before.slice(1); // the game no longer lists it
-    await flip(row, false);
-    const off = objectRows(root).find((other) => wordsOf(other) === "");
-    const id = text(byClass(off, "account-row__name")[0]).replace(/ /g, "_");
+    await flip(on, false);
+    const id = nameOfTile(objectTiles(root).filter(isBare).at(-1)).replace(/ /g, "_");
+    const off = await objectOf(root, id);
     Spelunk[6] = [...Spelunk[6], id]; // the game destroyed it meanwhile
     await flip(off, true);
     assert.deepEqual(writesSince(start), [], "nothing was written");
@@ -460,9 +426,12 @@ test("Spelunking Caves: Add all discovers every object left in one write, and ke
     const root = await openPage(CAVES, cavesRead);
     const before = [...Spelunk[6]];
     const start = requests.length;
+    const objects = byClass(root, "press-choice").find((node) => text(node) === "Objects");
+    objects.listeners.click({ preventDefault() {}, currentTarget: objects });
+    await tick();
     await buttonNamed(root, "Add all").listeners.click({ preventDefault() {} });
     await until(
-        () => objectRows(root).every((row) => wordsOf(row) === "Discovered"),
+        () => objectTiles(root).length > 3 && !objectTiles(root).some(isBare),
         "every object to show discovered"
     );
     assert.deepEqual([...Spelunk[6]].slice(0, before.length), before, "the game's own stay first");
