@@ -157,13 +157,14 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   (each with its `art`), `wrap` for more tabs than a phone's line holds
  * @param {object} [opts.automation] the page's automation, linked beside the title (PressFrame's own)
  *
- * A Group is { id, tab?, label?, short?, note?(): string, word?(n), small?, large?, board?, words?, fits?, columns?, picture?, things,
- * sets?, reset?, flip? }:
+ * A Group is { id, tab?, label?, short?, note?(): string, word?(n), small?, large?, board?, words?, fits?, wraps?, columns?, picture?,
+ * things, sets?, reset?, flip? }:
  *   `small`: what the page has besides, over the groups (no tool for all touches it);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
  *   `words`: its things have no pictures in the game: tiles of their names alone; `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
+ *   `wraps`: in narrow tiles its notes have two lines, for the ones that don't fit on one ("Lv 14 · Organic");
  *   `short`: its name where it is picked ("Day" of "Day Market");
  *   `picture`: also the group's own sign where it is picked (a colour's essence), in place of its first thing's;
  *   `columns`: how many the game shows to a line, the widest first ([10, 5]);
@@ -480,7 +481,8 @@ export const UpgradesPage = ({
                     group.large && "press-grid--large",
                     group.columns && "press-grid--own",
                     group.board && "press-grid--board",
-                    group.words && "press-grid--words"
+                    group.words && "press-grid--words",
+                    group.wraps && "press-grid--wraps"
                 ),
                 style: () => {
                     if (group.board) return `--columns: ${group.board}`;

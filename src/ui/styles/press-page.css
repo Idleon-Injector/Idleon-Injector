@@ -141,8 +141,6 @@
 [data-narrow-tiles] .press-tile__name {
     -webkit-line-clamp: 3;
     margin-top: 8px;
-    /* Two names beside each other never read as one ("Heart Stamp Mana Stamp"). */
-    padding: 0 2px;
     font-size: 0.8125rem;
     line-height: 1.0625rem;
     letter-spacing: 0;
