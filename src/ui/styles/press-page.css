@@ -415,7 +415,11 @@
     --save-state-bg: transparent;
 }
 .viewport .press-values .save-state {
+    /* On a line of its own here, so nothing of the place it has in a row stays: on phones it slid onto the next line. */
     position: relative;
+    top: auto;
+    right: auto;
+    transform: none;
     grid-row: 4;
     grid-column: 1 / -1;
     justify-self: end;
