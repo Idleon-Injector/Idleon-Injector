@@ -747,6 +747,7 @@ test("Gaming's signs are letters, its drawings come clean, and the Hole's letter
             },
         };
     files["assets/data/GamingMut.png"] = picture("Mutations", 640, 440);
+    files["assets/data/GamingBG.png"] = picture("Screen", 800, 440);
     files["assets/data/GamingRatCrown.png"] = picture("Crown", 26, 22);
     globals.cList.HolesInfo = { 51: ["\u8a87"] };
     // White, the screen's grey, its shadow.
@@ -764,10 +765,13 @@ test("Gaming's signs are letters, its drawings come clean, and the Hole's letter
             ],
         });
         // A garden drawing goes without its ground, and the evolution's without the end of a word in its corner.
-        assert.equal(
-            getGamePictures("garden", ["evolve", "palette"]).png,
-            "data:image/png;94x77;Mutations[508,121]@0,0 255,0,0@0,0 -3x11@0,0"
-        );
+        assert.deepEqual(getGamePictures("garden", ["evolve", "palette"]), {
+            png: "data:image/png;148x77;Mutations[508,121]@0,0 Screen[729,367]@94,0 255,0,0@0,0 -3x11@0,0 255,0,0@94,0",
+            pictures: [
+                { x: 0, width: 94, height: 77 },
+                { x: 94, width: 54, height: 50 },
+            ],
+        });
         // Six harp strings, C to A; the measurements by the game's own row of signs. A file of the Hole stays itself.
         assert.deepEqual(
             getGamePictures("hole", ["String0", "String5", "String6", "Measure0", "Measure1", "UIbuildUpg3"]).png,
@@ -776,6 +780,7 @@ test("Gaming's signs are letters, its drawings come clean, and the Hole's letter
     } finally {
         tiled = null;
         delete files["assets/data/GamingMut.png"];
+        delete files["assets/data/GamingBG.png"];
         delete files["assets/data/GamingRatCrown.png"];
         delete globals.cList.HolesInfo;
         for (const id of [585, 675, 324]) delete fonts[id];
