@@ -1304,7 +1304,11 @@ test("a flip that answers late doesn't put its older choice on the cards after a
     flipCard(root, first);
     await until(() => toggles() === 1 && !holdAttire, "the first flip's cheat switch to wait");
     flipCard(root, second);
-    await until(() => pressed(root, second) === !before[1], "the second flip to show while it waits its turn");
+    // Its switch shows it at once; its picture follows once it is saved.
+    await until(
+        () => outfitRow(root, second) && Boolean(attrOf(switchOf(root, second), "checked")) === !before[1],
+        "the second flip to show while it waits its turn"
+    );
     release();
     await until(() => toggles() === 2, "the second flip's cheat switch");
     // Both read-backs are in once the page is no longer busy saving.
