@@ -2,7 +2,7 @@
 // in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, pressedRow, pressOne, until, pressNamed } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, pressField, pressNamed, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -104,6 +104,7 @@ const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = 
             }),
             putImageData: (pixels, x) => (node.thing = pixels.strip?.[Math.floor(-x / 10)] ?? pixels.things[-x]),
             clearRect: () => {},
+            fillRect: () => {},
         });
         node.toDataURL = () => `painted:${node.thing}`;
         return node;
@@ -490,6 +491,54 @@ test("World 3: a pressed one's picture is its own, by the place the game draws i
     }
 });
 
+// World 5's: [page, [tab, thing, its picture] ...].
+const WORLD_5 = [
+    ["divinity/god.js", [[null, "Bagur", "god:9"]]],
+    [
+        "sailing/sailing.js",
+        [
+            ["Boats", "Boat 13", "boat:0"],
+            ["Captains", "Captain 7", "captain:6"],
+            // Every island's first treasure is its mark on Islands.
+            ["Islands", "Beachy Coast", "treasure:3"],
+            ["Artifacts", "Moai Head", "artifact:0"],
+            ["Loot Pile", "Gold Bars", "treasure:0"],
+        ],
+    ],
+    [
+        "gaming/gaming.js",
+        [
+            ["Garden", "Evolve", "garden:evolve"],
+            // Its shell grows, and each size has a picture of its own.
+            ["Imports", "Elegant Seashell", "import:3_9"],
+            ["Rat King", "Crown Chance", "gaming:Crown"],
+        ],
+    ],
+];
+for (const [name, tabs] of WORLD_5) {
+    const file = `src/ui/pages/world-5/${name}`;
+    test(`${name}: pictures are asked once, at most 40 at a time, and a pressed one has its own on the right`, async () => {
+        const asked = askGame({});
+        const root = await openTiles(file);
+        for (const [tab, thing, picture] of tabs) {
+            if (tab) click(button(root, tab));
+            const right = await pressNamed(root, thing);
+            const src = () => value(elements(right).find(({ nodeName }) => nodeName === "img").attributes.src);
+            await until(
+                () => src() === `painted:${picture}`,
+                () => `${thing}'s picture (${src()})`
+            );
+        }
+        assert.ok(asked.every((batch) => batch.length - 1 <= 40));
+        const names = asked.flatMap(([of, ...batch]) => batch.map((each) => `${of}:${each}`));
+        assert.equal(new Set(names).size, names.length, "each picture asked once");
+    });
+    test(`${name}: without pictures from the game the names stand alone`, async () => {
+        askGame({ pictures: false });
+        assert.ok(byClass(await openTiles(file), "no-pictures").length);
+    });
+}
+
 test("World 6: each row's picture is its own thing's, by the place the game draws it from", async () => {
     // [page, tab, row, picture]
     for (const [file, tab, name, picture] of [
@@ -808,16 +857,6 @@ test("Arcade: an upgrade loses its slate tile and a ball its panel, the thing it
 
 // Each of these pages' tabs (the first one opens with the page), the pictures asked when it opens, and one row's own.
 const WORLDS = [
-    ["world-5/divinity/god.js", [[null, { god: 10 }, "Bagur", "god:9"]]],
-    [
-        "world-5/gaming/gaming.js",
-        [
-            ["Garden", { plant: 10 }, "Plant 2", "plant:b5"],
-            ["Imports", { import: 9 }],
-            ["Rat King", { plant: 90 }, "Mutation 9", "plant:a9"],
-            ["Superbits", {}],
-        ],
-    ],
     [
         "world-5/hole/1-villagers.js",
         [
@@ -837,17 +876,6 @@ const WORLDS = [
             ["The Jars", { hole: 62 }, "Black rupies found", "hole:JarR11"],
             ["Fountain", { hole: 69 }],
             ["The Cove", { hole: 12 }],
-        ],
-    ],
-    [
-        "world-5/sailing/sailing.js",
-        [
-            ["Boats", { boat: 8 }, "Boat 13", "boat:0"],
-            ["Captains", { captain: 7 }],
-            ["Islands", { treasure: 17 }],
-            ["Artifacts", { artifact: 41 }],
-            // Every island's first treasure is its mark on Islands.
-            ["Loot Pile", { treasure: 18 }, "The Maw treasure 2", "treasure:34"],
         ],
     ],
     [
@@ -1023,18 +1051,18 @@ test("Boats: a boat whose levels change shows its next look at once", async () =
     };
     try {
         askGame({});
-        const root = (await importRepo("src/ui/pages/world-5/sailing/sailing.js")).default.component();
-        await until(() => button(root, "Boats") && allRowsOf(root).length > 0, "the rows");
-        click(button(root, "Boats"));
-        const row = () => rowNamed(root, "Boat 2");
-        await until(() => row() && drawn(row()) === "painted:boat:1", "the first look");
-        const input = elements(row()).find((node) => node.nodeName === "input");
+        const root = await openTiles("src/ui/pages/world-5/sailing/sailing.js");
+        const src = (right) => value(elements(right).find(({ nodeName }) => nodeName === "img").attributes.src);
+        const right = await pressNamed(root, "Boat 2");
+        await until(() => src(right) === "painted:boat:1", "the first look");
+        const row = await pressField(root, "Boat 2", "Loot Value");
+        const input = elements(row).find((node) => node.nodeName === "input");
         input.listeners.focus?.({ target: input });
         input.value = "900";
         input.listeners.input({ target: input });
-        row().listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-        await until(() => drawn(row()) === "painted:boat:5", "the next look");
-        assert.equal(drawn(rowNamed(root, "Boat 3")), "painted:boat:1");
+        row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => src(right) === "painted:boat:5", "the next look");
+        assert.equal(src(await pressNamed(root, "Boat 3")), "painted:boat:1");
     } finally {
         computed._customBlock_Sailing = was;
         boats.forEach((boat, i) => game.gga.Boats[i].splice(0, boat.length, ...boat));
