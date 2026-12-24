@@ -162,7 +162,10 @@ export const PAGE_PARTS = {
     ],
     "w1.starsigns": [["Randomize all", ""]],
     "w1.statues": [["Max Flair", ""]],
-    "w2.arcade": [["Balls", ""]],
+    "w2.arcade": [
+        ["Balls", ""],
+        ["Upgrades", ""],
+    ],
     "w2.bubbles": [
         ["Orange", ""],
         ["Green", ""],
@@ -303,6 +306,7 @@ export const PAGE_PARTS = {
         ["DNA", ""],
         ["Mutations unlocked", ""],
         ["Evolve", ""],
+        ["Upgrades", ""],
         ["Log Book", ""],
         ["Highest gold nugget", ""],
         ["Gold nuggets dug", ""],
