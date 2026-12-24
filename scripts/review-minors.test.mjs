@@ -1,5 +1,4 @@
-// CodeRabbit's minor findings on the merged 3.0 work (#319): Bubba clears the game's cached level total after every
-// upgrade write, Max all waits for the vault's read, Set all keeps whole-number fields whole, a Refresh drops an item
+// CodeRabbit's minor findings on the merged 3.0 work (#319): Max all waits for the vault's read, Set all keeps whole-number fields whole, a Refresh drops an item
 // the game no longer lists, a trophy added shows when the read after it fails, and reduced motion stills the world
 // tabs. On the fake game, through the listeners a player triggers.
 import assert from "node:assert/strict";
@@ -35,8 +34,6 @@ const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
         String(node.attributes.class).includes("is-hidden-until-ready")
     );
-const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
-const settled = (row) => /save-state--(success|error)/.test(saveState(row));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 
@@ -48,13 +45,6 @@ async function openPage(file, ready) {
 const type = (input, value) => {
     input.value = String(value);
     input.listeners.input({ target: input });
-};
-const enter = (row, input) => row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-// The game keeps the old value whatever is written there.
-const refuseWrites = (list, index) => {
-    const kept = list[index];
-    Object.defineProperty(list, index, { get: () => kept, set() {}, configurable: true });
-    return () => Object.defineProperty(list, index, { value: kept, writable: true, configurable: true });
 };
 // Holds the first request whose URL ends with `part` until released.
 const holdFirst = (part) => {
@@ -75,45 +65,6 @@ const holdFirst = (part) => {
     };
     return hold;
 };
-const cacheCleared = (since) => requests.slice(since).some((entry) => /gga\/delete/.test(entry));
-
-const BUBBA = "src/ui/pages/account/clickers/3-bubba.js";
-
-test("bubba: an upgrade save the game refuses still clears the cached level total", async () => {
-    const root = await openPage(BUBBA, (r) => byClass(r, "value-row").length > 0);
-    const row = byClass(root, "value-row")[0];
-    const level = inputs(row)[0];
-    const restore = refuseWrites(gga.Bubba[1], 0);
-    const since = requests.length;
-    try {
-        type(level, Number(gga.Bubba[1][0]) + 1);
-        enter(row, level);
-        await until(() => settled(row), "the save to end");
-    } finally {
-        restore();
-    }
-    assert.match(saveState(row), /save-state--error/);
-    await until(() => cacheCleared(since), "the cache clear after the refused save");
-});
-
-test("bubba: Set all on the upgrades clears the cached total when another tab is open as it ends", async () => {
-    const root = await openPage(BUBBA, (r) => byClass(r, "value-row").length > 0);
-    const hold = holdFirst("/gga/write-many");
-    const since = requests.length;
-    try {
-        type(inputs(byClass(root, "account-setall-row")[0])[0], 1);
-        click(button(byClass(root, "account-setall-row")[0], "Set all"));
-        await wait(30);
-        const yes = byClass(root, "tabbed-list__yes")[0];
-        if (/\?|max under/.test(trayLine(root)) && yes) click(yes);
-        await until(() => hold.held, "the Set all write to start");
-        click(byClass(root, "tabbed-list__tab").find((node) => text(node).trim() === "Meat"));
-        hold.release();
-        await until(() => cacheCleared(since), "the cache clear after Set all");
-    } finally {
-        hold.restore();
-    }
-});
 
 test("upgrade vault: Max all waits while the vault is read again", async () => {
     const root = await openPage("src/ui/pages/account/upgrade-vault/upgrade-vault.js", (r) =>

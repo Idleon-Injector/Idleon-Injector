@@ -66,9 +66,9 @@ test("every tab of a system shows all of the system's cheats, its own first", ()
     assert.ok(arena.includes("w4 eggcap") && arena.includes("w4 arena") && arena.includes("w4 superpets"));
     assert.deepEqual([...eggs].sort(), [...arena].sort());
     const boosts = (tab) => cheatsOfPage({ world: "account", system: "Clickers", tab }).map((row) => row.cheat);
-    assert.deepEqual(boosts("Orion"), ["w1 owl", "w2 roo", "w7 bubba"]);
-    assert.deepEqual(boosts("Poppy"), ["w2 roo", "w1 owl", "w7 bubba"]);
-    assert.deepEqual(boosts("Bubba"), ["w7 bubba", "w1 owl", "w2 roo"]);
+    assert.deepEqual(boosts("Orion"), ["w1 owl"]);
+    assert.deepEqual(boosts("Poppy"), ["w2 roo"]);
+    assert.deepEqual(boosts("Bubba"), ["w7 bubba"]);
     assert.deepEqual(cheatsOfPage({ world: 1, system: "Statues" }), []);
 });
 

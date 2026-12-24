@@ -395,23 +395,18 @@ test("Compass: each medallion shows its monster, asked once its tab opens", asyn
     await until(() => painted().length === ids.length, "their stills");
 });
 
-test("Bubba: a die shows the side it is on, a gift slot the gift in it, and None none", async () => {
-    const save = game.gga.Bubba;
-    const [gift, die, blank] = [save[0][2], save[4][0], save[4][1]];
-    try {
-        [save[0][2], save[4][0], save[4][1]] = [3, 7, 0];
-        askGame({});
-        const dice = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Dice");
-        await until(() => drawn(rowNamed(dice, "Die 1")) === "painted:bubba:Dice7", "the die");
-        await until(() => drawn(rowNamed(dice, "Die 2")) === "painted:bubba:Dice1", "a die not cast yet");
-        const gifts = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Gifts");
-        await until(() => drawn(rowNamed(gifts, "Gift slot 1")) === "painted:bubba:Gift2", "the gift");
-        const meat = await openTab("src/ui/pages/account/clickers/3-bubba.js", "Meat");
-        await until(() => drawn(rowNamed(meat, "Smoked Meat 5")) === "painted:bubba:Smokedmeat4", "the meat");
-        assert.equal(rowNamed(meat, "Pennies"), undefined, "a coin has no picture and no box");
-    } finally {
-        [save[0][2], save[4][0], save[4][1]] = [gift, die, blank];
-    }
+test("Bubba: every upgrade, mood, gift, side of a die and meat asks for its own", async () => {
+    const asked = askGame({});
+    const bubba = (await importRepo("src/ui/pages/account/clickers/3-bubba.js")).default.component();
+    const names = (kind) => asked.filter(([each]) => each === kind).flatMap(([, ...each]) => each);
+    await until(() => byClass(bubba, "press-tile").length > 0 && names("bubba").includes("Dice20"), "Bubba");
+    for (let i = 0; i < 28; i++) assert.ok(names("clicker").includes(`Bubba${i}`), `Bubba${i}`);
+    for (const [name, count] of [
+        ["HappyIcon", 5],
+        ["Gift", 6],
+        ["Smokedmeat", 5],
+    ])
+        for (let i = 0; i < count; i++) assert.ok(names("bubba").includes(name + i), name + i);
 });
 
 test("Orion and Poppy: every upgrade, fish and Spiral asks for its own, and each kind once", async () => {

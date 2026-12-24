@@ -3,7 +3,11 @@
  * Written by `npm run search:generate` from the page files; don't edit it.
  */
 export const PAGE_PARTS = {
-    "account.bubba": [["Free levels", ""]],
+    "account.bubba": [
+        ["Levelling now", "One at a time."],
+        ["Emulsified", "One at a time. Needs 6 Megaflesh."],
+        ["No gift", ""],
+    ],
     "account.cards": [["Other cards", ""]],
     "account.dailygifts": [["Redeem all", ""]],
     "account.map": [["Open all", ""]],
