@@ -5,6 +5,7 @@
  * It lies over the space beside that control, out of the layout, so nothing moves; it stays for UNDO_MS (longer
  * while the pointer or focus is on it), then goes. Undoing shows "saving…", then confirms in place (an accent wash
  * and ✓); a refusal says why there and pulses twice.
+ * A page's own change that isn't in the change log (a setting) offers it with `offerUndo`, which takes how to undo it.
  * Undo of a save nobody knows the end of stays until it is used, and so does one that got no answer itself: its button
  * stands beside the reason, for the next press.
  */
@@ -156,7 +157,7 @@ const offer = (action, anchor) => {
         again.val = false;
         clearTimeout(self.timer);
         try {
-            const { warning } = await undoAction(action.id);
+            const { warning } = (await (action.undo ? action.undo() : undoAction(action.id))) ?? {};
             // Undone with a warning: it says so where a refusal would, and stays as long.
             reason.val = warning ?? "";
             state.val = "done";
@@ -220,6 +221,9 @@ const offer = (action, anchor) => {
     });
     return self;
 };
+
+/** Offer to undo what `anchor` just did with `undo`, which throws why when it can't. */
+export const offerUndo = (anchor, undo) => (lastBulkAction.val = { action: { id: null, entries: 1, anchor, undo } });
 
 van.derive(() => {
     const action = lastBulkAction.val?.action;
