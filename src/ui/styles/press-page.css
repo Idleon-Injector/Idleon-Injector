@@ -729,6 +729,24 @@
     padding: 0 18px;
     background: var(--c-btn);
 }
+/* After Set all's field, where every one has a max of its own as well. */
+.viewport .press-values--all .account-setall-row ~ .account-btn {
+    grid-column: 3;
+    margin-left: 8px;
+}
+/* More for all of them (Exalt all, Unexalt all), on a line under the field's. */
+.press-values--all .press-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    grid-row: 5;
+    grid-column: 1 / -1;
+    gap: 8px;
+    margin-top: 12px;
+}
+.viewport .press-values--all .press-buttons > .account-btn {
+    height: 40px;
+    padding: 0 18px;
+}
 /* Two of them (Own all, Remove all) stand beside each other, and the two answers of their question as well; where the
    place is too narrow, close under each other. */
 .viewport .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn {

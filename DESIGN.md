@@ -500,7 +500,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals). The pieces are `components/PressPage.js` and `styles/press-page.css`.
+goals). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+number of several, everything at once) and `styles/press-page.css`.
 
 - **The things are pictures in a grid** (`PressTile` in `PressGrid`): the picture, its name, one quiet line. The game's
   own number to a line, fewer only where a picture would touch the next. A long name takes a second line, never a cut.
