@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findWebGameUrl, functionSource, loadGame } from "./game-names.mjs";
-import { lists, packSlots } from "./game-update/lib.mjs";
+import { lists, packItems, packSlots } from "./game-update/lib.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -37,6 +37,11 @@ const stringsOf = (text, name) => {
 };
 
 const sorted = (list) => [...list].sort();
+// { CardPack1: 4 } as "4 CardPack1".
+const itemList = (items) =>
+    Object.entries(items)
+        .map(([item, amount]) => `${amount} ${item}`)
+        .join(", ");
 const letterOf = (cardId) => /^[A-Z]*/.exec(cardId)[0];
 
 // What the game's cloud save reads, minus the scratch values and the two that go in a save copy's header.
@@ -143,6 +148,24 @@ export const ASSUMPTIONS = [
             // The starter packs ask for none; the injector keeps one free so their cape doesn't replace an item.
             for (const pack of ["bon_w", "bon_x", "bon_y"]) delete slots[pack];
             return slots;
+        },
+    },
+    {
+        where: "src/cheats/helpers/bundles.js (bundleItems)",
+        what: "items each gem pack gives",
+        actual: (game) =>
+            Object.fromEntries(
+                [...packItems(game)].map(([pack, items]) => [pack, itemList(items)]).filter(([, items]) => items)
+            ),
+        expected: (src) => {
+            const text = src("src/cheats/helpers/bundles.js").match(/bundleItems = \{([\s\S]*?)\n\};/)[1];
+            const amounts = (items) => [...items.matchAll(/(\w+): (\d+)/g)].map((m) => [m[1], m[2]]);
+            return Object.fromEntries(
+                [...text.matchAll(/(\w+): \{([^}]*)\}/g)].map((m) => [
+                    m[1],
+                    itemList(Object.fromEntries(amounts(m[2]))),
+                ])
+            );
         },
     },
     {

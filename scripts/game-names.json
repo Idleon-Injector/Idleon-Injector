@@ -195,6 +195,7 @@
             "getCompanionInfoMe",
             "getCurrentCompanion",
             "getFreeCompanionRemainingTime",
+            "getLoad",
             "getPartyMembers",
             "getServerVarLoad",
             "getStorage",

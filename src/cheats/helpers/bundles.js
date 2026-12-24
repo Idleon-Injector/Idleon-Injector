@@ -4,7 +4,7 @@
  * Functions for working with gem shop bundles.
  */
 
-import { gameContext, gga } from "../core/globals.js";
+import { firebase, gameContext, gga, itemDefs } from "../core/globals.js";
 import { knownBundles } from "../constants.js";
 import { getPetSprite } from "./petPictures.js";
 import { chestSize, isItem, takeSlots } from "./storageSlots.js";
@@ -13,7 +13,8 @@ import { chestSize, isItem, takeSlots } from "./storageSlots.js";
  * The free inventory slots a pack needs. The game drops a pack without them: no items, and it isn't received
  * (N.js, game version 144, ban_p and ban_q from version 145, ban_r from 146, the SERVER_ITEM_BUNDLE message):
  *   "bun_b"==b[2]?1!=BundlesReceived.h.bun_b&&3<=OpenInvSpace()&&(GiveItem(...),BundlesReceived.h.bun_b=1)
- * The other packs (bun_a only needs a "Blank" anywhere in InventoryOrder) don't ask.
+ * bun_s is received without its slot too, but then its item is lost. The other packs (bun_a only needs a "Blank"
+ * anywhere in InventoryOrder) don't ask.
  * ponytail: copied from the game by hand; a game update that changes a pack's items can change its count.
  */
 export const bundleSlots = {
@@ -33,6 +34,7 @@ export const bundleSlots = {
     bun_p: 1,
     bun_q: 1,
     bun_r: 5,
+    bun_s: 1,
     bun_t: 2,
     bun_u: 1,
     bun_v: 1,
@@ -63,6 +65,62 @@ export const bundleSlots = {
 };
 
 /**
+ * The items each pack gives, as the game's message hands them over (GiveItem; a starter pack's go on the character in
+ * play). The rest of a pack (bonuses, gems, pets, event plays) is only in its picture's words.
+ * ponytail: copied from the game by hand, like bundleSlots; game-assumptions.mjs compares both with each game version.
+ */
+const bundleItems = {
+    bun_a: { Trophy8: 1, Timecandy3: 7 },
+    bun_b: { EquipmentHats45: 1, CardPack1: 4, Timecandy4: 4 },
+    bun_c: { CardPack1: 4 },
+    bun_d: { EquipmentHats57: 1, Timecandy2: 5, Timecandy3: 2, Timecandy5: 1 },
+    bun_e: { EquipmentHats62: 1, CardPack3: 3, Timecandy5: 4 },
+    bun_f: { Trophy14: 1, GemP9: 3, Timecandy2: 20 },
+    bun_g: { CardPack4: 3 },
+    bun_h: { EquipmentHats69: 3, Quest64: 250 },
+    bun_j: { EquipmentCape0: 1, CardPack5: 3 },
+    bun_k: { EquipmentCape2: 1, Quest42: 250, Quest44: 60 },
+    bun_l: { EquipmentCape7: 1, CardPack6: 1, Quest72: 3, Quest73: 3 },
+    bun_m: { Quest71: 100 },
+    bun_n: { EquipmentCape11: 1, EquipmentNametag1: 1, CardPack5: 2, CardPack6: 2 },
+    bun_o: { EquipmentCape12: 1 },
+    bun_p: { EquipmentNametag7: 1 },
+    bun_q: { EquipmentRingsChat11: 1 },
+    bun_r: { EquipmentCape14: 1, CardPack7: 1, Quest81: 4, GemP30: 4, Quest82: 4 },
+    bun_s: { Quest77: 1 },
+    bun_t: { EquipmentCape16: 1, EquipmentNametag13: 1 },
+    bun_u: { EquipmentGown1: 1 },
+    bun_v: { EquipmentGown2: 1 },
+    bun_w: { EquipmentGown3: 1, EquipmentNametag19: 1 },
+    bun_x: { EquipmentGown4: 1 },
+    bun_z: { EquipmentHats114: 1 },
+    bon_g: { EquipmentCape18: 1 },
+    bon_i: { EquipmentGown5: 1 },
+    bon_l: { EquipmentHats127: 1 },
+    bon_s: { EquipmentGown6: 1 },
+    bon_v: { EquipmentCape19: 1 },
+    ban_b: { EquipmentGown7: 1, EquipmentHats132: 1 },
+    ban_c: { EquipmentCape20: 1, EquipmentNametag37: 1 },
+    ban_g: { EquipmentCape21: 1 },
+    ban_h: { EquipmentCape22: 1, EquipmentGown8: 1 },
+    ban_j: {
+        EquipmentNametag15: 1,
+        EquipmentNametag16: 1,
+        EquipmentNametag17: 1,
+        EquipmentNametag20: 1,
+        EquipmentNametag31: 1,
+    },
+    ban_l: { EquipmentGown9: 1 },
+    ban_n: { EquipmentHats147: 1, Quest79: 500 },
+    ban_o: { EquipmentCape23: 1 },
+    ban_p: { EquipmentCape24: 1, EquipmentHats152: 1 },
+    ban_q: { EquipmentNametag45: 1 },
+    bon_w: { EquipmentCape10: 1 },
+    bon_x: { EquipmentCape14: 1, EquipmentGown5: 1 },
+    bon_y: { EquipmentCape16: 1, EquipmentGown8: 1 },
+};
+
+/**
  * The packs that put an outfit on the character in play: the game writes it over the worn one
  * (EquipmentOrder[0][15]="EquipmentGown5"), which is lost.
  */
@@ -78,6 +136,31 @@ export function freeInventorySlots() {
 }
 
 const has = (code) => (Number(gga.BundlesReceived.h[code]) === 1 ? 1 : 0);
+
+/**
+ * Whether a pack was received before and un-bought since: unbuyBundle leaves a 0, and one never received has no mark at
+ * all. Its items were handed out then.
+ */
+const wasReceived = (code) => !has(code) && gga.BundlesReceived.h[code] !== undefined;
+
+/**
+ * Mark a pack that was un-bought as received again, with the slots and bonuses that come with the mark. The game's own
+ * message would hand its items and event plays out a second time.
+ *
+ * @returns {boolean} false for a pack never received: that one has to be bought
+ */
+export function returnBundle(code) {
+    if (!wasReceived(code)) return false;
+    gga.BundlesReceived.h[code] = 1;
+    return true;
+}
+
+/**
+ * Whether the server has the pack as bought with money. At every start the game hands such a pack out when it isn't
+ * marked as received (N.js: 1!=BundlesReceived.h.bun_a&&1==getLoad("bun_a")&&addToMessageQueue(...)), so un-bought it
+ * would come again with all its items.
+ */
+const isPaid = (code) => Number(firebase.getLoad(code)) === 1;
 
 /**
  * The chest slots each pack's received mark adds, from chestSize(). Its items wait in them when it isn't bought.
@@ -101,6 +184,7 @@ const waitingItems = (code, size) =>
  */
 export function unbuyBundle(code) {
     if (!has(code)) throw new Error("Not bought.");
+    if (isPaid(code)) throw new Error("Paid for. The game would hand its items out again.");
     takeSlots(
         () => {
             gga.BundlesReceived.h[code] = 0;
@@ -187,12 +271,12 @@ export function getAllBundles() {
  * files have no picture for the pack (Robot Pack, game of 2026-11-21): the game lists it but doesn't sell it yet, and
  * buying it gives nothing but the received mark. `starter`: one of the offers menu's starter packs (its own tab).
  * `waiting`: items in the chest slots the pack would add, which come back when it's bought again (see unbuyBundle).
+ * `paid`: see isPaid. `returns`: it was received before, so it comes back without its items (see returnBundle).
  *
- * @returns {Array<{ code: string, name: string, owned: 0 | 1, slots: number, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
- *   `slots`: see bundleSlots
+ * @returns {Array<{ code: string, name: string, owned: 0 | 1, paid: boolean, returns: boolean, slots: number, items: Array<{ item: string, name: string, amount: number }>, picture: boolean, notOutYet: boolean, starter: boolean, waiting: number }>}
+ *   `slots`: see bundleSlots, none for one that returns; `items`: see bundleItems
  */
 export function getBundleCatalog() {
-    const bundlesReceived = gga.BundlesReceived.h;
     const assets = gameContext["lime.utils.Assets"];
     const loaded = assets.getLibrary("default").cachedImages.h;
     const chest = chestSize();
@@ -200,8 +284,15 @@ export function getBundleCatalog() {
     return getAllBundles().map(([name, code]) => ({
         code,
         name,
-        owned: Number(bundlesReceived[code]) === 1 ? 1 : 0,
-        slots: bundleSlots[code] ?? 0,
+        owned: has(code),
+        paid: has(code) === 1 && isPaid(code),
+        returns: wasReceived(code),
+        slots: wasReceived(code) ? 0 : (bundleSlots[code] ?? 0),
+        items: Object.entries(bundleItems[code] ?? {}).map(([item, amount]) => ({
+            item,
+            name: String(itemDefs[item]?.h.displayName ?? item).replace(/[_|]/g, " "),
+            amount,
+        })),
         picture: Boolean(loaded[picturePath(code)]),
         notOutYet: !assets.exists(picturePath(code)),
         starter: code in offerCards,

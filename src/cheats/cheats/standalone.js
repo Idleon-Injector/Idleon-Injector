@@ -14,7 +14,7 @@ import { firebase, itemDefs, monsterDefs, events, gga } from "../core/globals.js
 import { deepCopy } from "../utils/deepCopy.js";
 import { dropAmount, dropOnChar, getCharCords } from "../helpers/dropOnChar.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
-import { bundleSlots, freeInventorySlots, outfitBundles, unbuyBundle } from "../helpers/bundles.js";
+import { bundleSlots, freeInventorySlots, outfitBundles, returnBundle, unbuyBundle } from "../helpers/bundles.js";
 import { keychainStatsMap } from "../constants.js";
 import { ownEventShop } from "../helpers/eventShop.js";
 import { redeemGiftCode } from "../helpers/dailyGifts.js";
@@ -466,6 +466,8 @@ defineCheat({
         // The pack's items go to the character in play; at character select there is none (each command of a Buy
         // all asks again, as the page only checks once before it starts).
         characterInPlay();
+        // Its items were handed out when it was received the first time.
+        if (returnBundle(code)) return `${code} is back. Its items were given before.`;
         // Packs sent but not given yet (the game takes its message queue on its next frame, later while it's
         // paused, so a Buy all can send several first) will take their slots and put their outfit on before this one.
         const queued = firebase.messageQueue
