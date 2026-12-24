@@ -61,6 +61,20 @@ test("the Classes pages say which tab each line stands on", async () => {
     }
 });
 
+test("the Classes pages' collected amounts are found by their whole names", async () => {
+    for (const [id, name] of [
+        ["classes.compass", "Dust collected"],
+        ["classes.grimoire", "Bones collected"],
+        ["classes.tesseract", "Tachyons collected"],
+    ]) {
+        const page = pages.find((each) => each.id === id);
+        assert.ok(
+            (await page.lines()).some(([line]) => line === name),
+            name
+        );
+    }
+});
+
 // The Map's places stand on it once a hit opens their card: map-page.test.mjs, which has the game's maps.
 for (const page of pages.filter(({ id, lines }) => lines && id !== "account.map"))
     test(`${page.id}: every line it gives stands on it`, async () => {

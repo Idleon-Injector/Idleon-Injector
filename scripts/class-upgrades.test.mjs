@@ -99,6 +99,69 @@ test("grimoire: a level saves, and the game counts its levels again", async (t) 
     await until(() => gga.DNSM.h.GrimoireTotLV === undefined, "the game's sum to go");
 });
 
+/** Holds the next save of one level at the game until `release()`; the others go through. */
+const holdSave = (t, path) => {
+    const fetch = globalThis.fetch;
+    const hold = { reached: false, release: null };
+    const held = new Promise((resolve) => (hold.release = resolve));
+    globalThis.fetch = async (url, options) => {
+        const answer = await fetch(url, options);
+        if (!hold.reached && String(url).endsWith("/gga/write") && String(options?.body ?? "").includes(path)) {
+            hold.reached = true;
+            await held;
+        }
+        return answer;
+    };
+    t.after(() => {
+        hold.release();
+        globalThis.fetch = fetch;
+    });
+    return hold;
+};
+
+// #252: a level that still saves and a tool for all take turns, and the tool starts from what the save left.
+for (const { name, n, from, to, tool, ends, says } of [
+    { name: "Ribbon Winning", n: 5, from: 3, to: 4, tool: "Max all", ends: 50, says: "50 / 50" },
+    { name: "Ribbon Winning", n: 5, from: 50, to: 3, tool: "Max all", ends: 50, says: "50 / 50" },
+    { name: "Wraith Accuracy", n: 1, from: 5, to: 77, tool: "Set all", ends: 90, says: "Lv 90" },
+])
+    test(`grimoire: ${tool} pressed while a level goes from ${from} to ${to} waits for it`, async (t) => {
+        keeps(t, gga, "Grimoire");
+        gga.Grimoire.fill(0, 0, 52);
+        gga.Grimoire[n] = from;
+        const root = await open(GRIMOIRE);
+        const rest = restOf(root);
+        const { rows } = await pressOne(root, name);
+        const hold = holdSave(t, `Grimoire[${n}]`);
+        save(rows[0], to);
+        await until(() => hold.reached, "the level's save to reach the game");
+        click(byClass(root, "press-side__close")[0]);
+        await until(() => button(rest, tool), "the tools again");
+        if (tool === "Set all") type(field(rest), ends);
+        const press = click(button(rest, tool));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal(gga.Grimoire[n], to, `${tool} waits`);
+        if (tool === "Set all") {
+            // Those with a max under the number stop at it, which it asks first.
+            await until(() => byClass(rest, "tabbed-list__yes").some((node) => !hidden(node)), "the question");
+            click(byClass(rest, "tabbed-list__yes").find((node) => !hidden(node)));
+        }
+        hold.release();
+        await press;
+        await until(() => gga.Grimoire[n] === ends, `${tool} to land last`);
+        const tile = byClass(root, "press-tile").find((node) => nameOf(node) === name);
+        await until(() => text(tile).includes(says), "the tile to say what the game holds");
+    });
+
+test("grimoire: + on a level above the game's own number for no max goes up from there", async (t) => {
+    keeps(t, gga, "Grimoire");
+    gga.Grimoire[1] = 5_000_000;
+    const { rows } = await pressOne(await open(GRIMOIRE), "Wraith Accuracy");
+    await click(byClass(rows[0], "number-input-btn")[1]);
+    rows[0].listeners.keydown({ key: "Enter", target: field(rows[0]), preventDefault() {} });
+    await until(() => gga.Grimoire[1] > 5_000_000, "a higher level");
+});
+
 test("grimoire: Max all fills what has a max; one number for all leaves the bones alone, and lowering asks", async (t) => {
     keeps(t, gga, "Grimoire");
     [gga.Grimoire[0], gga.Grimoire[4], gga.Grimoire[5]] = [12, 9, 3]; // no max, max 1, max 50
@@ -296,6 +359,23 @@ test("medallions: Unlock all takes one press; Lock all asks, and Cancel keeps th
     await until(() => text(rest).includes(`Lock ${ids.length} medallions?`), "the question");
     click(byClass(rest, "tabbed-list__yes").find((node) => !hidden(node)));
     await until(() => gga.Compass[3].length === 0, "every medallion locked");
+});
+
+// One the character picks up while the page is open: the heading, its tile, its switch and Lock all say the same.
+test("medallions: one the game added meanwhile is owned everywhere once another is switched", async (t) => {
+    keeps(t, gga.Compass, 3);
+    const root = await open(COMPASS, "Medallions");
+    const rest = restOf(root);
+    gga.Compass[3] = ["sheep"];
+    await flip(root, "Slime", true);
+    await until(() => gga.Compass[3].length === 2, "the switch");
+    assert.equal(await readOwned(root, "Sheepie"), true);
+    click(byClass(root, "press-side__close")[0]);
+    await until(() => button(rest, "Lock all"), "the tools again");
+    click(button(rest, "Lock all"));
+    await until(() => text(rest).includes("Lock 2 medallions?"), "both in the question");
+    click(byClass(rest, "tabbed-list__yes").find((node) => !hidden(node)));
+    await until(() => gga.Compass[3].length === 0, "both locked");
 });
 
 // ---- Tesseract ---------------------------------------------------------------------------------------------------

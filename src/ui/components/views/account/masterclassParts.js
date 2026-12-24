@@ -91,7 +91,6 @@ export const upgradeThings = ({ upgrades, levels, levelsPath, pictureOf }) => {
                 // The level the game holds, above the max too (the game counts it all): Max all lowers it.
                 value: toInt(held[upgrade.n], { min: 0 }),
                 max: upgrade.max,
-                limit: NO_MAX,
             },
         ],
     }));

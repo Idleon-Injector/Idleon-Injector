@@ -144,7 +144,7 @@ const medallionGroups = async () => {
                     on: {
                         label: "Owned",
                         off: "Not owned",
-                        value: held.includes(id),
+                        is: () => owned.val.includes(id),
                         write: (on) => change([id], on),
                     },
                 })),
@@ -190,7 +190,7 @@ const read = async () => {
 const lines = async () => {
     const [paths, medallions] = await Promise.all([readPaths(), readMedallions()]);
     return [
-        ...DUST.map(({ name }) => [name, "", PATHS[0].id]),
+        ...DUST.map(({ name, full }) => [full ?? name, "", PATHS[0].id]),
         ...paths.flatMap(({ path, upgrades }) => upgrades.map(({ name, bonus }) => [name, bonus, path.id])),
         ...medallions.map(({ name }) => [name, "", "medallions"]),
     ];
