@@ -624,10 +624,15 @@ test("a tab of its own that can't be read says so there, and the other tabs work
     const load = async () => {
         if (broken) throw new Error("The field is gone");
     };
+    let all = null; // what its rest is made with
+    const rest = (opts) => {
+        all = opts;
+        return Object.assign(globalThis.document.createElement("hr"), { drop() {}, clear() {} });
+    };
     const { root } = await open(() => [{ id: "a", tab: "things", things: [upgrade(0, 10)] }], {
         title: "Test Broken Part",
         tabs: [
-            { id: "own", label: "Own", part: { content, load } },
+            { id: "own", label: "Own", part: { content, load, rest } },
             { id: "things", label: "Things" },
         ],
     });
@@ -636,15 +641,13 @@ test("a tab of its own that can't be read says so there, and the other tabs work
     await read();
     assert.match(text(root), /Couldn't read OwnThe field is gone/);
     assert.equal(content.hidden, true);
-    const unread = () => byClass(root, "tabbed-list")[0].attributes["data-unread"];
-    assert.equal(unread(), "true", "its tools go too");
+    assert.equal(all.hidden(), true, "what changes all of it goes too");
     elements(root)
         .find((node) => node.attributes.role === "tab" && text(node) === "Things")
         .listeners.click({});
-    await until(() => unread() === "false", "the other tab's tools");
-    const rest = byClass(root, "press-values--all")[0];
-    await until(() => button(rest, "Max all") && !button(rest, "Max all").attributes.disabled, "Max all to be on");
-    click(button(rest, "Max all"));
+    const things = byClass(root, "press-values--all")[0];
+    await until(() => button(things, "Max all") && !button(things, "Max all").attributes.disabled, "Max all to be on");
+    click(button(things, "Max all"));
     await until(() => held[LEVELS][0] === 10, "the other tab to save");
     await read();
 
@@ -652,4 +655,9 @@ test("a tab of its own that can't be read says so there, and the other tabs work
     click(refresh);
     await until(() => !/Couldn't read Own/.test(text(root)), "the next read to clear it");
     assert.equal(content.hidden, false);
+    assert.equal(all.hidden(), true, "another tab is open");
+    elements(root)
+        .find((node) => node.attributes.role === "tab" && text(node) === "Own")
+        .listeners.click({});
+    assert.equal(all.hidden(), false);
 });

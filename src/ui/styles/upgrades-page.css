@@ -25,10 +25,6 @@
         font-size: 0.8125rem;
     }
 }
-/* Nothing was read to change. */
-.upgrades-page .tabbed-list[data-unread="true"] .tabbed-list__tools {
-    display: none;
-}
 /* What the page has besides: small tiles, each over one and a half of the grid's. */
 .upgrades-page .press-grid.press-stats {
     grid-template-columns: repeat(auto-fill, minmax(min(188px, calc(50% - 1px)), 1fr));
