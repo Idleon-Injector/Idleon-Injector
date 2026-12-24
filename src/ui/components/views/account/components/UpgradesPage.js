@@ -161,7 +161,8 @@ const choiceBox = (n) => (n < 4 ? [96, 66] : n === 4 ? [66, 66] : [56, 66]);
  *     none, "*" for every field of a thing (`word` says what those are). One for a field with `steps` gives all the same
  *     step (AllToTool), asking first where it lowers one; `after()` runs once they are saved, and until it worked
  *     (`behind()`) a step they all have can be pressed again;
- *   `reset`: { label: "Reset all", verb: "Reset", to: "to 0" }, a second button that takes its numbers to 0, asking first;
+ *   `reset`: { label: "Reset all", verb: "Reset", to: "to 0" }, a second button that takes its numbers to 0, asking first
+ *     (for things with a max: where a number is typed for all, 0 is typed);
  *   `flip`: { on: "Unlock all", did: "unlocked", label?, disabled?(), write?(things) } for things with `on`: turns all of
  *     them on. `write` resolves to the ones that took. `off`: { label: "Lock all", verb: "Lock" }: a second button turns
  *     them off again, asking first (`write(things, false)`).
@@ -689,10 +690,14 @@ export const UpgradesPage = ({
         return bulk.run(task).then(saidIt);
     };
 
+    // Typing one number for all is for things without a max; the others have Max all.
+    const typed = () => linesNow().some(({ max, field }) => max === null && !field.steps);
+
     // The second button, which takes away: the picked group's numbers to 0, or its switches off. It asks first.
     const lowerOf = () => {
         const { group, set } = job() ?? {};
-        return (set ? !stepsOf(set) && group.reset : group?.flip?.off) || null;
+        // Where a number is typed for all, 0 is that number.
+        return (set ? !stepsOf(set) && !typed() && group.reset : group?.flip?.off) || null;
     };
     const lowering = () => (job()?.set ? linesNow().filter(({ valueState }) => valueState.val > 0) : flipping(false));
     const lowerAll = (entries) => {
@@ -708,6 +713,7 @@ export const UpgradesPage = ({
             label: () => lowerOf()?.label ?? "",
             status: bulk.status,
             variant: "danger",
+            className: "is-lowering",
             disabled: () => unread() || !lowering().length,
             buttonProps: { hidden: () => !lowerOf() },
             onClick: (e) => {
@@ -808,8 +814,6 @@ export const UpgradesPage = ({
                 write: writeLines,
                 onDone: saidAll,
             });
-            // Typing one number for all is for things without a max; the others have Max all.
-            const typed = () => linesNow().some(({ max, field }) => max === null && !field.steps);
             van.derive(() => (amount.hidden = !typed()));
             return [
                 div({ class: "press-jobs__row" }, jobPicker),

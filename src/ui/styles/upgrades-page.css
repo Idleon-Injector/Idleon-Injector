@@ -213,6 +213,11 @@
     margin-left: 8px;
     padding: 0 12px;
 }
+/* What takes away stands after what gives. */
+.viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-lowering {
+    grid-column: 2;
+    margin-left: 8px;
+}
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;
 }
