@@ -349,7 +349,7 @@ open page by itself, so no page has code for it. Under 1024 px nothing of it app
   under the bar. A total too long for the bar goes down to that line; a title and buttons still too long stand smaller.
 - **The list runs to the window's foot** and is the one thing that scrolls. The wheel moves it from anywhere on the page;
   Page Up, Page Down, Home and End do too, outside a field.
-- **A panel over the list** (an automation's Settings, a Gem shop) is one box with it and scrolls away with it; the
+- **A panel over the list** (a Gem shop) is one box with it and scrolls away with it; the
   list's tabs, tools and column names stop at the top, so the list gets the whole height.
 - **The cheats start on the bar's line** beside the page. Where the window can't hold both, they fold to one line under
   the description.
@@ -716,33 +716,37 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
 - **Bonus first everywhere the game has one**: hats (their Hat Rack stat), armor sets (their set bonus), talents
   (their first line), buildings (a town building's current bonus, a tower's or shrine's first line).
 
-### Automation pages (decided 2026-11-22, #205)
+### Automation pages (decided 2026-11-22, #205; the look of 2026-12-24)
 
-Every automation page is `AutomationPage` in `automation.js`: a table at the wider measure, built once for all of them.
+Every automation page is `AutomationPress` in `automationPress.js`: a press page like Account's (its rules are above), with
+the automation's own switch in the same place on all of them. What an automation does stays as decided in #205 and later.
 
+- **On the left what it can buy or do, as pictures:** in colour while switched on, dim while off. Under the name stands
+  where it is and where it ends, in words that fit the tile (`levelNote`): "587, stops at 800" or "587 to 800", "870 / 870",
+  "Lv 230" without an end, "Off" when it is off.
+- **What it pays with is a line of small pictures over them** ("Femur 16.5T"). Pressed, one says what is saved for with it.
+- **On the right with nothing pressed:** three of the things that are on, "All 90 vault upgrades", "90 on"; then the
+  automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed
+  thing's own. In a smaller window it stands over the list instead, with Settings beside it that opens the rest.
+- **The line under the switch says what it does now,** short and the same way on every page: "Saving for Feather Restart,
+  7.23E46 feathers", "Buying cheapest first", "Off". Counters and history don't stand there.
+- **A pressed thing** has its bonus, its level, what the next one costs or what still locks it, then its switch, "Stop at
+  level" and "Save for it". With the automation off it says so, with "Turn on" on the same line, as the Ballot does.
 - **One "Save for it" switch per upgrade** replaces High / Low / Balanced. Saved-for upgrades are saved for, cheapest
-  first; the rest buy cheapest first with what's left. The saving % is "While saving: Keeps the rest of the goal;
-  others buy with what's above it" (#218: it keeps (100 − N)% of the goal's cost).
-- **What the automation holds sits beside the title** (`AutomationStats`: "4.2B feathers · 3.1M per second"), and the
-  description is one short line ("Buys switched-on upgrades with feathers.").
-- **One list:** a quiet "Settings" group first (the automation's switch and its saving %), then the column head, named
-  once (Level, Next level, Stop at level, Save for it, On), then the items, grouped by the game's groups. A setting's
-  field sits in the stop-at column and an automation's switch in the On column, so they line up with the items'.
-- **A page with parts** (Clickers' Orion, Poppy, Bubba; Cooking's Kitchens, Meals; Shops' worlds) puts them as tabs on
-  that one list (`TabbedList`), never as loose words above the title; the title's stats follow the open tab.
-- **An upgrade shows what it does first** (`RowTitles`): the game's own line with its current value ("Boosts feather
-  generation by +45%"), the name small under it.
-- **Enable all | Disable all are the tray's tool**, acting on what the tray's line names ("All 9 Orion upgrades",
-  "All 7 shop items in W2": the open tab only, Lumi's pick for Shops too); Disable all asks in the tray, Enable all
-  runs on one press.
-- **Where the table folds** (a phone, and up to 1023px with the sidebar) an item's own switch stays at the end of its
-  name's line; its other cells stand under it, two to a line under 900px and on a phone.
-- **The automation's switch row says why it is on** when an item's switch turned it on ("On, since an upgrade was
+  first; the rest buy cheapest first with what's left. The saving % is how much others may cost meanwhile, of the goal's
+  price.
+- **A page with parts** (Cooking's Kitchens, Meals; Shops' worlds) has them as tabs over the pictures. Where each tab is an
+  automation of its own (Clickers' Orion, Poppy, Bubba; the Masterclasses) the switch belongs to the open tab: the tabs
+  come first, then the switch.
+- **Enable all | Disable all** act on what the line over them names (the open tab only, Lumi's pick for Shops too).
+  Disable all asks where the button was, so nothing above it moves; Enable all runs on one press.
+- **The automation's switch row says why it is on** when a thing's switch turned it on ("On, since an upgrade was
   switched on"), and an open page follows a running automation every few seconds, without Refresh (#214).
-- **An automation that can also run once** (Construction's Cogs) has its setting as a pick under its switch ("Arrange
-  for"), then a row per rate: what it pays now and "Arrange once" at the row's end. How the last one went, with its Undo,
-  is the list's last row, so nothing above it moves. While the switch is on, the game does it: the buttons and Undo step
-  aside.
+- **An automation that can also run once** (Construction's Cogs) has its rates as pictures: pressed, a rate says what it
+  pays now and has Arrange once; the rate it keeps is its setting, "Arrange for". How the last one went stands there with
+  its Undo. While the switch is on, the game does it: the buttons and Undo step aside.
+- **Overview** is one grid of all automations, in the sidebar's order as on Home (`inMenuOrder`): the picture, the name, its
+  switch and the same line.
 
 ### World 5 on the same pieces (draft, 2026-11-22)
 
