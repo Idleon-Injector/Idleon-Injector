@@ -162,8 +162,9 @@ const LibraryTab = () => {
     };
     const pathOf = ({ talentId }) => `SkillLevelsMAX[${talentId}]`;
 
-    // The shown talents Max books can set: not a locked one (left alone, like Set all leaves a line that isn't set).
-    const books = () => (isSpecial() ? [] : library.shown().filter(({ index }) => library.levels(index).val !== -1));
+    const isKnown = ({ index }) => library.levels(index).val !== -1;
+    // The shown talents Max books can set: not a locked one.
+    const books = () => (isSpecial() ? [] : library.shown().filter(isKnown));
     const maxBooks = async () => {
         const talents = books();
         if (!talents.length) return;
@@ -200,16 +201,19 @@ const LibraryTab = () => {
             ask,
             word: talentWord,
             bulk,
-            disabled: () => unread() || !library.shown().length,
+            disabled: () => unread() || !library.shown().some(isKnown),
+            // A locked talent stays locked: a level would unlock it.
             lines: () =>
-                library.shown().map((talent) => ({
-                    index: talent.index,
-                    valueState: library.levels(talent.index),
-                    max: null,
-                    unset: -1,
-                    path: null,
-                    write: (value) => save(talent, value),
-                })),
+                library
+                    .shown()
+                    .filter(isKnown)
+                    .map((talent) => ({
+                        index: talent.index,
+                        valueState: library.levels(talent.index),
+                        max: null,
+                        path: null,
+                        write: (value) => save(talent, value),
+                    })),
         });
         van.derive(() => {
             max.hidden = isSpecial();
@@ -227,6 +231,7 @@ const LibraryTab = () => {
         part: { page: "w3.library", picked },
         whose: ([talent]) => `${talent?.character}|${picked.val}`,
         tools,
+        acts: isKnown,
         fieldWord: () => (isSpecial() ? "Level" : ""),
         // A max level of -1 is a talent the character hasn't unlocked.
         note: ({ max }, level) => (level === -1 ? "Locked" : LevelNote(level, max)),
@@ -303,6 +308,8 @@ const LibraryTab = () => {
         reads: "the library",
         toolbar: PictureRow({
             name: "Talent page",
+            // A bulk save goes on to its end on the page it was pressed on.
+            busy: () => bulk.status.val === "loading",
             options: () =>
                 pages.val.map(({ id, title, picture }) => {
                     const [kind, name] = picture.split(":");

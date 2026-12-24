@@ -583,3 +583,193 @@ test("Library: a save for one character that answers after a Refresh to another 
         gga.SkillLevelsMAX = levels;
     }
 });
+
+const pressTile = (node) => node.listeners.click({ currentTarget: node, preventDefault() {} });
+const setAllTo = (root, value) => {
+    const tray = byClass(root, "tabbed-list__tools")[0];
+    type(inputs(byClass(tray, "account-setall-row")[0])[0], value);
+    pressTile(button(tray, "Set all"));
+};
+// Holds the page's saves (or lets `answer` answer them) until `release`.
+const holdSaves = (t, answer = null) => {
+    const realFetch = globalThis.fetch;
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    const hold = { held: 0, release };
+    globalThis.fetch = async (url, options) => {
+        if (!/\/write/.test(String(url))) return realFetch(url, options);
+        hold.held++;
+        await gate;
+        return answer?.() ?? realFetch(url, options);
+    };
+    hold.end = () => {
+        globalThis.fetch = realFetch;
+        release();
+    };
+    t.after(hold.end);
+    return hold;
+};
+
+test("Library: Set all on Special leaves a locked talent locked, and goes on when another page is pressed", async (t) => {
+    const before = [...gga.SkillLevelsMAX];
+    t.after(() => gga.SkillLevelsMAX.splice(0, Infinity, ...before));
+    const { normalCase } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const names = gga.CustomLists.h.TalentIconNames.map(normalCase);
+    const root = await openPage("src/ui/pages/world-3/library/library.js", hasTiles);
+    const pageNamed = (name) => people(root).find((node) => text(node).includes(name));
+    pressTile(pageNamed("Special"));
+    const shownNow = () => tiles(root).filter((tile) => !tile.closest?.("[hidden]"));
+    const special = gga.CustomLists.h.TalentOrder.map(Number).filter((id) => gga.SkillLevelsMAX[id] > 0);
+    const first = special.findLast((id) => shownNow().some((tile) => tileName(tile) === names[id]));
+    gga.SkillLevelsMAX[first] = -1;
+    await button(root, "Refresh").listeners.click({});
+    await until(() => pageRead(root), "the read");
+    const asked = () => text(byClass(root, "tabbed-list__tools")[0]);
+    setAllTo(root, 7);
+    await until(() => /^Lower/.test(text(byClass(root, "tabbed-list__tools-label")[0])), "its question");
+    const hold = holdSaves(t);
+    pressTile(byClass(root, "tabbed-list__yes")[0]);
+    await until(() => hold.held > 0, "the first save");
+    pressTile(people(root).find((node) => !text(node).includes("Special")));
+    hold.release();
+    await until(() => byClass(root, "is-next").length === 0 && !text(pickedOf(root)).includes("Special"), "the page");
+    assert.doesNotMatch(asked(), /Character changed/);
+    assert.equal(gga.SkillLevelsMAX[first], -1, "the locked talent stays locked");
+    assert.ok(gga.SkillLevelsMAX.filter((level) => level === 7).length > 10, "the others all have the level");
+});
+
+test("Traps: Set all clears the failure of the number it set, not of the one picked meanwhile", async (t) => {
+    const before = structuredClone(gga.PlacedTraps);
+    const own = structuredClone(db[gga.UserInfo[0]].h.PldTraps);
+    t.after(() => {
+        gga.PlacedTraps = before;
+        db[gga.UserInfo[0]].h.PldTraps = own;
+    });
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
+    const name = tileName(tiles(root)[0]);
+    const failing = holdSaves(t, () => {
+        throw new Error("the connection dropped");
+    });
+    failing.release();
+    const row = await pressField(root, name, "Qty");
+    type(inputs(row)[0], 5);
+    enter(row, inputs(row)[0]);
+    await until(() => /Not saved/.test(text(tiles(root)[0])), "the save to fail");
+    failing.end();
+
+    const hold = holdSaves(t);
+    setAllTo(root, 900000);
+    await until(() => hold.held > 0, "Set all's first save");
+    pressTile(elements(root).find((node) => node.attributes.role === "radio" && text(node) === "EXP"));
+    hold.release();
+    await until(() => !/Not saved/.test(text(tiles(root)[0])), "the failure to go");
+});
+
+test("Prayers: Max all takes a level's failure away, and Equipped keeps its place and waits its turn", async (t) => {
+    const before = [...gga.PrayersUnlocked];
+    const [live, saved0] = [[...gga.PrayersActive], [...db[gga.UserInfo[0]].h.Prayers]];
+    t.after(() => {
+        gga.PrayersUnlocked.splice(0, Infinity, ...before);
+        gga.PrayersActive.splice(0, Infinity, ...live);
+        db[gga.UserInfo[0]].h.Prayers.splice(0, Infinity, ...saved0);
+    });
+    const root = await openPage(PRAYERS, hasTiles);
+    const failing = holdSaves(t, () => {
+        throw new Error("the connection dropped");
+    });
+    failing.release();
+    const row = await firstRow(root);
+    type(inputs(row)[0], before[0] + 1);
+    enter(row, inputs(row)[0]);
+    await until(() => /Not saved/.test(text(tiles(root)[0])), "the save to fail");
+    failing.end();
+    await until(() => !button(root, "Max all").disabled, "the page to be free");
+
+    const hold = holdSaves(t);
+    pressTile(button(root, "Max all"));
+    await until(() => hold.held > 0, "Max all's save");
+    const box = elements(root).find((node) => /: Equipped$/.test(node.attributes["aria-label"] ?? ""));
+    assert.ok(!box.disabled, "the switch stays on while something saves");
+    const wasOn = gga.PrayersActive.includes(0);
+    box.checked = !wasOn;
+    box.listeners.change({ target: box });
+    hold.release();
+    await until(() => gga.PrayersActive.includes(0) !== wasOn, "the flip to land after Max all");
+    await until(() => !/Not saved/.test(text(tiles(root)[0])), "the failure to go");
+});
+
+// Runs `then` right before the game gets the first save that has `path` in it.
+const beforeSave = (t, path, then) => {
+    const realFetch = globalThis.fetch;
+    let done = false;
+    globalThis.fetch = async (url, options) => {
+        if (!done && /\/write/.test(String(url)) && String(options?.body).includes(path)) {
+            done = true;
+            then();
+        }
+        return realFetch(url, options);
+    };
+    t.after(() => (globalThis.fetch = realFetch));
+    return () => done;
+};
+
+test("Prayers: another character in play by the time a prayer comes off keeps its own on", async (t) => {
+    const first = gga.UserInfo[0];
+    const own = [...gga.PrayersActive];
+    const others = own.map((id) => (id === -1 ? 3 : id));
+    t.after(() => {
+        gga.UserInfo[0] = first;
+        gga.PrayersActive = own;
+    });
+    const root = await openPage(PRAYERS, hasTiles);
+    const on = own.find((id) => id !== -1);
+    const { cleanName } = await importRepo("src/ui/components/views/account/accountShared.js");
+    await pressField(root, cleanName(gga.CustomLists.h.PrayerInfo[on][0]));
+    const box = elements(root).find((node) => /: Equipped$/.test(node.attributes["aria-label"] ?? ""));
+    const switched = beforeSave(t, "PrayersActive", () => {
+        gga.UserInfo[0] = gga.GetPlayersUsernames.find((name) => name !== first);
+        gga.PrayersActive = [...others];
+    });
+    box.checked = false;
+    box.listeners.change({ target: box });
+    await until(() => switched() && /Character changed\. Refresh\./.test(text(root)), "the refusal");
+    assert.deepEqual(gga.PrayersActive, others, "the one in play keeps its prayers");
+});
+
+test("Traps: Finish takes the time of the trap that stands there now", async (t) => {
+    const before = structuredClone(gga.PlacedTraps);
+    const own = structuredClone(db[gga.UserInfo[0]].h.PldTraps);
+    t.after(() => {
+        gga.PlacedTraps = before;
+        db[gga.UserInfo[0]].h.PldTraps = own;
+    });
+    const at = gga.PlacedTraps.findIndex((trap) => trap[0] !== -1);
+    gga.PlacedTraps[at][2] = 0;
+    const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
+    await pressField(root, tileName(tiles(root)[0]), "Qty");
+    gga.PlacedTraps[at][6] = 500000;
+    const finish = button(root, "Finish");
+    pressTile(finish);
+    await until(() => gga.PlacedTraps[at][2] === 500000, "the trap to be done by its own time");
+    await until(() => /Done/.test(text(tiles(root)[0])), "its tile to say so");
+});
+
+test("Equinox: Complete leaves a cloud claimed meanwhile alone, and past the dreams come the Nightmares", async (t) => {
+    const before = { ...gga.WeeklyBoss.h };
+    const count = gga.Dream[2];
+    t.after(() => {
+        gga.WeeklyBoss.h = before;
+        gga.Dream[2] = count;
+    });
+    for (let cloud = 0; cloud < 35; cloud++) gga.WeeklyBoss.h[`d_${cloud}`] = -1;
+    gga.WeeklyBoss.h.d_35 = 0;
+    gga.Dream[2] = 5;
+    const root = await openPage("src/ui/pages/world-3/equinox/equinox.js", hasTiles);
+    const names = tiles(root).map(tileName);
+    assert.ok(names.includes("Dream #36") && names.includes("Nightmare 1"), names.join());
+    await pressNamed(root, "Dream #36");
+    gga.WeeklyBoss.h.d_35 = -1;
+    pressTile(button(root, "Complete"));
+    await until(() => !tiles(root).some((tile) => tileName(tile) === "Dream #36"), "the page to read it again");
+    assert.equal(gga.WeeklyBoss.h.d_35, -1, "it stays claimed");
+});

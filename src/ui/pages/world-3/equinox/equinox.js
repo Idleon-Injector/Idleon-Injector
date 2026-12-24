@@ -199,7 +199,13 @@ const EquinoxTab = () => {
                 disabled: () => progressOf(thing).val >= thing.required,
                 failure: equinox.failures.of(thing.index),
                 run: async () => {
-                    await writeVerified(`WeeklyBoss.h.d_${thing.cloud}`, thing.required);
+                    const path = `WeeklyBoss.h.d_${thing.cloud}`;
+                    // Claimed in the game since the page read it (-1): completing it again would give its reward twice.
+                    if (Number(await gga(path)) === -1) {
+                        void load();
+                        return { cancelled: true };
+                    }
+                    await writeVerified(path, thing.required);
                     progressOf(thing).val = thing.required;
                 },
             }),
@@ -296,8 +302,8 @@ const EquinoxTab = () => {
                     kind: "cloud",
                     cloud,
                     slot,
-                    // The game's own name for it.
-                    name: `Dream #${cloud + 1}`,
+                    // The game's own name for it: past the dreams it counts its Nightmares from 1.
+                    name: cloud < SECOND_CLOUD ? `Dream #${cloud + 1}` : `Nightmare ${cloud - SECOND_CLOUD + 1}`,
                     // Its challenge first (the first sentence; the rest is the game's jokes), then its reward.
                     lines: [bonusText(row[0]), cleanName(row[2])].filter(Boolean),
                     picture: `dream:${cloud < SECOND_CLOUD ? "Cloud" : "Cloud2"}`,

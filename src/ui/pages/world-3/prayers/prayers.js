@@ -221,15 +221,18 @@ const PrayersTab = () => {
         ]);
     };
 
+    // Reads and changes run one at a time: `turn` ends with the one that runs now.
+    let turn = null;
+    const takeTurn = (task) => {
+        busy.val = true;
+        const mine = task().finally(() => (busy.val = false));
+        turn = mine.catch(() => {});
+        return mine;
+    };
     const load = async () => {
         if (busy.val) return;
-        busy.val = true;
         message.val = "";
-        try {
-            await runLoad(async () => applySnapshot(await readSnapshot()));
-        } finally {
-            busy.val = false;
-        }
+        await takeTurn(() => runLoad(async () => applySnapshot(await readSnapshot())));
     };
 
     const checkContext = async (current, target) => {
@@ -255,7 +258,9 @@ const PrayersTab = () => {
     // character the change is for; once another is picked, it refuses.
     const execute = async (buildPlan, ask, target = selected.val) => {
         if (unavailable()) throw new Error("Prayers are busy or unavailable. Refresh and try again.");
-        busy.val = true;
+        return takeTurn(() => change(buildPlan, ask, target));
+    };
+    const change = async (buildPlan, ask, target) => {
         message.val = "";
         let attempted = 0;
         let verified = 0;
@@ -289,8 +294,10 @@ const PrayersTab = () => {
                 attempted += writes.length;
                 touchedLive = touchedLive || writes.some((write) => write.path.startsWith("PrayersActive["));
                 try {
-                    if (writes.length === 1) await writeVerified(writes[0].path, writes[0].value);
-                    else await writeManyVerified(writes);
+                    // PrayersActive holds the prayers of whoever is in play: the game checks who that is as it writes.
+                    const whose = touchedLive ? { character: initial.current } : {};
+                    if (writes.length === 1) await writeVerified(writes[0].path, writes[0].value, whose);
+                    else await writeManyVerified(writes, whose);
                     verified += writes.length;
                 } catch (caught) {
                     if (caught.results) verified += caught.results.filter((result) => result.ok).length;
@@ -324,8 +331,6 @@ const PrayersTab = () => {
             // Said where it was pressed, with how much of it may have landed.
             caught.message = message.val;
             throw caught;
-        } finally {
-            busy.val = false;
         }
     };
 
@@ -349,29 +354,37 @@ const PrayersTab = () => {
         return result.cancelled ? result : result.value;
     };
 
-    const toggleEquipment = (id, wasEquipped) =>
-        execute((state) => {
-            const player = state.players.find((entry) => entry.name === selected.val);
-            if (!player) throw new Error("Selected character no longer exists.");
-            const equipped = player.prayers.includes(id);
-            if (equipped !== wasEquipped) throw new Error("Equipment changed. Refresh and try again.");
-            if (equipped) return { equipment: equipmentPlan(state, player, [id]), levels: [] };
-            if (!(state.levels[id] > 0)) throw new Error("Unlock this prayer before equipping it.");
-            if (player.prayers.filter((val) => val !== -1).length >= state.capacity) {
-                throw new Error("No usable prayer slots remain.");
-            }
-            const slot = player.prayers.indexOf(-1);
-            if (slot === -1) throw new Error("No usable prayer slots remain.");
-            const equipment = [{ path: savedPath(player.name, slot), value: id }];
-            if (player.name === state.current) equipment.push({ path: `PrayersActive[${slot}]`, value: id });
-            return { equipment, levels: [] };
-        });
+    // Its switch stays on while another change saves (it would lose the keys' place), so a flip waits for that one.
+    const toggleEquipment = async (id, wasEquipped, target = selected.val) => {
+        while (busy.val) await turn;
+        return execute(
+            (state) => {
+                const player = state.players.find((entry) => entry.name === target);
+                if (!player) throw new Error("Selected character no longer exists.");
+                const equipped = player.prayers.includes(id);
+                if (equipped !== wasEquipped) throw new Error("Equipment changed. Refresh and try again.");
+                if (equipped) return { equipment: equipmentPlan(state, player, [id]), levels: [] };
+                if (!(state.levels[id] > 0)) throw new Error("Unlock this prayer before equipping it.");
+                if (player.prayers.filter((val) => val !== -1).length >= state.capacity) {
+                    throw new Error("No usable prayer slots remain.");
+                }
+                const slot = player.prayers.indexOf(-1);
+                if (slot === -1) throw new Error("No usable prayer slots remain.");
+                const equipment = [{ path: savedPath(player.name, slot), value: id }];
+                if (player.name === state.current) equipment.push({ path: `PrayersActive[${slot}]`, value: id });
+                return { equipment, levels: [] };
+            },
+            undefined,
+            target
+        );
+    };
 
     // `only`: the prayers the search showed when the tool was pressed. Unequip was asked in the tray already, about
     // `asked`: it unequips that character's prayers, and refuses once another is picked.
     const bulk = async (mode, only, asked = selected.val) => {
         if (unavailable()) return;
-        await bulkStatus.run(() =>
+        let raised = [];
+        const { ok } = await bulkStatus.run(() =>
             execute(
                 (state) => {
                     if (mode === "unequip") {
@@ -387,16 +400,14 @@ const PrayersTab = () => {
                             confirmation: `unequip ${ids.length} from ${player.name}`,
                         };
                     }
-                    const levels = state.definitions
+                    raised = state.definitions
                         .filter(({ id }) => only.includes(id))
                         .filter(({ id, data }) =>
                             mode === "unlock" ? state.levels[id] === 0 : state.levels[id] !== Number(data[9])
                         )
-                        .map(({ id, data }) => ({
-                            path: `PrayersUnlocked[${id}]`,
-                            value: mode === "unlock" ? 1 : Number(data[9]),
-                        }));
-                    if (!levels.length) return { equipment: [], levels: [], cancelled: true };
+                        .map(({ id, data }) => ({ id, value: mode === "unlock" ? 1 : Number(data[9]) }));
+                    if (!raised.length) return { equipment: [], levels: [], cancelled: true };
+                    const levels = raised.map(({ id, value }) => ({ path: `PrayersUnlocked[${id}]`, value }));
                     // Unlock and Max all run on one click (#25). Max brings a prayer above its cap down to it: that
                     // is what Max means (Lumi, 2026-11-20), and Undo puts it back.
                     return { equipment: [], levels, confirmation: null };
@@ -405,6 +416,9 @@ const PrayersTab = () => {
                 asked
             )
         );
+        // What one's own save couldn't do is done now.
+        if (ok)
+            for (const { id, value } of raised) if (prayers.levels(id).val === value) prayers.failures.of(id).val = "";
     };
 
     const selectedPlayer = () => snapshot.val?.players.find((entry) => entry.name === selected.val);
@@ -502,7 +516,9 @@ const PrayersTab = () => {
                         return `On ${selected.val}`;
                     },
                     checked: () => isOn(index),
-                    disabled: () => unavailable() || (!isOn(index) && level.val === 0),
+                    // Not while a save runs: the switch keeps focus, and a flip waits its turn.
+                    disabled: () =>
+                        loading.val || Boolean(error.val) || !snapshot.val || (!isOn(index) && level.val === 0),
                     failed: flipOf(index),
                     onFlip: (on) => write.run(() => toggleEquipment(index, !on)),
                 })

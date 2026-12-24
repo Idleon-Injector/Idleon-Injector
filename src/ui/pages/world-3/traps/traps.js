@@ -147,11 +147,22 @@ const TrappingTab = () => {
             ? "Done"
             : `${percent(trap)}% · ${timeLeft(valueOf(trap.index, "completion").val - valueOf(trap.index, "elapsed").val)}`;
 
-    // One trap done: its progress set to its completion time.
+    // One trap done: its progress set to its completion time, the one it has now. Another trap may stand there since the
+    // page read it (collected and placed again): then the page reads the game again too.
     const finishTrap = async (trap) => {
-        const elapsed = await writeField(trap, ELAPSED, valueOf(trap.index, "completion").val);
+        const { player, trapIndex } = trap;
+        const isLive = player === (await readCharacterInPlay(inPlay.val));
+        const [now] = parseTrapRows([
+            await gga(isLive ? `PlacedTraps[${trapIndex}]` : trapBasePath(player, trapIndex)),
+        ]);
+        if (!now) throw new Error("No trap there now. Refresh.");
+        const isAnother =
+            String(now.critterId ?? "") !== trap.critter || now.completion !== valueOf(trap.index, "completion").val;
+        const elapsed = await writeField(trap, ELAPSED, now.completion);
+        valueOf(trap.index, "completion").val = now.completion;
         valueOf(trap.index, "elapsed").val = elapsed;
         traps.failures.of(trap.index, "finish").val = "";
+        if (isAnother) void load();
     };
     // Finishing only moves progress forward, so it runs on one press.
     const finishAll = () => {
@@ -191,6 +202,7 @@ const TrappingTab = () => {
                 const { value, index } = fieldNow();
                 return traps.shown().map((trap) => ({
                     index: trap.index,
+                    field: value,
                     valueState: valueOf(trap.index, value),
                     max: null,
                     // The character in play keeps a live copy too: each trap saves through its own write.
@@ -199,7 +211,7 @@ const TrappingTab = () => {
                 }));
             },
             onDone: (result, all) => {
-                if (result?.ok) for (const { index } of all) traps.failures.of(index, field.val).val = "";
+                if (result?.ok) for (const line of all) traps.failures.of(line.index, line.field).val = "";
             },
         }),
         div(
@@ -301,6 +313,7 @@ const TrappingTab = () => {
                         player,
                         trapIndex,
                         map,
+                        critter: String(critterId ?? ""),
                         name: critterNameById.get(String(critterId ?? "")) ?? "Unknown Critter",
                         picture: `item:${critterId ?? ""}`,
                         level: 0,
