@@ -120,8 +120,7 @@ const medallionGroups = async () => {
                 id: `medallions-${world}`,
                 tab: "medallions",
                 label: world ? `World ${world}` : "Bosses and events",
-                pick: world ? `World ${world}` : "Bosses",
-                job: { id: "medallions", label: "All", each: true },
+                short: world ? `World ${world}` : "Bosses",
                 word: (n) => (n === 1 ? "medallion" : "medallions"),
                 note: () => `${own.filter(({ id }) => owned.val.includes(id)).length} / ${own.length}`,
                 flip: {
@@ -165,7 +164,7 @@ const read = async () => {
             id: "dust",
             tab: PATHS.map(({ id }) => id),
             small: true,
-            pick: "Dust",
+            short: "Dust",
             word: (n) => (n === 1 ? "dust count" : "dust counts"),
             sets: [{ field: null, label: "Amount" }],
             things: dust,
@@ -173,7 +172,7 @@ const read = async () => {
         ...paths.map(({ path, upgrades }) => ({
             id: path.id,
             tab: path.id,
-            pick: path.label,
+            short: path.label,
             reset: RESET_ALL,
             things: upgradeThings({
                 upgrades,
@@ -209,7 +208,7 @@ export default definePage({
             title: "Compass",
             page: "classes.compass",
             description: "The Wind Walker's Compass upgrades, dust and medallions.",
-            tabs: TABS.map(({ id, label }) => ({ id, label })),
+            tabs: TABS.map(({ id, label }) => ({ id, label, ...(id === "medallions" && { all: "All" }) })),
             word: (n) => (n === 1 ? "upgrade" : "upgrades"),
             read,
             gives: givesNow("windwalker", "CompassBonus"),
