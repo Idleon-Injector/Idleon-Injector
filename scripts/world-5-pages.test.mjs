@@ -169,7 +169,7 @@ test("Captains: a pick saves that bonus kind, and its amount's max follows", asy
     await until(() => gga.Captains[1][1] === 4, "the first bonus kind to save");
     await until(() => /Rare Chest/.test(noteOf(root, "Captain 2")), "the tile to follow");
     // Rarity 1 rolls at most 7% Rare Chest.
-    const row = await typeOf(root, "Captain 2", "Amount", 8);
+    const row = await typeOf(root, "Captain 2", "First amount", 8);
     await until(() => stateOf(row) === "error", "the refusal");
 });
 
@@ -663,6 +663,7 @@ test("Captains: two quick Removes of your last two captains keep one", async (t)
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(gga.Captains[7][0], -1);
     assert.equal(gga.Captains[8][0], before[8][0], "the last captain stays");
+    await until(() => /Can't remove your last captain\./.test(text(root)), "it to say why");
 });
 
 test("Captains: a Remove that fails says why, and the page reads the game again", async (t) => {

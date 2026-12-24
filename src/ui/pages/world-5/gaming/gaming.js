@@ -495,20 +495,36 @@ const readPalette = async ({ held }) => {
 };
 // ---- The page ----------------------------------------------------------------------------------------------------
 
+// `inCards`: what stands on the right of a pressed one only, so the search opens the tab.
 const TABS = [
     {
         id: "garden",
         label: "Garden",
-        keywords: ["General", "Bits", "DNA", "Sprout", "Mutations", "Log Book", "Evolve"],
+        keywords: ["General", "Bits", "DNA", "Sprout", "Mutations", "Log Book", "Evolve", "Forms found"],
+        inCards: ["Forms found"],
     },
     {
         id: "imports",
         label: "Imports",
-        keywords: ["Sprinkler", "Shovel", "Gold Nugget", "Squirrel", "Acorns", "Snail Mail", "Immortal Snail"],
+        keywords: [
+            "Sprinkler",
+            "Shovel",
+            "Gold Nugget",
+            "Squirrel",
+            "Acorns",
+            "Snail Mail",
+            "Immortal Snail",
+            "Gold nuggets dug",
+        ],
     },
     { id: "ratking", label: "Rat King", keywords: ["King Rat of Olde", "Crowns", "Reclaimed crowns", "King Tokens"] },
     { id: "superbits", label: "Superbits", keywords: ["Duperbits", "Zuperbits"] },
-    { id: "palette", label: "Palette", keywords: ["Black Stars", "Colours", "Colors", "Palette Hex"] },
+    {
+        id: "palette",
+        label: "Palette",
+        keywords: ["Black Stars", "Colours", "Colors", "Palette Hex"],
+        inCards: ["Black Stars"],
+    },
 ];
 
 const Gaming = () =>

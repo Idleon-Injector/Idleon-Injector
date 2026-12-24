@@ -327,10 +327,7 @@ export const PAGE_PARTS = {
         ["Upgrades bought today", ""],
         ["Crystal Glunko kills", ""],
     ],
-    "w5.sailing": [
-        ["Davey Jones Training", ""],
-        ["Amount", ""],
-    ],
+    "w5.sailing": [["Davey Jones Training", ""]],
     "w6.emperor": [
         ["Max", ""],
         ["Gem shop", ""],
