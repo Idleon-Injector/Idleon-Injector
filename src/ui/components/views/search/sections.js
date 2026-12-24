@@ -434,7 +434,12 @@ export const KeysSection = ({ ui, handlers }) => {
                             oninput: (e) => (ui.allKeysFilter = e.target.value),
                         })
                     ),
-                    () => keyRows(handlers.getOtherKeys(), ui, handlers)
+                    () => {
+                        const keys = handlers.getOtherKeys();
+                        return ui.allKeysFilter && keys.length === 0
+                            ? div({ class: "keys-loading" }, "Nothing matches.")
+                            : keyRows(keys, ui, handlers);
+                    }
                 )
             )
         ),
