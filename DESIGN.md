@@ -542,7 +542,11 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   has besides the list (a currency, tries left) are small tiles over it, which no tool for all touches. Where several
   groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
   game has a sentence for shows a short name of ours, and on the right the sentence with the number at this level where
-  the page can work it out as the game does; one it can't keeps the words alone. _test (upgrades-page)_
+  the page can work it out as the game does; one it can't keeps the words alone. A second button for all takes away
+  ("Reset all", "Lock all") and asks first; a pick out of a few steps (a star, a kind) is a row of buttons, and "All to"
+  for everyone. Things the game has no pictures of are tiles of their names alone. _test (upgrades-page)_
+- **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
+  characters, its own right side, or a change for all that is planned from what the game holds by then.
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats

@@ -1,7 +1,7 @@
 /**
  * What the pages of levels and switches put on a press page (PressPage.js), each the one way every page does it: the page
  * around it (PressFrame), a list without tabs (PressList), a grid whose pictures all have one box (BoxGrid), a pressed
- * thing that is one level (PressLevel), one number of several (PressField, PressAmount), a pick (PressPick), and with nothing pressed everything at once
+ * thing that is one level (PressLevel), one number of several (PressField, PressAmount), a pick (PressPick, PressSteps), and with nothing pressed everything at once
  * (PressRest, SetAllLevels). `useFailures` keeps why each save failed until something else saved it or the player reads
  * again; `useTiles` makes the tiles again only when the page's things are others.
  */
@@ -21,6 +21,7 @@ import { isMaybeSaved, saveFailureReason } from "../autoSave.js";
 import { SetAllTool, trayLabel } from "../BulkActionBar.js";
 import { ClampedLevelRow } from "../ClampedLevelRow.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
+import { StepPicker } from "./StepPicker.js";
 import { ToolsTray } from "../tabShared.js";
 import { RefreshButton } from "./AccountPageChrome.js";
 import { PersistentAccountListPage } from "./PersistentAccountListPage.js";
@@ -161,8 +162,11 @@ export const PressField = ({ thing, label, ...row }) => {
 };
 
 const FULL_BELOW = 1e15;
-/** A big count in full up to a length one can read, then short (3.48Qa). */
-export const fullText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
+/** A big count in full up to a length one can read, then short (3.48Qa); from a million on without what follows the point. */
+export const fullText = (raw) =>
+    Number(raw) < FULL_BELOW
+        ? Number(raw).toLocaleString("en-US", { maximumFractionDigits: Number(raw) < 1e6 ? 3 : 0 })
+        : largeFormatter(raw);
 /** One number of several that can be huge (a deposit, coins): typed with commas or as "1.2M", shown in full. */
 export const PressAmount = ({ thing, label, max = Infinity, float = false, ...row }) => {
     const read = (raw, strict) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, max, strict });
@@ -207,6 +211,42 @@ export const PressPick = ({ thing, label, box, failure, save, className = "", ..
             "data-change-label": `${thing} · ${label}`,
         },
         PressChoices({ ...choices, name: `${thing} ${label.toLowerCase()}`, onPick: pick }),
+        p({ class: "press-pick__said", role: "status" }, () => failure.val)
+    );
+};
+
+/**
+ * A pick out of a few words that belongs to a pressed thing (a colour's Black Stars, a captain's bonus): its word and the
+ * steps on one line, and under it a line for why the last pick failed, whose room is always kept. A pick saves as it is
+ * made and shows at once; one that failed shows what the game holds again (`read`).
+ */
+export const PressSteps = ({ thing, label, steps, valueState, failure, save, read, disabled = null }) => {
+    const { run } = useWriteStatus();
+    const picked = van.state(valueState.val);
+    van.derive(() => (picked.val = valueState.val));
+    const pick = async (value) => {
+        failure.val = "";
+        picked.val = value;
+        const { ok, error } = await run(() => save(value));
+        // One picked meanwhile says how it went by itself.
+        if (picked.val !== value) return;
+        if (ok) valueState.val = value;
+        else {
+            valueState.val = await read().catch(() => valueState.val);
+            if (picked.val === value) picked.val = valueState.val;
+            failure.val = saveFailureReason(error);
+        }
+    };
+    return div(
+        { class: "press-steps", "data-change-label": `${thing} · ${label}` },
+        span({ class: "press-field__word" }, label),
+        StepPicker({
+            name: `${thing} ${label.toLowerCase()}`,
+            steps,
+            picked: () => picked.val,
+            onPick: pick,
+            ...(disabled && { disabled }),
+        }),
         p({ class: "press-pick__said", role: "status" }, () => failure.val)
     );
 };
