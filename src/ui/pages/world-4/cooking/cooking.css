@@ -6,3 +6,10 @@
 .kitchen-levels__level {
     color: var(--c-text-main);
 }
+
+/* Meals: a long name takes a second line before it touches the pressed frame. */
+.viewport [data-page="w4.cooking.meals"] .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
+}

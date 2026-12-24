@@ -8,6 +8,11 @@
     opacity: 0.25;
 }
 
+/* Mobs: "Breedability" on one line, with air before its field. */
+.viewport [data-page="w4.breeding.pets"] .press-values.press-field {
+    grid-template-columns: clamp(86px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr) auto;
+}
+
 /* Fenceyard: the game's yard, 9 slots by 3, on the page's own ground. No tiles: the mobs stand in their places, feet on
    one line, and a slot shows its shape only while it's pointed at or open. */
 .yard {

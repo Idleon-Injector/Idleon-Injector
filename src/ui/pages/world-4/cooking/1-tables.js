@@ -21,7 +21,7 @@ const { span } = van.tags;
 const FIELDS = [
     { key: "speed", label: "Speed", index: 6, picture: "page:Cooking_x1" },
     { key: "fire", label: "Fire", index: 7, picture: "page:CookingF1" },
-    { key: "luck", label: "Luck", index: 8, picture: "page:CookingNew" },
+    { key: "luck", label: "Luck", index: 8, picture: "item:StampA15" },
 ];
 
 // The meal a kitchen cooks: its number while the game has it cooking (its state is 2), -1 otherwise.
