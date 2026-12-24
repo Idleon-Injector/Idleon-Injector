@@ -190,6 +190,7 @@ const PICTURE_KINDS = [
     "farm-plant",
     "megacrop",
     "rank-star",
+    "garden",
     "ninja-upgrade",
     "jade-upgrade",
     "charm",

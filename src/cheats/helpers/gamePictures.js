@@ -108,7 +108,8 @@ const FILES = {
     cog: "Cog",
     "summon-unit": "SummMob",
 };
-// The kinds that are a square of a bigger file: the file and the square's place and size in it. The arcade's rarer balls
+// The kinds that are a piece of a bigger file: the file, the piece's place in it, its width and its height (a square
+// without one). The arcade's rarer balls
 // stand only beside their counts in its shop; a main bar's skin is a piece of the bar, right of its health and mana,
 // clear of its lines (UImain_a is WeeklySHOP[0][0]). Checked 2026-12-22 (game 146).
 const BALLS = new Map([
@@ -117,12 +118,21 @@ const BALLS = new Map([
     ["cosmic", ["PachiShopBG", 13, 23, 18]],
     ["omega", ["PachiShopBG", 12, 58, 20]],
 ]);
+// What Gaming's garden levels: the white pictures of its Fertilizer page (0 to 2) and its mutations' own, which stand on
+// painted ground (clearGround). Checked 2026-12-23 (game 146).
+const GARDEN = new Map([
+    ["0", ["GamingFert", 48, 43, 105, 66]],
+    ["1", ["GamingFert", 244, 35, 97, 75]],
+    ["2", ["GamingFert", 437, 38, 111, 73]],
+    ["mutation", ["GamingMut", 7, 7, 27, 26]],
+]);
 // rank-star: the star of a plot's rank, its tier 0 to 6, at the left end of the bar its rank is written on. The strip takes
 // the bar off (clearBar).
 const STAR_SIZE = 22;
 const PARTS = {
     "arcade-ball": (name) => BALLS.get(name),
     "main-bar": (letter) => [`UImain_${letter}`, 600, 4, 58],
+    garden: (name) => GARDEN.get(name),
     "rank-star": (tier) => (/^[0-6]$/.test(tier) ? [`RankStar${tier}`, 0, 0, STAR_SIZE] : null),
 };
 // The Ninja Knowledge upgrades from this one on have the game's brown tile painted into their files.
@@ -184,7 +194,8 @@ const PAGE_FILES = (
     "ClassIcons1 ClassIcons2 ClassIcons14 ClassIcons16 ClassIcons29 ClassIcons40 ClassIcons48 ClassIcons49 " +
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
-    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3"
+    "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 " +
+    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
@@ -212,11 +223,11 @@ const filePicture = (path) => {
     return image ? { source: sourceOf(image), x: 0, y: 0, width: image.width, height: image.height } : null;
 };
 
-/** A square of a bigger file (PARTS). */
+/** A piece of a bigger file (PARTS). */
 const partPicture = (kind, name) => {
-    const [file, x, y, size] = PARTS[kind](name) ?? [];
+    const [file, x, y, width, height = width] = PARTS[kind](name) ?? [];
     const whole = file && filePicture(`assets/data/${file}.png`);
-    return whole ? { ...whole, x, y, width: size, height: size } : null;
+    return whole ? { ...whole, x, y, width, height } : null;
 };
 
 /**
@@ -380,6 +391,15 @@ const clearShade = (pen, { x, width, height }, shade) => {
     pen.putImageData(pixels, x, 0);
 };
 
+/** Takes the ground and the shade off a white picture in the strip: whatever isn't bright. */
+const clearGround = (pen, { x, width, height }) => {
+    const pixels = pen.getImageData(x, 0, width, height);
+    const { data } = pixels;
+    for (let at = 0; at < data.length; at += 4)
+        if (Math.max(data[at], data[at + 1], data[at + 2]) < 128) data[at + 3] = 0;
+    pen.putImageData(pixels, x, 0);
+};
+
 /**
  * Takes the rank's bar off a star in the strip: from the right edge inwards, whatever has about its row's colour there and
  * touches bar already taken off. The star's own greens are close to the bar's, so what it holds in stays.
@@ -470,6 +490,7 @@ export function drawGamePictures(kind, names) {
                 if (place && names[i] === "ShinyBar")
                     SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
             });
+        if (kind === "garden") pictures.forEach((place) => place && clearGround(pen, place));
         if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
         return { strip, pictures };
     } catch {
