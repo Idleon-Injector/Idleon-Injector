@@ -264,25 +264,22 @@ export const PAGE_PARTS = {
     "w4.breeding.arena": [
         ["Best round", ""],
         ["Best Crucible round", ""],
+        ["Reached", ""],
+        ["Round", ""],
     ],
     "w4.breeding.pets": [
         ["DNA", ""],
         ["Breedability", ""],
         ["Shiny days", ""],
     ],
-    "w4.breeding.territory": [
-        ["Territories unlocked", ""],
-        ["Spice claims used today", ""],
-    ],
-    "w4.breeding.upgrades": [["Dead cells", ""]],
+    "w4.breeding.territory": [["Claims", ""]],
     "w4.capevine": [
-        ["Vine", ""],
-        ["Capes", ""],
+        ["Vines", ""],
+        ["On vine", ""],
     ],
     "w4.cooking.mastery": [
-        ["Mastery rank", ""],
-        ["Mastery EXP", ""],
-        ["Lifetime ladles used", ""],
+        ["Rank", ""],
+        ["Ladles", ""],
     ],
     "w4.cooking.meals": [
         ["Ribbon", ""],
@@ -293,7 +290,7 @@ export const PAGE_PARTS = {
         ["Fire", ""],
         ["Luck", ""],
     ],
-    "w4.rift": [["Rift levels completed", ""]],
+    "w4.rift": [["Levels", ""]],
     "w5.divinity": [
         ["Gods unlocked", ""],
         ["Gods", ""],
@@ -346,12 +343,8 @@ export const PAGE_PARTS = {
         ["Omni Jade", ""],
     ],
     "w6.summoning": [["Endless wins", ""]],
-    "w7.menagerie": [
-        ["Unlocked", ""],
-        ["Progress", ""],
-    ],
+    "w7.menagerie": [["Progress", ""]],
     "w7.research.observations": [
-        ["Unlocked", ""],
         ["Insight Lv", ""],
         ["Insight EXP", ""],
     ],

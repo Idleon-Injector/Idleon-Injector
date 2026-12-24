@@ -2,7 +2,7 @@
 // and a save the game doesn't keep shows as failed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, pressField, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -143,21 +143,25 @@ test("1-orion.js: Raise on a huge feathers-made count steps it by what shows and
 });
 
 // OptionsListAccount[100] is the spice claims used today; the daily reset takes 25 off for each Trasher pet.
-test("general.js: the spice claims field shows and saves a count below 0, and has no cap of 100", async () => {
+test("territory: the spice claims field shows and saves a count below 0, and has no cap of 100", async () => {
     ola[100] = -50;
-    const label = "Spice claims used today";
-    const root = await openPage("src/ui/pages/world-4/breeding/5-territory.js", (r) => rowLoaded(r, label));
-    const [input] = elements(findRow(root, label)).filter((node) => node.nodeName === "input");
-    assert.equal(String(input.attributes.value), "-50", "the game's value shows as it is");
-    assert.equal(await setRow(root, label, -75), "success");
-    assert.equal(ola[100], -75);
-    const again = await openPage("src/ui/pages/world-4/breeding/5-territory.js", (r) => rowLoaded(r, label));
-    assert.equal(await setRow(again, label, 150), "success");
-    assert.equal(ola[100], 150);
+    const root = (await importRepo("src/ui/pages/world-4/breeding/5-territory.js")).default.component();
+    const row = await pressField(root, "Spice claims today");
+    const [input] = elements(row).filter((node) => node.nodeName === "input");
+    const save = async (value) => {
+        input.listeners.focus?.({ target: input });
+        input.value = String(value);
+        input.listeners.input({ target: input });
+        row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => ola[100] === value, `${value} to save`);
+    };
+    assert.equal(String(input.value ?? input.attributes.value), "-50", "the game's value shows as it is");
+    await save(-75);
+    await save(150);
     ola[100] = 0;
 });
 
-test("general.js: a spice claims value that isn't a number is refused, not shown as 0", async () => {
+test("territory: a spice claims value that isn't a number is refused, not shown as 0", async () => {
     ola[100] = "invalid";
     try {
         const root = await openPage("src/ui/pages/world-4/breeding/5-territory.js", (r) =>

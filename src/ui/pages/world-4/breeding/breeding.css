@@ -1,6 +1,11 @@
-/* Breeding › Mobs: one mob per line with its DNA, Breedability and Shiny days, a table, so the wider measure. */
-.breeding-pets-tab {
-    --page-measure: 60rem;
+/* Eggs: the rarities to pick from in two lines, the empty place last and faint, as in the grid. */
+.egg-pick .press-choices {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 14px;
+}
+.egg-pick .press-choice[data-id="0"] .press-choice__art {
+    opacity: 0.25;
 }
 
 /* Fenceyard: the game's yard, 9 slots by 3, on the page's own ground. No tiles: the mobs stand in their places, feet on
