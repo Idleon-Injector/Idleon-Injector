@@ -3,12 +3,6 @@
     grid-template-columns: repeat(auto-fill, minmax(max(104px, calc((100% - 4 * 2px) / 5)), 1fr));
     gap: 18px 2px;
 }
-@media (min-width: 481px) {
-    /* The columns leave "Deathbringer" its room, so it keeps the size of the names beside it. */
-    [data-narrow-tiles] .emperor-rewards .press-tile__name.has-long-word {
-        font-size: 0.8125rem;
-    }
-}
 /* The signs are of many sizes: each stands in the middle of the same box, so the names stand on one line. */
 .emperor-rewards .press-tile__art {
     display: flex;
