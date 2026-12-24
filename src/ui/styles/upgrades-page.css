@@ -80,6 +80,11 @@
 /* Things the game shows as names alone: the board's squares, a name in the middle of each, lit once it is on. */
 .upgrades-page .press-grid.press-grid--words {
     gap: 4px;
+    /* The longest word and the tile's own edges. */
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(76px, var(--word, 0px) + 14px, calc((100% - 7 * 4px) / 8)), 1fr)
+    );
 }
 .viewport .press-grid--words .press-tile {
     align-content: center;
@@ -177,9 +182,36 @@
 }
 
 /* ---- Everything at once ---- */
+/* All to None | ★ | ★★: a button for each, where Max all stands. */
 .press-steps-all {
+    grid-row: 3;
     grid-column: 1 / -1;
     justify-self: start;
+    margin-top: 22px;
+}
+.press-steps-all .tabbed-list__tool-group {
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-start;
+}
+.press-steps-all .tabbed-list__tool-label {
+    display: inline;
+    margin-right: 6px;
+}
+.viewport .press-page .press-steps-all .tabbed-list__tool-group .account-btn {
+    height: 40px;
+    padding: 0 16px;
+    background: var(--c-btn);
+    justify-content: center;
+}
+.viewport .press-page .press-steps-all .tabbed-list__tool-group .account-btn::after {
+    content: none;
+}
+@media (hover: hover) {
+    .viewport .press-page .press-steps-all .tabbed-list__tool-group .account-btn:hover {
+        background: var(--c-btn-hover);
+    }
 }
 .press-jobs__row {
     grid-row: 2;
