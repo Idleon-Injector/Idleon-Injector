@@ -175,6 +175,17 @@ export function pressedRow(root, name) {
     );
 }
 
+/** An Account Options slot, picked: its line, with its note and its field open under it. */
+export async function pickedOption(root, index) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const row = () => nodes(root).find((node) => node.attributes["data-index"] === index);
+    const part = (name) => nodes(row()).find((node) => String(node.attributes.class).split(" ").includes(name));
+    await until(row, `slot ${index} to be listed`);
+    part("option-row__head").listeners.click({});
+    await until(() => part("save-state"), `slot ${index} to open`);
+    return row();
+}
+
 /**
  * Presses the picture called `name` on such a page and hands back what stands on the right for it: `tile`, its `rows`
  * (a number each: `rows.Level`, or `rows[0]`) and its switches by their words (`switches.Unlocked`, each { box, note }).

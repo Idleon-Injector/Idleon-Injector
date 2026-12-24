@@ -709,7 +709,9 @@
         overflow: visible;
     }
 
+    /* The keys start picked, so the field to scan with comes first and the keys wait under the lists. */
     .search-keys-section {
+        order: 1;
         height: 30rem;
     }
 
