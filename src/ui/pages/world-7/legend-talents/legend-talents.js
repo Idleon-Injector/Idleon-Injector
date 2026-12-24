@@ -19,14 +19,19 @@ const orderOf = (raw) =>
         .map(Number);
 /** A place the game keeps for later has no bonus ("filler"). */
 const isTalent = (talent) => Boolean(talent[0]) && talent[2] !== "filler";
-// Two that give something have no name in the game's list yet (game 146): they go by what they give.
-const nameOf = (talent) => (talent[0] === "filler" ? bonusText(talent[4]).replace(/ %$/, "") : cleanName(talent[0]));
+// Two talents come with a Menagerie unlock ("Adds 2 new White Legend Talents"). The game writes their names into its list
+// only once that is owned and its talent menu opens; until then they are "filler" there.
+const LATER = { 40: "Minehead My Beloved", 41: "Two Time Jelly Operation" };
+const readHasLater = async () => Number(await gga("Menagerie[2][14]")) >= 1;
+const nameOf = (talent, index, hasLater) =>
+    talent[0] === "filler" ? (hasLater ? (LATER[index] ?? "") : "") : cleanName(talent[0]);
 
 const read = async () => {
-    const [rawTalents, rawOrder, rawLevels] = await Promise.all([
+    const [rawTalents, rawOrder, rawLevels, hasLater] = await Promise.all([
         readCList("LegendTalents"),
         readCList("Spelunky[26]"),
         gga("Spelunk[18]"),
+        readHasLater(),
     ]);
     const talents = toIndexedArray(rawTalents ?? []).map((talent) => toIndexedArray(talent ?? []));
     const levels = toIndexedArray(rawLevels ?? []);
@@ -38,11 +43,12 @@ const read = async () => {
     );
     const thingOf = (index, place) => {
         const talent = talents[index] ?? [];
-        if (!isTalent(talent)) return null;
+        const name = nameOf(talent, index, hasLater);
+        if (!isTalent(talent) || !name) return null;
         if (!maxes[place]?.ok) throw new Error("The game didn't give a talent's max level.");
         return {
             id: String(index),
-            name: nameOf(talent),
+            name,
             // Its picture goes by its place in the game's order, not its own number.
             picture: `legend-talent:${place}`,
             words: upgradeWords(talent[5], (level) => Math.round(level * Number(talent[2]))),
@@ -66,12 +72,16 @@ const read = async () => {
 
 // Its lines, for the menu's search.
 const lines = async () => {
-    const [rawTalents, rawOrder] = await Promise.all([readCList("LegendTalents"), readCList("Spelunky[26]")]);
+    const [rawTalents, rawOrder, hasLater] = await Promise.all([
+        readCList("LegendTalents"),
+        readCList("Spelunky[26]"),
+        readHasLater(),
+    ]);
     const shown = new Set(orderOf(rawOrder));
-    return linesOf(
-        rawTalents,
-        (talent, i) => shown.has(i) && isTalent(talent) && [nameOf(talent), bonusText(talent[5])]
-    );
+    return linesOf(rawTalents, (talent, i) => {
+        const name = shown.has(i) && isTalent(talent) && nameOf(talent, i, hasLater);
+        return name && [name, bonusText(talent[5])];
+    });
 };
 
 export default definePage({

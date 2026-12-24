@@ -85,6 +85,7 @@ const TrophyPage = () => {
         lines,
         on: {
             label: "In gallery",
+            off: "Not in",
             value: slots.rawVal.includes(number),
             note: () => (slots.val.includes(number) || empty() ? emptyWords() : "No empty slot left"),
             disabled: (on) => !on && !empty(),

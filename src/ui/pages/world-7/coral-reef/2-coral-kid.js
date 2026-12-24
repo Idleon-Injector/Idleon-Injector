@@ -56,6 +56,7 @@ const read = async () => {
                     note: (on) => (on ? "Unlocked" : "Locked"),
                     on: {
                         label: "Unlocked",
+                        off: "Locked",
                         value: UNLOCKS.every((option) => Number(options[option] ?? 0) === 1),
                         write: (on) =>
                             writeManyVerified(

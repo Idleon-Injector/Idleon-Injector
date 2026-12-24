@@ -134,7 +134,12 @@ const MenageriePage = () => {
                     picture: `menagerie:IconO${i}`,
                     lines: [unlockText(raw)],
                     search: unlockText(raw),
-                    on: { label: "Unlocked", path: `Menagerie[2][${i}]`, value: Number(menagerie[2][i]) >= 1 },
+                    on: {
+                        label: "Unlocked",
+                        off: "Locked",
+                        path: `Menagerie[2][${i}]`,
+                        value: Number(menagerie[2][i]) >= 1,
+                    },
                 })),
             },
             {
@@ -268,6 +273,16 @@ const MenageriePage = () => {
     });
 };
 
+// What each side jelly has, for the menu's search.
+const JELLY_NUMBERS = {
+    Pink: "Shells bought, Lumi bonus",
+    Blue: "Ladles in",
+    Red: "Rest days",
+    Silver: "Obol multi, Auto-trash",
+    Yellow: "Build rate, Construct EXP, Flaggy rate, Lumi bonus, Progress",
+    Green: "Progress",
+};
+
 // Its lines, for the menu's search.
 const lines = async () => {
     const [unlocks, boosts, missions] = await Promise.all([
@@ -282,6 +297,7 @@ const lines = async () => {
         ...unlocks.map((raw) => [shortName(UNLOCKS, unlockText(raw)), unlockText(raw), "unlocks"]),
         ...boosts.map((raw) => [shortName(BOOSTS, textOf(raw)), bonusText(textOf(raw)), "upgrades"]),
         ...missions.map((raw) => [shortName(MISSIONS, textOf(raw)), bonusText(textOf(raw)), "missions"]),
+        ...Object.entries(JELLY_NUMBERS).map(([colour, numbers]) => [`${colour} Jellyfish`, numbers, "jellies"]),
     ];
 };
 

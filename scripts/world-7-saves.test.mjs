@@ -341,7 +341,7 @@ const clicks = globalThis.document.createElement("div");
 startChangeLog(appStore.app, clicks);
 const cavesRead = (node) => tilesOf(node).length > 20;
 const objectTiles = (root) =>
-    tilesOf(root).filter((tile) => /^(Not )?Discovered$/.test(text(byClass(tile, "press-tile__note")[0])));
+    tilesOf(root).filter((tile) => /^(Not found|Discovered)$/.test(text(byClass(tile, "press-tile__note")[0])));
 const flip = ({ box }, on) => {
     clicks.listeners.pointerdown({ target: box });
     return box.listeners.change({ target: { checked: on } });

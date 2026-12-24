@@ -99,6 +99,7 @@ const read = async () => {
         lines,
         on: {
             label: "Discovered",
+            off: "Not found",
             value: found.has(object),
             write: (on) => (on ? addObjects([object]) : removeObject(object)),
         },

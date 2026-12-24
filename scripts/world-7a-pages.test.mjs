@@ -235,6 +235,46 @@ test("Legend Talents Refresh picks up a raised max level", async (t) => {
     assert.equal(noteOf(first), "15 / 15");
 });
 
+test("the two white Legend Talents a Menagerie unlock brings show only once it is owned, by the game's names", async (t) => {
+    const talents = gga.CustomLists.h.LegendTalents;
+    const order = gga.CustomLists.h.Spelunky[26];
+    const was = [talents[40], talents[41], order[40], gga.Menagerie[2][14]];
+    t.after(() => ([talents[40], talents[41], order[40], gga.Menagerie[2][14]] = was));
+    talents[40] = [
+        "filler",
+        "6",
+        "50",
+        "filler",
+        "}x_Minehead_Currency_and_DMG",
+        "}x_Minehead_Currency_Gain_and_Damage.",
+    ];
+    if (!order.map(Number).includes(40)) order[40] = "40";
+    const names = async () => {
+        const page = await openPage(
+            "src/ui/pages/world-7/legend-talents/legend-talents.js",
+            (root) => tilesOf(root).length
+        );
+        return tilesOf(page).map(nameOfTile);
+    };
+    gga.Menagerie[2][14] = 0;
+    const before = await names();
+    assert.ok(!before.some((name) => /Minehead/.test(name)), "not owned");
+    gga.Menagerie[2][14] = 1;
+    const after = await names();
+    assert.ok(after.includes("Minehead My Beloved"));
+    assert.ok(!after.includes("filler"));
+});
+
+test("an observation says the Research level it needs, not the roll a search has to reach", async (t) => {
+    const observation = gga.CustomLists.h.Occurrences[1];
+    const was = [observation[1], observation[6]];
+    t.after(() => ([observation[1], observation[6]] = was));
+    [observation[1], observation[6]] = ["3", "30"];
+    const page = await openPage("src/ui/pages/world-7/research/observations.js", (root) => tilesOf(root).length > 3);
+    const { one } = await pressOne(page, String(observation[0]).replace(/_/g, " "));
+    assert.match(text(one), /opens it at Research LV 3\./);
+});
+
 // Bubba is a page of pictures: the level's row stands on the right once its upgrade is pressed.
 const bubbaRow = async () => {
     const name = String(gga.CustomLists.h.BubbaUpg[1][0]).replace(/_/g, " ");

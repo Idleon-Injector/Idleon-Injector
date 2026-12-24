@@ -222,8 +222,8 @@
     color: var(--c-text-muted);
 }
 .press-side__close svg {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
 }
 .press-side__close path {
     stroke-width: 1.2;

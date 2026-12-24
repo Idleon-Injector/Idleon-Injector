@@ -7,8 +7,8 @@
  *   gga.Research[2][n] - observation n unlocked (1) or not (0)
  *   gga.Research[3][n] - its Insight EXP
  *   gga.Research[4][n] - its Insight Lv
- *   cList.Occurrences  - the observations: [0] the name (a placeholder "Name7" for one the game hasn't named), [6] the
- *                        Research level it needs, [7] where it is; observation n's picture is the game's ResObj<n>
+ *   cList.Occurrences  - the observations: [0] the name (a placeholder "Name7" for one the game hasn't named), [1] the
+ *                        Research level it needs, [6] the roll a search has to reach, [7] where it is; observation n's picture is the game's ResObj<n>
  */
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList } from "../../../services/api.js";
@@ -31,7 +31,7 @@ const read = async () => {
         .map((raw, index) => ({ index, observation: toIndexedArray(raw ?? []) }))
         .filter(({ observation }) => isNamed(observation[0]))
         .map(({ index, observation }) => {
-            const needs = Number(observation[6]) || 0;
+            const needs = Number(observation[1]) || 0;
             return {
                 id: String(index),
                 name: cleanName(observation[0]),
@@ -42,6 +42,7 @@ const read = async () => {
                 ].filter(Boolean),
                 on: {
                     label: "Unlocked",
+                    off: "Locked",
                     path: `Research[2][${index}]`,
                     value: Math.round(Number(unlocked[index]) || 0) !== 0,
                 },
