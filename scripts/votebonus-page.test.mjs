@@ -220,6 +220,165 @@ test("the menu's search finds a bonus by its short name and by the game's words"
     assert.ok(lines.every(([name, words], i) => tiles()[i].attributes["data-search"] === `${name} ${words}`));
 });
 
+// ---- What the review of #695 found ----
+
+const click = async (label, root = page) => {
+    await kit.button(root, label).listeners.click({ preventDefault() {} });
+    await kit.idle();
+    await kit.idle();
+};
+const where = () => text(byClass(page, "press-values__where")[0]);
+const notice = () => {
+    const node = byClass(page, "votes-notice")[0];
+    return node.attributes.hidden ? "" : text(node);
+};
+const turnOn = (row) => byClass(row, "account-btn").find((node) => /Turn on/.test(text(node)));
+/** Every bonus on, the cheat off, nothing left from before. */
+const startOver = async () => {
+    await kit.flip(main(), false);
+    if (kit.button(page, "Enable all")) await click("Enable all");
+    await kit.flip(main(), false);
+    await click("Refresh");
+};
+
+test("a save the file lacks can be sent again as it is, wherever the page stands", async () => {
+    await startOver();
+    fake.failSave = true;
+    await kit.flip(await press(GP), false);
+    fake.failSave = false;
+    assert.match(
+        notice(),
+        /Not saved to the config file\. It's lost at the next start\..*Save again/,
+        "over a pressed one"
+    );
+    assert.doesNotMatch(notice(), /Enable all/);
+    const before = commands.length;
+    await click("Save again", byClass(page, "votes-notice")[0]);
+    assert.equal(fileSent().length, ALL - 1, "the picks as they are");
+    assert.equal(fake.cheats["wide votebonus"], false, "the cheat stays off");
+    assert.equal(commands.length, before);
+    assert.equal(notice(), "");
+    assert.equal(await isOn(GP), false);
+});
+
+test("a bulk save the file lacks goes once it is sent again", async () => {
+    await startOver();
+    fake.failSave = true;
+    await kit.askAndConfirm(page, "Disable all", `Disable ${ALL} bonuses?`);
+    fake.failSave = false;
+    await kit.idle();
+    assert.match(where(), /not saved to the file/i);
+    await click("Save again", byClass(page, "press-values__where")[0]);
+    assert.deepEqual(fileSent(), []);
+    assert.doesNotMatch(where(), /not saved|Save again.*Save again/i);
+    assert.match(where(), /^2 count now/);
+});
+
+test("Turn on says when it only worked until the next start, and Refresh takes it back", async () => {
+    await startOver();
+    const row = await press(GP);
+    fake.failSave = true;
+    await turnOn(row).listeners.click({ preventDefault() {} });
+    await kit.idle();
+    fake.failSave = false;
+    assert.equal(fake.cheats["wide votebonus"], true);
+    assert.ok(!fake.startup.includes("wide votebonus"));
+    assert.match(await note(GP), /^On now, but not at the next start: /);
+    await click("Refresh");
+    assert.equal(await note(GP), "");
+});
+
+test("Turn on shows what the game answered, also when the page can't read the game after it", async () => {
+    await startOver();
+    const row = await press(GP);
+    fake.serverCopyOnly = true;
+    await turnOn(row).listeners.click({ preventDefault() {} });
+    await kit.idle();
+    assert.deepEqual([await note(GP), turnOn(row).attributes.hidden], ["", true]);
+    assert.equal(Boolean(checkbox(main()).attributes.checked), true);
+    fake.serverCopyOnly = false;
+    await click("Refresh");
+});
+
+test("a held Enter doesn't press Turn on", async () => {
+    await startOver();
+    let stopped = false;
+    turnOn(await press(GP)).listeners.keydown({ key: "Enter", repeat: true, preventDefault: () => (stopped = true) });
+    assert.ok(stopped);
+});
+
+test("a bonus stops saying Not saved once a save for all of them has it", async () => {
+    await startOver();
+    fake.refuseNextUpdates = 1;
+    await kit.flip(await press(GP), false);
+    assert.equal(noteOf(tile(GP)), "Not saved");
+    await click("Enable all");
+    assert.doesNotMatch(noteOf(tile(GP)), /Not saved/);
+    assert.equal(await note(GP), "");
+});
+
+test("before the Ballot's menu is made its week is said to be unknown, not counted out", async () => {
+    await startOver();
+    const actors = kit.gga.PixelHelperActor;
+    const menu = actors[25];
+    actors[25] = 0;
+    await click("Refresh");
+    assert.equal(shown(byClass(page, "votes-now")[0]), "This week isn't known yet");
+    assert.match(noteOf(tile("All Stats")), /Not known if it counts/);
+    assert.match(where(), /^At least 1 counts now/);
+    assert.equal(await note("All Stats"), "Weekly bonuses are off. This week's one isn't known yet.");
+    assert.ok(!turnOn(await press("All Stats")).attributes.hidden);
+    actors[25] = menu;
+    await click("Refresh");
+    assert.match(where(), /^2 count now/);
+    assert.match(await note("All Stats"), /^This week's bonus/);
+});
+
+test("the Ballot's second bonus counts while it stands in for a winner out of reach", async () => {
+    await startOver();
+    const actors = kit.gga.PixelHelperActor;
+    const player = actors[3];
+    const needs = kit.gga.CustomLists.h.NinjaInfo[38];
+    const was = needs[8];
+    needs[8] = 4;
+    actors[3] = { behaviors: { getBehavior: () => ({ _GenINFO: Array(59).fill(3) }) } };
+    await click("Refresh");
+    const second = nameOf(tiles()[1]);
+    assert.doesNotMatch(noteOf(tiles()[1]), /Doesn't count/);
+    assert.match(where(), /^3 count now/);
+    assert.equal(await note(second), "It counts now: this week's one needs a world you haven't reached.");
+    assert.equal(shown(byClass(page, "votes-now")[0]), "This week All Stats", "the winner stays the week's one");
+    needs[8] = was;
+    actors[3] = player;
+    await click("Refresh");
+    assert.match(noteOf(tiles()[1]), /Doesn't count/);
+});
+
+test("not knowing whether the cheat runs is said, never as off", async () => {
+    await startOver();
+    await kit.flip(main(), true);
+    const ninjaInfo = kit.gga.CustomLists.h.NinjaInfo;
+    const ballot = ninjaInfo[38];
+    ninjaInfo[38] = undefined; // the read after it fails too
+    fake.refuseToggle = true;
+    await kit.flip(main(), false);
+    ninjaInfo[38] = ballot;
+    assert.match(mainLine(), /^Unknown/);
+    const row = await press(GP);
+    assert.equal(await note(GP), "Not known if weekly bonuses are on: press Refresh.");
+    assert.equal(turnOn(row).attributes.hidden, true);
+    assert.match(noteOf(tile(GP)), /Not known if it counts/);
+    await click("Refresh");
+    assert.equal(await note(GP), "");
+});
+
+test("Change all stands over both lists, so a search never takes it away", () => {
+    const change = byClass(page, "press-all");
+    assert.equal(change.length, 1);
+    assert.ok(byClass(byClass(page, "tabbed-list__head")[0], "press-all").includes(change[0]));
+    assert.equal(text(change[0]), `Change all ${ALL} bonuses`);
+});
+
 test("it is in the Account section, after Event Shop; its cheat runs from the page, not its Cheats panel", async () => {
     const { PAGE_CHEATS, PAGE_RUNS, cheatsOfPage, isPageCheat } = await importRepo("src/ui/menu/pageCheats.js");
     assert.equal(PAGE_CHEATS["account:Ballot & Meritocracy"], undefined);
