@@ -87,7 +87,7 @@ export default definePage({
     keywords: ["Deathbringer", "Death Bringer", "Masterclass", "Wraith", "Grimoire upgrades", "Bone currency"],
     // Its lines, for the menu's search.
     lines: async () => [
-        ...[...BONES.map(({ name }) => name), "AFK Bones"].map((name) => [name]),
+        ...[...BONES.map(({ name, full }) => full ?? name), "AFK Bones"].map((name) => [name]),
         ...(await upgradesNow()).map(({ name, bonus }) => [name, bonus]),
     ],
     component: () =>

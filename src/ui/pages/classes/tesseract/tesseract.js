@@ -152,7 +152,7 @@ const read = async ({ held }) => {
 
 // Its lines, for the menu's search, each with its tab: a hit opens there.
 const lines = async () => [
-    ...TACHYONS.map(({ name, full }) => [name, /\((.+)\)/.exec(full)?.[1] ?? "", "upgrades"]),
+    ...TACHYONS.map(({ full }) => [full.replace(/ \(.+\)$/, ""), /\((.+)\)/.exec(full)?.[1] ?? "", "upgrades"]),
     ...(await upgradesNow()).map(({ name, bonus }) => [name, bonus, "upgrades"]),
     ...(await readMaps()).map(({ name }) => [name, "", "maps"]),
 ];

@@ -524,7 +524,7 @@ export const UpgradesPage = ({
                     min: minOf(field),
                     refuse: refuseOf(field),
                     path: field.write ? null : field.path,
-                    ...(field.write && { write: (value) => inTurn(() => field.write(value)) }),
+                    write: field.write,
                 }))
             );
     };
@@ -586,10 +586,13 @@ export const UpgradesPage = ({
           });
 
     // ---- A pressed one ----
-    const save = async (field, next) => {
-        const write = () => (field.write ? field.write(next) : writeVerified(field.path, next));
-        // Two quick picks save one after the other, so the game ends on the last one.
-        const saved = await (field.write || field.steps ? inTurn(write) : write());
+    // In turn with the page's other saves: the game ends on the last one, and a tool for all starts from what this one left.
+    const save = async (thing, field, next) => {
+        const saved = await inTurn(async () => {
+            const value = await (field.write ? field.write(next) : writeVerified(field.path, next));
+            if (!value?.cancelled) valueOf(thing, field).val = value;
+            return value;
+        });
         void readGives();
         return saved;
     };
@@ -612,7 +615,7 @@ export const UpgradesPage = ({
             valueState: valueOf(thing, field),
             failure: failureOf(thing, field),
             disabled: () => Boolean(error.val),
-            save: (value) => save(field, value),
+            save: (value) => save(thing, field, value),
             read: () => gga(field.path),
         });
     const numberRow = (thing, field, alone) => {
@@ -620,7 +623,7 @@ export const UpgradesPage = ({
         const label = field.label ?? "Level";
         const own = {
             valueState: valueOf(thing, field),
-            write: (next) => save(field, next),
+            write: (next) => save(thing, field, next),
             failure: failureOf(thing, field),
         };
         const named = thing.full ?? thing.name;
@@ -667,7 +670,9 @@ export const UpgradesPage = ({
                 adjustInput: (raw, delta, current) => {
                     const from = parse(raw, false) ?? current;
                     const by = field.running ? formattedStep(from) : from < FULL_BELOW ? 1 : from / 100;
-                    return Math.min(field.limit ?? Infinity, Math.max(minOf(field), from + delta * by));
+                    // One that stands above the limit already stays there.
+                    const most = Math.max(field.limit ?? Infinity, from);
+                    return Math.min(most, Math.max(minOf(field), from + delta * by));
                 },
             });
         }
@@ -761,7 +766,9 @@ export const UpgradesPage = ({
         saidIt(result);
         void readGives();
     };
-    // Lines that take more than their path save one after another; the others in one write.
+    // In turn with the levels' own saves, so it starts from what they left. Lines that take more than their path save one
+    // after another; the others in one write. `planned()` is asked once its turn comes.
+    const writeInTurn = (planned) => inTurn(() => writeLines(planned()));
     const writeLines = async (plan) => {
         await runBulkSet({
             entries: plan.filter(({ line }) => line.path),
@@ -792,7 +799,8 @@ export const UpgradesPage = ({
         const lines = capped();
         const task = async () => {
             if (unread()) return { cancelled: true };
-            await writeLines(lines.map((line) => ({ line, value: line.max })));
+            // A save it waited for can have moved a max.
+            await writeInTurn(() => lines.map((line) => ({ line, value: maxNow(line.thing, line.field) ?? line.max })));
         };
         return bulk.run(task).then((result) => saidAll(result, lines));
     };
@@ -861,7 +869,7 @@ export const UpgradesPage = ({
         if (!entries[0]?.thing) return flipAll(false, entries);
         const task = async () => {
             if (unread()) return { cancelled: true };
-            await writeLines(entries.map((line) => ({ line, value: zeroOf(line) })));
+            await writeInTurn(() => entries.map((line) => ({ line, value: zeroOf(line) })));
         };
         return bulk.run(task).then((result) => saidAll(result, entries));
     };
@@ -913,9 +921,13 @@ export const UpgradesPage = ({
                     const lines = linesNow();
                     return bulk.run(task).then((result) => saidAll(result, lines));
                 },
-                write: async (lines, value) => {
+                // All of them, also one that still saves another step.
+                write: async (_, value) => {
+                    const lines = linesNow();
                     try {
-                        await writeLines(lines.map((line) => ({ line: { ...line, path: line.field.path }, value })));
+                        await writeInTurn(() =>
+                            lines.map((line) => ({ line: { ...line, path: line.field.path }, value }))
+                        );
                     } finally {
                         await set.after?.();
                     }
@@ -972,7 +984,7 @@ export const UpgradesPage = ({
                 word: (n) => (job()?.set?.word ?? word)(n),
                 isLevel: () => (job()?.set?.label ?? "Level") === "Level",
                 disabled: () => unread() || !numbersNow().length,
-                write: writeLines,
+                write: (plan) => writeInTurn(() => plan),
                 onDone: saidAll,
             });
             van.derive(() => (amount.hidden = !typed()));
