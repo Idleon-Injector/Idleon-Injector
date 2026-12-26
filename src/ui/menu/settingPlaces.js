@@ -29,7 +29,7 @@ const AUTOMATION_PAGES = {
     armory: ["automation.masterclasses", "Masterclasses"],
     statues: ["automation.masterclasses", "Masterclasses"],
     vault: ["automation.vault", "Upgrade Vault"],
-    advicefish: ["automation.advicefish", "Advice Fish"],
+    advicefish: ["automation.overview", "Overview"],
     traps: ["automation.traps", "Critter Traps"],
 };
 /** `[page id, name]` for an automation setting ("gamingSaving"), or undefined. */
