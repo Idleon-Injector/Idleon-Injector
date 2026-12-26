@@ -10,6 +10,7 @@ const fixture = fakeGameData();
 const { router, game } = await createFakeApi(fixture);
 await loadUi(router, { pagesEnd: true });
 globalThis.requestAnimationFrame = () => {};
+Object.getPrototypeOf(globalThis.document.createElement("i")).getClientRects ??= () => [];
 // The page's Escape and press outside are heard on the document.
 const heard = new Map();
 globalThis.document.addEventListener = (type, listener) => heard.set(type, [...(heard.get(type) ?? []), listener]);
@@ -528,9 +529,15 @@ test("saving a plot's rank keeps the rank EXP it earned in game since", async ()
     assert.match(says(plot(root, 2)), /Rank 12$/);
 });
 
+/** What changes all of Plots, on the right. */
+const plotsRest = (root) =>
+    byClass(root, "press-values--all").find(
+        (node) => /plots|upgrades/.test(text(node)) && text(node).includes("Land Rank")
+    );
+
 test("Set all gives every plot the rank and leaves the rank EXP and Land Rank as they are (#241)", async () => {
     const root = await openField();
-    const tray = byClass(root, "tabbed-list__tools")[0];
+    const tray = plotsRest(root);
     const setAll = byClass(tray, "account-setall-row")[0];
     assert.match(text(tray), /All 36 plots/);
     const [, exp, levels] = JSON.parse(JSON.stringify(gga.FarmRank));
@@ -545,8 +552,8 @@ test("Set all gives every plot the rank and leaves the rank EXP and Land Rank as
 
 test("Set all on Land Rank sets the 20 levels, asks before lowering and leaves the plots", async () => {
     const root = await openField();
-    const tray = byClass(root, "tabbed-list__tools")[0];
-    click(byClass(tray, "step-picker__step").find((node) => text(node) === "Land Rank"));
+    const tray = plotsRest(root);
+    click(byClass(tray, "press-choice").find((node) => text(node).trim() === "Land Rank"));
     await until(() => /All 20 upgrades/.test(text(tray)), "the tray to say so");
     const ranks = [...gga.FarmRank[0]];
     const input = inputs(byClass(tray, "account-setall-row")[0])[0];
@@ -619,7 +626,7 @@ test("a tile's second press, Escape and a press outside close its card", async (
     assert.equal(card.getAttribute?.("aria-label") ?? card.attributes["aria-label"], "Plot 2");
     click(plot(root, 2));
     await settled(false);
-    const keydown = { key: "Escape", preventDefault() {} };
+    const keydown = { key: "Escape", preventDefault() {}, target: { closest: () => null } };
     click(plot(root, 1));
     await settled(true);
     const send = (type, e) => heard.get(type).forEach((listener) => listener(e));
@@ -655,12 +662,17 @@ test("Refresh asks again for the pictures the game didn't answer for", async () 
     await until(() => asked > before, "them to be asked for again");
 });
 
-test("a tab without tools shows no empty line for them", async () => {
+test("what changes all plots stands on the right, and goes with its tab; the markets are Day and Night", async () => {
     const root = await openField();
-    const tools = byClass(root, "tabbed-list__tools")[0];
-    assert.ok(!isHidden(tools));
+    const rest = plotsRest(root);
+    assert.ok(!isHidden(rest));
     click(elements(root).find((node) => node.attributes.role === "tab" && text(node).startsWith("Market")));
-    await until(() => isHidden(tools), "the line to go");
+    await until(() => isHidden(rest), "the plots' right side to go");
+    const picks = () => byClass(root, "press-choice").map((node) => text(node).trim());
+    await until(
+        () => /Both,Day,Night/.test(picks().join()),
+        () => `the markets (${picks()})`
+    );
 });
 
 test("a scrollbar that comes or goes changes no plot's size", async (t) => {

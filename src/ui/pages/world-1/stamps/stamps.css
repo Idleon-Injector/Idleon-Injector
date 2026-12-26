@@ -1,40 +1,12 @@
-/* The Gem shop group above the stamp tabs holds one row: it keeps its own height, and the tabs take the rest. The
-   selector outranks `.account-list > .tabbed-list`, which lets tabbed panels shrink. */
-.viewport .account-list > .tabbed-list.stamps-gem-shop {
-    flex: none;
-    min-height: 0;
-    margin-bottom: 12px;
+/* The uses bought stand on a line of their own over the tabs. */
+.stamps-uses.press-grid {
+    grid-template-columns: max-content;
+    margin: 4px 0 6px;
 }
-/* Right under the page's description, so close to it. */
-.viewport .stamps-gem-shop .account-section__header {
-    padding-top: 4px;
+.viewport .stamps-uses .press-tile {
+    padding: 6px 14px 6px 6px;
 }
-/* On a narrow window with the sidebar open, the controls go under the picture and the name, as a table's row does
-   (tabbed-list.css), so the name keeps its line. */
-@media (min-width: 761px) and (max-width: 980px) {
-    .viewport .stamp-row--picture {
-        position: relative;
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 10px;
-    }
-    .viewport .stamp-row--picture > .account-row__info,
-    .viewport .stamp-row--picture > .account-row__controls {
-        grid-column: 1 / -1;
-        width: 100%;
-    }
-    .viewport .stamp-row--picture > .account-row__controls > .save-state {
-        position: absolute;
-        top: 10px;
-        right: 14px;
-    }
-}
-/* Two columns of rows (frame.css): the level's field and the switch's word take only the room they need (a
-   level of five digits, "Exalted"), so the name beside the picture keeps its line. */
-@media (min-width: 1024px) {
-    .viewport [data-columns="2"] > .account-row--value.stamp-row--picture .account-row__controls .number-input-wrapper {
-        width: 112px;
-    }
-    .viewport [data-columns="2"] > .stamp-row--picture .state-switch__words {
-        min-width: 3.5em;
-    }
+.viewport .stamps-page .press-tile:not(.press-tile--small) .press-tile__note {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
 }

@@ -18,27 +18,45 @@
  *   "a0" -> page 1, stamp index 0
  *   "b4" -> page 2, stamp index 4
  *
- * SET behavior:
- *   Writes both StampLevel and StampLevelMAX.
- *   StampLevelMAX is rounded up to the next step boundary.
+ * A saved level writes both StampLevel and StampLevelMAX, the max rounded up to the next step. Level 0 locks the stamp.
+ *
+ * Every stamp is its picture (PressPage), an exalted one with the game's shard on its corner; the pressed one's level and
+ * exalt are on the right, and with none pressed the open tab's stamps all at once.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel, TabbedList } from "../../../components/views/account/tabShared.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
-import { SetAllTool } from "../../../components/views/account/BulkActionBar.js";
+import { TabbedList } from "../../../components/views/account/tabShared.js";
+import {
+    ACCOUNT,
+    failedFlip,
+    layersIn,
+    notSaved,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressField,
+    PressFrame,
+    PressLevel,
+    PressRest,
+    SetAllLevels,
+    useFailures,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
 import {
     cleanName,
     oneAtATime,
@@ -59,10 +77,10 @@ const PAGES = [
 ];
 const PAGE_LETTERS = ["A", "B", "C"];
 const stampId = (page, order) => `Stamp${PAGE_LETTERS[page]}${order + 1}`;
-// How big a stamp looks (GamePicture's `size`): every stamp is the same slip of paper, one and a half times the game's.
-const STAMP_SIZE = 46.5;
 const EXALTED_PAGE_PREFIXES = ["_", "a", "b"];
 const EXALTED_CODE_REGEX = /^[_ab]\d+$/;
+// The small tile for the uses bought, which isn't a stamp.
+const USES = "uses";
 
 const normalizeExaltedCodes = (rawCodes) =>
     (rawCodes instanceof Set
@@ -106,96 +124,33 @@ const stampBonus = (template = "") => {
 // A stamp's max level goes up in its step: a level saved is rounded up to the next step for the max.
 const maxLevelFor = (step, level) => (step > 0 && level > 0 ? Math.ceil(level / step) * step : level);
 
-const StampRow = ({
-    page,
-    order,
-    name,
-    bonus,
-    step,
-    levelState,
-    maxLevelState,
-    exaltedCodes,
-    setExalted,
-    pictures,
-}) => {
-    const stampCode = makeExaltedStampCode(page, order);
-    const isExalted = van.derive(() => exaltedCodes.val.has(stampCode));
-
-    return ClampedLevelRow({
-        valueState: levelState,
-        max: Infinity,
-        write: async (nextLevel) => {
-            const maxLevel = maxLevelFor(step, nextLevel);
-            const levelPath = `StampLevel[${page}][${order}]`;
-            const maxPath = `StampLevelMAX[${page}][${order}]`;
-
-            await writeManyVerified([
-                { path: levelPath, value: nextLevel },
-                { path: maxPath, value: maxLevel },
-            ]);
-            maxLevelState.val = maxLevel;
-
-            return nextLevel;
-        },
-        renderInfo: () => [
-            span({ class: "account-row__index" }, `#${order}`),
-            GamePicture({ kind: "item", name: stampId(page, order), shown: pictures, box: 48, size: STAMP_SIZE }),
-            RowTitles({ bonus, name }),
-        ],
-        rowClass: () =>
-            `${isExalted.val ? "stamp-row--exalted" : ""} ${pictures.val ? "account-row--picture stamp-row--picture" : ""}`,
-        renderExtraActions: ({ status, run, applyValue }) => [
-            StateSwitch({
-                checked: isExalted,
-                // Only an exalted stamp says so; "Not exalted" on every other row was noise (the switch already shows it).
-                words: ["Exalted", ""],
-                name: `${name} exalted`,
-                // The switch says how its save went; the row's save state says saving… and ✓ (or the level's failure).
-                ownStatus: true,
-                onFlip: (exalted) => setExalted(stampCode, exalted, run),
-            }),
-            ActionButton({
-                label: "Relock",
-                status,
-                variant: "danger",
-                onClick: (e) => {
-                    e.preventDefault();
-                    void applyValue(0);
-                },
-            }),
-        ],
-    });
-};
+// A tile's picture: the stamp, an exalted one with the game's shard on its corner.
+const BOX = [72, 72];
+const SHARD = ["page:ExaltFrag", BOX[0] - 31, BOX[1] - 22];
+const tileArt = (id, exalted) => layersIn([[`item:${id}`, 0, 0], ...(exalted ? [SHARD] : [])], BOX, BOX);
 
 const StampsTab = () => {
     // Exalted flips save in turn (saveExalted); a reload waits for them.
     const inTurn = oneAtATime();
     const { loading, error, run } = useAccountLoad({ label: "Stamps", busy: inTurn.busy });
     const exaltedCodes = van.state(new Set());
-    const levelStatesByPage = PAGE_LETTERS.map(() => []);
-    const maxLevelStatesByPage = PAGE_LETTERS.map(() => []);
-    const pageRowCounts = Array(PAGE_LETTERS.length).fill(-1);
     const exaltedUses = van.state(0);
-    const pictures = van.state(false);
+    const pictures = van.state(true);
+    const press = usePress({ whose: ACCOUNT });
+    const failures = useFailures(press);
+    const tiles = useTiles(press);
+    const activeTab = van.state(PAGES[0].section);
+    // Every stamp by its id ("StampA1"): its page, order, name, bonus, step, level and last failed exalt.
+    const stamps = van.state([]);
+    const isExalted = ({ page, order }) => exaltedCodes.val.has(makeExaltedStampCode(page, order));
     // Uses counts saved: a load that read the count before a save landed leaves the saved one shown.
     let exaltedUsesSaves = 0;
-    // The uses from a past limited gem shop sale. The game sets no max, so neither does the row.
-    const exaltedUsesRow = ClampedLevelRow({
-        valueState: exaltedUses,
-        integerMode: "floor",
-        write: async (count) => {
-            const verified = await writeVerified(EXALTED_USES_PATH, count);
-            exaltedUsesSaves++;
-            return verified;
-        },
-        renderInfo: () => RowTitles({ bonus: "+1 Exalted Stamp use each", name: "Exalted Stamp uses" }),
-    });
 
-    const getCellState = (grid, page, order) => {
-        if (!grid[page][order]) grid[page][order] = van.state(0);
-        return grid[page][order];
-    };
-
+    // ---- Saving ----
+    const levelWrites = ({ page, order, step }, level) => [
+        { path: `StampLevel[${page}][${order}]`, value: level },
+        { path: `StampLevelMAX[${page}][${order}]`, value: maxLevelFor(step, level) },
+    ];
     const readExaltedCodes = async () => (exaltedCodes.val = new Set(normalizeExaltedCodes(await gga("Compass[4]"))));
 
     // Every exalted stamp lives in one list, so flips save one at a time, each from the list the game holds now:
@@ -215,122 +170,183 @@ const StampsTab = () => {
                 await readExaltedCodes().catch(() => {});
             }
         });
-    // The row's run is asked at once, so a level committed after the flip on that row still saves after it.
-    const setExalted = (code, exalted, run) =>
-        run(() => saveExalted((next) => (exalted ? next.add(code) : next.delete(code))), "switch");
 
-    // Each stamp page is a tab; its rows live in its pane.
-    const pageContainers = PAGES.map(() => div({ class: "account-page-pane" }));
-    // What a tab's bulk tools act on: each stamp's order, step and states, kept by load beside its rows.
-    const stampsByPage = van.state(PAGES.map(() => []));
+    // ---- The tiles ----
+    const stampTile = (stamp) =>
+        PressTile({
+            press,
+            id: stamp.id,
+            name: stamp.name,
+            note: () =>
+                span(
+                    stamp.level.val.toLocaleString("en-US"),
+                    isExalted(stamp) ? span({ class: pictures.val ? "sr-only" : "" }, " · Exalted") : null
+                ),
+            art: () => tileArt(stamp.id, isExalted(stamp)),
+            search: stamp.bonus,
+            failed: () => failures.on(stamp.id) || notSaved(failedFlip(stamp.flip, isExalted(stamp))),
+            bare: () => stamp.level.val === 0,
+        });
+    const usesTile = () =>
+        PressTile({
+            press,
+            id: USES,
+            name: "Exalted Stamp uses",
+            note: () => exaltedUses.val.toLocaleString("en-US"),
+            art: () => pictureIn("page:ExaltFrag", [40, 40], 1),
+            failed: () => failures.on(USES),
+            small: true,
+        });
+    const grids = PAGES.map(() => BoxGrid({ box: BOX, longWords: true }));
+    const uses = BoxGrid({ box: [40, 40], className: "stamps-uses" });
 
-    // The open tab's tools. They share one status, so a bulk write runs alone; each reads its tab when pressed, and a
-    // question asked on one tab is asked again on another.
+    // ---- A pressed one ----
+    // The uses from a past limited gem shop sale. The game sets no max, so neither does the field.
+    const usesDetail = () =>
+        PressLevel({
+            valueState: exaltedUses,
+            integerMode: "floor",
+            max: Infinity,
+            write: async (count) => {
+                const verified = await writeVerified(EXALTED_USES_PATH, count);
+                exaltedUsesSaves++;
+                return verified;
+            },
+            failure: failures.of(USES),
+            art: BigPicture(press, "page:ExaltFrag"),
+            name: "Exalted Stamp uses",
+            word: "Uses",
+            lines: ["Each lets you exalt one more stamp in the game.", "Once sold in the gem shop."],
+        });
+    const detail = (id) => {
+        if (id === USES) return usesDetail();
+        const stamp = stamps.val.find((each) => each.id === id);
+        const { status, run: runFlip } = useWriteStatus();
+        return div(
+            { class: "press-lines" },
+            PressHead({
+                art: BigPicture(press, `item:${id}`),
+                name: stamp.name,
+                lines: [stamp.bonus, "Level 0 locks it again."].filter(Boolean),
+            }),
+            PressField({
+                thing: stamp.name,
+                label: "Level",
+                valueState: stamp.level,
+                max: Infinity,
+                write: async (level) => {
+                    await writeManyVerified(levelWrites(stamp, level));
+                    return level;
+                },
+                failure: failures.of(id),
+            }),
+            PressSwitch({
+                label: "Exalted",
+                thing: stamp.name,
+                note: () => "Raises what the stamp gives.",
+                checked: () => isExalted(stamp),
+                failed: stamp.flip,
+                disabled: () => status.val === "loading" && bulk.status.val === "loading",
+                onFlip: (on) => {
+                    const code = makeExaltedStampCode(stamp.page, stamp.order);
+                    return runFlip(() => saveExalted((next) => (on ? next.add(code) : next.delete(code))));
+                },
+            })
+        );
+    };
+
+    // ---- Nothing pressed: the open tab's stamps, or the ones the top bar's search shows ----
+    // The tools share one status, so a bulk write runs alone; each reads its tab when pressed, and a question asked on
+    // one tab is asked again on another.
     const bulk = useWriteStatus();
+    const pageNow = () => PAGES.find(({ section }) => section === activeTab.val);
+    const shown = () =>
+        stamps.val.filter(({ id, page }) => page === pageNow().id && shownBySearch(press.tiles.get(id)?.node));
+    const stampWord = (n) => `${pageNow().noun} stamp${n === 1 ? "" : "s"}`;
+    const exalted = () => shown().filter(isExalted);
 
-    const pageOf = (activeId) => PAGES.find((p) => p.section === activeId.val);
-    // A tab's stamps the tools act on: all of them, or the ones the top bar's search shows.
-    const stampsOn = (p) => stampsByPage.val[p.id].filter((stamp) => shownBySearch(stamp.row));
-    const stampWord = (p, n) => `${p.noun} stamp${n === 1 ? "" : "s"}`;
-    const toolsLabel = (activeId) => {
-        const p = pageOf(activeId);
-        const n = stampsOn(p).length;
-        return isSearching() ? `${n} matching ${stampWord(p, n)}` : `All ${n} ${stampWord(p, n)}`;
-    };
-
-    const tools = (activeId, ask) => {
-        const page = () => pageOf(activeId);
-        const codesOn = (p) => stampsOn(p).map((stamp) => makeExaltedStampCode(p.id, stamp.order));
-        const exaltedCodesOn = (p) => codesOn(p).filter((code) => exaltedCodes.val.has(code));
-        const exaltedOn = (p) => exaltedCodesOn(p).length;
-
-        // A level for all: stamps have no max, so it asks only before it lowers. Each stamp's max level goes with it.
-        const setAllControl = SetAllTool({
-            ask,
-            bulk,
-            lines: () => {
-                const p = page();
-                return stampsOn(p).map((stamp) => ({ p, stamp, row: stamp.row }));
-            },
-            word: (n) => stampWord(page(), n),
-            stateOf: (line) => line.stamp.levelState,
-            maxOf: () => null,
-            write: (plan) =>
-                runBulkSet({
-                    entries: plan,
-                    getTargetValue: (step) => step.value,
-                    getValueState: (step) => step.line.stamp.levelState,
-                    getWrites: ({ entry, currentValue, targetValue }) => {
-                        const { p, stamp } = entry.line;
-                        return Number(currentValue) === targetValue
-                            ? []
-                            : [
-                                  { path: `StampLevel[${p.id}][${stamp.order}]`, value: targetValue },
-                                  {
-                                      path: `StampLevelMAX[${p.id}][${stamp.order}]`,
-                                      value: maxLevelFor(stamp.step, targetValue),
-                                  },
-                              ];
-                    },
-                    applyLocal: (step, _, target) => {
-                        step.line.stamp.levelState.val = target;
-                        step.line.stamp.maxLevelState.val = maxLevelFor(step.line.stamp.step, target);
-                    },
-                }),
+    // Every exalt lives in one list: the tab's codes go in (or out) in one write, in turn with the switches.
+    const exaltAll = (on) => {
+        const all = shown();
+        const codes = all.map(({ page, order }) => makeExaltedStampCode(page, order));
+        return bulk.run(async () => {
+            await saveExalted((next) => codes.forEach((code) => (on ? next.add(code) : next.delete(code))));
+            for (const { flip } of all) flip.val = null;
         });
-
-        // Every exalt lives in one list: the tab's codes go in (or out) in one write, in turn with the rows' switches.
-        const exaltAll = (exalted) => {
-            const p = page();
-            const codes = codesOn(p);
-            return bulk.run(() =>
-                saveExalted((next) => codes.forEach((code) => (exalted ? next.add(code) : next.delete(code))))
-            );
-        };
-
-        // Taking exalts away asks first, in the tray; once none is left to take, it does nothing.
-        const askUnexalt = (p) => {
-            const n = exaltedOn(p);
-            if (!n) return;
-            ask({
-                question: `Unexalt ${n} ${stampWord(p, n)}?`,
-                confirmLabel: n === 1 ? "Unexalt it" : "Unexalt them",
-                from: unexaltAll,
-                lowers: () => exaltedCodesOn(p),
-                again: () => askUnexalt(p),
-                onConfirm: () => exaltAll(false),
+    };
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: stampWord,
+        picture: ({ id }) => `item:${id}`,
+        where: () => `${exalted().length} exalted`,
+        activeId: activeTab,
+        busy: () => bulk.status.val === "loading",
+        fieldWord: "Level",
+        tools: (ask) => {
+            // Taking exalts away asks first; once none is left to take, it does nothing.
+            const askUnexalt = () => {
+                const n = exalted().length;
+                if (!n) return;
+                ask({
+                    question: `Unexalt ${n} ${stampWord(n)}?`,
+                    confirmLabel: n === 1 ? "Unexalt it" : "Unexalt them",
+                    from: unexaltAll,
+                    lowers: () => exalted().map(({ id }) => id),
+                    again: askUnexalt,
+                    onConfirm: () => exaltAll(false),
+                });
+            };
+            const unexaltAll = ActionButton({
+                label: "Unexalt all",
+                status: bulk.status,
+                variant: "danger",
+                disabled: () => !exalted().length,
+                onClick: (e) => {
+                    e.preventDefault();
+                    askUnexalt();
+                },
             });
-        };
-        const unexaltAll = ActionButton({
-            label: "Unexalt all",
-            status: bulk.status,
-            variant: "danger",
-            disabled: () => exaltedOn(page()) === 0,
-            onClick: (e) => {
-                e.preventDefault();
-                askUnexalt(page());
-            },
-        });
-
-        return [
-            setAllControl,
-            div(
-                { class: "tabbed-list__tool-group" },
-                ActionButton({
-                    label: "Exalt all",
-                    status: bulk.status,
-                    disabled: () => exaltedOn(page()) === stampsOn(page()).length,
-                    onClick: (e) => {
-                        e.preventDefault();
-                        void exaltAll(true);
+            return [
+                // A level for all: stamps have no max, so it asks only before it lowers. Each stamp's max goes with it.
+                SetAllLevels({
+                    press,
+                    ask,
+                    bulk,
+                    lines: () => shown().map(({ line }) => line),
+                    word: stampWord,
+                    disabled: () => !shown().length,
+                    write: (plan) =>
+                        runBulkSet({
+                            entries: plan,
+                            getTargetValue: ({ value }) => value,
+                            getValueState: ({ line }) => line.valueState,
+                            getWrites: ({ entry, currentValue, targetValue }) =>
+                                Number(currentValue) === targetValue ? [] : levelWrites(entry.line.stamp, targetValue),
+                        }),
+                    onDone: (result, all) => {
+                        if (result?.ok) for (const { stamp } of all) failures.of(stamp.id).val = "";
                     },
                 }),
-                unexaltAll
-            ),
-        ];
-    };
+                div(
+                    { class: "press-buttons" },
+                    ActionButton({
+                        label: "Exalt all",
+                        status: bulk.status,
+                        disabled: () => exalted().length === shown().length,
+                        onClick: (e) => {
+                            e.preventDefault();
+                            return exaltAll(true);
+                        },
+                    }),
+                    unexaltAll
+                ),
+            ];
+        },
+    });
 
-    const load = async () =>
+    // ---- Reading ----
+    const load = () =>
         run(async () => {
             const exaltedUsesSavesBefore = exaltedUsesSaves;
             const [levels, maxLevels, rawExaltedCodes, rawExaltedUses] = await Promise.all([
@@ -339,110 +355,96 @@ const StampsTab = () => {
                 gga("Compass[4]"),
                 gga(EXALTED_USES_PATH),
             ]);
-            const uses = readExaltedUses(rawExaltedUses);
-            if (exaltedUsesSaves === exaltedUsesSavesBefore) exaltedUses.val = uses;
-
-            const levelsByPage = toIndexedArray(levels);
-            const maxLevelsByPage = toIndexedArray(maxLevels);
-
-            const stampCounts = PAGE_LETTERS.map((_, page) => {
-                const levelsOnPage = toIndexedArray(levelsByPage[page]);
-                const maxLevelsOnPage = toIndexedArray(maxLevelsByPage[page]);
-                return Math.max(levelsOnPage.length, maxLevelsOnPage.length);
-            });
-            const needsRowRebuild = stampCounts.some((count, page) => pageRowCounts[page] !== count);
-            const stampKeys = stampCounts.flatMap((count, page) =>
-                Array.from({ length: count }, (_, i) => stampId(page, i))
+            const usesNow = readExaltedUses(rawExaltedUses);
+            if (exaltedUsesSaves === exaltedUsesSavesBefore) exaltedUses.val = usesNow;
+            const held = toIndexedArray(levels).map(toIndexedArray);
+            const heldMax = toIndexedArray(maxLevels).map(toIndexedArray);
+            const ids = PAGE_LETTERS.flatMap((_, page) =>
+                Array.from({ length: Math.max(held[page]?.length ?? 0, heldMax[page]?.length ?? 0) }, (_, order) => ({
+                    id: stampId(page, order),
+                    page,
+                    order,
+                }))
             );
-
-            const rawItemDefs = needsRowRebuild
-                ? await readGgaEntries("ItemDefinitionsGET.h", stampKeys, ["displayName", "desc_line1"])
-                : {};
-
             exaltedCodes.val = new Set(normalizeExaltedCodes(rawExaltedCodes));
-
-            for (let page = 0; page < PAGE_LETTERS.length; page++) {
-                const count = stampCounts[page];
-                const levelsOnPage = toIndexedArray(levelsByPage[page]);
-                const maxLevelsOnPage = toIndexedArray(maxLevelsByPage[page]);
-                for (let i = 0; i < count; i++) {
-                    getCellState(levelStatesByPage, page, i).val = Number(levelsOnPage[i] ?? 0);
-                    getCellState(maxLevelStatesByPage, page, i).val = Number(maxLevelsOnPage[i] ?? 0);
-                }
-            }
-
+            const known = new Map(stamps.val.map((stamp) => [stamp.id, stamp]));
+            const levelOf = ({ page, order }) => Number(held[page]?.[order] ?? 0);
+            for (const each of ids) if (known.has(each.id)) known.get(each.id).level.val = levelOf(each);
             // After the levels are in, so a save that lands while the game draws isn't written over by the older read.
-            await loadPictures("item", stampKeys, pictures);
-
-            for (let page = 0; page < PAGE_LETTERS.length; page++) {
-                const count = stampCounts[page];
-                if (pageRowCounts[page] === count) continue;
-
-                const letter = PAGE_LETTERS[page];
-                const stamps = [];
-                const rows = Array.from({ length: count }, (_, i) => {
-                    const entry = rawItemDefs[stampId(page, i)];
-                    const name = cleanName(entry?.displayName, `Stamp ${letter}${i + 1}`);
-                    const parts = (entry?.desc_line1 || "").split(",");
-                    const step = parseInt(parts[4], 10) || 0;
-                    const bonus = stampBonus(parts[11]);
-                    const row = StampRow({
-                        page,
-                        order: i,
-                        name,
-                        bonus,
-                        step,
-                        levelState: getCellState(levelStatesByPage, page, i),
-                        maxLevelState: getCellState(maxLevelStatesByPage, page, i),
-                        exaltedCodes,
-                        setExalted,
-                        pictures,
+            const names = ids.map(({ id }) => id);
+            const [definitions] = await Promise.all([
+                names.every((id) => known.has(id))
+                    ? {}
+                    : readGgaEntries("ItemDefinitionsGET.h", names, ["displayName", "desc_line1"]),
+                loadArt("item", names),
+                loadArt("page", ["ExaltFrag"]),
+            ]);
+            pictures.val = names.some((id) => art.get(`item:${id}`));
+            tiles({
+                key: names,
+                side,
+                ids: [USES, ...names],
+                make: () => {
+                    const made = ids.map((each) => {
+                        if (known.has(each.id)) return known.get(each.id);
+                        const parts = (definitions[each.id]?.desc_line1 || "").split(",");
+                        const stamp = {
+                            ...each,
+                            name: cleanName(definitions[each.id]?.displayName, each.id.replace("Stamp", "Stamp ")),
+                            step: parseInt(parts[4], 10) || 0,
+                            bonus: stampBonus(parts[11]),
+                            level: van.state(levelOf(each)),
+                            flip: van.state(null),
+                        };
+                        // One line each and kept, so a question can tell whether its stamps changed while it was open.
+                        stamp.line = { stamp, valueState: stamp.level, max: null, min: 0 };
+                        return stamp;
                     });
-                    // The row goes with its stamp, so the tools act only on stamps the top bar's search shows.
-                    stamps.push({
-                        order: i,
-                        step,
-                        levelState: getCellState(levelStatesByPage, page, i),
-                        maxLevelState: getCellState(maxLevelStatesByPage, page, i),
-                        row,
-                    });
-                    return row;
-                });
-
-                pageContainers[page].replaceChildren(...rows);
-                pageRowCounts[page] = count;
-                stampsByPage.val = stampsByPage.val.map((list, at) => (at === page ? stamps : list));
-            }
+                    uses.replaceChildren(usesTile());
+                    PAGES.forEach(({ id }) =>
+                        grids[id].replaceChildren(...made.filter(({ page }) => page === id).map(stampTile))
+                    );
+                    stamps.val = made;
+                },
+            });
         });
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        failures.clear();
+        rest.clear();
+        for (const { flip } of stamps.val) flip.val = null;
+        return load();
+    };
 
+    const list = TabbedList({
+        name: "Stamps",
+        page: "w1.stamps",
+        activeId: activeTab,
+        onTab: press.close,
+        tabs: PAGES.map(({ id, section, label }) => ({
+            id: section,
+            label,
+            content: [
+                PressAllLine(press, () => `Change all ${shown().length} ${stampWord(shown().length)}`),
+                grids[id],
+            ],
+        })),
+    });
+    list.prepend(uses);
+    const side = PressSide({ press, list, name: "Stamp", rest, detail });
     load();
 
-    const body = div(
-        { class: "account-list account-list--tabbed" },
-        ListPanel({
-            className: "field-columns stamps-gem-shop",
-            body: AccountSection({ title: "Gem shop", body: exaltedUsesRow }),
-        }),
-        TabbedList({
-            name: "Stamps",
-            tabs: PAGES.map((page, i) => ({ id: page.section, label: page.label, content: pageContainers[i] })),
-            tools,
-            toolsLabel,
-        })
-    );
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Stamps",
-        description: "Change stamp levels and toggle exalted stamps.",
-        actions: RefreshButton({
-            onRefresh: load,
-        }),
+        description: "Stamp levels and which ones are exalted.",
+        reads: "the stamps",
+        load: refresh,
+        busy: () => bulk.status.val === "loading",
         state: { loading, error },
-        loadingText: "Reading stamps",
-        errorTitle: "Stamp read failed",
-        initialWrapperClass: "account-list",
-        body,
+        pictures,
+        className: "stamps-page",
+        list,
+        side,
     });
 };
 

@@ -13,6 +13,7 @@ import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.
 import { toIndexedArray } from "../../../utils/index.js";
 import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
 import { withTooltip } from "../../Tooltip.js";
+import { setAllLines } from "./BulkActionBar.js";
 import { ClampedLevelRow } from "./ClampedLevelRow.js";
 import { EditableNumberRow, registerSetAllLine } from "./EditableNumberRow.js";
 import { SimpleNumberRow } from "./SimpleNumberRow.js";
@@ -21,7 +22,8 @@ import { ActionButton } from "./components/ActionButton.js";
 import { GamePicture } from "./components/GamePicture.js";
 import { widthOf } from "./components/ItemSlot.js";
 import { PickInPlace } from "./components/PickInPlace.js";
-import { notSaved } from "./components/PressPage.js";
+import { notSaved, pictureIn, PressChoices } from "./components/PressPage.js";
+import { PressRest, SetAllLevels } from "./components/PressParts.js";
 import { StateSwitch } from "./components/StateSwitch.js";
 import { StepPicker } from "./components/StepPicker.js";
 import {
@@ -950,15 +952,72 @@ export const FarmField = ({ pictures: picturesOf }) => {
         }
     };
 
+    // ---- With nothing pressed, on the right: the plots' ranks or Land Rank's levels for all, and Grow all. ----
     const ripening = useWriteStatus();
-    return {
-        content: node,
-        busy: inTurn.busy,
-        tools: () =>
-            div(
-                { class: "tabbed-list__tool-group" },
+    const ALL = [
+        { id: "rank", label: "Plots", field: "Rank", word: (n) => (n === 1 ? "plot" : "plots") },
+        { id: "level", label: "Land Rank", field: "Level", word: (n) => (n === 1 ? "upgrade" : "upgrades") },
+    ];
+    const pickedAll = van.state("rank");
+    const linesOf = (id) => setAllLines(node).filter((line) => line.column === id);
+    // Where the search leaves none of the picked ones, the others.
+    const allNow = () =>
+        [...ALL]
+            .sort((a, b) => (b.id === pickedAll.val) - (a.id === pickedAll.val))
+            .find(({ id }) => linesOf(id).length) ?? ALL.find(({ id }) => id === pickedAll.val);
+    const linesNow = () => linesOf(allNow().id);
+    // The first three crops on the plots it is for, or upgrades.
+    const signsOf = (id) => {
+        if (id === "level") return upgrades.val.slice(0, 3).map(({ n }) => `land-rank:${n}`);
+        const planted = beds.map((bed) => bed.val?.crop ?? null).filter((crop) => crop !== null);
+        return [...new Set(planted)].slice(0, 3).map((crop) => `crop:${crop}`);
+    };
+    const signIn = (key, box) => (key ? pictureIn(key, box) : NOTHING);
+    const doneNow = () => {
+        if (allNow().id === "rank") return `${beds.filter((bed) => bed.val?.stage === RIPE).length} ready to harvest`;
+        const capped = linesNow().filter(({ max }) => max !== null);
+        return capped.length ? `${capped.filter(({ max, valueState }) => valueState.val >= max).length} at max` : "";
+    };
+    const rest = ({ press: side, activeId, hidden }) =>
+        PressRest({
+            press: side,
+            activeId,
+            hidden,
+            things: linesNow,
+            word: (n) => allNow().word(n),
+            stack: () => signsOf(allNow().id),
+            artOf: signIn,
+            where: doneNow,
+            className: "press-pair",
+            tools: (ask) => [
+                div(
+                    { class: "press-jobs__row" },
+                    PressChoices({
+                        name: "Change all of",
+                        className: "press-jobs",
+                        options: ALL.map(({ id, label }) => ({
+                            id,
+                            label,
+                            art: img({ alt: "", src: () => signIn(signsOf(id)[0], [96, 66]) }),
+                        })),
+                        picked: () => allNow().id,
+                        onPick: (id) => (pickedAll.val = id),
+                        disabled: (id) => !linesOf(id).length,
+                    })
+                ),
+                span({ class: "press-values__label", "aria-hidden": "true" }, () => allNow().field),
+                SetAllLevels({
+                    press: side,
+                    ask,
+                    lines: linesNow,
+                    word: (n) => allNow().word(n),
+                    isLevel: () => allNow().id === "level",
+                    disabled: () => !linesNow().length,
+                }),
                 ActionButton({
                     label: "Grow all",
+                    className: "is-under",
+                    buttonProps: { hidden: () => allNow().id !== "rank" },
                     status: ripening.status,
                     disabled: () => !beds.some((_, p) => growing(p)),
                     onClick: (e) => {
@@ -969,8 +1028,13 @@ export const FarmField = ({ pictures: picturesOf }) => {
                             .filter((p) => growing(p) && shownBySearch(tiles.get(`plot:${p}`).node));
                         return ripening.run(() => growAll(list));
                     },
-                })
-            ),
+                }),
+            ],
+        });
+    return {
+        content: node,
+        busy: inTurn.busy,
+        rest,
         load: async () => {
             await takeTurn(async () => {
                 const [seeds, farmRank, plots] = await Promise.all([

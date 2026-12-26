@@ -2,8 +2,9 @@
  * World 1 - Resource Fund
  *
  * Mr Pigibank's Resource Fund, in the Stamps menu: which upgrades the account owns, edited without paying. One tab per
- * part the game sells (Mining and Class in v145), each upgrade with its bonus first and an Owned switch. Own all and
- * Remove all sit in the tray and act on the open tab's upgrades the top bar's search shows; Remove all asks first.
+ * part the game sells (Mining and Class in v145), each upgrade the picture of what it costs (PressPage), dim while it
+ * isn't owned. The pressed one's bonus and its Owned switch are on the right, and with none pressed Own all and Remove
+ * all, for the open tab's upgrades the top bar's search shows; Remove all asks first.
  *
  * gga.ResFund[tab][row] is 1 while the row is owned ([5] and [6] are the menu's scroll and view). cList.ResourceFund
  * [tab][row] is [name, resource item, cost tier, bonus type, amount, _]: its cost is cList.ResourceFundInfo[5][tier] of
@@ -16,18 +17,32 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputed, readGgaEntries } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
+import {
+    ACCOUNT,
+    failedFlip,
+    notSaved,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressFrame,
+    PressRest,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import {
     cleanName,
-    createStaticRowReconciler,
     oneAtATime,
     unwrapH,
     useWriteStatus,
@@ -42,6 +57,8 @@ const TAB_NAMES = ["Mining", "Choppin", "Fishing", "Catching", "Class"];
 const TABS = [0, 4];
 // The cost tiers' list in ResourceFundInfo, after one bonus list per tab.
 const COSTS = 5;
+
+const BOX = [72, 72];
 
 const tabName = (tab) => TAB_NAMES[tab];
 const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
@@ -110,73 +127,48 @@ const ResourceFundTab = () => {
     const busy = van.state(false);
     const ready = van.state(false);
     const bulk = useWriteStatus();
-    const rows = new Map(); // key -> { entry, owned, node }
-    const tabsNode = div();
-    const reconcileTabs = createStaticRowReconciler(tabsNode);
-    const activeTab = van.state("0");
-    // The resource an upgrade costs, as the game's menu shows it on the upgrade's line.
-    const picturesOf = tabPictures(activeTab);
-    const pictures = new Map(TABS.map((tab) => [tab, picturesOf(String(tab), { kind: "item" })]));
+    const pictures = van.state(true);
+    const press = usePress({ whose: ACCOUNT });
+    const tiles = useTiles(press);
+    const rows = new Map(); // key -> { key, entry, owned, flip (why its last switch failed) }
+    const activeTab = van.state(String(TABS[0]));
+    const grids = new Map(TABS.map((tab) => [tab, BoxGrid({ box: BOX, atLeast: 108, className: "resfund-grid" })]));
 
-    const applySnapshot = ({ tabs, isOwned }) => {
-        const keys = new Set(tabs.flatMap(({ entries }) => entries.map((entry) => entry.key)));
-        // An upgrade the game no longer lists leaves the tray's count too.
-        for (const key of rows.keys()) if (!keys.has(key)) rows.delete(key);
-        for (const { entries } of tabs) {
-            for (const entry of entries) {
-                if (!rows.has(entry.key)) rows.set(entry.key, { entry: van.state(entry), owned: van.state(false) });
-                const row = rows.get(entry.key);
-                row.entry.val = entry;
-                row.owned.val = isOwned(entry.tab, entry.row);
-            }
-        }
-        reconcileTabs(tabs.map(({ tab, entries }) => `${tab}:${entries.length}`).join(","), () =>
-            TabbedList({
-                name: "Resource Fund",
-                activeId: activeTab,
-                page: "w1.resourcefund",
-                busy: () => bulk.status.val === "loading",
-                tabs: tabs.map(({ tab, entries }) => ({
-                    id: String(tab),
-                    label: tabName(tab),
-                    content: div({ class: "account-page-pane" }, ...entries.map((entry) => UpgradeRow(entry.key))),
-                })),
-                tools: (activeId, ask) => Tools(activeId, ask),
-                toolsLabel: (activeId) => {
-                    const shownRows = shown(activeId.val);
-                    const n = shownRows.length;
-                    const words = `${tabName(Number(activeId.val)).toLowerCase()} ${upgradeWord(n)}`;
-                    const owned = shownRows.filter((row) => row.owned.val).length;
-                    return `${isSearching() ? `${n} matching ${words}` : `All ${n} ${words}`} · ${owned} owned`;
-                },
-            })
-        );
-        ready.val = true;
+    const upgradeTile = (key) => {
+        const { entry, owned, flip } = rows.get(key);
+        return PressTile({
+            press,
+            id: key,
+            name: () => entry.val.name,
+            note: () => entry.val.cost,
+            art: () => pictureIn(`item:${entry.val.resource}`, BOX, 1),
+            search: entry.val.bonus,
+            failed: () => notSaved(failedFlip(flip, owned.val)),
+            bare: () => !owned.val,
+        });
     };
 
-    const UpgradeRow = (key) => {
-        const row = rows.get(key);
-        row.node = AccountRow({
-            rowClass: "resfund-row",
-            info: [
-                pictures.get(row.entry.rawVal.tab).of(() => row.entry.val.resource),
-                RowTitles({
-                    bonus: () => row.entry.val.bonus,
-                    name: () => row.entry.val.name,
-                    note: () => row.entry.val.cost,
-                }),
-            ],
-            controls: StateSwitch({
-                checked: () => row.owned.val,
-                // The word shows only when on: "Not owned" would repeat down the list.
-                words: ["Owned", ""],
-                name: () => row.entry.val.name,
-                disabled: () => !ready.val,
-                ownStatus: true,
-                onFlip: (owned) => setOwnership(owned, [key]),
-            }),
+    const applySnapshot = ({ tabs, isOwned }) => {
+        const keys = tabs.flatMap(({ entries }) => entries.map((entry) => entry.key));
+        // An upgrade the game no longer lists leaves the count too.
+        for (const key of rows.keys()) if (!keys.includes(key)) rows.delete(key);
+        for (const entry of tabs.flatMap(({ entries }) => entries)) {
+            const { key } = entry;
+            if (!rows.has(key))
+                rows.set(key, { key, entry: van.state(entry), owned: van.state(false), flip: van.state(null) });
+            rows.get(key).entry.val = entry;
+            rows.get(key).owned.val = isOwned(entry.tab, entry.row);
+        }
+        tiles({
+            key: keys,
+            side,
+            ids: keys,
+            make: () => {
+                for (const { tab, entries } of tabs)
+                    grids.get(tab).replaceChildren(...entries.map(({ key }) => upgradeTile(key)));
+            },
         });
-        return row.node;
+        ready.val = true;
     };
 
     const load = async () => {
@@ -187,11 +179,9 @@ const ResourceFundTab = () => {
             await runLoad(async () => {
                 const snapshot = await readSnapshot();
                 applySnapshot(snapshot);
-                await Promise.all(
-                    snapshot.tabs.map(({ tab, entries }) =>
-                        pictures.get(tab).load(entries.map((entry) => entry.resource))
-                    )
-                );
+                const resources = snapshot.tabs.flatMap(({ entries }) => entries.map(({ resource }) => resource));
+                await loadArt("item", [...new Set(resources)]);
+                pictures.val = resources.some((resource) => art.get(`item:${resource}`));
             });
         } finally {
             busy.val = false;
@@ -221,7 +211,10 @@ const ResourceFundTab = () => {
                     await readComputed("stuff2", "ResFund_BonTOT", [-1, 0]).catch(() => {
                         throw new Error("Saved. Bonuses update when you open Stamps.");
                     });
-                    for (const entry of targets) rows.get(entry.key).owned.val = owned;
+                    for (const { key } of targets) {
+                        rows.get(key).owned.val = owned;
+                        rows.get(key).flip.val = null;
+                    }
                 } catch (caught) {
                     // A write that failed may have landed: the list shows what the game holds now. When that can't
                     // be read either, the switches wait for a Refresh instead of showing what may be old.
@@ -240,27 +233,62 @@ const ResourceFundTab = () => {
             })
         );
 
-    // The upgrades the tools act on: the open tab's, all or the ones the top bar's search shows.
-    // `ready` follows each read, so the tray counts again once the rows are made.
-    const shown = (tabId) =>
+    // ---- A pressed one ----
+    const detail = (key) => {
+        const { entry, owned, flip } = rows.get(key);
+        const { name } = entry.val;
+        return div(
+            { class: "press-lines" },
+            PressHead({
+                art: BigPicture(press, () => `item:${entry.val.resource}`),
+                name,
+                lines: [() => entry.val.bonus, () => `Costs ${entry.val.cost} in the game.`],
+            }),
+            PressSwitch({
+                label: "Owned",
+                thing: name,
+                note: () => (owned.val ? "Off takes its bonus away." : "On costs nothing."),
+                checked: () => owned.val,
+                failed: flip,
+                disabled: () => !ready.val,
+                onFlip: (on) => setOwnership(on, [key]),
+            })
+        );
+    };
+
+    // ---- Nothing pressed: the open tab's upgrades, or the ones the top bar's search shows ----
+    // `ready` follows each read, so they are counted again once the tiles are made.
+    const shown = (tabId = activeTab.val) =>
         (ready.val, [...rows.values()]).filter(
-            (row) => String(row.entry.val.tab) === tabId && row.node && shownBySearch(row.node)
+            ({ key, entry }) => String(entry.val.tab) === tabId && shownBySearch(press.tiles.get(key)?.node)
         );
     const changing = (tabId, owned) => shown(tabId).filter((row) => row.owned.val !== owned);
-
-    // Owning only adds, so it runs on one press; Remove all takes bonuses away, so it asks first.
-    const Tools = (activeId, ask) =>
-        div(
-            { class: "tabbed-list__tool-group" },
+    const words = (n) => `${tabName(Number(activeTab.val)).toLowerCase()} ${upgradeWord(n)}`;
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: words,
+        picture: ({ entry }) => `item:${entry.val.resource}`,
+        // One of each ore, so three different ones stand there.
+        stack: () =>
+            shown().filter(
+                ({ entry }, i, all) => all.findIndex((other) => other.entry.val.resource === entry.val.resource) === i
+            ),
+        where: () => `${changing(activeTab.val, false).length} owned`,
+        activeId: activeTab,
+        busy: () => bulk.status.val === "loading",
+        className: "press-pair",
+        // Owning only adds, so it runs on one press; Remove all takes bonuses away, so it asks first.
+        tools: (ask) => [
             ActionButton({
                 label: "Own all",
                 status: bulk.status,
-                disabled: () => !ready.val || !changing(activeId.val, true).length,
+                disabled: () => !ready.val || !changing(activeTab.val, true).length,
                 onClick: (e) => {
                     e.preventDefault();
                     return setOwnership(
                         true,
-                        changing(activeId.val, true).map((row) => row.entry.val.key),
+                        changing(activeTab.val, true).map(({ key }) => key),
                         bulk
                     );
                 },
@@ -269,13 +297,13 @@ const ResourceFundTab = () => {
                 label: "Remove all",
                 variant: "danger",
                 status: bulk.status,
-                disabled: () => !ready.val || !changing(activeId.val, false).length,
+                disabled: () => !ready.val || !changing(activeTab.val, false).length,
                 onClick: (e) => {
                     e.preventDefault();
                     const from = e.currentTarget;
                     // The tab asked about, so a question answered after a tab switch still removes what it named.
-                    const tabId = activeId.val;
-                    const asked = () => changing(tabId, false).map((row) => row.entry.val.key);
+                    const tabId = activeTab.val;
+                    const asked = () => changing(tabId, false).map(({ key }) => key);
                     const askRemove = () => {
                         const n = asked().length;
                         return ask({
@@ -289,22 +317,45 @@ const ResourceFundTab = () => {
                     };
                     askRemove();
                 },
-            })
-        );
+            }),
+        ],
+    });
 
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        rest.clear();
+        for (const { flip } of rows.values()) flip.val = null;
+        return load();
+    };
+    const list = TabbedList({
+        name: "Resource Fund",
+        page: "w1.resourcefund",
+        activeId: activeTab,
+        onTab: press.close,
+        tabs: TABS.map((tab) => ({
+            id: String(tab),
+            label: tabName(tab),
+            content: [
+                PressAllLine(press, () => `Change all ${shown().length} ${words(shown().length)}`),
+                grids.get(tab),
+            ],
+        })),
+    });
+    const side = PressSide({ press, list, name: "Upgrade", rest, detail });
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Resource Fund",
         automation: { page: "automation.resfund" },
-        description: "Mr Pigibank's upgrades, owned without paying. Turning one off takes its bonus away.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy.val }),
+        description: "Mr Pigibank's upgrades, owned without paying.",
+        reads: "the Resource Fund",
+        load: refresh,
+        busy: () => busy.val,
         state: { loading, error },
-        loadingText: "Reading the Resource Fund",
-        errorTitle: "Couldn't read the Resource Fund",
-        initialWrapperClass: "account-list",
-        body: div({ class: "account-list account-list--tabbed" }, tabsNode),
+        pictures,
+        className: "resfund-page",
+        list,
+        side,
     });
 };
 

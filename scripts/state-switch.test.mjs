@@ -2,7 +2,16 @@
 // holds, a failed save says why once, on the switch, and a save that waits keeps the click that asked for it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, pathsRead, pickedOption, pressDim, pressOne, until } from "./known-bugs/index.mjs";
+import {
+    importRepo,
+    loadUi,
+    pathsRead,
+    pickedOption,
+    pressDim,
+    pressedRow,
+    pressOne,
+    until,
+} from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -56,10 +65,22 @@ const openPage = async (file, ready) => {
     await until(() => ready(root), `${file} to load`);
     return root;
 };
+// A row, or on a press page what its picture opens on the right (`opened` waits for it).
 const rowNamed = (root, name) =>
+    pressedRow(root, name) ??
     byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]) === name);
+const opened = async (root, name) => {
+    await until(() => rowNamed(root, name), `${name} on the right`);
+    return rowNamed(root, name);
+};
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
 const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
+// Why a press page's switch wasn't saved stands over what it means.
+const whyNot = (row) =>
+    byClass(row, "press-switch__note")
+        .filter((node) => classes(node).includes("is-failed"))
+        .map(text)
+        .join("");
 // What a row tells screen readers about its save, besides its switch's own words.
 const rowStatusOf = (row) =>
     byClass(row, "account-write-feedback")
@@ -93,11 +114,12 @@ test("bribes: a switch flipped while another row saves still saves", async () =>
     try {
         resetBribes();
         const root = await openPage(BRIBES, (root) => pageRead(root) && rowNamed(root, "Sleeping on the Job"));
-        const second = rowNamed(root, "Sleeping on the Job");
-        await flipBothWhileFirstSaves(rowNamed(root, "Mandatory Fire Sale"), second);
+        const first = await opened(root, "Mandatory Fire Sale");
+        const second = await opened(root, "Sleeping on the Job");
+        await flipBothWhileFirstSaves(first, second);
         assert.equal(bribes()[2], 1);
         assert.equal(bribes()[3], 1, "the second row's flip waited its turn instead of being dropped");
-        assert.equal(wordsOf(second), "Owned");
+        assert.equal(shown(second), true);
     } finally {
         resetBribes();
     }
@@ -115,7 +137,7 @@ test("bribes: flipping one switch on and back off while it saves ends with the l
         release();
         await save;
         assert.equal(bribes()[2], 0, "the newest flip (off) is what the game holds");
-        assert.equal(wordsOf(row), "", "an off bribe says nothing");
+        assert.equal(shown(row), false);
     } finally {
         release();
         resetBribes();
@@ -130,14 +152,17 @@ test("bribes: a refused save says why once, short, on the switch, and a later bu
         const row = rowNamed(root, "Mandatory Fire Sale");
         restore = refuseWrites(bribes(), 2);
         await flip(row, true);
-        assert.equal(wordsOf(row), "game kept old value", "the short reason, not the page's longer note");
+        assert.equal(whyNot(row), "game kept old value", "the short reason, not the page's longer note");
         assert.equal(rowStatusOf(row), "", "the row doesn't also announce the failure");
         assert.equal(text(byClass(root, "write-status--error")[0]), "", "nor does the page");
         restore();
         restore = () => {};
-        await click(buttonNamed(root, "Enable all"));
-        await until(() => bribes()[2] === 1, "Enable all to land");
-        await until(() => wordsOf(row) === "Owned", "the switch to show the game's state, not the old failure");
+        await click(buttonNamed(root, "Pay all for free"));
+        await until(() => bribes()[2] === 1, "Pay all to land");
+        await until(
+            () => shown(row) === true && whyNot(row) === "",
+            "the switch to show the game's state, not the old failure"
+        );
     } finally {
         restore();
         resetBribes();
@@ -145,23 +170,27 @@ test("bribes: a refused save says why once, short, on the switch, and a later bu
 });
 
 const KILLROY = "src/ui/pages/world-2/killroy/killroy.js";
+/** Killroy's shop pressed: the page, and the line of its airhorn switch. */
+const openAirhorn = async () => {
+    const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Shop"));
+    return { root, row: byClass(await opened(root, "Shop"), "press-switch")[0] };
+};
 
 test("killroy: a save the game doesn't keep says why on the switch, and the next flip clears it", async () => {
     let restore = () => {};
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { row } = await openAirhorn();
         restore = refuseWrites(ola, 115);
         await flip(row, true);
         restore();
         restore = () => {};
         assert.equal(ola[115], 0);
-        assert.equal(wordsOf(row), "game kept old value");
+        assert.equal(whyNot(row), "game kept old value");
         assert.equal(switchOf(row).checked, false, "the switch shows what the game holds");
         await flip(row, true);
         assert.equal(ola[115], 1);
-        assert.equal(wordsOf(row), "On", "a save that lands clears the reason");
+        assert.equal(whyNot(row), "", "a save that lands clears the reason");
     } finally {
         restore();
         ola[115] = 0;
@@ -220,30 +249,76 @@ test("event shop: a switch flipped while another row saves still saves", async (
     }
 });
 
+/** Weekly Bosses with the right side of each skin in `keys` ("UI_c"). */
+const openLockedSkins = async (keys) => {
+    const tileNames = (root) => byClass(root, "press-tile__name").map(text);
+    const root = await openPage(
+        "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
+        (root) => pageRead(root) && tileNames(root).length > 4
+    );
+    // After the trophies and the game's own bar: the skins, in the order of their keys.
+    const skins = Object.keys(game.gga.WeeklyBoss.h).filter((key) => key.startsWith("UI_"));
+    const rows = [];
+    for (const key of keys) rows.push(await opened(root, tileNames(root)[2 + skins.indexOf(key)]));
+    return { root, rows };
+};
+
 test("weekly bosses: a skin switch flipped while another skin saves still saves", async () => {
     const weekly = game.gga.WeeklyBoss.h;
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     try {
-        // A locked skin's switch says nothing; an unlocked one says so.
-        await twoFlipsLand("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", "", "Unlocked", () =>
-            locked.slice(0, 2).every((key) => Number(weekly[key]) === 1)
+        const { rows } = await openLockedSkins(locked.slice(0, 2));
+        await flipBothWhileFirstSaves(...rows);
+        await until(() => rows.every(shown), "both skins to show their saves");
+        assert.ok(
+            locked.slice(0, 2).every((key) => Number(weekly[key]) === 1),
+            "the game holds both"
         );
     } finally {
         for (const key of locked) weekly[key] = 0;
     }
 });
 
+const SLAB = "src/ui/pages/world-5/slab/slab.js";
+// Items the Slab hasn't registered, pressed: { tile, switches } each.
+const missingItems = async (count) => {
+    const root = await openPage(SLAB, pageRead);
+    const dim = byClass(root, "press-tile").filter((tile) => classes(tile).includes("is-bare"));
+    const names = dim.slice(0, count).map((tile) => text(byClass(tile, "press-tile__name")[0]));
+    const items = [];
+    for (const name of names) items.push(await pressOne(root, name));
+    return items;
+};
+const flipOn = ({ switches }) => switches.Registered.box.listeners.change({ target: { checked: true } });
+const isMissing = ({ tile }) => classes(tile).includes("is-bare");
+
 test("slab: an item switch flipped while another item saves still saves", async () => {
     const before = [...game.gga.Cards[1]];
+    const items = await missingItems(2);
+    const writes = holdEachWrite();
     try {
-        await twoFlipsLand(
-            "src/ui/pages/world-5/slab/slab.js",
-            "",
-            "Registered",
-            () => game.gga.Cards[1].length === before.length + 2
-        );
+        const saves = items.map(flipOn);
+        await until(() => writes.held() === 1, "the first save to reach the game");
+        writes.all();
+        await Promise.all(saves);
+        assert.equal(game.gga.Cards[1].length, before.length + 2, "the game holds both");
+        await until(() => !items.some(isMissing), "both pictures to show it");
     } finally {
+        writes.all();
         game.gga.Cards[1] = before;
+    }
+});
+
+test("slab: a refused save is said on the switch and on its picture", async () => {
+    const [item] = await missingItems(1);
+    const restore = refuseWrites(game.gga.Cards, 1);
+    try {
+        await flipOn(item);
+        await until(() => item.switches.Registered.note() === "game kept old value", "the switch to say why");
+        assert.match(text(item.tile), /Not saved/);
+        assert.ok(isMissing(item), "its picture stays dark");
+    } finally {
+        restore();
     }
 });
 
@@ -295,7 +370,7 @@ test("history: a save while two actions wait isn't named after the newest click"
     }
 });
 
-test("bribes: Enable all keeps its button's click even when another control is clicked while it reads", async () => {
+test("bribes: Pay all keeps its button's click even when another control is clicked while it reads", async () => {
     const changeLog = await importRepo("src/ui/services/changeLog.js");
     const store = (await importRepo("src/ui/state/store.js")).default;
     try {
@@ -304,17 +379,18 @@ test("bribes: Enable all keeps its button's click even when another control is c
         const root = globalThis.document.createElement("div");
         root.append(page);
         changeLog.startChangeLog(store.app, root);
-        const enableAll = buttonNamed(page, "Enable all");
+        const other = switchOf(await opened(page, "Sleeping on the Job"));
+        const payAll = buttonNamed(page, "Pay all for free");
         const before = changeLog.lastBulkAction.val;
-        root.listeners.pointerdown({ target: enableAll });
-        const done = click(enableAll);
-        // While Enable all reads the game, the player clicks another row's switch (without flipping it yet).
-        root.listeners.pointerdown({ target: switchOf(rowNamed(page, "Sleeping on the Job")) });
+        root.listeners.pointerdown({ target: payAll });
+        const done = click(payAll);
+        // While Pay all reads the game, the player clicks another row's switch (without flipping it yet).
+        root.listeners.pointerdown({ target: other });
         await done;
-        await until(() => changeLog.lastBulkAction.val !== before, "Enable all to log its action");
+        await until(() => changeLog.lastBulkAction.val !== before, "Pay all to log its action");
         const { action } = changeLog.lastBulkAction.val;
         // (The test DOM has no closest(), so the action's label can't be read here; its anchor shows whose click it kept.)
-        assert.equal(action.anchor, enableAll, "its Undo all sits beside the button");
+        assert.equal(action.anchor, payAll, "its Undo all sits beside the button");
     } finally {
         resetBribes();
     }
@@ -322,7 +398,6 @@ test("bribes: Enable all keeps its button's click even when another control is c
 
 for (const [name, file, list, index, off] of [
     ["event shop", "src/ui/pages/account/event-shop/event-shop.js", () => ola, 311, ""],
-    ["slab", "src/ui/pages/world-5/slab/slab.js", () => game.gga.Cards, 1, ""],
 ]) {
     test(`${name}: a refused row save is said once, on the switch`, async () => {
         let restore = () => {};
@@ -388,14 +463,12 @@ test("killroy: while a later flip waits, the box shows that flip, not the state 
     const writes = holdEachWrite();
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { row } = await openAirhorn();
         const save = flip(row, true);
         await until(() => writes.held() === 1, "the On save to reach the game");
         void flip(row, false); // asked for while On saves
         writes.next(); // On lands
         await until(() => writes.held() === 2, "the Off save to reach the game");
-        assert.equal(wordsOf(row), "On", "the words say what the game holds");
         assert.equal(shown(row), false, "the box shows the Off still to come");
         writes.all();
         await save;
@@ -411,28 +484,27 @@ test("killroy: an old failure goes once the game holds something else, and stays
     let restore = () => {};
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { root, row } = await openAirhorn();
         restore = refuseWrites(ola, 115);
         await flip(row, true);
         restore();
         restore = () => {};
-        assert.equal(wordsOf(row), "game kept old value");
+        assert.equal(whyNot(row), "game kept old value");
         const refresh = buttonNamed(root, "Refresh");
         ola[115] = 1; // changed elsewhere (in the game, or a bulk action)
         await click(refresh);
-        await until(() => wordsOf(row) === "On", "the switch to show the new state");
+        await until(() => shown(row) === true, "the switch to show the new state");
         ola[115] = 0; // and back
         await click(refresh);
-        await until(() => wordsOf(row) !== "On", "the second refresh");
-        assert.equal(wordsOf(row), "", "the old failure stays gone (off says nothing)");
+        await until(() => shown(row) === false, "the second refresh");
+        assert.equal(whyNot(row), "", "the old failure stays gone");
     } finally {
         restore();
         ola[115] = 0;
     }
 });
 
-test("islands (the shared toggle row): the switch reads out saving and saved", async () => {
+test("islands: the switch reads out saving and saved", async () => {
     const writes = holdEachWrite();
     const before = ola[169];
     try {
@@ -440,8 +512,8 @@ test("islands (the shared toggle row): the switch reads out saving and saved", a
             "src/ui/pages/world-2/islands/islands.js",
             (root) => pageRead(root) && rowNamed(root, "Trash Island")
         );
-        const row = rowNamed(root, "Trash Island");
-        const save = flip(row, wordsOf(row) !== "Unlocked");
+        const row = await opened(root, "Trash Island");
+        const save = flip(row, !shown(row));
         await until(() => writes.held() === 1, "the save to reach the game");
         await until(() => switchStatusOf(row) === "Saving…", "the switch to say it is saving");
         writes.all();
@@ -453,15 +525,15 @@ test("islands (the shared toggle row): the switch reads out saving and saved", a
     }
 });
 
-test("bribes: a row flip that Enable all already covered claims no save", async () => {
+test("bribes: a row flip that Pay all already covered claims no save", async () => {
     const writes = holdEachWrite();
     try {
         resetBribes();
         const root = await openPage(BRIBES, (root) => pageRead(root) && rowNamed(root, "Mandatory Fire Sale"));
         const row = rowNamed(root, "Mandatory Fire Sale");
-        const bulk = click(buttonNamed(root, "Enable all"));
-        await until(() => writes.held() === 1, "Enable all to reach the game");
-        const rowSave = flip(row, true); // waits behind Enable all, which turns it on
+        const bulk = click(buttonNamed(root, "Pay all for free"));
+        await until(() => writes.held() === 1, "Pay all to reach the game");
+        const rowSave = flip(row, true); // waits behind Pay all, which turns it on
         writes.all();
         await Promise.all([bulk, rowSave]);
         assert.equal(bribes()[2], 1);
@@ -504,9 +576,10 @@ test("bribes: a queued save is logged on the page it was asked for on, after the
         store.openMenu({ world: 1 });
         const askedOn = changeLog.currentPlace();
         const logged = changeLog.lastBulkAction.val;
-        const first = flip(rowNamed(page, "Mandatory Fire Sale"), true);
+        const [one, two] = [await opened(page, "Mandatory Fire Sale"), await opened(page, "Sleeping on the Job")];
+        const first = flip(one, true);
         await until(() => writes.held() === 1, "the first save to reach the game");
-        const second = flip(rowNamed(page, "Sleeping on the Job"), true); // waits its turn
+        const second = flip(two, true); // waits its turn
         store.openMenu({ view: "HISTORY" }); // the player moves on before it runs
         assert.notEqual(changeLog.currentPlace().view, askedOn.view);
         writes.all();
@@ -520,7 +593,6 @@ test("bribes: a queued save is logged on the page it was asked for on, after the
     }
 });
 
-const STAMPS = "src/ui/pages/world-1/stamps/stamps.js";
 const saveWordsOf = (row) => text(byClass(row, "save-state__label")[0]);
 const levelFieldOf = (row) => elements(row).find((node) => node.nodeName === "input" && node !== switchOf(row));
 const typeLevel = (row, value) => {
@@ -530,19 +602,55 @@ const typeLevel = (row, value) => {
     return field;
 };
 const exalted = () => game.gga.Compass[4].includes("_0");
-// Sword Stamp, Not exalted, with its level, its cap and the exalted codes put back afterwards.
+// A level and a switch that share one row (renderExtraActions' `run`), as Bubbles' Prisma does: here over a stamp's level
+// and its exalted code, both put back afterwards.
 const openStampA1 = async () => {
+    const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
+    const { ClampedLevelRow } = await importRepo("src/ui/components/views/account/ClampedLevelRow.js");
+    const { StateSwitch } = await importRepo("src/ui/components/views/account/components/StateSwitch.js");
+    const { writeManyVerified } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const { gga } = await importRepo("src/ui/services/api.js");
     const levels = game.gga.StampLevel[0];
-    const caps = game.gga.StampLevelMAX[0];
-    const before = { level: levels[0], cap: caps[0], exalted: [...game.gga.Compass[4]] };
+    const before = { level: levels[0], exalted: [...game.gga.Compass[4]] };
     cleanups.push(() => {
         levels[0] = before.level;
-        caps[0] = before.cap;
         game.gga.Compass[4] = before.exalted;
     });
     assert.equal(exalted(), false, "Sword Stamp starts Not exalted");
-    const root = await openPage(STAMPS, (root) => pageRead(root) && rowNamed(root, "Sword Stamp"));
-    return { root, row: rowNamed(root, "Sword Stamp"), levels, before: before.level };
+    const level = van.state(before.level);
+    const isExalted = van.state(false);
+    const read = async () => {
+        isExalted.val = (await gga("Compass[4]")).includes("_0");
+    };
+    const setExalted = async (on) => {
+        try {
+            const now = await gga("Compass[4]");
+            const next = on ? [...now, "_0"] : now.filter((code) => code !== "_0");
+            await writeManyVerified([{ path: "Compass[4]", value: next, expect: now }]);
+        } finally {
+            await read();
+        }
+    };
+    const { button, div, span } = van.tags;
+    const row = ClampedLevelRow({
+        valueState: level,
+        max: Infinity,
+        write: async (next) => {
+            await writeManyVerified([{ path: "StampLevel[0][0]", value: next }]);
+            return next;
+        },
+        renderInfo: () => span({ class: "account-row__name" }, "Sword Stamp"),
+        renderExtraActions: ({ run }) => [
+            StateSwitch({
+                checked: isExalted,
+                words: ["Exalted", ""],
+                name: "Sword Stamp exalted",
+                ownStatus: true,
+                onFlip: (on) => run(() => setExalted(on), "switch"),
+            }),
+        ],
+    });
+    return { root: div(button({ onclick: read }, "Refresh"), row), row, levels, before: before.level };
 };
 // Log the game requests in order ("switch read", "level write", …); the first that `holdIf` picks waits for
 // `release()`, and "held answered" is logged once the game answers it. `levels` lists the stamp levels written.
@@ -590,7 +698,7 @@ const switchStartedAfterHeld = (log) => {
     assert.ok(answered >= 0 && firstSwitch > answered, `the switch waited: ${log.join(", ")}`);
 };
 
-test("stamps: leaving a level field for the row's switch saves the level", async () => {
+test("a level and a switch in one row: leaving a level field for the row's switch saves the level", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const field = typeLevel(row, before + 1);
@@ -601,7 +709,7 @@ test("stamps: leaving a level field for the row's switch saves the level", async
     }
 });
 
-test("stamps: a switch flipped while the level saves waits for it, and says its own failure", async () => {
+test("a level and a switch in one row: a switch flipped while the level saves waits for it, and says its own failure", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         cleanups.push(refuseWrites(game.gga.Compass, 4));
@@ -621,7 +729,7 @@ test("stamps: a switch flipped while the level saves waits for it, and says its 
     }
 });
 
-test("stamps: a refused level stays said when the switch flipped behind it saves; the switch says its ✓", async () => {
+test("a level and a switch in one row: a refused level stays said when the switch flipped behind it saves; the switch says its ✓", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         cleanups.push(refuseWrites(levels, 0));
@@ -638,7 +746,7 @@ test("stamps: a refused level stays said when the switch flipped behind it saves
 });
 
 // #111: the switch says its own save, so a level fixed while it saves keeps one steady reason until the level saves.
-test("stamps: a level fixed while the switch saves shows its ✓ once it saves, not the old reason", async () => {
+test("a level and a switch in one row: a level fixed while the switch saves shows its ✓ once it saves, not the old reason", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         let field = typeLevel(row, -5);
@@ -661,7 +769,7 @@ test("stamps: a level fixed while the switch saves shows its ✓ once it saves, 
     }
 });
 
-test("stamps: a switch's save is read out once, by the switch", async () => {
+test("a level and a switch in one row: a switch's save is read out once, by the switch", async () => {
     try {
         const { row } = await openStampA1();
         const requests = watchRequests((url, body) => url.includes("/write") && body.includes("Compass[4]"));
@@ -677,7 +785,7 @@ test("stamps: a switch's save is read out once, by the switch", async () => {
     }
 });
 
-test("stamps: the switch's Saved goes after as long as the row's ✓ stays", async () => {
+test("a level and a switch in one row: the switch's Saved goes after as long as the row's ✓ stays", async () => {
     const { SUCCESS_MS } = await importRepo("src/ui/components/views/account/autoSave.js");
     try {
         const { row } = await openStampA1();
@@ -689,7 +797,7 @@ test("stamps: the switch's Saved goes after as long as the row's ✓ stays", asy
     }
 });
 
-test("stamps: a level committed after a switch flip saves after the flip", async () => {
+test("a level and a switch in one row: a level committed after a switch flip saves after the flip", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const requests = watchRequests(isLevelWrite);
@@ -709,7 +817,7 @@ test("stamps: a level committed after a switch flip saves after the flip", async
     }
 });
 
-test("stamps: a level committed after a flip doesn't save before it, even while an earlier save repeats", async () => {
+test("a level and a switch in one row: a level committed after a flip doesn't save before it, even while an earlier save repeats", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const requests = watchRequests(isLevelWrite);
@@ -733,7 +841,7 @@ test("stamps: a level committed after a flip doesn't save before it, even while 
     }
 });
 
-test("stamps: a switch's failure is said on the switch, so the level saved after it shows its ✓", async () => {
+test("a level and a switch in one row: a switch's failure is said on the switch, so the level saved after it shows its ✓", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const restore = refuseWrites(game.gga.Compass, 4);
@@ -757,7 +865,7 @@ test("stamps: a switch's failure is said on the switch, so the level saved after
     }
 });
 
-test("stamps: a switch's old failure goes once a refresh shows the game holds something else", async () => {
+test("a level and a switch in one row: a switch's old failure goes once a refresh shows the game holds something else", async () => {
     try {
         const { root, row } = await openStampA1();
         const restore = refuseWrites(game.gga.Compass, 4);
@@ -774,7 +882,7 @@ test("stamps: a switch's old failure goes once a refresh shows the game holds so
     }
 });
 
-test("stamps: a switch flip offers no Undo (#81); a refused Undo is said once, and the next save's ✓ follows it", async () => {
+test("a level and a switch in one row: a switch flip offers no Undo (#81); a refused Undo is said once, and the next save's ✓ follows it", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const undoButton = byClass(row, "save-state__undo")[0];
@@ -802,7 +910,7 @@ test("stamps: a switch flip offers no Undo (#81); a refused Undo is said once, a
     }
 });
 
-test("stamps: a switch flipped while Undo runs waits for it", async () => {
+test("a level and a switch in one row: a switch flipped while Undo runs waits for it", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const field = typeLevel(row, before + 1);
@@ -836,17 +944,16 @@ const openEmperor = async () => {
         game.gga.DNSM.h.EmperorBon = JSON.parse(before.cache);
     });
     if (!(Number(ola[369]) > 0)) ola[369] = 5;
-    // The entries row says its tries a day once the game is read.
-    const root = await openPage(EMPEROR, (root) => /\+\d+ a day/.test(text(root)));
-    const row = byClass(root, "account-row").find((node) => text(node).includes("Showdowns won"));
-    const button = (label) => elements(row).find((node) => node.nodeName === "button" && text(node).trim() === label);
+    // The right side says what comes back a day once the game is read.
+    const root = await openPage(EMPEROR, (root) => /\d+ more a day/.test(text(root)));
+    const row = byClass(root, "press-values").find((node) => text(node).includes("Showdowns won"));
     return {
         ola,
         progress: ola[369],
         row,
         field: elements(row).find((node) => node.nodeName === "input"),
-        reset: button("Reset"),
-        resetThem: button("Reset them"),
+        // The first press only asks ("Click again to ..."), the next one resets.
+        reset: elements(row).find((node) => node.nodeName === "button" && text(node).trim() === "Reset"),
     };
 };
 const typeProgress = (row, field, value) => {
@@ -854,41 +961,25 @@ const typeProgress = (row, field, value) => {
     field.listeners.input({ target: field });
     row.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
 };
-const shows = (node) =>
-    !(typeof node.attributes.hidden === "function" ? node.attributes.hidden() : node.attributes.hidden);
-
-test("emperor: Reset asks in place first; a double-click only asks, and Reset them answers", async () => {
+test("emperor: Reset asks on its button first, and the next press resets", async () => {
     try {
-        const { ola, progress, row, reset, resetThem } = await openEmperor();
-        await Promise.all([click(reset), click(reset)]);
-        assert.equal(ola[369], progress, "nothing reset");
-        assert.ok(text(row).includes(`Reset ${progress} showdowns won to 0?`), "the row asks");
-        assert.ok(shows(resetThem), "the answer shows in the row");
-        await click(resetThem);
-        await until(() => ola[369] === 0, "the reset");
-        assert.ok(shows(reset), "Reset is back");
-    } finally {
-        await runCleanups();
-    }
-});
-
-test("emperor: Cancel drops Reset's question and saves nothing", async () => {
-    try {
-        const { ola, progress, row, reset } = await openEmperor();
+        const { ola, progress, reset } = await openEmperor();
         await click(reset);
-        const cancel = elements(row).find((node) => node.nodeName === "button" && text(node).trim() === "Cancel");
-        await click(cancel);
-        assert.ok(shows(reset));
-        assert.doesNotMatch(text(row), /Reset \d+ showdowns/);
-        assert.equal(ola[369], progress);
+        assert.equal(ola[369], progress, "nothing reset");
+        assert.equal(
+            reset.attributes["aria-label"],
+            `Click again to set ${progress} showdowns won to 0. Their rewards go too.`
+        );
+        await click(reset);
+        await until(() => ola[369] === 0, "the reset");
     } finally {
         await runCleanups();
     }
 });
 
-test("emperor: Reset asking first leaves the field's failure; Reset them saving takes it back", async () => {
+test("emperor: Reset asking first leaves the field's failure; the reset saving takes it back", async () => {
     try {
-        const { ola, progress, row, field, reset, resetThem } = await openEmperor();
+        const { ola, progress, row, field, reset } = await openEmperor();
         const restore = refuseWrites(ola, 369);
         cleanups.push(restore);
         typeProgress(row, field, progress + 1);
@@ -898,7 +989,7 @@ test("emperor: Reset asking first leaves the field's failure; Reset them saving 
         assert.equal(saveWordsOf(row), "game kept old value", "the typed value is still unsaved");
 
         restore();
-        await click(resetThem); // answers
+        await click(reset); // answers
         await until(() => ola[369] === 0, "the reset");
         await until(() => saveWordsOf(row) === "saved", "Reset's ✓");
     } finally {
@@ -906,10 +997,10 @@ test("emperor: Reset asking first leaves the field's failure; Reset them saving 
     }
 });
 
-test("emperor: Reset them while the typed progress saves waits its turn and keeps that save's History action whole", async () => {
+test("emperor: a reset while the typed progress saves waits its turn and keeps that save's History action whole", async () => {
     const { fetchChanges } = await importRepo("src/ui/services/api.js");
     try {
-        const { ola, progress, row, field, reset, resetThem } = await openEmperor();
+        const { ola, progress, row, field, reset } = await openEmperor();
         // Hold the progress save's first write, so Reset is answered while that save runs.
         const requests = watchRequests(
             (url, body) => url.includes("/write") && body.includes("OptionsListAccount[369]")
@@ -917,7 +1008,7 @@ test("emperor: Reset them while the typed progress saves waits its turn and keep
         typeProgress(row, field, progress + 1);
         await until(requests.held, "the progress write to reach the game");
         await click(reset);
-        const clicked = requests.track(click(resetThem)); // waits its turn
+        const clicked = requests.track(click(reset)); // waits its turn
         requests.release();
         await clicked;
         await until(() => ola[369] === 0, "the reset after the typed save");
@@ -935,16 +1026,16 @@ test("emperor: Reset them while the typed progress saves waits its turn and keep
     }
 });
 
-test("emperor: a progress typed after Reset them is clicked saves after the reset", async () => {
+test("emperor: a progress typed after the reset is answered saves after the reset", async () => {
     try {
-        const { ola, progress, row, field, reset, resetThem } = await openEmperor();
+        const { ola, progress, row, field, reset } = await openEmperor();
         const requests = watchRequests(
             (url, body) => url.includes("/write") && body.includes("OptionsListAccount[369]")
         );
         typeProgress(row, field, progress + 1);
         await until(requests.held, "the first progress write to reach the game");
         await click(reset);
-        const clicked = requests.track(click(resetThem)); // waits its turn
+        const clicked = requests.track(click(reset)); // waits its turn
         typeProgress(row, field, progress + 3); // after Reset: its own turn
         requests.release();
         await clicked;
@@ -956,7 +1047,7 @@ test("emperor: a progress typed after Reset them is clicked saves after the rese
 
 // ---- Local review of 2ded019 ----
 
-test("stamps: Escape drops a commit still waiting; the one already writing ends", async () => {
+test("a level and a switch in one row: Escape drops a commit still waiting; the one already writing ends", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const requests = watchRequests(isLevelWrite);
@@ -985,7 +1076,7 @@ test("stamps: Escape drops a commit still waiting; the one already writing ends"
     }
 });
 
-test("stamps: a commit that joins a running save is logged on its own page after the player moved on", async () => {
+test("a level and a switch in one row: a commit that joins a running save is logged on its own page after the player moved on", async () => {
     const { fetchChanges } = await importRepo("src/ui/services/api.js");
     try {
         const { root, row, levels, before } = await openStampA1();
@@ -1029,16 +1120,15 @@ test("killroy: a failed flip the player already took back isn't said", async () 
     let restore = () => {};
     try {
         ola[115] = 0;
-        const root = await openPage(KILLROY, (root) => pageRead(root) && rowNamed(root, "Airhorn reset"));
-        const row = rowNamed(root, "Airhorn reset");
+        const { row } = await openAirhorn();
         restore = refuseWrites(ola, 115);
         const save = flip(row, true);
         await until(() => writes.held() === 1, "On to reach the game");
         void flip(row, false); // taken back while On saves; the game keeps Off
         writes.all();
         await save;
-        await until(() => ["", "game kept old value"].includes(wordsOf(row)), "the save to end");
-        assert.equal(wordsOf(row), "", "the game holds what was asked last (off says nothing)");
+        await until(() => shown(row) === false, "the save to end");
+        assert.equal(whyNot(row), "", "the game holds what was asked last");
     } finally {
         writes.all();
         restore();
@@ -1063,19 +1153,14 @@ const loseAnswers = (path, { forGood = false } = {}) => {
 
 test("slab: a registration whose answer was lost, but which the game kept, isn't said as failed", async () => {
     const before = [...game.gga.Cards[1]];
-    let restore = () => {};
+    const [item] = await missingItems(1);
+    const restore = loseAnswers("Cards[1]");
     try {
-        const root = await openPage(
-            "src/ui/pages/world-5/slab/slab.js",
-            (root) => pageRead(root) && byClass(root, "state-switch").length > 1
-        );
-        const row = byClass(root, "account-row").find((row) => switchOf(row) && wordsOf(row) === "");
-        restore = loseAnswers("Cards[1]");
-        await flip(row, true);
-        await until(() => wordsOf(row) !== "", "the save to end");
+        await flipOn(item);
+        await until(() => !isMissing(item), "the save to end");
         assert.equal(restore.lost(), 1, "the write's answer was lost");
         assert.equal(game.gga.Cards[1].length, before.length + 1, "the game kept it");
-        assert.equal(wordsOf(row), "Registered", "read back, not said as failed");
+        assert.equal(item.switches.Registered.note(), "", "read back, not said as failed");
     } finally {
         restore();
         game.gga.Cards[1] = before;
@@ -1232,11 +1317,11 @@ test("weekly bosses: a skin flipped while trophies save waits and saves", async 
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     const trophies = ola[188];
     try {
-        const root = await openPage(
-            "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
-            (root) => pageRead(root) && byClass(root, "state-switch").length > 1
-        );
-        const trophyRow = rowNamed(root, "Trophies");
+        const {
+            root,
+            rows: [skin],
+        } = await openLockedSkins(locked.slice(0, 1));
+        const trophyRow = byClass(await opened(root, "Trophies"), "press-field")[0];
         const field = elements(trophyRow).find((node) => node.nodeName === "input");
         const requests = watchRequests(
             (url, body) => url.includes("/write") && body.includes("OptionsListAccount[188]")
@@ -1245,7 +1330,6 @@ test("weekly bosses: a skin flipped while trophies save waits and saves", async 
         field.listeners.input({ target: field });
         trophyRow.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
         await until(requests.held, "the trophy write to reach the game");
-        const skin = byClass(root, "account-row").find((row) => switchOf(row) && !switchOf(row).checked);
         const flipped = requests.track(flip(skin, true));
         requests.release();
         await flipped;
@@ -1272,7 +1356,7 @@ test("a level row with no cap (max null or empty) shows no cap", async () => {
     }
 });
 
-test("stamps: a queued commit that changes nothing leaves a newer typed level in the field", async () => {
+test("a level and a switch in one row: a queued commit that changes nothing leaves a newer typed level in the field", async () => {
     try {
         const { row, levels, before } = await openStampA1();
         const requests = watchRequests((url, body) => url.includes("/write") && body.includes("Compass[4]"));
@@ -1333,17 +1417,17 @@ test("bribes: a switch's queued second flip is logged on its page after the play
     }
 });
 
-test("bribes: a row flip that Disable all already covered claims no save", async () => {
+test("bribes: a row flip that Unpay all already covered claims no save", async () => {
     const writes = holdEachWrite();
     try {
-        resetBribes(); // the first two are owned
+        resetBribes(); // the first two are paid
         const root = await openPage(BRIBES, (root) => pageRead(root) && rowNamed(root, "Insider Trading"));
         const row = rowNamed(root, "Insider Trading");
-        const disableAll = buttonNamed(root, "Disable all");
-        await click(disableAll); // asks in the tray
+        const unpayAll = buttonNamed(root, "Unpay all");
+        await click(unpayAll); // asks first
         const bulk = click(byClass(root, "tabbed-list__yes")[0]); // confirmed
-        await until(() => writes.held() === 1, "Disable all to reach the game");
-        const rowSave = flip(row, false); // waits behind Disable all, which turns it off
+        await until(() => writes.held() === 1, "Unpay all to reach the game");
+        const rowSave = flip(row, false); // waits behind Unpay all, which turns it off
         writes.all();
         await Promise.all([bulk, rowSave]);
         assert.equal(bribes()[0], 0);
@@ -1360,11 +1444,9 @@ test("weekly bosses: a skin switch reads out saving and saved", async () => {
     const weekly = game.gga.WeeklyBoss.h;
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     try {
-        const root = await openPage(
-            "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
-            (root) => pageRead(root) && byClass(root, "state-switch").length > 1
-        );
-        const row = byClass(root, "account-row").find((row) => switchOf(row) && !switchOf(row).checked);
+        const {
+            rows: [row],
+        } = await openLockedSkins(locked.slice(0, 1));
         const save = flip(row, true);
         await until(() => writes.held() === 1, "the save to reach the game");
         await until(() => switchStatusOf(row) === "Saving…", "the switch to say it is saving");

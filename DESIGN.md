@@ -749,11 +749,14 @@ the automation's own switch in the same place on all of them. What an automation
 
 World 5 uses the same pieces; two shared pages moved onto them:
 
-- **A list of numbers** (a Hole cavern, a villager's screen) is `NumberList`: its rows under quiet section headings,
-  each with its bonus first where the game has one, and a table where a row has several values.
-- **The Slab and the Greenstack** (`ItemRegistrationTab`) are one list with a switch each, searched from the top bar.
-  "Missing only" (off at the start) is their filter on the line under the title; Register all runs on one press,
-  Unregister all asks in the tray.
+- **Its pages are pictures** (2026-12-24, `UpgradesPage`): Sailing, Divinity, Gaming, Villagers, Caverns and the Slab. A
+  thing is named by what it gives ("Mining Efficiency", not "Bonus 1"); its number in the game's list stands under it on
+  the right, and search finds both. What the game only counts (layers, bonuses) is its name and number, with its
+  cavern's picture on the right. A number that comes alone has no "all" on the right.
+- **The Slab and the Greenstack** are every item in the game's order, dark while it is missing, searched from the top
+  bar. "Missing only" (off at the start) stands over the grid; Register all then adds just those shown. An item switched
+  on stays in its place until the next read, so nothing moves under the pointer. A grid of hundreds is made a few tiles at a time, and
+  asks for the pictures near the window only. _test (world-5-pages, game-picture-rows)_
 - **The menu follows the game's screens:** Sailing and Gaming are one page each, the game's screens as tabs (Sailing:
   Boats, Captains, Islands, Artifacts, Loot Pile; Gaming: Garden, Imports, Rat King, Superbits, Palette), not entries in
   the sidebar (Lumi: "gaming needs subtabs instead of the submenus"). A tab keeps what its page had, its tools show on
@@ -762,7 +765,7 @@ World 5 uses the same pieces; two shared pages moved onto them:
   Villagers (tabs Villagers, Opals, Engineer, Conjuror, Measurer, Librarian) and Caverns (one row of pictures, its 18
   caverns in the game's order; Lumi, #28). A cavern with parts of its own (Fountain) shows them as groups in its list, never tabs in a tab.
 - **The Slab holds the Greenstacks** as its second tab (the game shows them on the Slab); each tab keeps its list, its
-  "Missing only" filter and its tools. A captain's opened row can remove it, asking in place first; it does what the
+  "Missing only" filter and its tools. A pressed captain can be removed, asking in place first; it does what the
   game's discard does and, like the game, refuses a captain on a boat or the last one.
 - **A row that opens has its arrow in one place:** the end of its name's column, centred on the name's lines, the
   same in every opening row (Star Signs, Death Note, the 3D Printer, Captains, the Rat King's plants), so it never
@@ -785,18 +788,19 @@ World 6 uses the World 5 pieces and the Page standards; a few grew, and are now 
 - **The menu follows the game's screens:** Farming (Plots, Crop Depot, Market, Exotic Market, Land Rank, Stickers),
   Sneaking (Ninja Knowledge, Jade Emporium, Charms) and Summoning (Upgrades, Essence, Battles) are one page each with
   tabs, and Sneaking and Summoning keep Automation as their own sidebar entry (Lumi: "i obviously wanted automation to
-  be its own menu point like w4 and before"). Beanstalk and Emperor are one list each. The Day and Night Market are
-  groups in one Market tab, the board's colours and the opponents' colours groups in their tabs.
-- **A setting that switches per line is a button on that line** (`row-toggle`): Organic on Exotic Market, Omni Jade on
-  Ninja Knowledge (Lumi: "it's the same as ninja knowledge and can just be implemented with a button to enable it").
-  It is lavender while on. In a table it takes the last column (`ValueTableRow`'s `action`), and a line that can't have
-  it keeps that column empty, as a line without a value keeps its own (`blank`).
+  be its own menu point like w4 and before"). Beanstalk and Emperor are one list each.
+- **Its lists are pages of upgrades** (`UpgradesPage`): the day and night markets, the crops' seeds and the colours are
+  groups in one tab each. The field stays Lumi's pick, a page of its own in its tab.
+- **What a line switched is a switch of the pressed one:** Organic on Exotic Market, Omni Jade with its levels on Ninja
+  Knowledge, only where the upgrade can have it. Its picture says it too ("Lv 64 · Organic", "Lv 465 +20").
+- **An opponent goes by its own name** ("Pablo"), and says the whole one on the right ("Pablo and his Plump Piggies").
+- **The Emperor's rewards are the page** and what they come from stands beside them: showdowns won, entries and the gem
+  shop's tries, seen with nothing pressed. The game has no pictures for the rewards, so each wears the sign of the place
+  it belongs to. A pressed one says what it adds up to and which showdowns give the next ones.
 - **A save that the game caches** clears the cache after it (and Undo does too; the list is in
   `src/ui/services/cachedTotals.js`): Endless wins and the opponents won clear `DNSM.h.SummWinBonus`, so the win bonuses
   follow at once.
 - **The game's placeholders stay out** (NAME_MAGNI, UNDER_CONSTRUCTION, Nonexistent_Sticker, "something World 7ish").
-- **A row's own question** (Emperor's Reset) puts its answer beside the row's name and keeps the button's room, so
-  nothing moves while it asks.
 - **Names keep the game's short words:** a tier's Roman numeral (Sproutluck III), GMO and OG.
 - **World 6's five systems have their drawings** (Lumi: "put all five in"): a sprout for Farming, a ninja's hooded
   head for Sneaking, a slime familiar for Summoning, the beanstalk, and the Emperor's crown.
