@@ -21,14 +21,15 @@
 }
 .press-page .press-side {
     --side-top: 24px;
+    --side-air: 14px; /* a row's ground reaches this far past its words, on both sides */
     position: absolute;
     top: var(--side-top);
-    right: 0;
+    right: calc(0px - var(--side-air));
     bottom: 0;
     z-index: 5;
     box-sizing: border-box;
-    width: var(--press-side);
-    padding-bottom: 24px;
+    width: calc(var(--press-side) + 2 * var(--side-air));
+    padding: 0 var(--side-air) 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -297,7 +298,7 @@
 .viewport .press-side__close {
     position: absolute;
     top: 0;
-    right: 0;
+    right: var(--side-air);
     z-index: 2;
     display: grid;
     place-items: center;
@@ -1002,9 +1003,69 @@
     padding-right: 0;
     padding-left: 0;
 }
+/* The words, the values and the switches stand on the column's lines; a row's ground reaches past them. */
 .press-page .press-side__cheats .system-cheats__row {
-    padding-right: 0;
-    padding-left: 0;
+    margin: 0 calc(0px - var(--side-air));
+    padding-right: var(--side-air);
+    padding-left: var(--side-air);
+}
+/* How strong a cheat is (SystemCheats.js), in the cheats' place while that is enough, else in the whole side: what stood
+   there waits unseen where it was. */
+.press-side__cheats .system-cheats > .tabbed-list {
+    overflow: visible;
+}
+.press-side__cheats .strength__row.strength__row {
+    min-height: 42px;
+}
+/* In a narrow side the field gives the names what it can spare. */
+.press-page[data-press-tight="long"] .strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper,
+.press-page[data-press-tight="all"] .strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper {
+    width: 8.75rem;
+}
+.press-page[data-press-tight="long"] .strength__row.strength__row .number-input-wrapper > .number-input-btn,
+.press-page[data-press-tight="all"] .strength__row.strength__row .number-input-wrapper > .number-input-btn {
+    width: 26px;
+    margin: 0;
+}
+/* Closer than in a list of its own, so the longest one (Sailing's) fits a full-size window. */
+.press-side__cheats .strength__group + .strength__group {
+    margin-top: 4px;
+}
+.press-side__cheats .strength__title {
+    padding-top: 10px;
+}
+.press-side__cheats .strength-pane__head {
+    padding-bottom: 10px;
+}
+.press-side__cheats .system-cheats.is-deep > .tabbed-list {
+    display: block;
+    visibility: hidden;
+}
+.press-side__cheats .strength-pane {
+    --row-pad: var(--side-air);
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 3;
+}
+.press-side__cheats .strength-pane__body {
+    padding-bottom: 0;
+    scrollbar-width: none;
+}
+.press-side__cheats .strength-pane__body::-webkit-scrollbar {
+    width: 0;
+}
+.press-side.is-cheat {
+    overflow: hidden;
+}
+.press-side.is-cheat .press-side__stage {
+    position: static;
+}
+.press-side.is-cheat-full > * {
+    visibility: hidden;
+}
+.press-side.is-cheat-full .strength-pane {
+    visibility: visible;
 }
 
 /* ---- A pick in the right side ---- */
@@ -1064,8 +1125,8 @@
  */
 .viewport .press-side .pick-in-place.press-items {
     position: absolute;
-    right: 0;
-    left: 0;
+    right: var(--side-air);
+    left: var(--side-air);
     z-index: 4;
     gap: 0;
     box-sizing: border-box;
@@ -1318,6 +1379,7 @@
 
 /* ---- The sheet ---- */
 .press-page[data-press-sheet] .press-side {
+    --side-air: 0px;
     position: fixed;
     top: auto;
     right: 0;

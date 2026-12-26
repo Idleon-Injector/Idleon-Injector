@@ -320,13 +320,13 @@
     .system-cheats.is-folded .system-cheats__row--value > .cheat-pin {
         margin-right: calc(3.5rem + 6px);
     }
-    /* Beside a page there is no room next to the name: the pin ends the name's line and Autostart the command's, both at
-       the same edge, right before the switches. */
+    /* Beside a page there is no room next to the name: Autostart and the pin share the command's line, at its end, right
+       before the switches. */
     .is-side .account-row.system-cheats__row {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 28px minmax(3.5rem, auto);
         align-content: center;
-        gap: 0 12px;
+        gap: 0 10px;
     }
     .is-side .system-cheats__row > .account-row__info {
         display: contents;
@@ -337,16 +337,17 @@
         margin-right: -6px;
     }
     .is-side .system-cheats__row > .cheat-pin {
-        grid-area: 1 / 2;
-        align-self: center;
-        margin: -4px 0;
+        grid-area: 2 / 2;
+        align-self: end;
+        height: 24px;
+        margin: -2px 0 -3px;
     }
     .is-side .auto-start {
-        grid-area: 2 / 1 / 3 / 3;
+        grid-area: 2 / 1;
         align-self: end;
         justify-self: end;
         height: 24px;
-        margin: -2px 0 -3px;
+        margin: -2px -6px -3px 0;
     }
     .is-side .system-cheats__said {
         grid-area: 3 / 1 / auto / -1;
