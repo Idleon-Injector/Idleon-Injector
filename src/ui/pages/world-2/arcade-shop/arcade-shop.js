@@ -293,7 +293,7 @@ const ArcadeTab = () => {
 
 // Its lines, for the menu's search.
 const lines = async () =>
-    linesOf(await readCList("ArcadeShopInfo"), ([name]) => String(name).toUpperCase() !== "BLANK" && [bonusText(name)]);
+    linesOf(await readCList("ArcadeShopInfo"), ([name]) => !isUnused(String(name)) && [bonusText(name)]);
 
 export default definePage({
     id: "w2.arcade",
