@@ -157,6 +157,23 @@
     width: 5.5rem;
 }
 
+/* A phone has no room for a name beside a cheat's field, nor for a whole path on one line: the end is what tells two
+   answers apart, so the words wrap and the field stands under them. */
+@media (max-width: 520px) {
+    .answer .account-row__titles > span {
+        white-space: normal;
+    }
+    .answer .account-row.system-cheats__row--value,
+    .answer .account-row.system-cheats__row--field {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+    .answer .system-cheats__row--value .system-cheats__titles,
+    .answer .system-cheats__row--field .system-cheats__titles {
+        flex: 1 0 100%;
+    }
+}
+
 .answers__more,
 .answers__help {
     border: 0;
@@ -264,7 +281,7 @@
     }
     .answer .system-cheats__value,
     .answer .value-fields .value-fields__amount {
-        width: 4.25rem;
+        width: 5rem;
     }
     .answers__more {
         margin-left: 52px;

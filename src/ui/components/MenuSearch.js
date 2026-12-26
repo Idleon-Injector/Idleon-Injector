@@ -1,9 +1,11 @@
 /**
  * The menu's one search, in the top bar: the field runs to the page's right edge and never moves. It searches
  * everything: the pages and what stands on them (menu/pageLines.js), the cheats, their settings and Account Options'
- * slots. The answers hang under the field in one list, the best first: each with its page's picture, its name, where it
- * is (a cheat: its command) and what works right there, a cheat's own switch, field or Run (`CheatRow`). Seven lines,
- * then "Show more"; the last line is where to ask. The page behind steps back. Before a word is typed the list is what
+ * slots. The answers hang under the field in one list, the best first (menu/menuSearch.js). Every one reads the same: its
+ * page's picture, its name and under it only where it is, "World 7 › Coral Reef › Coral Kid". What a player can use right
+ * there is what a line ends with, a cheat's own switch, field or Run (`CheatRow`); every other one is a place to go to.
+ * What only mentions the words stands under its own small heading, and only while there is room. Seven lines, then
+ * "Show more"; the last line is where to ask. The page behind steps back. Before a word is typed the list is what
  * the player used last (menu/lastUsed.js), then what most look for.
  *
  * "This page only" filters the open page's rows instead (`createPageSearch`).
@@ -20,7 +22,7 @@ import { Icons } from "../assets/icons.js";
 import { menuTree } from "../menu/pageRegistry.js";
 import { placeEntries, readLines } from "../menu/pageLines.js";
 import { idle } from "../services/pagePictures.js";
-import { cheatSearchEntries, optionSearchEntries, primeSearch, searchMenu } from "../menu/menuModel.js";
+import { ENOUGH, cheatSearchEntries, optionSearchEntries, primeSearch, searchMenu } from "../menu/menuModel.js";
 import { createPageSearch } from "../menu/pageSearch.js";
 import { lastUsed, remember } from "../menu/lastUsed.js";
 import { PAGE_CHEATS } from "../menu/pageCheats.js";
@@ -53,8 +55,7 @@ const VIEW_PAGES = {
 export const MENU_WAIT_MS = 90;
 /** How long after the menu and the game are there the pages' own lines are read, so the first search finds them. */
 const LINES_WAIT_MS = 2000;
-/** The answers shown at first, how many "Show more" adds, and the most one search gives. */
-const FIRST = 7;
+/** How many answers "Show more" adds to the first ones (`ENOUGH`), and the most one search gives. */
 const MORE = 20;
 const MOST = 60;
 /** What players ask for most (picked by hand from their questions): cheats by command, places by page and tab. Before a
@@ -65,10 +66,6 @@ const LAST = 5;
 const POPULAR = 3;
 /** Places that aren't remembered: both are always in sight, in the sidebar and under the answers. */
 const ALWAYS_THERE = ["HOME", "SUPPORT"];
-/** Of answers with the same name the first two keep their place; each one after them falls behind this many points. */
-const SAME_NAME = 60;
-/** A bonus longer than this is a sentence: the line goes by its own name then. */
-const SHORT_BONUS = 34;
 /** The least width of the answers: a cheat with its field beside its name. */
 const LEAST = 440;
 const PICTURE = 38;
@@ -96,92 +93,53 @@ const ownRow = (command) => {
     return { cheat: command, label, ...(cheat.needsParam && { hint: hint ?? "value" }) };
 };
 
-const settingAnswer = ({ target, label, note }, { cheatRows }) => ({
-    key: `setting:${target.setting}`,
-    name: label,
-    where: `Setting · ${target.cheat ? (cheatRows.get(target.cheat)?.label ?? target.cheat) : note}`,
-    picture: () => (target.cheat ? pictureOfCheat(target.cheat) : PagePicture("Settings", PICTURE)),
-    target,
-});
-
-const optionAnswer = ({ target, label }) => ({
-    key: `option:${label}`,
-    name: label,
-    // "12 more in Account Options" opens the page searched for the same words.
-    where: target.slot === undefined ? "Opens them there" : "Account Options",
-    picture: () => PagePicture("Account Options", PICTURE),
-    target,
-});
-
-const cheatAnswer = ({ target, command: typed }, { cheatRows }) => {
-    const command = target.cheat ?? typed;
-    const picked = target.fill ?? "";
-    const row = cheatRows.get(command) ?? ownRow(command);
-    return {
-        key: `${command}:${picked}`,
-        // The game writes "|" where a long item name breaks.
-        name: picked ? VALUE_COMMANDS[command].says(picked.replace(/\|/g, " ")) : row.label,
-        where: typed,
-        // "Drop Copper" shows the copper.
-        picture: () => pictureOfCheat(picked ? typed : command),
-        target,
-        // A command that takes its value from a list is a place to go to, until the words pick one.
-        row: VALUE_COMMANDS[command] && !picked ? null : row,
-        picked,
-    };
+/** An answer's picture: the thing's own where the game has one, else its page's. */
+const pictureFor = ({ kind, target, label, command }, page) => {
+    if (kind === "Option") return PagePicture("Account Options", PICTURE);
+    if (kind === "Setting") return target.cheat ? pictureOfCheat(target.cheat) : PagePicture("Settings", PICTURE);
+    // "Drop Copper Ore" shows the copper.
+    if (kind) return pictureOfCheat(target.fill ? command : (target.cheat ?? command));
+    return page ? pictureOf(page) : PagePicture(label, PICTURE);
 };
 
-/** A page, a tab, a heading; "matched" is the player's word it goes by when its name doesn't say it. */
-const placeAnswer = ({ target, label, where, matched }, { pages }) => {
+/** What tells answers apart: a cheat by its command, anything else by where it leads. */
+const keyOf = ({ command, target }) =>
+    command ||
+    JSON.stringify([
+        target.page ?? target.view ?? target.world,
+        target.setting ?? target.slot ?? target.query,
+        target.tab,
+        target.part,
+        target.bonus,
+    ]);
+
+/**
+ * A search entry as its line in the list: { key, name, where, picture, target, entry }, a cheat's also "row" and
+ * "picked".
+ */
+const answerOf = (entry, { pages, cheatRows }) => {
+    const { target, label, command } = entry;
     const page = pages.get(target.page)?.page;
-    const about = target.view === "SUPPORT" ? "Something broke? Get help." : where || "Menu";
-    return {
-        key: [target.page ?? target.view ?? target.world, target.tab, target.part].join(":"),
-        // "Overview" alone doesn't say of what.
-        name: label === "Overview" ? `${where.split(" › ").pop()} overview` : label,
-        where: matched ? `${about} · matches "${matched}"` : about,
-        picture: () => (page ? pictureOf(page) : PagePicture(label, PICTURE)),
+    const answer = {
+        key: keyOf(entry),
+        name: entry.name ?? label,
+        // The sidebar's own lines are in the menu itself.
+        where: entry.where || "Menu",
+        picture: () => pictureFor(entry, page),
         target,
+        entry,
     };
+    if (!command) return answer;
+    const cheat = target.cheat ?? command;
+    const row = cheatRows.get(cheat) ?? ownRow(cheat);
+    // A command that takes its value from a list is a place to go to, until the words pick one.
+    return { ...answer, row: VALUE_COMMANDS[cheat] && !target.fill ? null : row, picked: target.fill ?? "" };
 };
 
-/** A line of a page: by what it gives ("Drop Rate %"), or by its own name where that is a sentence ("Drops for Days"). */
-const lineAnswer = ({ target, label, where }, { pages, here }) => {
-    const { page } = pages.get(target.page);
-    const byBonus = target.bonus !== "" && target.bonus.length <= SHORT_BONUS && !target.bonus.includes(",");
-    const other = byBonus ? label : target.bonus;
-    const place = other ? (page.tab ?? page.system) : where;
-    return {
-        key: [target.page, target.tab, label, target.bonus].join(":"),
-        name: byBonus ? target.bonus : label,
-        where: [target.page === here ? "On this page" : place, other].filter(Boolean).join(" · "),
-        picture: () => pictureOf(page),
-        target,
-    };
-};
-
-/** A search result as its line in the list: { key, name, where, picture, target }, a cheat's also "row" and "picked". */
-const answerOf = (entry, menu) => {
-    if (entry.kind === "Setting") return settingAnswer(entry, menu);
-    if (entry.kind === "Option") return optionAnswer(entry);
-    if (entry.kind) return cheatAnswer(entry, menu);
-    return entry.target.bonus === undefined ? placeAnswer(entry, menu) : lineAnswer(entry, menu);
-};
-
-/** What was found, the best first, each once; ten lines called "Drop Rate" are one answer ten times, so after two they fall behind. */
-const inOrder = (found) => {
+/** Each answer once: a system and its first page are one place. */
+const once = (answers) => {
     const keys = new Set();
-    const names = new Map();
-    const once = [];
-    for (const { answer, score } of found) {
-        if (keys.has(answer.key)) continue;
-        keys.add(answer.key);
-        const name = answer.name.toLowerCase().replace(/[^a-z0-9]+/g, "");
-        const before = names.get(name) ?? 0;
-        names.set(name, before + 1);
-        once.push({ answer, score: score - Math.max(0, before - 1) * SAME_NAME });
-    }
-    return once.sort((x, y) => y.score - x.score).map(({ answer }) => answer);
+    return answers.filter(({ key }) => !keys.has(key) && keys.add(key));
 };
 
 /** The field (bar), the answers under it (panel) and whether they are open, for the top bar and the page behind. */
@@ -269,15 +227,19 @@ export const MenuSearch = () => {
             cheatEntries.val.find(({ kind, target, command }) => kind !== "Setting" && !target.fill && command === id)
         );
     };
-    /** A remembered entry as the menu has it now: null for a cheat or a page that is gone. */
+    /** A remembered entry as the menu has it now: null for a cheat or a page that is gone. A line keeps the name it had. */
     const stillThere = (entry) => {
-        const { target, command } = entry;
-        if (entry.kind === "Setting")
+        const { kind, target, command } = entry;
+        if (kind === "Setting")
             return entries.val.find(({ target: { setting } }) => setting && setting === target.setting);
-        if (entry.kind === "Cheat" || entry.kind === "Command")
-            return cheatEntries.val.find((now) => now.kind === entry.kind && now.command === command);
-        const now = placeNow(target); // its page may have moved since
-        return !now.page || pages.val.has(now.page) ? { ...entry, target: now } : null;
+        if (kind === "Cheat" || kind === "Command")
+            return cheatEntries.val.find((now) => now.kind === kind && now.command === command);
+        const to = placeNow(target); // its page may have moved since
+        const isDamaged = !(to.page || to.view || to.world) || (to.bonus !== undefined && typeof to.bonus !== "string");
+        if (isDamaged || (to.page && !pages.val.has(to.page))) return null;
+        // One kept before the answers all read alike says where it is as they do now.
+        const now = entry.name ? null : entries.val.find((now) => keyOf(now) === keyOf({ target: to }));
+        return { ...entry, ...now, target: to };
     };
     /** Before a word is typed: what was used last, then what players look for most. */
     const suggestions = (menu) => {
@@ -287,7 +249,7 @@ export const MenuSearch = () => {
                 .filter((entry) => entry && !isPlace(entry, here))
                 .flatMap((entry) => {
                     try {
-                        return { ...answerOf(entry, menu), entry };
+                        return answerOf(entry, menu);
                     } catch {
                         return []; // A stored entry that is damaged, or from another version.
                     }
@@ -301,11 +263,14 @@ export const MenuSearch = () => {
         return [...last, ...popular];
     };
     const answersFor = (typed) => {
-        const menu = { pages: pages.val, cheatRows: cheatRows.val, here: openPage.val?.id };
+        const menu = { pages: pages.val, cheatRows: cheatRows.val };
         if (!typed) return suggestions(menu);
         // An automation's command has its page in the list already.
         const found = searchMenu(ready.val, typed, (entry) => !isAutomation(entry), MOST);
-        return inOrder(found.map((entry) => ({ answer: { ...answerOf(entry, menu), entry }, score: entry.score })));
+        const answers = once(found.map((entry) => answerOf(entry, menu)));
+        const mention = answers.find(({ entry }) => entry.mentions);
+        if (mention) mention.heading = "In descriptions";
+        return answers;
     };
 
     /* ---- Opening, closing ---- */
@@ -392,7 +357,7 @@ export const MenuSearch = () => {
     // what it listens to goes with it.
     let answers = [];
     let rows = [];
-    let shown = FIRST;
+    let shown = ENOUGH;
     let drawnFor = null;
     const Place = (answer) =>
         div(
@@ -508,7 +473,7 @@ export const MenuSearch = () => {
         drawnFor = typed;
         answers = found;
         rows = [];
-        shown = typed ? FIRST : found.length;
+        shown = typed ? ENOUGH : found.length;
         picked.val = 0;
         scroller.scrollTop = 0;
         grid.replaceChildren();
@@ -578,7 +543,7 @@ export const MenuSearch = () => {
         placeholder: () =>
             onlyPage.val ? `Search ${openPage.val?.tab ?? openPage.val?.system ?? "this page"}` : "Search everything",
         autocomplete: "off",
-        spellcheck: "false",
+        spellcheck: false,
         role: "combobox",
         "aria-label": () => (onlyPage.val ? "Search this page" : "Search everything"),
         "aria-haspopup": "grid",

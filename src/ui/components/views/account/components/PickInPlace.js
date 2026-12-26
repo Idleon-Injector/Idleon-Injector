@@ -120,6 +120,7 @@ export const PickInPlace = ({
                         type: "button",
                         role: "option",
                         "data-id": option.id,
+                        "data-label": option.label, // its name without its picture's and its note's words, for History
                         class: () => joinClasses("pick-in-place__option", picked() === option.id && "is-picked"),
                         disabled: Boolean(option.disabled),
                         "aria-selected": () => String(picked() === option.id),

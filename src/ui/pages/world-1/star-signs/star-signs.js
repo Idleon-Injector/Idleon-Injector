@@ -21,6 +21,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList } from "../../../services/api.js";
+import { listText } from "../../../services/changeWords.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -140,7 +141,12 @@ const starPointsWrite = (points, list, nextSigns) => {
     const change = getClaimedRewardTotal(nextSigns) - getClaimedRewardTotal(list);
     if (!change) return null;
     if (!Number.isFinite(points.balance)) throw new Error("Star points unreadable. Nothing changed.");
-    return { path: "OptionsListAccount[40]", value: Math.max(0, points.balance + change), expect: points.read };
+    return {
+        path: "OptionsListAccount[40]",
+        value: Math.max(0, points.balance + change),
+        expect: points.read,
+        says: { beside: true },
+    };
 };
 
 const BOX = [84, 84];
@@ -167,6 +173,9 @@ const StarSignsTab = () => {
     const signOf = (index) => signs.val?.find((sign) => sign.index === index);
     const pictureOf = ({ mob }) => (art.get(`mob:${mob}`) ? `mob:${mob}` : STAR);
 
+    const nameOf = (number) =>
+        characters.val.find((character) => character.number === number)?.name ?? `Character ${number}`;
+
     // ---- Saving ----
     // Saves read the game's progress first, so what changed in the game since the page read it isn't written over.
     const readSigns = async () => {
@@ -186,11 +195,23 @@ const StarSignsTab = () => {
                 nextSigns.forEach((next, at) => {
                     const was = list[at];
                     const progress = encodeProgress(next.players);
+                    // As many as before, so who did it says what changed.
+                    const who = (done) => listText(parseProgress(done).map((n) => nameOf(n))) || "Nobody";
+                    const count = (done) => `${parseProgress(done).length} of ${next.playersNeeded} characters`;
                     if (progress !== encodeProgress(was.players)) {
-                        writes.push({ path: `StarSignProg[${next.index}][0]`, value: progress });
+                        writes.push({
+                            path: `StarSignProg[${next.index}][0]`,
+                            value: progress,
+                            thing: next.index,
+                            says: { word: next.players.length === was.players.length ? who : count },
+                        });
                     }
                     if (toInt(was.claimed, 0) !== toInt(next.claimed, 0)) {
-                        writes.push({ path: `StarSignProg[${next.index}][1]`, value: next.claimed });
+                        writes.push({
+                            path: `StarSignProg[${next.index}][1]`,
+                            value: next.claimed,
+                            says: { beside: true },
+                        });
                     }
                 });
                 const points = starPointsWrite(starPoints, list, nextSigns);

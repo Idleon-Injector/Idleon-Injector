@@ -270,16 +270,27 @@ game's.
   pressed: Max all upgrades, and Set all for the liquids' amounts.
 - **The search is one list** (Lumi, 2026-12-22, from the clickable concept): it searches everything from any page, and
   its answers hang under the field, as wide as it is, on the menu's one floating surface, the best first with no groups.
-  An answer is its page's picture, a name, and a small muted line that says where it is (a cheat: its command); a cheat
-  has its own switch, field or Run right there, and its name leads to its page. A setting leads to where it is set (the cheat, its page,
-  Settings, else Raw settings). Seven answers, then **Show more**.
+  Seven answers, then **Show more**.
+- **Every answer reads the same** (Lumi, 2026-12-26: "it feels inconsistent, it should be cleaner"): a picture, its name,
+  and under it only where it is, as the sidebar has it, "World 7 › Coral Reef › Coral Kid"; a line of the sidebar itself
+  says "Menu". No command, no description, no "matches", no kind of thing. A cheat's setting ends with its cheat, "World 7
+  › Menagerie › Menagerie boosts", an Account Options slot with its number. What tells a cheat apart is what it ends with,
+  its own switch, field or Run; every other answer has the arrow, a place to go to. A cheat's name leads to its page. No
+  two answers read the same. _test (menu-search-order)_
+- **The order is how it was found:** its exact name, a name that starts with the words, the words in any order in a name,
+  another word for it, its place. Another full name for a thing ("Owl" for Orion) counts like the start of its name. A
+  page isn't listed for its other words when what stands on it is. The third line of one name ("Drop Rate %") and the
+  fourth item of one command come after the others. What only mentions the words stands last under the small heading
+  **In descriptions**, and only with fewer than seven real answers.
+- **A typo finds what the right word finds,** under everything found as typed; so do half words, any order, a plural, and
+  a missing space or hyphen (`menu/menuSearch.js`; the players' own words are in `menu/playerWords.js`).
   Before a word is typed it lists what the player used last (**Last used**: five at most, the newest first, kept in this
   browser only, without the page that is open), then what players look for most (**Popular**, three at least; alone while
   nothing was used). The foot has the ways to ask: Ask on Discord and Open
   Support. The page behind steps back to a fifth of its light. The picked line (pointer or arrow keys) takes a faint fill
   and its arrow; focus stays in the field, so no ring. Enter goes there, or uses the cheat.
-- **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give, "Drop Rate %"
-  with "Vials · Shipinabottle" under it. A page gives its own lines (`lines` in `definePage`), read from the game once
+- **The search finds single lines too** (a stamp, a vial, a vault upgrade) by name and by what they give: "Shipinabottle"
+  with "World 2 › Alchemy › Vials" under it, or "Drop Rate %" with "World 2 › Alchemy › Vials › Shipinabottle". A page gives its own lines (`lines` in `definePage`), read from the game once
   after the start; the answer opens the page on the line's tab and shows the line.
 - **World 1's Stamps, Bribes and Resource Fund** stand under one entry, "Stamps & Bribes" (the Sword Stamp), as a system's
   pages do (`groups` in `menuModel.js`); Resource Fund has the pig. Search and page titles know each by its own name.
@@ -1062,9 +1073,13 @@ and Wardrobe and the three Clickers stay sidebar entries.
   scrolls. Nothing in the list moves. In a smaller window it opens under its line.
 - **The newest change shows there** until another is picked; what the player touches there stays when a newer one comes.
   Backups says to pick one: a compare reads the whole save.
-- **A change is a picture and words:** what it is, then what it was and is ("4_Fiona · Chip slot 2", "Empty → Poker
-  Chip"). A shared page says its thing's name and picture (`tellPath`), a slot that holds a code is read in
+- **A change is a picture and words:** what it is, then what it was and is ("4*Fiona · Chip slot 2", "Empty → Poker
+  Chip"), as the page itself says it: a pick by the option's name without its hint ("Lava → Eclipse"), a number as its
+  field shows it (kills, not the game's countdown). A press on many names them ("Power, Speed and 30 more → 120").
+  A press page's things go by their picture's name on their own; a page says the rest with its write (`says`, `thing`),
+  and marks what only goes along (`beside`), which isn't listed but undone with it. A slot that holds a code is read in
   `changeWords.js`. A value nobody has words for says "Changed". Never a path, a code or -1.
+  \_test (change-words)*
 - **What nobody did isn't listed** (the golden food the Wardrobe notes by itself), and Undo all sends only what its line
   shows.
 - **Backups is for when something broke:** the picked one has Go back to this on top, then what is different now, what

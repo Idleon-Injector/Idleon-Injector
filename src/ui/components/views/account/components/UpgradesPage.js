@@ -19,7 +19,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { gga, readGgaMany } from "../../../../services/api.js";
-import { tellPath } from "../../../../services/changeWords.js";
+import { countWord, tellPath } from "../../../../services/changeWords.js";
 import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
@@ -1315,15 +1315,27 @@ export const UpgradesPage = ({
             group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))
         );
         for (const { thing, field } of fields) valueOf(thing, field).val = field.value;
-        // What History calls a value saved here, by itself or with all the others.
+        // What History calls a value saved here, by itself or with all the others. A list that holds what several of
+        // them have (the slab, the capes) is none's own: the press says which, and all at once how many it holds.
+        const uses = new Map();
+        for (const { thing, field } of fields) uses.set(field.path, (uses.get(field.path) ?? new Set()).add(thing));
+        for (const thing of found.flatMap((group) => group.things))
+            if (thing.on?.path) uses.set(thing.on.path, (uses.get(thing.on.path) ?? new Set()).add(thing));
+        const isShared = (path) => uses.get(path).size > 1;
         for (const { things } of found)
             for (const { name, full = name, picture, fields: own = [], on } of things) {
                 const about = { name: full, ...(typeof picture === "string" && { picture }) };
-                for (const { path, label } of own)
-                    if (path)
-                        tellPath(path, own.length > 1 && label ? { ...about, name: `${full} · ${label}` } : about);
+                for (const { path, label, steps } of own)
+                    if (path && !isShared(path))
+                        tellPath(path, {
+                            ...about,
+                            ...(own.length > 1 && label && { name: `${full} · ${label}` }),
+                            ...(steps && { words: steps.map((step) => [step.value, step.label]) }),
+                        });
                 const [off, held] = on?.held ?? [0, 1];
-                if (on?.path)
+                if (on?.path && isShared(on.path))
+                    tellPath(on.path, { word: (list) => countWord(list, (on.label ?? "On").toLowerCase()) });
+                else if (on?.path)
                     tellPath(on.path, {
                         ...about,
                         words: [

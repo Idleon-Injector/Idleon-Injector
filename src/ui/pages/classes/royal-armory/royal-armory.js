@@ -76,7 +76,18 @@ const EMPTY = -1;
 // What was collected from a node as the game holds it: -1 when Empty, 0 when full.
 const collectedOf = (raw) => toInt(raw, { min: EMPTY, mode: "floor" });
 
+// The game's nodes that give something: [{ i, kind }], kind the resource's number.
+const nodesOf = (rawNodes) =>
+    toIndexedArray(rawNodes ?? [])
+        .map((raw, i) => ({ i, kind: toInt(toIndexedArray(raw ?? [])[3], { min: -1, fallback: -1 }) }))
+        .filter(({ kind }) => kind >= 0);
+const kindsOf = (nodes) => [...new Set(nodes.map(({ kind }) => kind))].sort((a, b) => a - b);
+
 // A resource has no name in the game, only its picture: it goes by the name Automation's Armory gives it.
+const resourceNames = async () => {
+    const [rawNodes, names] = await Promise.all([readCList("RoyalResources"), readComputed("royal", "resourceNames")]);
+    return kindsOf(nodesOf(rawNodes)).map((kind) => names[kind]);
+};
 const resourceGroups = async ({ held }) => {
     const [rawNodes, names, rawOwned, rawCollected, rawGrades] = await Promise.all([
         readCList("RoyalResources"),
@@ -86,10 +97,8 @@ const resourceGroups = async ({ held }) => {
         gga("RoyalG[5]"),
     ]);
     const [owned, collected, grades] = [rawOwned, rawCollected, rawGrades].map((raw) => toIndexedArray(raw ?? []));
-    const nodes = toIndexedArray(rawNodes ?? [])
-        .map((raw, i) => ({ i, kind: toInt(toIndexedArray(raw ?? [])[3], { min: -1, fallback: -1 }) }))
-        .filter(({ kind }) => kind >= 0);
-    const kinds = [...new Set(nodes.map(({ kind }) => kind))].sort((a, b) => a - b);
+    const nodes = nodesOf(rawNodes);
+    const kinds = kindsOf(nodes);
     return [...new Set(kinds.map((kind) => Math.floor(kind / 10)))].flatMap((w) => [
         {
             id: `resources-${w + 1}`,
@@ -220,6 +229,7 @@ const gives = async (things) => {
 // Its lines, for the menu's search, each with its tab: a hit opens there.
 const lines = async () => [
     ...(await armoryNow()).map(({ name, bonus }) => [name, bonus, "upgrades"]),
+    ...(await resourceNames()).map((name) => [name, "", "resources"]),
     ...toIndexedArray((await readCList("Research[40]")) ?? [])
         .filter((name) => !isStatueToCome(name))
         .map((name) => [statueName(name), "", "statues"]),

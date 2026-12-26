@@ -28,6 +28,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
@@ -149,7 +150,7 @@ const StampsTab = () => {
     // ---- Saving ----
     const levelWrites = ({ page, order, step }, level) => [
         { path: `StampLevel[${page}][${order}]`, value: level },
-        { path: `StampLevelMAX[${page}][${order}]`, value: maxLevelFor(step, level) },
+        { path: `StampLevelMAX[${page}][${order}]`, value: maxLevelFor(step, level), says: { beside: true } },
     ];
     const readExaltedCodes = async () => (exaltedCodes.val = new Set(normalizeExaltedCodes(await gga("Compass[4]"))));
 
@@ -163,7 +164,12 @@ const StampsTab = () => {
                 const next = new Set(normalizeExaltedCodes(read));
                 change(next);
                 await writeManyVerified([
-                    { path: "Compass[4]", value: [...next].sort(sortPrefixedNumericCodes), expect: read },
+                    {
+                        path: "Compass[4]",
+                        value: [...next].sort(sortPrefixedNumericCodes),
+                        expect: read,
+                        says: { name: "Exalted stamps", word: (codes) => countWord(codes, "exalted") },
+                    },
                 ]);
                 exaltedCodes.val = next;
             } finally {

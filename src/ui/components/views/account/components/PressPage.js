@@ -15,6 +15,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
 import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
+import { tellThings } from "../../../../services/changeWords.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { buildNodes, joinClasses, resolveValue } from "../accountShared.js";
@@ -39,6 +40,17 @@ const LOWEST = 0.62;
 /** The most things measured ahead for how tall the right side gets. */
 const MEASURED = 24;
 
+// The pictures asked for while `pictureOf` runs.
+let asked = null;
+/** Which of the game's pictures ("kind:name") `art` draws, "" for none: of several over one another the item. */
+const pictureOf = (art) => {
+    asked = [];
+    art();
+    const keys = asked;
+    asked = null;
+    return keys.find((key) => key.startsWith("item:")) ?? keys[0] ?? "";
+};
+
 const painted = new Map();
 /**
  * A picture as an image URL at `width` x `height` px, crisp at any screen scale (paintFrame); `source` gives the canvas
@@ -61,6 +73,7 @@ export const paintAt = (key, width, height, source) => {
 
 /** One of the game's pictures ("kind:name") as it is, as paintAt's URL; NOTHING while it's on its way or without one. */
 export const pictureAt = (key, width, height) => {
+    asked?.push(key);
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
     return paintAt(key, width, height, () => {
@@ -100,6 +113,7 @@ const drawnIn = (pic) => {
  * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike.
  */
 export const pictureIn = (key, [width, height], scale = null, trim = false) => {
+    asked?.push(key);
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
     const own = trim ? drawnIn(pic) : { x: 0, y: 0, width: pic.width, height: pic.height };
@@ -129,6 +143,7 @@ export const pictureIn = (key, [width, height], scale = null, trim = false) => {
  * left out; without the first there is no picture.
  */
 export const layersIn = (layers, size, [width, height], scale = null) => {
+    asked?.push(...layers.map(([key]) => key));
     const come = layers.filter(([key]) => art.get(key));
     if (come.length < layers.length) void artReady.val;
     if (come[0] !== layers[0]) return NOTHING;
@@ -399,7 +414,10 @@ export const PressTile = ({
             note === null ? null : span({ class: "press-tile__note" }, () => failed() || note())
         )
     );
-    const tile = { node, picture, near };
+    // What History calls it. One that draws itself is a mob, or says what it is ("sigil:3").
+    const keyed = (own) => (own.includes(":") ? own : `mob:${own}`);
+    const about = () => ({ name: called(), picture: drawn && picture ? keyed(picture) : pictureOf(art) });
+    const tile = { node, picture, near, about };
     press.tiles.set(id, tile);
     press.watch(node, tile);
     // The menu's search opens what it found.
@@ -498,6 +516,7 @@ export const PressChoices = ({
             style: box ? `--art-w: ${box[0]}; --art-h: ${box[1]}` : null,
             role: "group",
             "aria-label": name,
+            ...(on && { "data-each": "" }), // each on or off by itself
             onkeydown: (e) => moveByKeys(e, buttons),
         },
         ...buttons
@@ -668,6 +687,9 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         stage,
         cheats
     );
+    const aboutOf = (id) => (press.tiles.get(id) ?? press.tiles.get(String(id)))?.about?.() ?? null;
+    tellThings(side, { open: () => aboutOf(press.open.rawVal), of: aboutOf });
+    tellThings(list, { open: () => null, of: aboutOf });
     // A sheet comes up under the pointer: the second press of a double one is none on what lies there now.
     let cameUp = -ANSWER_AFTER;
     van.derive(() => {
