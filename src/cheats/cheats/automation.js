@@ -265,11 +265,6 @@ defineCheat({
             description:
                 "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
         },
-        // On: collecting the nodes is what Outposts is for.
-        outposts: {
-            default: [{ id: "collect", on: true }],
-            description: `Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
-        },
         vault: {
             default: [],
             description:
@@ -279,6 +274,11 @@ defineCheat({
             default: 1,
             description:
                 "Automation: Critter Traps claims once at least this many traps, across all characters, are done.",
+        },
+        // On: collecting the nodes is what Outposts is for.
+        outposts: {
+            default: [{ id: "collect", on: true }],
+            description: `Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
         },
     },
 });

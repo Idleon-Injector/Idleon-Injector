@@ -312,6 +312,15 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/cheats/helpers/automation/outposts.js (UPGRADES)",
+        what: "upgrades an outpost's points buy",
+        actual: (game) => game.match(/\["Expanded_Barracks"[^\]]*\]/)?.[0].match(/\w+/g) ?? [],
+        expected: (src) =>
+            src("src/cheats/helpers/automation/outposts.js")
+                .match(/UPGRADES = \[([^\]]*)\]/)[1]
+                .match(/\w+/g),
+    },
+    {
         where: "src/cheats/helpers/mapPlaces.js (FOLLOWS)",
         what: "places the map window opens with another one",
         actual: (game) =>
@@ -339,15 +348,6 @@ export const ASSUMPTIONS = [
             const text = src("src/cheats/helpers/mapPlaces.js").match(/TOWN_OPENS = \{([^}]*)\}/)[1];
             return sorted([...text.matchAll(/(\d+): /g)].map((m) => m[1]));
         },
-    },
-    {
-        where: "src/cheats/helpers/automation/outposts.js (UPGRADES)",
-        what: "upgrades an outpost's points buy",
-        actual: (game) => game.match(/\["Expanded_Barracks"[^\]]*\]/)?.[0].match(/\w+/g) ?? [],
-        expected: (src) =>
-            src("src/cheats/helpers/automation/outposts.js")
-                .match(/UPGRADES = \[([^\]]*)\]/)[1]
-                .match(/\w+/g),
     },
     {
         where: "src/ui/components/views/account/placeNames.js (PLACE_NAMES)",
