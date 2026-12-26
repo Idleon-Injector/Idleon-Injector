@@ -50,6 +50,7 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
     let lost = 0; // looks in a row that found the pictures gone; after the second they are, until a new page
     let nextSave = 0;
     let unsaved = false; // this page lost its pictures and couldn't save yet
+    let showing = false; // the player reads something on this page
     let gaveUp = false; // this page's player was told to start again
     let restarted = false; // the game came back from a crash, and the player doesn't know yet
     let page = 0; // counts the pages: a reload is for the page it was decided on
@@ -62,7 +63,10 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
         const { result } = await Runtime.evaluate({ expression, awaitPromise: true, returnByValue: true });
         return result?.value;
     };
-    const say = (words) => atMost(ask(`window.rescueWords?.("${words}")`), 1000);
+    const say = (words) => {
+        showing = words !== "";
+        return atMost(ask(`window.rescueWords?.("${words}")`), 1000);
+    };
 
     const over = (troubled) => closed || leaving || page !== troubled || !injectorConfig.crashRescue;
     const tooMany = () => {
@@ -133,7 +137,7 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
             if (!tooMany()) await say(answer === "internet" ? "internet" : "later");
             return;
         }
-        if (answer === "saved") await keepCopy();
+        await keepCopy(); // with nothing to save, too: a logout's copy may still wait in the page
         if (over(troubled)) return;
         if (tooMany()) {
             gaveUp = true;
@@ -147,12 +151,14 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
     };
 
     const look = async () => {
-        if (looking || waiting || leaving || gaveUp) return;
+        if (looking || waiting || leaving) return;
         if (!injectorConfig.crashRescue) {
-            if (lost) void say("");
+            if (showing) void say("");
             lost = 0;
+            gaveUp = false;
             return;
         }
+        if (gaveUp) return;
         looking = true;
         const looked = page;
         try {
@@ -188,7 +194,7 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
         waiting = null;
         stopped = 0;
         lost = nextSave = 0;
-        unsaved = gaveUp = leaving = false;
+        unsaved = showing = gaveUp = leaving = false;
         asking = looking = false; // a dead page may never have answered
         page++;
     };

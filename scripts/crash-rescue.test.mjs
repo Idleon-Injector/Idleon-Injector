@@ -282,12 +282,13 @@ test("a look that says lost once takes its message away again and does nothing",
     assert.deepEqual([answers.saves, reloads.length, errors.length, said().length], [0, 0, 0, 0]);
 });
 
-test("nothing to save: the page doesn't say saved", async (t) => {
-    const { answers, words, reloads, wait } = watch(t);
+test("nothing to save: the page doesn't say saved, and a copy it still holds is kept", async (t) => {
+    let copies = 0;
+    const { answers, words, reloads, wait } = watch(t, undefined, async () => void copies++);
     answers.save = async () => "nothing";
     answers.lost = async () => true;
     await wait(6000);
-    assert.deepEqual([words, reloads.length], [["saving", "restarting"], 1]);
+    assert.deepEqual([words, reloads.length, copies], [["saving", "restarting"], 1, 1]);
 });
 
 for (const [what, save, shown, often = 1] of [
@@ -373,6 +374,22 @@ test("with the rescue off nothing is asked or shown, and a message is taken away
     await wait(MINUTE);
     assert.deepEqual([words, answers.looked], [[""], looked]);
 });
+
+for (const trouble of ["lost", "stopped"])
+    test(`rescue switched off after it gave up (${trouble}): the message goes, too`, async (t) => {
+        const { client, answers, words, config, wait } = watch(t);
+        answers[trouble] = async () => true;
+        for (let i = 0; i < 2; i++) {
+            await wait(25_000);
+            client.emit("load");
+        }
+        await wait(25_000);
+        assert.equal(words.at(-1), "stopped");
+        config.crashRescue = false;
+        await wait(MINUTE);
+        assert.equal(words.at(-1), "");
+        assert.equal(words.filter((shown) => shown === "").length, 1);
+    });
 
 for (const [what, happens, reloaded = 0] of [
     ["left in peace", () => {}, 1],
