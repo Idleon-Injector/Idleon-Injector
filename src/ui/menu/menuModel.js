@@ -175,6 +175,7 @@ export const WORLDS = [
             "Advice Fish",
             "Clickers",
             "Masterclasses",
+            "Outposts",
             "Shops",
             "Gem shop",
             "Upgrade Vault",

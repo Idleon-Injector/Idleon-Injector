@@ -183,7 +183,7 @@ const PICTURES = [
     ["Spelunking", "page:Lavaflame2", "item:EquipmentNametag1", "Bubba", "Hat Rack"],
     // 110: Minehead, crowns, stickers, tournaments, World 7's pages
     ["Minehead", "gaming:Crown", "sticker:0", "page:TournyRank2", "Research"],
-    ["Glimbo", "Sushi Station", "The Button", "royal-statue:0", "Royal Armory"],
+    ["Glimbo", "Sushi Station", "The Button", "royal-statue:0", "Outposts"],
     ["royal:0", "Jelly Operator", "Menagerie", "menagerie:IconP3"],
 ].flat();
 // A record the game adds later wears the Tome until it has its own.
