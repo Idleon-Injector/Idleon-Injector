@@ -39,6 +39,9 @@
  *   units don't outnumber the enemies. Otherwise the enemy walks in, for the same 1 HP. Guardios (unit type 6:
  *   midfield, 0 damage, never move) aren't attackers. With 25 or more enemies on the field it places as in the other
  *   Gambits: units there are held up fighting rather than walking over.
+ *   Strong units walk over by themselves, so while the next card isn't normal slimes it presses the game's Re-Draw (the
+ *   summoning upgrade: a fight's first are free, then each costs more mana). Without the upgrade, or the mana for it and
+ *   a card after it, it plays the card by the rules above.
  *
  * That is "smart" (cheatConfig.automation.summonPlayPlacement). The other placements, outside Gambit, only pick the row:
  * "board" each row in turn, "top" or "bottom" always that one. The game spawns units by the base wherever the mouse is,
@@ -90,6 +93,8 @@ const GAMBIT_PRESS_X = 600; // a Gambit enemy nearer the base than this is place
 const HUNDREDAIRE = 100; // mana over the card's cost for a Hundredaire stack
 const GAMBIT_GUARDS = 3; // attackers ahead of a pressing enemy in its lane that are enough for it
 const SEEING_RED = 47; // SummonUPG index: +bonus% unit damage per base HP lost
+const RE_DRAW = 24; // SummonUPG index: the Re-Draw button, and how many a fight are free
+const SLIME = 0; // unit type of the normal slime
 
 const screen = () => gga.PixelHelperActor[24].behaviors.getBehavior("ActorEvents_623");
 const attempts = () => Number(gga.Summon[3][0]);
@@ -170,6 +175,18 @@ function rowInTurn(G) {
     return 25 + 29 * (top + (turn % rows)) + 14;
 }
 
+/** The card a placement plays: the leftmost one mana pays for. */
+const readyCard = (G) => G[115].slice(0, Number(G[116])).find((card) => Number(card[4]) === 1);
+
+/** Bishop: the next card isn't normal slimes, and mana pays for the game's Re-Draw and a card of that price after it. */
+function wantsRedraw(G) {
+    const { mode, modifier } = rules(G);
+    const card = readyCard(G);
+    if (mode !== GAMBIT || modifier !== BISHOP || !card || Number(card[0]) === SLIME) return false;
+    if (!(events(579)._customBlock_Summoning("SummUpgBonus", RE_DRAW, 0) >= 1)) return false;
+    return Number(G[117]) >= events(579)._customBlock_Summoning("RerollCost", 0, 0) + Number(card[2]);
+}
+
 /**
  * Where to hold the mouse this frame, or null to let go. Only while autoplay is on and a fight is running on the
  * battle screen. The y is kept inside the lanes (_GenINFO[144] holds their top and bottom margins), where the game's
@@ -191,10 +208,11 @@ export function holdSpot(s) {
         .map(at);
 
     const hp = Number(G[123]);
-    const ready = G[115].slice(0, Number(G[116])).find((card) => Number(card[4]) === 1); // the card a placement plays
+    const ready = readyCard(G);
     // Hundredaire: a placement with 100x the card's cost in mana stacks unit damage, so that much is spare.
     const rich = Boolean(ready) && Number(G[117]) >= HUNDREDAIRE * Number(ready[2]);
     const bishop = mode === GAMBIT && modifier === BISHOP;
+    if (wantsRedraw(G)) return null; // battle() presses Re-Draw
     bleeding ??=
         !bishop &&
         cheatConfig.automation?.summonPlayBleed === true &&
@@ -286,7 +304,10 @@ const goesOn = (s) => Number(s._GenINFO[146]) === ENDLESS && cheatConfig.automat
 function battle(s) {
     if (s._UIinventory14On[63] !== 1) return;
     const state = Number(s._GenINFO[114]);
-    if (state === 0) fight = fightNow(s._GenINFO);
+    if (state === 0) {
+        fight = fightNow(s._GenINFO);
+        if (wantsRedraw(s._GenINFO)) withMouse(80, 457, () => s._event_12());
+    }
     if (state !== lastState) {
         if (state === 2 && lastState === 0) {
             logDone("Won", fight.name);

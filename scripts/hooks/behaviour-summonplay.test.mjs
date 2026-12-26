@@ -14,6 +14,8 @@ const behavior = context["com.stencyl.behavior.Script"];
 const real = { x: 5, y: 6, down: false };
 let held; // the mouse as the game's update read it: [x, y, down]
 let clicks;
+let redraws = 0; // the Re-Draw upgrade's level
+let redrawCost = 0;
 context["scripts.ActorEvents_623"] = function ActorEvents623() {};
 context["scripts.ActorEvents_623"].prototype = {
     _event_11() {
@@ -43,7 +45,8 @@ Object.assign(game.returns, {
     getFont: () => ({ getTextWidth: (text) => text.length * 8 }),
     drawTextOnImage: (bitmap, label) => (bitmap.label = label),
     _customBlock_IsXYmouseWithinBounds: () => (game.hover ? 1 : 0),
-    _customBlock_Summoning: (name, index) => (name === "SummUpgBonus" && index === 47 ? 100 : 0),
+    _customBlock_Summoning: (name, index) =>
+        name === "RerollCost" ? redrawCost : name === "SummUpgBonus" ? ({ 24: redraws, 47: 100 }[index] ?? 0) : 0,
 });
 
 // An enemy or unit of the fight: [type, hp, damage, speed, image, x, y, size].
@@ -170,6 +173,29 @@ test("Bishop: only into an open lane that holds at least the card's units, and n
     assert.deepEqual(update(), [600, 100, true], "a Guardio isn't an attacker");
     setFight({ challenge: BISHOP, enemies: [unit(200, 100), unit(700, 250)] });
     assert.deepEqual(update(), idle(), "lone enemies walk in");
+});
+
+test("Bishop: a card that isn't normal slimes is redrawn while mana pays for the redraw and a card", () => {
+    const enemies = many(4, 600, 100, 20);
+    const next = (type, options = {}) => {
+        setFight({ challenge: BISHOP, enemies, mana: 100, ...options });
+        ui._GenINFO[115][0][0] = type;
+        const held = update();
+        autoplay.runSummoningAutoplay();
+        return [held, clicks];
+    };
+    const redraw = [idle(), [["click", 80, 457]]];
+    const plays = [[600, 100, true], []];
+    assert.deepEqual(next(3), plays, "no Re-Draw upgrade");
+    redraws = 1;
+    assert.deepEqual(next(3), redraw);
+    assert.deepEqual(next(0), plays, "a normal slime");
+    assert.deepEqual(next(3, { challenge: KING, mana: 0 })[1], [], "only in Bishop");
+    redrawCost = 90;
+    assert.deepEqual(next(3), redraw, "exactly the redraw and a card");
+    redrawCost = 91;
+    assert.deepEqual(next(3), plays, "not enough mana");
+    [redraws, redrawCost] = [0, 0];
 });
 
 test("bleeding places along the top edge until half the Gambit base is left, or 60 s pass", (t) => {
