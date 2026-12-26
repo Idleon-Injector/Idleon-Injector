@@ -879,3 +879,60 @@ for (const [file, name, picture] of [
         const names = asked.flatMap(([of, ...batch]) => batch.map((each) => `${of}:${each}`));
         assert.equal(new Set(names).size, names.length, "each asked once");
     });
+
+test("Research Grid: a square is the game's own at its level with the shape on it, a number without the pictures", async (t) => {
+    const { Research } = game.gga;
+    const before = [Research[0], Research[1]];
+    t.after(() => ([Research[0], Research[1]] = before));
+    const list = game.gga.CustomLists.h.ResGridSquares;
+    const index = [...list].findIndex((row) => Number(row[1]) > 1);
+    const max = Number(list[index][1]);
+    Research[0] = [...before[0]];
+    Research[0][index] = 1;
+    Research[1] = [...list].map((_, i) => (i === index ? 2 : -1));
+    const file = "src/ui/pages/world-7/research/grid.js";
+    askGame({ pictures: false });
+    const plain = await openTiles(file);
+    const numbers = byClass(plain, "press-square");
+    assert.ok(numbers.length && numbers.every((square) => /^\d+$/.test(square.childNodes.join(""))));
+
+    art.clear();
+    const asked = askGame({});
+    const root = await openTiles(file);
+    await until(() => byClass(root, "is-drawn").length === numbers.length, "every square to be drawn");
+    const names = asked.filter(([kind]) => kind === "research-square").flatMap(([, ...each]) => each);
+    for (let level = 0; level <= max; level++) assert.ok(names.includes(`${max}_${level}`), `${max}_${level}`);
+    const drawnOn = byClass(root, "is-drawn").map((square) =>
+        elements(square)
+            .filter((node) => node.nodeName === "img")
+            .map((node) => value(node.attributes.src))
+    );
+    assert.deepEqual(
+        drawnOn.filter((sources) => sources.length === 2),
+        [[`painted:research-square:${max}_1`, "painted:research-square:H2"]]
+    );
+});
+
+test("Cogs: a spot is the game's wood and its own cog, a locked one its boards, a character their class", async (t) => {
+    const { gga } = game;
+    const before = [gga.CogOrder, gga.FlagUnlock, gga.FlagsPlaced];
+    t.after(() => ([gga.CogOrder, gga.FlagUnlock, gga.FlagsPlaced] = before));
+    const who = gga.GetPlayersUsernames[0];
+    const [order, unlock] = [[...before[0]], [...before[1]]];
+    Object.assign(order, { 0: "Cog3ro", 1: "Blank", 2: `Player_${who}`, 3: "CogZA02", 4: "Blank", 228: "CogSma4" });
+    Object.assign(unlock, { 0: -11, 1: 0, 2: -11, 3: -11, 4: 500, 96: -11 });
+    [gga.CogOrder, gga.FlagUnlock, gga.FlagsPlaced] = [order, unlock, [4]];
+    askGame({});
+    const root = (await importRepo("src/ui/pages/world-3/construction/1-buildings.js")).default.component();
+    const piecesOn = (spot) =>
+        elements(byClass(root, "cogs-slot").find((slot) => value(slot.attributes["data-spot"]) === spot))
+            .filter((node) => node.nodeName === "img" && !value(node.attributes.src).startsWith("data:"))
+            .map((node) => value(node.attributes.src));
+    await until(() => piecesOn(0).length === 2, "the board's pieces");
+    assert.deepEqual(piecesOn(0), ["painted:cog:Sq1", "painted:cog:3ro"]);
+    assert.deepEqual(piecesOn(1), ["painted:cog:Sq0"]);
+    assert.match(piecesOn(2)[1], /^painted:class:\d+$/);
+    assert.deepEqual(piecesOn(3), ["painted:cog:Sq1", "painted:cog:ZA02"]);
+    assert.deepEqual(piecesOn(4), ["painted:cog:FLflag"], "a flag over its square");
+    assert.deepEqual(piecesOn(96), ["painted:cog:Sq_S1", "painted:cog:Sma4"]);
+});

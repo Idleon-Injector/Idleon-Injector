@@ -19,7 +19,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { gga, readGgaMany } from "../../../../services/api.js";
-import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
+import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
 import {
@@ -75,6 +75,9 @@ import {
 } from "./PressParts.js";
 
 const { div, h2, h3, img, input, label: labelTag, span } = van.tags;
+
+// A board's square, twice the game's 30 px: as big as the page shows it where there is room.
+const SQUARE = [60, 60];
 
 /** A number under a picture: in full below 100,000, shortened above it (3.48T), as on Cards. */
 export const amountText = (n) => (n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n));
@@ -211,7 +214,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   `small`: what the page has besides, over the groups (no tool for all touches it, unless it says so itself in `sets`:
  *     it is then the last pick, called `short`);
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
- *     its level on it: they have no pictures, their names stand on the right;
+ *     its level on it: the game's own square of that level (`picture`), with what lies on it (`over`), or the number
+ *     where the game hands none over; their names stand on the right;
  *   `missing`: the words of a switch over the grid that leaves only the things that are off ("Missing only");
  *   `words`: its things have no pictures in the game: tiles of their names, with a level under those that have one;
  *     `picture` stands for them on the right;
@@ -406,6 +410,14 @@ export const UpgradesPage = ({
     const wholeIn = (key, box, trim = false) => pictureIn(key, box, trim ? null : fitOf(key, box), trim);
     const square = (thing) => {
         const [now, max] = [valueOf(thing).val, maxNow(thing)];
+        void artReady.val;
+        const drawn = [pictureOf(thing), thing.over].filter((key) => key && art.get(key));
+        if (drawn[0] === pictureOf(thing) && drawn.length)
+            return span(
+                { class: "press-square is-drawn" },
+                ...drawn.map((key) => img({ alt: "", src: pictureIn(key, SQUARE, 2) })),
+                span({ class: "sr-only" }, `Level ${now}`)
+            );
         return span({ class: "press-square", style: `--fill: ${max ? Math.min(100, (100 * now) / max) : 0}%` }, now);
     };
     const level = (thing) => {

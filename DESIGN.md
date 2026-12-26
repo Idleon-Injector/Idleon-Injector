@@ -872,8 +872,9 @@ by search, and Sushi Station is one page like the game's (below). Menagerie's fi
 - **Its lists are pages of pictures** (2026-12-24, `UpgradesPage`; Sushi Station stays "like the game", Lumi's
   pick, with its upgrades as the same pictures):
   the Zenith Market, Clam Work, Coral Reef, Glimbo, Legend Talents, Minehead, Jelly Operator, Menagerie, Advice Fish,
-  Gallery, Research, Spelunking and The Button. Research's grid keeps the game's board: a square has no picture, so it
-  shows its level, filled as far as it goes. _test (world-7-saves, world-7a-pages, game-picture-rows)_
+  Gallery, Research, Spelunking and The Button. Research's grid is the game's board: its own squares, each drawn at its level,
+  with the shape on it (without the game's pictures the level as a number, filled as far as it goes); an observation has
+  its Insight Lv's colour, as the game draws it. _test (world-7-saves, world-7a-pages, game-picture-rows)_
 - **The Fenceyard is the game's yard** (Lumi, 2026-12-22): the mobs standing on the page's black, nine to a line, their
   gene under their name; an empty slot is a faint +, one the game has closed a padlock. A slot opens on the right side
   (2026-12-26): its mob big, its gene and what that does, its power, Change mob and Move to storage; with nothing pressed
