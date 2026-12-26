@@ -74,28 +74,48 @@ const SCALES = [5, 4, 3, 2, 1.5, 1];
 export const stepFor = ([w, h], width, height) =>
     SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? 1;
 
+// Where a picture's drawing lies in its frame: something dropped lies small at the bottom of an empty one.
+const drawn = new WeakMap(); // the picture -> { x, y, width, height }
+const drawnIn = (pic) => {
+    if (drawn.has(pic)) return drawn.get(pic);
+    const { width, height } = pic;
+    const pen = canvas({ width, height }).getContext("2d", { willReadFrequently: true });
+    pen.drawImage(pic.image, pic.x, 0, width, height, 0, 0, width, height);
+    const { data } = pen.getImageData(0, 0, width, height);
+    const seen = [...Array(width * height).keys()].filter((i) => data[4 * i + 3] > 0);
+    const [xs, ys] = [seen.map((i) => i % width), seen.map((i) => Math.floor(i / width))];
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    const place = seen.length
+        ? { x, y, width: Math.max(...xs) - x + 1, height: Math.max(...ys) - y + 1 }
+        : { x: 0, y: 0, width, height };
+    drawn.set(pic, place);
+    return place;
+};
+
 /**
  * A picture in the middle of a box of `[width, height]` px, `scale` times the game's size (as big as the box allows when
- * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves.
+ * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves. `trim` leaves
+ * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike.
  */
-export const pictureIn = (key, [width, height], scale = null) => {
+export const pictureIn = (key, [width, height], scale = null, trim = false) => {
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
-    const step = scale ?? stepFor([pic.width, pic.height], width, height);
-    return paintAt(`${key}|${step}`, width, height, () => {
+    const own = trim ? drawnIn(pic) : { x: 0, y: 0, width: pic.width, height: pic.height };
+    const step = scale ?? Math.min(Number(trim) > 1 ? trim : 5, stepFor([own.width, own.height], width, height));
+    return paintAt(`${key}|${step}${trim ? "|trim" : ""}`, width, height, () => {
         const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
-        const left = Math.floor((box.width - pic.width) / 2);
-        const top = Math.floor((box.height - pic.height) / 2);
+        const left = Math.floor((box.width - own.width) / 2);
+        const top = Math.floor((box.height - own.height) / 2);
         box.getContext("2d", { willReadFrequently: true }).drawImage(
             pic.image,
-            pic.x,
-            0,
-            pic.width,
-            pic.height,
+            pic.x + own.x,
+            own.y,
+            own.width,
+            own.height,
             left,
             top,
-            pic.width,
-            pic.height
+            own.width,
+            own.height
         );
         return box;
     });
@@ -274,12 +294,12 @@ export const onOther = (what, then) => {
     });
 };
 
-// The game's longest words get the place they may break (a soft hyphen), and "Accuracy II" stays on one line.
+// The game's longest words get the place they may break (a soft hyphen); a % and a numeral ("Accuracy II") stay with their word.
 const breakable = (name) =>
     name
-        .replace(/ (?=[IVX]{1,4}$)/, "\u00a0")
         .replace("Intellectostampo", "Intellecto\u00adstampo")
-        .replace("Wasabaisamarama", "Wasabai\u00adsamarama");
+        .replace("Wasabaisamarama", "Wasabai\u00adsamarama")
+        .replace(/ (?=%|[IVX]{1,4}$)/g, "\u00a0");
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
@@ -385,9 +405,12 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
             // A long character name breaks at its underscores.
             h2(
                 { class: "press-head__name account-row__name" },
-                ...(typeof name === "function"
-                    ? [name]
-                    : name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part])))
+// The game's longest words get the place they may break (a soft hyphen); a % and a numeral ("Accuracy II") stay with their word.
+const breakable = (name) =>
+    name
+        .replace("Intellectostampo", "Intellecto\u00adstampo")
+        .replace("Wasabaisamarama", "Wasabai\u00adsamarama")
+        .replace(/ (?=%|[IVX]{1,4}$)/g, "\u00a0");
             ),
             warning ? p({ class: "press-head__line is-warning" }, warning) : null,
             ...lines.map((line, i) =>
@@ -515,9 +538,11 @@ export const PressSwitch = ({
 };
 /** What a picture or a line says of a save or undo that failed: `words`, unless nobody knows. "" for no reason. */
 export const notSaved = (reason, words = "Not saved") => {
-    if (!reason) return "";
+    // It did save, and only what comes after it didn't: the right side says what.
+    if (!reason || /^saved\b/i.test(reason)) return "";
     if (isMaybeUndone(reason)) return "May be undone";
-    return isMaybeSaved(reason) ? "May have saved" : words;
+    if (isMaybeSaved(reason)) return "May have saved";
+    return /^some changes/i.test(reason) ? "Check it" : words;
 };
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
 export const failedFlip = ({ val: record }, on) =>
@@ -712,6 +737,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     let scroller = null;
     let measured = "";
+    let headRoom = 0; // px, the tallest words over the fields among those measured (keepRoom)
     const measure = () => {
         const box = page();
         if (!box?.clientWidth) {
@@ -745,6 +771,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             // Which numbers take the room of their − and + (press-page.css).
             box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
+            headRoom = 0;
+            stage.classList.remove("has-head-room");
             press.sheet.val = sheet;
             press.sizes.val = sizes;
             keepRoom();
@@ -784,7 +812,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     const grew = new ResizeObserver(() => grow(Math.max(...[...stage.children].map((node) => node.offsetHeight))));
     // And as tall as the page's things will need, from the start: of each of its grids the first one, the last one and the
-    // one with the most words, built unseen.
+    // three with the most words, built unseen.
     // ponytail: a taller one between them still moves the cheats, once; measure every thing if a page shows it.
     const usual = () => {
         const grids = new Map();
@@ -796,7 +824,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const picks = [...grids.values()].flatMap((own) => [
             own[0].id,
             own[own.length - 1].id,
-            own.reduce((most, one) => (one.words.length > most.words.length ? one : most)).id,
+            ...[...own]
+                .sort((a, b) => b.words.length - a.words.length)
+                .slice(0, 3)
+                .map(({ id }) => id),
         ]);
         return [...new Set(picks)].slice(0, MEASURED);
     };
@@ -814,6 +845,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
                     )
                 );
                 stage.append(trial);
+                // First the words over the fields: with the same room for all, the fields stand in one place.
+                headRoom = Math.max(
+                    headRoom,
+                    ...[...trial.querySelectorAll(".press-head")].map((node) => node.offsetHeight)
+                );
+                stage.style.setProperty("--head-room", `${headRoom}px`);
+                stage.classList.toggle("has-head-room", headRoom > 0);
                 const tallest = Math.max(...[...trial.children].map((node) => node.offsetHeight));
                 trial.remove();
                 const most = Math.min(tallest, lowest());

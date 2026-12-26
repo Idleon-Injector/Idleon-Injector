@@ -2,8 +2,8 @@
  * W6 - Summoning
  *
  * One page, the game's summoning screens as its tabs: Upgrades (the board, a group per essence colour), Essence and
- * Battles. One read of the game fills every tab. The summoning automation is its own page in the
- * Automation section (automation/summoning).
+ * Battles, each thing a picture. The summoning automation is its own page in the Automation section
+ * (automation/summoning).
  *
  * Data sources:
  *   gga.Summon[0][n]               - board upgrade n's level (cList.SummonUPG: [2] colour, [3] name, [8] max level, 9999
@@ -19,143 +19,31 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { deleteGga, gga, readCList } from "../../../services/api.js";
-import { artReady } from "../../../services/gamePictures.js";
+import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
-import { NumberList } from "../../../components/views/account/components/NumberList.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
-import { TabbedList, loadParts } from "../../../components/views/account/tabShared.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
 import {
     bonusText,
     cleanName,
-    createIndexedStateGetter,
-    createStaticRowReconciler,
-    oneAtATime,
-    writeVerified,
+    linesOf,
     toInt,
     toNum,
-    linesOf,
+    writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
+const { span } = van.tags;
 
 // The game's essence colours, in Summon[2] order (also the board's colour numbers and summoningSaving's order).
 const COLOURS = ["White", "Green", "Yellow", "Blue", "Purple", "Red", "Cyan", "Teal"];
 const NO_MAX = 9999;
-// Most upgrades have no max, so no row has a Max button: the values line up down the list (+ stops at a max).
 
-// ---- Upgrades ----------------------------------------------------------------------------------------------------
-
-const UpgradesPart = ({ pictures: picturesOf }) => {
-    const pictures = picturesOf({ kind: "summon-upgrade" });
-    const getLevelState = createIndexedStateGetter(0);
-    const nodes = COLOURS.map(() => div());
-    const reconcilers = nodes.map(createStaticRowReconciler);
-    const counts = COLOURS.map(() => van.state(0));
-
-    const UpgradeRow = (upgrade) => {
-        const info = [pictures.of(String(upgrade.n)), RowTitles({ bonus: upgrade.bonus, name: upgrade.name })];
-        if (upgrade.max === null)
-            return SimpleNumberRow({
-                entry: {
-                    name: upgrade.name,
-                    path: `Summon[0][${upgrade.n}]`,
-                    formatted: false,
-                    info,
-                    rowClass: () => `account-row--wide-controls ${pictures.rowClass()}`,
-                },
-                valueState: getLevelState(upgrade.n),
-            });
-        return ClampedLevelRow({
-            valueState: getLevelState(upgrade.n),
-            writePath: `Summon[0][${upgrade.n}]`,
-            max: upgrade.max,
-            integerMode: "round",
-            name: upgrade.name,
-            renderInfo: () => info,
-            rowClass: pictures.rowClass,
-        });
-    };
-
-    return {
-        content: div(
-            { class: "field-columns" },
-            ...COLOURS.map((colour, c) =>
-                div({ hidden: () => !counts[c].val }, AccountSection({ title: colour, body: nodes[c] }))
-            )
-        ),
-        load: async () => {
-            const [rawLevels, rawInfo] = await Promise.all([gga("Summon[0]"), readCList("SummonUPG")]);
-            const levels = toIndexedArray(rawLevels ?? []);
-            const upgrades = toIndexedArray(rawInfo ?? [])
-                .map((raw, n) => {
-                    const def = toIndexedArray(raw ?? []);
-                    const max = toInt(def[8], { min: 0 });
-                    return {
-                        n,
-                        raw: String(def[3] ?? "").trim(),
-                        name: cleanName(def[3]),
-                        colour: toInt(def[2], { min: 0 }),
-                        bonus: bonusText(def[11]),
-                        max: max && max < NO_MAX ? max : null,
-                    };
-                })
-                .filter((upgrade) => upgrade.raw);
-            // As the page shows them, a colour at a time, so the first strip is the top of the list.
-            const shownFirst = COLOURS.flatMap((_, c) => upgrades.filter((upgrade) => upgrade.colour === c));
-            await pictures.load(shownFirst.map((upgrade) => String(upgrade.n)));
-            COLOURS.forEach((_, c) => {
-                const own = upgrades.filter((upgrade) => upgrade.colour === c);
-                reconcilers[c](own.map((upgrade) => `${upgrade.raw}:${upgrade.max}`).join("|"), () =>
-                    own.map(UpgradeRow)
-                );
-                counts[c].val = own.length;
-            });
-            upgrades.forEach((upgrade) => (getLevelState(upgrade.n).val = toInt(levels[upgrade.n], { min: 0 })));
-        },
-    };
-};
-
-// ---- Essence -----------------------------------------------------------------------------------------------------
-
-const EssencePart = ({ pictures: picturesOf }) => {
-    const pictures = picturesOf({ kind: "essence" });
-    const list = NumberList({ pictures });
-    return {
-        content: list.node,
-        load: async () => {
-            const amounts = toIndexedArray((await gga("Summon[2]")) ?? []);
-            await pictures.load(COLOURS.map((_, c) => String(c + 1)));
-            list.show(
-                COLOURS.map((colour, c) => ({
-                    key: colour,
-                    name: `${colour} Essence`,
-                    picture: String(c + 1),
-                    path: `Summon[2][${c}]`,
-                    value: toNum(amounts[c], 0),
-                    float: true,
-                }))
-            );
-        },
-    };
-};
-
-// ---- Battles -----------------------------------------------------------------------------------------------------
+const listOf = async (asked) => toIndexedArray((await asked) ?? []);
+const word = (one, many) => (n) => (n === 1 ? one : many);
 
 const ENDLESS_PATH = "OptionsListAccount[319]";
 const WON_PATH = "Summon[1]";
 // The game keeps the win bonuses in a scratch cache that it rebuilds only after a real win's chest, or on a fresh start.
 // After a save here it goes, so the game works the bonuses out again from the new wins at once.
-const WIN_BONUS_CACHE = "DNSM.h.SummWinBonus";
 // The opponents of each colour, in the game's ladder (cList.SummonEnemies[8], easiest first): the first 9 are White's,
 // the next 15 Green's, and so on.
 const COLOUR_SIZES = [9, 15, 11, 14, 13, 13, 14, 18];
@@ -185,154 +73,174 @@ const opponentsOf = (rawEnemies) => {
         .sort((a, b) => a.step - b.step || a.i - b.i);
 };
 
-const BattlesPart = ({ pictures: picturesOf }) => {
-    const endless = NumberList();
-    const won = van.state([]);
-    const nodes = COLOURS.map(() => div());
-    const reconcilers = nodes.map(createStaticRowReconciler);
-    const counts = COLOURS.map(() => van.state(0));
-    // The wins are one list in the game: a flip saves after the one before it, from the list the game holds now.
-    const inTurn = oneAtATime();
-    const isWon = (id) => (WON_AS[id] ?? [id]).some((saved) => won.val.includes(saved));
-
-    // Each opponent as it stands in the game, alive while its row is pointed at (as on Breeding's mobs).
-    const pictures = picturesOf({ kind: "mob" });
-    const pictureOf = new Map();
-    van.derive(() => {
-        void artReady.val;
-        pictureOf.forEach((picture) => picture.retry());
-    });
-
-    const OpponentRow = (opponent) => {
-        const picture = pictures.shown.val ? MobPicture(opponent.id) : null;
-        if (picture) pictureOf.set(opponent.id, picture);
-        return AccountToggleRow({
-            info: [picture?.box, RowTitles({ bonus: opponent.bonus, name: opponent.name })],
-            rowClass: pictures.rowClass,
-            rowProps: picture ? { onmouseenter: picture.play, onmouseleave: picture.stop } : {},
-            words: ["Won", ""],
-            name: opponent.name,
-            checked: () => isWon(opponent.id),
-            write: (on) =>
-                inTurn(async () => {
-                    const now = toIndexedArray((await gga(WON_PATH)) ?? []);
-                    const saved = WON_AS[opponent.id] ?? [opponent.id];
-                    const next = on
-                        ? now.some((id) => saved.includes(id))
-                            ? now
-                            : [...now, opponent.id]
-                        : now.filter((id) => !saved.includes(id));
-                    await writeVerified(WON_PATH, next);
-                    won.val = next;
-                    await deleteGga(WIN_BONUS_CACHE);
-                }),
-        });
-    };
-
-    let opponents = [];
-    const showRows = () => {
-        let first = 0;
-        COLOURS.forEach((_, c) => {
-            const own = opponents.slice(first, first + COLOUR_SIZES[c]);
-            first += COLOUR_SIZES[c];
-            reconcilers[c](`${pictures.shown.val}|${own.map((opponent) => opponent.id).join("|")}`, () =>
-                own.map(OpponentRow)
-            );
-            counts[c].val = own.length;
-        });
-    };
-    // Whether the game hands pictures over is known only after the first read: the rows get their boxes then, before
-    // anyone sees them.
-    van.derive(showRows);
-
-    return {
-        content: div(
-            endless.node,
-            ...COLOURS.map((colour, c) =>
-                div({ hidden: () => !counts[c].val }, AccountSection({ title: colour, body: nodes[c] }))
-            )
-        ),
-        // A reload waits for the flips queued or running (#470).
-        busy: inTurn.busy,
-        load: async () => {
-            const [rawEndless, rawWon, rawEnemies] = await Promise.all([
-                gga(ENDLESS_PATH),
-                gga(WON_PATH),
-                readCList("SummonEnemies"),
-            ]);
-            endless.show([
-                {
-                    key: "endless",
-                    name: "Endless wins",
-                    path: ENDLESS_PATH,
-                    value: toInt(rawEndless, { min: 0 }),
-                    formatted: false,
-                    // A save clears the game's win bonuses, so they follow the new count at once.
-                    afterWrite: () => deleteGga(WIN_BONUS_CACHE),
-                },
-            ]);
-            won.val = toIndexedArray(rawWon ?? []);
-            opponents = opponentsOf(rawEnemies);
-            await pictures.load(opponents.map((opponent) => opponent.id));
-            showRows();
-        },
-    };
-};
-
-// ---- The page ----------------------------------------------------------------------------------------------------
-
 const TABS = [
-    { id: "upgrades", label: "Upgrades", part: UpgradesPart, keywords: ["Summoning Upgrades", "Board", "Familiar"] },
-    { id: "essence", label: "Essence", part: EssencePart, keywords: ["Summoning Essence"] },
+    {
+        id: "upgrades",
+        label: "Upgrades",
+        all: "All",
+        keywords: ["Summoning Upgrades", "Board", "Familiar"],
+    },
+    { id: "essence", label: "Essence", keywords: ["Summoning Essence"] },
     {
         id: "battles",
         label: "Battles",
-        part: BattlesPart,
+        all: "All",
         keywords: ["Rounds", "Endless", "Summoning Battles", "Opponents", "Win bonuses"],
     },
 ];
 
-const SummoningTab = () => {
-    const parts = new Map();
-    const busy = () => [...parts.values()].some((part) => part.busy?.());
-    const { loading, error, run } = useAccountLoad({ label: "Summoning", busy });
-    const activeId = van.state(TABS[0].id);
-    const picturesOf = tabPictures(activeId);
-    const load = () => run(() => loadParts(parts));
-    for (const tab of TABS) parts.set(tab.id, tab.part({ pictures: (opts) => picturesOf(tab.id, opts) }));
+// ---- What each tab has -------------------------------------------------------------------------------------------
 
-    load();
+const upgradesOf = (levels, info) => {
+    const upgrades = info
+        .map((raw, n) => ({ n, def: toIndexedArray(raw ?? []) }))
+        .filter(({ def }) => String(def[3] ?? "").trim())
+        .map(({ n, def }) => {
+            const max = toInt(def[8], { min: 0 });
+            return {
+                id: `upgrade-${n}`,
+                colour: toInt(def[2], { min: 0 }),
+                name: cleanName(def[3]),
+                picture: `summon-upgrade:${n}`,
+                words: upgradeWords(def[11]),
+                fields: [
+                    {
+                        path: `Summon[0][${n}]`,
+                        value: toInt(levels[n], { min: 0 }),
+                        max: max && max < NO_MAX ? max : null,
+                    },
+                ],
+            };
+        });
+    return COLOURS.map((label, c) => ({
+        id: `upgrades-${c}`,
+        tab: "upgrades",
+        label,
+        picture: `essence:${c + 1}`,
+        word: word("upgrade", "upgrades"),
+        things: upgrades.filter(({ colour }) => colour === c),
+    }));
+};
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container summoning-tab",
+const essenceOf = (amounts) => ({
+    id: "essence",
+    tab: "essence",
+    large: true,
+    columns: [4],
+    word: word("essence", "essences"),
+    things: COLOURS.map((colour, c) => ({
+        id: `essence-${c}`,
+        name: `${colour} Essence`,
+        picture: `essence:${c + 1}`,
+        fields: [{ label: "Amount", path: `Summon[2][${c}]`, value: Math.max(0, toNum(amounts[c], 0)), running: true }],
+    })),
+});
+
+// The wins are one list in the game: each save starts from the one the game holds now.
+const saveWins = async (opponents, on) => {
+    const now = await listOf(gga(WON_PATH));
+    const next = opponents.reduce((held, { id }) => {
+        const saved = WON_AS[id] ?? [id];
+        if (!on) return held.filter((each) => !saved.includes(each));
+        return held.some((each) => saved.includes(each)) ? held : [...held, id];
+    }, now);
+    // The win bonuses the game keeps are cleared along with it (cachedTotals.js), so they follow at once.
+    await writeVerified(WON_PATH, next);
+};
+
+const battlesOf = (endless, won, opponents) => {
+    const things = opponents.map((opponent) => {
+        const id = `opponent-${opponent.id}`;
+        return {
+            id,
+            // "Pablo and his Plump Piggies": who he fights with is said once he is pressed.
+            name: opponent.name.split(" and ")[0],
+            full: opponent.name,
+            opponent,
+            picture: `mob:${opponent.id}`,
+            lines: [opponent.bonus],
+            search: opponent.bonus,
+            note: (won) => span(opponent.bonus, span({ class: "press-state" }, won ? " · Won" : " · Not won")),
+            on: {
+                label: "Won",
+                off: "Not won",
+                path: WON_PATH,
+                value: (WON_AS[opponent.id] ?? [opponent.id]).some((saved) => won.includes(saved)),
+                write: (on) => saveWins([opponent], on),
+            },
+        };
+    });
+    let first = 0;
+    return [
+        {
+            id: "endless",
+            tab: "battles",
+            small: true,
+            things: [
+                {
+                    id: "endless",
+                    name: "Endless wins",
+                    picture: "summon-unit:0",
+                    note: (wins) => wins.toLocaleString("en-US"),
+                    fields: [
+                        {
+                            label: "Wins",
+                            path: ENDLESS_PATH,
+                            value: toInt(endless, { min: 0 }),
+                        },
+                    ],
+                },
+            ],
+        },
+        ...COLOURS.map((label, c) => ({
+            id: `battles-${c}`,
+            tab: "battles",
+            label,
+            picture: `essence:${c + 1}`,
+            word: word("opponent", "opponents"),
+            things: things.slice(first, (first += COLOUR_SIZES[c])),
+            flip: {
+                on: "Win all",
+                did: "won",
+                write: (own, on) =>
+                    saveWins(
+                        own.map(({ opponent }) => opponent),
+                        on
+                    ),
+            },
+        })),
+    ];
+};
+
+// ---- The page ----------------------------------------------------------------------------------------------------
+
+const SummoningPage = () =>
+    UpgradesPage({
         title: "Summoning",
         automation: { page: "automation.summoning" },
         description: "The board's upgrades, essence and battles.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val || busy() }),
-        state: { loading, error },
-        loadingText: "Reading summoning",
-        errorTitle: "Couldn't read summoning",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Summoning",
-                activeId,
-                page: "w6.summoning",
-                tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: parts.get(tab.id).content })),
-                // A tab whose numbers include one without a max has Set all.
-                setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
-            })
-        ),
+        page: "w6.summoning",
+        tabs: TABS,
+        word: word("upgrade", "upgrades"),
+        read: async () => {
+            const [levels, info, amounts, endless, won, enemies] = await Promise.all([
+                listOf(gga("Summon[0]")),
+                listOf(readCList("SummonUPG")),
+                listOf(gga("Summon[2]")),
+                gga(ENDLESS_PATH),
+                listOf(gga(WON_PATH)),
+                readCList("SummonEnemies"),
+            ]);
+            return [...upgradesOf(levels, info), essenceOf(amounts), ...battlesOf(endless, won, opponentsOf(enemies))];
+        },
     });
-};
 
 // Its lines, for the menu's search.
 const lines = async () => {
     const [upgrades, enemies] = await Promise.all([readCList("SummonUPG"), readCList("SummonEnemies")]);
     return [
-        ...linesOf(upgrades, (upgrade) => [cleanName(upgrade[3]), bonusText(upgrade[11])]),
-        ...opponentsOf(enemies).map(({ name, bonus }) => [name, bonus]),
+        ...linesOf(upgrades, (upgrade) => [cleanName(upgrade[3]), bonusText(upgrade[11]), "upgrades"]),
+        ...opponentsOf(enemies).map(({ name, bonus }) => [name, bonus, "battles"]),
     ];
 };
 
@@ -342,7 +250,7 @@ export default definePage({
     system: "Summoning",
     description: "The board's upgrades, essence and battles.",
     // Each tab is found by its own name and words (tabs), and opens there.
-    tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    tabs: TABS,
     lines,
-    component: SummoningTab,
+    component: SummoningPage,
 });

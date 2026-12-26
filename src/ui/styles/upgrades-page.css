@@ -278,6 +278,16 @@
     margin-left: 8px;
     padding: 0 12px;
 }
+/* On the line under them where that is too narrow (press-page.css). */
+.viewport
+    :is([data-press-tight="long"], [data-press-tight="all"])
+    .upgrades-page
+    .press-pair
+    .tabbed-list__tools-row:not(.tabbed-list__answer)
+    > .account-btn.is-beside {
+    grid-column: 2 / -1;
+    margin-left: 0;
+}
 /* What takes away stands after what gives. */
 .viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-lowering {
     grid-column: 2;

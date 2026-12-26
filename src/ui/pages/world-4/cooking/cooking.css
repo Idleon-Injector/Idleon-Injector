@@ -1,14 +1,5 @@
-/* A kitchen's three levels under its name, one to a line. */
-.kitchen-levels,
-.kitchen-levels > span {
-    display: block;
-}
-.kitchen-levels__level {
-    color: var(--c-text-main);
-}
-
 /* Meals: a long name takes a second line before it touches the pressed frame. */
-.viewport [data-page="w4.cooking.meals"] .press-tile__name {
+.viewport [data-page="w4.cooking.meals"] .press-tile:not(.press-tile--small) .press-tile__name {
     max-width: calc(100% - 4px);
     margin-right: 0;
     margin-left: 0;

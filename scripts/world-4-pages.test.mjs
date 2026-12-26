@@ -111,12 +111,14 @@ test("saving a mob's DNA keeps the breedability and shiny days the game counted 
     assert.equal(noteOf(root, "Crabcake"), "DNA 17");
 });
 
-test("Tables: a kitchen's field saves its own level, and the three stand under its name", async () => {
+test("Tables: a kitchen's field saves its own level, and the one picked for all stands under its name", async () => {
     const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js");
     const speed = (gga.Cooking[6][6] += 5); // bought in game since
     assert.equal(stateOf(await save(root, "Kitchen 7", "Fire", 3)), "success");
     assert.deepEqual([gga.Cooking[6][6], gga.Cooking[6][7]], [speed, 3]);
-    assert.match(noteOf(root, "Kitchen 7"), /3/);
+    assert.match(noteOf(root, "Kitchen 7"), /^Speed \d+$/);
+    click(byClass(root, "press-choice").find((node) => text(node).trim() === "Fire"));
+    await until(() => noteOf(root, "Kitchen 7") === "Fire 3", "the level picked for all");
 });
 
 test("saving a kitchen's Fire keeps a Speed level bought in game since the page read it", async () => {

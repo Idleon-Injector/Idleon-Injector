@@ -64,8 +64,9 @@ test("the cheats have the room of the page's tallest thing before anything is pr
         name: "Thing",
         rest: div(),
         detail: (id) => {
-            const node = div();
+            const node = div(div({ class: "press-head" }));
             Object.defineProperty(node, "tall", { value: id === "b" ? 300 : 100 });
+            Object.defineProperty(node.childNodes[0], "head", { value: id === "b" ? 210 : 60 });
             return node;
         },
     });
@@ -76,17 +77,21 @@ test("the cheats have the room of the page's tallest thing before anything is pr
         clientHeight: { configurable: true, get: () => 1000 },
         getClientRects: { configurable: true, value: () => [1] },
         closest: { configurable: true, value: () => null },
+        classList: { configurable: true, value: { toggle() {}, remove() {} } },
     });
     Object.defineProperty(every, "offsetHeight", {
         configurable: true,
         get() {
-            return this.childNodes[0]?.tall ?? 0;
+            return this.head ?? this.childNodes[0]?.tall ?? 0;
         },
     });
     van.add(list, div(...tiles));
     van.add(globalThis.document.body, list, side);
     press.made.val++;
     const stage = side.childNodes[1]; // after the cross
+    let headRoom;
+    stage.style.setProperty = (name, value) => name === "--head-room" && (headRoom = value);
     await until(() => stage.style.minHeight === "300px", "the room to be kept", 3000);
+    assert.equal(headRoom, "210px", "the fields under the words keep one place too");
     assert.equal(stage.childNodes.length, 1, "what was built to measure is gone");
 });

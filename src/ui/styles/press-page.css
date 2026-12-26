@@ -324,12 +324,25 @@
     gap: var(--press-head-gap);
     min-width: 0;
 }
+/* The room of the page's longest words (PressSide), so the fields under them keep one place. */
+.press-page .press-side__stage.has-head-room .press-side__one .press-head {
+    min-height: var(--head-room);
+}
+/* A long word stays whole: the empty room at the picture's sides gives way first. */
 .press-head__art {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: center;
+    min-width: 56px;
+    overflow: hidden;
+}
+.press-head__art > * {
     flex: none;
 }
 /* Clear of the cross. */
 .press-head__words {
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: min-content;
     padding-right: 28px;
 }
 .press-head .press-head__name {
@@ -824,7 +837,8 @@
 }
 .press-values--all .account-setall-row {
     display: grid;
-    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0;
     grid-row: 3;
     grid-column: 2;
     margin-top: 22px;
@@ -832,13 +846,10 @@
 .press-values--all .account-setall-row__input {
     width: 100%;
 }
-/* Its button has its own place on the line kept under the field, quiet until a number is typed. */
+/* Its button always stands beside it, quiet until a number is typed. */
 .viewport .press-values--all .account-setall-row > .account-btn {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    height: 32px;
-    margin-top: 8px;
+    height: 40px;
+    margin-left: 8px;
     padding: 0 14px;
     background: var(--c-btn);
 }
@@ -863,6 +874,16 @@
     grid-column: 3;
     margin-left: 8px;
 }
+/* Too narrow for the number and both: on the line kept under them, whose end is Undo all's. */
+.viewport [data-press-tight="long"] .press-values--all .account-setall-row ~ .account-btn,
+.viewport [data-press-tight="all"] .press-values--all .account-setall-row ~ .account-btn {
+    grid-row: 4;
+    grid-column: 2 / -1;
+    align-self: start;
+    height: 32px;
+    margin: 8px 0 0;
+    padding: 0 14px;
+}
 /* More for all of them (Exalt all, Unexalt all), on a line under the field's. */
 .press-values--all .press-buttons {
     display: flex;
@@ -876,6 +897,17 @@
     height: 40px;
     padding: 0 18px;
     background: var(--c-btn);
+}
+/* Four of them on one line; where that is too narrow two and two, so none stands alone on a second line. */
+.press-values--all .press-buttons.is-four {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(calc(50% - 4px), max(calc(25% - 6px), calc((384px - 100%) * 999))), 1fr)
+    );
+}
+.viewport .press-values--all .press-buttons.is-four > .account-btn {
+    padding: 0 6px;
 }
 /* With no field over them they stand where the number is. */
 .press-values--all .press-buttons.is-alone {
@@ -940,6 +972,10 @@
 }
 .no-pictures .press-values--all {
     column-gap: 0;
+}
+/* What a picture would say stands after the number ("250 · Exalted"). */
+.no-pictures .press-tile__note {
+    white-space: normal;
 }
 /* The number under its name still. */
 .viewport .no-pictures .press-tile--small {

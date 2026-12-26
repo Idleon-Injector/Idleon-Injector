@@ -9,87 +9,66 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
-import { formatNumber } from "../../../utils/numberFormat.js";
 import { setIfChanged } from "../../../utils/index.js";
-import { Said } from "../../../components/inPlace.js";
+import { cleanName, getOrCreateState } from "../../../components/views/account/accountShared.js";
 import {
-    cleanName,
-    createStaticRowReconciler,
-    getOrCreateState,
-} from "../../../components/views/account/accountShared.js";
-import {
-    AutomationPage,
     AutomationStats,
-    PickRow,
-    SAVING_DETAIL,
-    SettingRow,
-    automationColumns,
     createAutomationPicks,
     createAutomationSetting,
     useAutomationTab,
     usePicksBulk,
 } from "../../../components/views/account/automation.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import {
+    AutomationPress,
+    SavingField,
+    costText,
+    heldText,
+    pickThings,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
 
 const { div } = van.tags;
 
-// Like the game's own panels, small amounts show whole: a cost rounded up, what is held rounded down.
-const costText = (value) => formatNumber(value < 1000 ? Math.ceil(value) : value);
-const heldText = (value) => formatNumber(value < 1000 ? Math.floor(value) : value);
-
 const CHEAT = "automation sneaking";
-const COLUMNS = automationColumns({ values: ["Level", "Next level"], save: true, stopAt: "Stop at level" });
+const WORDS = ["Ninja Knowledge upgrade", "Ninja Knowledge upgrades"];
 
-// The row's first render runs before its data lands, so unlockAt may be missing.
 const lockedText = ({ unlockAt: { parent, reef } = {} }) => {
     if (reef) return `Unlocks at level ${reef} of the W7 Coral Reef's Ninja Knowledge upgrade`;
     return parent ? `Unlocks once ${cleanName(parent)} has a level` : "Unlocks with Sneaking mastery";
 };
 
 const SneakingAutomationTab = () => {
-    const ids = van.state([]);
     const jade = van.state(null);
     const upgrades = new Map(); // id -> state of the game's row
-    const listNode = div();
-    const reconcile = createStaticRowReconciler(listNode);
+    const page = useAutomationPress();
+    const grid = page.group("sneaking");
+    const body = div(grid.node);
 
     const tab = useAutomationTab({
         label: "Sneaking automation",
         cheats: [CHEAT],
-        switchColumn: COLUMNS.on,
+        shownIn: [body],
         read: async (automation) => {
             const data = await readComputed("automation", "sneaking");
+            await page.ready(data.upgrades.map(({ id }) => `ninja-upgrade:${id}`));
             picks.sync(automation.sneaking);
             saving.sync(automation.sneakingSaving);
             jade.val = data.jade;
-            reconcile(data.upgrades.map(({ id }) => id).join("|"), () =>
-                data.upgrades.map(({ id, name }) => {
-                    const upgrade = getOrCreateState(upgrades, String(id), {});
-                    return PickRow({
-                        picks,
-                        id: String(id),
-                        name: cleanName(name),
-                        save: true,
-                        stopAtTitle: "Stop at level",
-                        bonus: () => cleanName(upgrade.val.bonus ?? ""),
-                        detail: () => (upgrade.val.unlocked === false ? lockedText(upgrade.val) : ""),
-                        values: [
-                            { name: "Level", text: () => formatNumber(upgrade.val.level ?? 0) },
-                            {
-                                name: "Next level",
-                                quiet: true,
-                                text: () =>
-                                    upgrade.val.unlocked === false ? "Locked" : costText(upgrade.val.cost ?? 0),
-                            },
-                        ],
-                    });
-                })
-            );
             for (const upgrade of data.upgrades)
                 setIfChanged(getOrCreateState(upgrades, String(upgrade.id), {}), upgrade);
-            setIfChanged(
-                ids,
-                data.upgrades.map(({ id }) => String(id))
+            grid.show(
+                data.upgrades.map(({ id, name }) =>
+                    things.upgrade({
+                        id: String(id),
+                        name: cleanName(name).replace(/(h{5})h+$/, "$1"), // "Shhhhhhhhhhh" is wider than its tile
+                        label: cleanName(name),
+                        picture: `ninja-upgrade:${id}`,
+                        state: upgrades.get(String(id)),
+                        bonus: ({ bonus }) => cleanName(bonus ?? ""),
+                        price: (cost) => `${costText(cost)} jade`,
+                        locked: lockedText,
+                    })
+                )
             );
         },
     });
@@ -98,48 +77,41 @@ const SneakingAutomationTab = () => {
     // reads the game again.
     const picks = createAutomationPicks("sneaking", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("sneakingSaving", { afterSave: tab.afterSave });
+    const things = pickThings({ picks, tab, save: true });
 
     const bulk = usePicksBulk({
-        targets: () => [[picks, ids.val]],
+        targets: () => [[things.picks, grid.ids.val]],
         // With every upgrade on it still has work while Sneaking is off now or at start: switching it on.
         done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
-        words: ["Ninja Knowledge upgrade", "Ninja Knowledge upgrades"],
+        words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,
     });
-    const busy = () => tab.loading.val || bulk.busy();
 
     tab.load();
 
-    return AutomationPage({
+    return AutomationPress({
+        page,
         title: "Sneaking",
-        page: "automation.sneaking",
         description: "Buys switched-on Ninja Knowledge with jade. They have no max, so set a stop-at.",
         total: AutomationStats(() => (jade.val === null ? [] : [[heldText(jade.val), "jade"]])),
-        columns: COLUMNS,
-        bulk,
+        what: "Ninja Knowledge",
+        name: "Ninja Knowledge upgrade",
+        views: [
+            {
+                tab,
+                bulk,
+                word: (n) => WORDS[n === 1 ? 0 : 1],
+                things: grid.things,
+                settings: [SavingField({ setting: saving, thing: "Sneaking" })],
+                resave: picks.resave,
+            },
+        ],
+        body,
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
-        busy,
-        notices: Said({ said: tab.waiting.over(bulk.said), className: "said--line" }),
-        what: "Ninja Knowledge",
-        body: [
-            AccountSection({
-                title: "Settings",
-                body: [
-                    tab.switches,
-                    SettingRow({
-                        setting: saving,
-                        name: "While saving",
-                        title: "% of goal",
-                        detail: SAVING_DETAIL,
-                        column: COLUMNS.stopAt,
-                    }),
-                ],
-            }),
-            COLUMNS.head("Ninja Knowledge"),
-            listNode,
-        ],
+        busy: bulk.busy,
+        clear: things.clear,
     });
 };
 
