@@ -330,6 +330,27 @@
     gap: var(--press-head-gap);
     min-width: 0;
 }
+/* An empty or a closed slot in the picture's place. */
+.press-blank,
+.press-blank > span {
+    display: grid;
+    place-items: center;
+}
+.press-blank {
+    width: calc(var(--art-w) * 1px);
+    height: calc(var(--art-h) * 1px);
+}
+.press-blank > span {
+    width: 96px;
+    height: 96px;
+    border-radius: 14px;
+    background: var(--c-white-05);
+    color: var(--c-text-muted);
+}
+.press-blank svg {
+    width: 34px;
+    height: 34px;
+}
 /* The room of the page's longest words (PressSide), so the fields under them keep one place. */
 .press-page .press-side__stage.has-head-room .press-side__one .press-head {
     min-height: var(--head-room);

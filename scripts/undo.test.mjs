@@ -680,13 +680,14 @@ test("the research grid's Undo stays with its square when another is picked", as
     assert.ok(!undoOffered(other), "the other square's row without that Undo");
 });
 
-// A 3D Printer slot: its title opens the items in place, and an item there is picked by its name (it saves at once).
+// A pressed 3D Printer slot: Change item opens the items, and one there is picked by its name (it saves at once).
 const PRINTER = "src/ui/pages/world-3/3d-printer/printer.js";
-/** The first character's first slot, a print, pressed so its row is open; the row. */
-const openPrint = (root) => {
+/** The first character's first print, pressed: what stands on the right for it. */
+const openPrint = async (root) => {
     const [slot] = byClass(root, "printer-slots--print").flatMap((part) => byClass(part, "item-slot"));
     slot.listeners.click({ currentTarget: slot, detail: 1, preventDefault() {} });
-    return byClass(root, "printer-row")[0];
+    await until(() => byClass(root, "printer-slot").length, "the slot on the right");
+    return byClass(root, "printer-slot")[0];
 };
 const printerRead = (root) => byClass(root, "item-slot").length > 0;
 const itemName = (id) => String(gga.ItemDefinitionsGET.h[id]?.h?.displayName ?? "").replace(/_/g, " ");
@@ -695,21 +696,17 @@ const itemIds = (row) =>
         Object.keys(gga.ItemDefinitionsGET.h).find((id) => itemName(id) === text(node).trim())
     );
 const pickItem = (row, id) => {
-    const opener = byClass(row, "row-opener")[0];
+    const opener = byClass(row, "pick-in-place__opener")[0];
     opener.listeners.click({ preventDefault() {}, currentTarget: opener, target: opener });
     const option = byClass(row, "pick-in-place__option").find((node) => text(node).trim() === itemName(id));
     option.listeners.click({ preventDefault() {}, currentTarget: option, target: option });
 };
-const printSlot = (row) => {
-    let panel = row;
-    while (!panel.attributes["data-printer-character"]) panel = panel.parentNode;
-    return 15 + 14 * gga.GetPlayersUsernames.indexOf(panel.attributes["data-printer-character"]); // print 1
-};
+const PRINT_1 = 15; // where Printer keeps it
 
 test("Printer's reload after an undo elsewhere keeps an unsaved draft", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPage(PRINTER, printerRead);
-    const row = openPrint(root);
+    const row = await openPrint(root);
     const field = elements(row).find((node) => node.nodeName === "input");
     field.value = "777";
     field.listeners.input({ target: field });
@@ -1109,8 +1106,8 @@ test("Undo all isn't offered beside a switch, − / +, a step picker or a dropdo
 test("Printer saves a picked item over the one an undo put back", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPage(PRINTER, printerRead);
-    const row = openPrint(root);
-    const index = printSlot(row);
+    const row = await openPrint(root);
+    const index = PRINT_1;
     const was = gga.Printer[index];
     const [undone] = itemIds(row).filter((id) => id && id !== was);
 
@@ -1128,8 +1125,8 @@ test("Printer saves the exact quantity a rounded draft stood for, even after a s
     const { largeFormatter } = await importRepo("src/ui/components/views/account/accountShared.js");
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPage(PRINTER, printerRead);
-    const row = openPrint(root);
-    const index = printSlot(row);
+    const row = await openPrint(root);
+    const index = PRINT_1;
     const field = elements(row).find((node) => node.nodeName === "input");
     const before = { item: gga.Printer[index], qty: gga.Printer[index + 1] };
     const other = itemIds(row).find((id) => id && id !== before.item);

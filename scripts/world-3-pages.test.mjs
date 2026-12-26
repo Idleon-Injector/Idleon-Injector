@@ -68,22 +68,36 @@ const switchFailed = (row) => classes(byClass(row, "state-switch")[0]).includes(
 const HAT_RACK = "src/ui/pages/world-3/hat-rack/hat-rack.js";
 const { PREMIUM_HATS } = await import("./page-shots/data/world-3-game.mjs");
 const hat = (n) => PREMIUM_HATS[n - 1][0];
-const rackRows = (root) => byClass(root, "hat-rack-row");
-const rackRowFor = (root, itemId) => rackRows(root).find((row) => row.attributes["data-item"] === itemId);
+const spaced = (words) => words.replace(/\s/g, " "); // a % stays with its word by a no-break space
+const hatTiles = (root) => byClass(root, "press-tile");
+/** A hat's picture, found by the id its search words end with; and what stands on the right for it once pressed. */
+const hatTile = (root, itemId) => hatTiles(root).find((tile) => tile.attributes["data-search"].endsWith(` ${itemId}`));
+const pressHat = async (root, itemId) => {
+    const tile = hatTile(root, itemId);
+    const name = text(byClass(tile, "press-tile__name")[0]);
+    if (tile.attributes["aria-pressed"] !== "true") tile.listeners.click({ detail: 1, currentTarget: tile });
+    const side = () =>
+        byClass(root, "press-side__one")
+            .slice(1)
+            .find((one) => !one.attributes.hidden && text(byClass(one, "press-head__name")[0]) === name);
+    await until(side, `${name} on the right`);
+    return side();
+};
+const onRack = (root, itemId) => !classes(hatTile(root, itemId)).includes("is-bare");
 const setRack = (rack, slab) => {
     gga.Spelunk[46] = rack;
     gga.Cards[1] = slab;
 };
 
-test("Hat Rack: every premium hat is a row, and its switch takes it off the rack and the Slab at once", async () => {
+test("Hat Rack: every premium hat is a picture, and its switch takes it off the rack and the Slab at once", async () => {
     setRack([hat(1), hat(2)], [hat(1)]);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
-    flip(rackRowFor(root, hat(1)), false);
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
+    flip(await pressHat(root, hat(1)), false);
     await until(() => !gga.Spelunk[46].includes(hat(1)), "the hat to come off");
     assert.deepEqual([...gga.Spelunk[46]], [hat(2)]);
     assert.deepEqual([...gga.Cards[1]], []);
 
-    flip(rackRowFor(root, hat(5)), true);
+    flip(await pressHat(root, hat(5)), true);
     await until(() => gga.Spelunk[46].includes(hat(5)), "the hat to go on");
     assert.deepEqual([...gga.Spelunk[46]], [hat(2), hat(5)]);
     // Every premium hat on the rack goes in the Slab with an add, the one already there too.
@@ -92,7 +106,7 @@ test("Hat Rack: every premium hat is a row, and its switch takes it off the rack
 
 test("Hat Rack: Add all and a switch keep what the game added after the page read it", async () => {
     setRack([hat(1), hat(2)], [hat(6), hat(7)]);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
 
     // The player keeps playing: the game adds loot to the Slab and a hat to the rack.
     gga.Cards[1].push("NewLoot");
@@ -108,24 +122,24 @@ test("Hat Rack: Add all and a switch keep what the game added after the page rea
 
     gga.Cards[1].push("LaterLoot");
     gga.Spelunk[46].push("InGameHat");
-    flip(rackRowFor(root, hat(1)), false);
+    flip(await pressHat(root, hat(1)), false);
     await until(() => !gga.Spelunk[46].includes(hat(1)), "the hat to come off");
     assert.ok(gga.Spelunk[46].includes("InGameHat"), "the hat the game added stays on the rack");
     assert.ok(gga.Cards[1].includes("LaterLoot"), "the loot the game added stays in the Slab");
-    await until(() => rackRowFor(root, "InGameHat"), "the page to show the other hat the rack holds");
+    await until(() => hatTile(root, "InGameHat"), "the page to show the other hat the rack holds");
 });
 
-// Review of #207: a hat the game added rebuilt every row, so a switch lost its focus and its save's state.
-test("Hat Rack: a hat the game adds gets its own row and the other rows stay as they are", async () => {
+// Review of #207: a hat the game added rebuilt every line, so a switch lost its focus and its save's state.
+test("Hat Rack: a hat the game adds gets its own picture, and the pressed one's right side stays as it is", async () => {
     setRack([hat(1), hat(2)], [hat(1), hat(2)]);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
-    const before = rackRowFor(root, hat(1));
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
+    const before = await pressHat(root, hat(1));
 
     gga.Spelunk[46].push("InGameHat");
     click(buttonIn(root, "Refresh"));
-    await until(() => rackRowFor(root, "InGameHat"), "the page to show the hat the game added");
-    assert.equal(rackRowFor(root, hat(1)), before, "the first hat keeps its row");
-    assert.equal(rackRows(root).at(-1), rackRowFor(root, "InGameHat"), "the new hat comes last");
+    await until(() => hatTile(root, "InGameHat"), "the page to show the hat the game added");
+    assert.equal(await pressHat(root, hat(1)), before, "the pressed hat keeps its switch");
+    assert.equal(hatTiles(root).at(-1), hatTile(root, "InGameHat"), "the new hat comes last");
 });
 
 test("Hat Rack: only the hats are read, never the game's whole item list, and another item on the rack by its id", async () => {
@@ -138,7 +152,7 @@ test("Hat Rack: only the hats are read, never the game's whole item list, and an
     };
     let root;
     try {
-        root = await openPage(HAT_RACK, (r) => rackRows(r).length === 13);
+        root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 13);
     } finally {
         globalThis.fetch = realFetch;
     }
@@ -147,12 +161,12 @@ test("Hat Rack: only the hats are read, never the game's whole item list, and an
         "a read of the whole list stops the game while it is copied"
     );
     assert.deepEqual(reads.at(-1)[1].keys, ["Copper"]);
-    assert.match(text(rackRowFor(root, "Copper")), /Copper Ore.*Not a premium hat/);
+    assert.match(text(hatTile(root, "Copper")), /Copper Ore.*Not a premium hat/);
 });
 
 test("Hat Rack: a saved change shows even when another item's name can't be read, and Refresh gets the name", async () => {
     setRack([hat(1), hat(2)], [hat(1), hat(2)]);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) => {
         if (/ItemDefinitionsGET/.test(options?.body)) throw new Error("the connection dropped");
@@ -161,20 +175,22 @@ test("Hat Rack: a saved change shows even when another item's name can't be read
     try {
         gga.Spelunk[46].push("Copper");
         await quietly(async () => {
-            flip(rackRowFor(root, hat(1)), false);
-            await until(() => rackRowFor(root, "Copper"), "the page to show what the rack holds");
+            flip(await pressHat(root, hat(1)), false);
+            await until(() => hatTile(root, "Copper"), "the page to show what the rack holds");
         });
     } finally {
         globalThis.fetch = realFetch;
     }
-    const isOn = (itemId) => /\bis-on\b/.test(classes(byClass(rackRowFor(root, itemId), "state-switch")[0]));
     assert.deepEqual([...gga.Spelunk[46]], [hat(2), "Copper"]);
-    assert.deepEqual([isOn(hat(1)), isOn(hat(2)), isOn("Copper")], [false, true, true]);
-    assert.doesNotMatch(text(rackRowFor(root, "Copper")), /Copper Ore/);
+    assert.deepEqual(
+        [hat(1), hat(2), "Copper"].map((itemId) => onRack(root, itemId)),
+        [false, true, true]
+    );
+    assert.doesNotMatch(text(hatTile(root, "Copper")), /Copper Ore/);
 
     click(buttonIn(root, "Refresh"));
-    await until(() => /Copper Ore/.test(text(rackRowFor(root, "Copper"))), "the item's name");
-    assert.equal(rackRows(root).length, 13, "the item has one row");
+    await until(() => /Copper Ore/.test(text(hatTile(root, "Copper"))), "the item's name");
+    assert.equal(hatTiles(root).length, 13, "the item has one picture");
 });
 
 test("Hat Rack: the menu's search finds every premium hat, the one with a name for an id too", async () => {
@@ -186,12 +202,12 @@ test("Hat Rack: the menu's search finds every premium hat, the one with a name f
     );
 });
 
-test("Hat Rack: a half-done Add all shows the hats that landed, and the next switch keeps them", async () => {
+test("Hat Rack: an Add all the game refuses leaves the rack alone, and one that lands can be undone", async () => {
     setRack([hat(1), hat(2)], []);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
-
-    const restore = failWrites(/"gga\.Spelunk\[46\]\[4\]"/); // the third hat of Add all
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
     const addAll = buttonIn(root, "Add all");
+
+    const restore = failWrites(/"gga\.Spelunk\[46\]"/);
     try {
         await quietly(async () => {
             click(addAll);
@@ -201,18 +217,23 @@ test("Hat Rack: a half-done Add all shows the hats that landed, and the next swi
         restore();
     }
     assert.match(classes(addAll), /account-btn--error/);
-    const landed = gga.Spelunk[46].slice(2);
-    assert.equal(landed.length, 2, "two hats landed before the refusal");
+    assert.deepEqual([...gga.Spelunk[46]], [hat(1), hat(2)]);
 
-    flip(rackRowFor(root, hat(1)), false);
-    await until(() => !gga.Spelunk[46].includes(hat(1)), "the hat to come off");
-    for (const itemId of landed) assert.ok(gga.Spelunk[46].includes(itemId), `${itemId} stays on the rack`);
+    click(addAll);
+    await until(
+        () => gga.Spelunk[46].length === 12 && gga.Cards[1].length === 12,
+        "every hat on the rack and in the Slab"
+    );
+    assert.deepEqual([...gga.Spelunk[46]].slice(0, 2), [hat(1), hat(2)], "the ones on it stay first");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const rackChange = (await fetchChanges()).actions[0].entries.find(({ path }) => /Spelunk\[46\]/.test(path));
+    assert.deepEqual(rackChange.before, [hat(1), hat(2)], "Undo all has the old rack to put back");
 });
 
 test("Hat Rack: a hat a flip put on the rack but couldn't put in the Slab goes there with the next add", async () => {
     setRack([hat(1)], [hat(1)]);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
-    const row = rackRowFor(root, hat(2));
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
+    const row = await pressHat(root, hat(2));
 
     const restore = failWrites(/"gga\.Cards\[1\]"/);
     try {
@@ -226,15 +247,15 @@ test("Hat Rack: a hat a flip put on the rack but couldn't put in the Slab goes t
     assert.ok(gga.Spelunk[46].includes(hat(2)), "the hat landed on the rack");
     assert.ok(!gga.Cards[1].includes(hat(2)), "the Slab refused it");
 
-    flip(rackRowFor(root, hat(3)), true);
+    flip(await pressHat(root, hat(3)), true);
     await until(() => gga.Cards[1].includes(hat(3)), "the next add to finish");
     assert.ok(gga.Cards[1].includes(hat(2)), "the earlier hat is in the Slab now");
 });
 
 test("Hat Rack: loot the game adds to the Slab while a flip writes it is kept", async () => {
     setRack([hat(1)], [hat(1)]);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
-    const row = rackRowFor(root, hat(2));
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
+    const row = await pressHat(root, hat(2));
     const realFetch = globalThis.fetch;
     let added = false;
     globalThis.fetch = async (url, options) => {
@@ -254,18 +275,18 @@ test("Hat Rack: loot the game adds to the Slab while a flip writes it is kept", 
     }
     assert.ok(gga.Cards[1].includes("NewLoot"), "the loot stays in the Slab");
 
-    flip(rackRowFor(root, hat(3)), true);
+    flip(await pressHat(root, hat(3)), true);
     await until(() => gga.Cards[1].includes(hat(2)), "the next add to put the earlier hat in the Slab");
     assert.ok(gga.Cards[1].includes("NewLoot"), "the loot is still there");
 });
 
 test("Hat Rack: a removal the Slab refuses says why on its switch, and the next flip takes it off", async () => {
     setRack([hat(1), hat(2)], [hat(1)]);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
     gga.Spelunk[46].push(hat(3)); // the game changed the rack meanwhile
 
     const restore = failWrites(/"gga\.Cards\[1\]"/);
-    const row = rackRowFor(root, hat(1));
+    const row = await pressHat(root, hat(1));
     try {
         await quietly(async () => {
             flip(row, false);
@@ -287,11 +308,6 @@ test("Hat Rack: a removal the Slab refuses says why on its switch, and the next 
 // (with `pictures`) answers with stand-ins: every hat is 20x10 with its hat in the middle 10x6, but hat 12 is a tall
 // 4x60 hat and the game has no picture of hat 3. A canvas's data URL names the hat drawn into it. The pictures stay in
 // the menu's memory for its session, so the test without pictures comes first.
-const hatBox = (row) => byClass(row, "game-picture")[0];
-const hatArt = (row) => byClass(row, "game-picture__art")[0];
-const value = (attr) => (typeof attr === "function" ? attr() : attr) ?? "";
-const shownHatBox = (row) => Boolean(hatBox(row)) && !value(hatBox(row).attributes.hidden);
-const titles = (row) => [byClass(row, "account-row__bonus")[0], byClass(row, "account-row__name")[0]].map(text);
 const hatStrips = new Map();
 const askGame = ({ pictures }) => {
     const asked = [];
@@ -360,29 +376,31 @@ const askGame = ({ pictures }) => {
     };
 };
 
-test("Hat Rack: the hat's name leads its row and what it adds is under it; a hat with nothing to add shows its name", async () => {
-    setRack(["InGameHat"], []);
-    const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 13);
-    assert.deepEqual(titles(rackRowFor(root, hat(11))), [
-        "3rd Anniversary Ice Cream Topper",
-        "XP From Monsters % · Drop Rate %",
-    ]);
-    assert.equal(rackRowFor(root, hat(11)).attributes["data-change-label"], "3rd Anniversary Ice Cream Topper");
-    const other = rackRowFor(root, "InGameHat");
-    assert.equal(byClass(other, "account-row__bonus").length, 0);
-    assert.equal(text(byClass(other, "account-row__name")[0]), "InGameHat");
+test("Hat Rack: a hat's name leads its picture and its big one, and what it adds is under it", async () => {
+    setRack(["InGameHat", hat(11)], []);
+    const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 13);
+    const words = (tile) =>
+        ["press-tile__name", "press-tile__note"].map((name) => spaced(text(byClass(tile, name)[0])).trim());
+    const topper = "3rd Anniversary Ice Cream Topper";
+    assert.deepEqual(words(hatTile(root, hat(11))), [topper, "XP From Monsters % · Drop Rate %"]);
+    assert.deepEqual(words(hatTile(root, "InGameHat")), ["InGameHat", "Not a premium hat"]);
+    assert.deepEqual(
+        [hat(11), hat(1)].map((itemId) => onRack(root, itemId)),
+        [true, false]
+    );
+    const side = await pressHat(root, hat(11));
+    assert.equal(byClass(side, "press-switch")[0].attributes["data-change-label"], `${topper} · On rack`);
+    assert.match(spaced(text(byClass(side, "press-head")[0])), /Drop Rate %$/);
 });
 
-test("Hat Rack: without pictures from the game no row shows a box, and the switches work as before", async () => {
+test("Hat Rack: without pictures from the game the names stand alone, and the switches work as before", async () => {
     setRack([hat(1)], [hat(1)]);
     const { asked, restore } = askGame({ pictures: false });
     try {
-        const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
+        const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
         assert.deepEqual(new Set(asked[0]), new Set(["item", ...PREMIUM_HATS.map(([id]) => id)]));
-        assert.equal(asked.length, 1, "only the first strip: with none in it the rest isn't asked");
-        assert.equal(asked[0].length - 1, 12, "every hat on the page, in one strip");
-        assert.equal(rackRows(root).filter(shownHatBox).length, 0);
-        flip(rackRowFor(root, hat(2)), true);
+        assert.equal(byClass(root, "no-pictures").length, 1);
+        flip(await pressHat(root, hat(2)), true);
         await until(() => gga.Spelunk[46].includes(hat(2)), "the hat to go on");
         assert.ok(gga.Cards[1].includes(hat(2)));
     } finally {
@@ -390,108 +408,48 @@ test("Hat Rack: without pictures from the game no row shows a box, and the switc
     }
 });
 
-test("Hat Rack: each hat is cut to its picture and drawn at an even size in the box; one with no picture has no box", async () => {
+test("Hat Rack: pictures from the game stand in the boxes, and a page read again asks only for the missing one", async () => {
     setRack([hat(1)], [hat(1)]);
     const { asked, restore } = askGame({ pictures: true });
     try {
-        const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
-        // The first strip is in before the rows show, so no row gains its box later and moves.
-        assert.equal(rackRows(root).filter(shownHatBox).length, 11, "every hat but hat 3");
-        assert.ok(!shownHatBox(rackRowFor(root, hat(3))), "the game has no picture of hat 3: the row is as before");
-        const row = rackRowFor(root, hat(1));
-        assert.equal(value(hatArt(row).attributes.src), `painted:${hat(1)}`);
-        assert.equal(hatArt(row).attributes.alt, "", "the name says it, so the picture stays quiet for readers");
-        // The hat's 10x6 drawn with the area of a 40 px square: 40/sqrt(60) = 5.16 times, 52x31.
-        assert.equal(value(hatBox(row).attributes.style), "--picture-box: 56px; --picture-w: 52px; --picture-h: 31px");
-        // The tall hat (4x60) keeps to the 56 px box.
-        assert.equal(
-            value(hatBox(rackRowFor(root, hat(12))).attributes.style),
-            "--picture-box: 56px; --picture-w: 4px; --picture-h: 56px"
-        );
+        const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
+        assert.equal(byClass(root, "no-pictures").length, 0);
         assert.equal(asked.length, 1, "12 hats: one strip");
-
-        // Refresh asks only for the picture the game didn't have.
         click(buttonIn(root, "Refresh"));
         await until(() => asked.length === 2, "the refresh to ask again");
         assert.deepEqual(asked[1], ["item", hat(3)]);
-        // A switch still flips with pictures on its row, and the row keeps its picture.
-        flip(row, false);
-        await until(() => !gga.Spelunk[46].includes(hat(1)), "the hat to come off");
-        assert.equal(rackRowFor(root, hat(1)), row);
-        assert.ok(shownHatBox(row));
     } finally {
         restore();
     }
 });
 
-test("Hat Rack: with more hats than a strip holds, pictures are asked 40 at a time, each hat once", async () => {
-    const defs = gga.ItemDefinitionsGET.h;
-    const extra = Array.from({ length: 95 }, (_, i) => `EquipmentHats${201 + i}`);
-    for (const id of extra)
-        defs[id] = {
-            h: { displayName: id, Type: "PREMIUM_HELMET", typeGen: "aHelmetMTX", UQ1txt: "%_MONEY", UQ2txt: "0" },
-        };
-    setRack([], []);
-    const { asked, restore } = askGame({ pictures: true });
-    try {
-        const root = await openPage(HAT_RACK, (r) => rackRows(r).length === 107);
-        await until(
-            () =>
-                rackRows(root).every(
-                    (row) =>
-                        value(hatArt(row).attributes.src).startsWith("painted:") || row === rackRowFor(root, hat(3))
-                ),
-            "every picture"
-        );
-        // Hats painted earlier aren't asked again; the 95 new ones and hat 3 are, at most 40 at a time.
-        const names = asked.flatMap(([, ...batch]) => batch);
-        assert.ok(asked.every((batch) => batch[0] === "item" && batch.length - 1 <= 40));
-        assert.equal(new Set(names).size, names.length, "each hat asked once");
-        assert.deepEqual(new Set(names), new Set([...extra, hat(3)]));
-        assert.equal(rackRows(root).filter(shownHatBox).length, 106);
-    } finally {
-        restore();
-        for (const id of extra) delete defs[id];
-    }
-});
-
-test("Hat Rack: pictures another page is still loading are waited for, so the rows get their boxes", async () => {
+test("Pictures are asked 40 at a time, each once, also by two pages at the same time", async () => {
     const { art, loadArt } = await importRepo("src/ui/services/gamePictures.js");
-    setRack([], []);
     const { asked, restore } = askGame({ pictures: true });
-    const realFetch = globalThis.fetch;
-    let release;
-    const gate = new Promise((resolve) => (release = resolve));
-    globalThis.fetch = async (url, options) => {
-        if (String(url).includes("/game/pictures")) await gate;
-        return realFetch(url, options);
-    };
+    const many = Array.from({ length: 95 }, (_, i) => `EquipmentHats${201 + i}`);
     try {
-        for (const [id] of PREMIUM_HATS) art.delete(`item:${id}`);
-        const elsewhere = loadArt(
-            "item",
-            PREMIUM_HATS.map(([id]) => id)
+        await Promise.all([loadArt("item", many), loadArt("item", many)]);
+        assert.deepEqual(
+            asked.map((batch) => batch.length - 1),
+            [40, 40, 15]
         );
-        const opened = openPage(HAT_RACK, (r) => rackRows(r).filter(shownHatBox).length === 11);
-        setTimeout(release, 50);
-        await opened;
-        await elsewhere;
-        assert.equal(asked.length, 1, "asked once, by the other page");
+        assert.deepEqual(
+            asked.flatMap(([, ...batch]) => batch),
+            many
+        );
+        assert.ok(many.every((id) => art.get(`item:${id}`)));
     } finally {
-        release();
-        globalThis.fetch = realFetch;
+        for (const id of many) art.delete(`item:${id}`);
         restore();
     }
 });
 
-test("Hat Rack: loading leaves another page's missing pictures missing, so its rows don't gain an empty box", async () => {
-    const { art } = await importRepo("src/ui/services/gamePictures.js");
-    setRack([], []);
-    const { asked, restore } = askGame({ pictures: true });
+test("Loading leaves another page's missing pictures missing", async () => {
+    const { art, loadArt } = await importRepo("src/ui/services/gamePictures.js");
+    const { restore } = askGame({ pictures: true });
     art.set("card:Z9", null);
     try {
-        await openPage(HAT_RACK, (r) => rackRows(r).length === 12);
-        assert.deepEqual(asked, [["item", hat(3)]], "its own missing picture is asked again");
+        await loadArt("item", [hat(3)]);
         assert.equal(art.get("card:Z9"), null);
     } finally {
         art.delete("card:Z9");
@@ -579,12 +537,24 @@ const typeAndEnter = async (row, value) => {
     await until(() => /save-state--(success|error)/.test(classes(byClass(row, "save-state")[0])), "the save to finish");
 };
 
-// A mob's characters show, and are made, once its name opens them.
-const openDeathNote = () => openPage("src/ui/pages/world-3/death-note/death-note.js", (r) => firstMobRow(r));
-const firstMobRow = (root) => byClass(root, "dn-mob-row")[0];
-const openMob = (row) => click(byClass(row, "row-opener")[0]);
+// A pressed mob stands on the right with its characters' kills. The grids: the minibosses, the skulls, then W1 to W7.
+const mobTiles = (root, world) => byClass(byClass(root, "press-grid")[world && world + 1], "press-tile");
+const openDeathNote = () =>
+    openPage("src/ui/pages/world-3/death-note/death-note.js", (r) => byClass(r, "press-grid").length === 9);
+/** Presses a tile and hands back what stands on the right for it. */
+const pressTile = async (root, tile) => {
+    if (tile.attributes["aria-pressed"] !== "true") tile.listeners.click({ detail: 1, currentTarget: tile });
+    const name = text(byClass(tile, "press-tile__name")[0]);
+    const side = () =>
+        byClass(root, "press-side__one")
+            .slice(1)
+            .find((one) => !one.attributes.hidden && text(byClass(one, "press-head__name")[0]) === name);
+    await until(side, `${name} on the right`);
+    return byClass(side(), "press-lines")[0];
+};
+const pressMob = (root, world = 1, i = 0) => pressTile(root, mobTiles(root, world)[i]);
 const playerRow = (row, name) =>
-    byClass(row, "dn-player-row").find((r) => text(byClass(r, "account-row__name")[0]) === name);
+    byClass(row, "dn-player-row").find((r) => text(byClass(r, "account-row__name")[0]).replace("In play", "") === name);
 
 test("Death Note: a kill count saves to the character on its row, whoever is in play now", async () => {
     gga.UserInfo[0] = "Lumi_Main";
@@ -595,8 +565,7 @@ test("Death Note: a kill count saves to the character on its row, whoever is in 
     gga.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Main.h.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Alt.h.KillsLeft2Advance[0][0] = required - 5;
-    const row = firstMobRow(await openDeathNote());
-    openMob(row);
+    const row = await pressMob(await openDeathNote());
     const mainRow = playerRow(row, "Lumi_Main");
     const altRow = playerRow(row, "Lumi_Alt");
     assert.match(text(mainRow), /In play/);
@@ -669,8 +638,7 @@ test("Death Note: a switch while the live kills save leaves the new character's 
     gga.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Main.h.KillsLeft2Advance[0][0] = required - 2;
     db.Lumi_Alt.h.KillsLeft2Advance[0][0] = required - 5;
-    const row = firstMobRow(await openDeathNote());
-    openMob(row);
+    const row = await pressMob(await openDeathNote());
     const mainRow = playerRow(row, "Lumi_Main");
     const hold = holdWrites();
     try {
@@ -686,14 +654,20 @@ test("Death Note: a switch while the live kills save leaves the new character's 
     }
 });
 
-// Celestial Skulls: one capped number in its own panel above the tabs, the Crystal Skulls toward the next under its name.
+// Celestial Skulls: one capped number, a small picture under the minibosses, the Crystal Skulls toward the next under its name.
 const DEATH_NOTE = "src/ui/pages/world-3/death-note/death-note.js";
-const skullsRowOf = (root) => byClass(byClass(root, "dn-skulls")[0], "account-row")[0];
 const openSkulls = async () => {
-    const root = await openPage(DEATH_NOTE, (r) => /\/ 28/.test(text(skullsRowOf(r) ?? "")));
-    return { root, row: skullsRowOf(root) };
+    const root = await openDeathNote();
+    const [tile] = byClass(byClass(root, "press-grid")[1], "press-tile");
+    assert.match(text(tile), /^Celestial Skulls\d+ \/ 28$/);
+    const side = await pressTile(root, tile);
+    return { root, side, tile, row: byClass(side, "account-row")[0] };
 };
-const skullNote = (row) => text(byClass(row, "account-row__note")[0]);
+// Its line under the name; hidden once the skulls run out.
+const skullNote = (side) => {
+    const [line] = byClass(side, "press-head__line");
+    return line.attributes.hidden ? "" : text(line);
+};
 const setSkulls = (skulls, crystal) => {
     gga.OptionsListAccount[670] = skulls;
     gga.OptionsListAccount[671] = crystal;
@@ -701,32 +675,30 @@ const setSkulls = (skulls, crystal) => {
 
 test("Death Note: the skulls show capped at the Death Note mobs, with the Crystal Skulls toward the next", async () => {
     setSkulls(3, 2);
-    const { row } = await openSkulls();
-    assert.match(text(row), /Celestial Skulls/);
+    const { row, side } = await openSkulls();
     // 28 mobs in the fake game's Death Note; the next skull needs 1 + 3 + 2·floor(3/10) = 4.
-    assert.equal(skullNote(row), "Crystal Skulls · 2 of 4");
+    assert.equal(skullNote(side), "Crystal Skulls · 2 of 4");
     assert.ok(buttonIn(row, "Max"), "a capped value has Max");
 });
 
 test("Death Note: a typed skull count saves, starts its Crystal Skulls at 0 and lets the game work out the next mob", async () => {
     setSkulls(3, 2);
     gga.DNSM.h.CelSkl_T = "mob3";
-    const { row } = await openSkulls();
+    const { row, side } = await openSkulls();
     await typeAndEnter(row, 12);
     assert.match(classes(byClass(row, "save-state")[0]), /save-state--success/);
     assert.equal(gga.OptionsListAccount[670], 12);
     assert.equal(gga.OptionsListAccount[671], 0);
     assert.ok(!("CelSkl_T" in gga.DNSM.h), "the game works out the next skull's mob again once its copy is gone");
-    assert.equal(skullNote(row), "Crystal Skulls · 0 of 15");
+    assert.equal(skullNote(side), "Crystal Skulls · 0 of 15");
 });
 
 test("Death Note: Max fills the skulls to the mobs' count, past which there's no target and no progress", async () => {
     setSkulls(3, 2);
-    const { row } = await openSkulls();
+    const { row, side } = await openSkulls();
     click(buttonIn(row, "Max"));
     await until(() => gga.OptionsListAccount[670] === 28, "Max to save");
-    // Its line stays, empty, so the name doesn't move.
-    await until(() => skullNote(row) === "\u00a0", "the progress to go once the skulls run out");
+    await until(() => skullNote(side) === "", "the progress to go once the skulls run out");
 });
 
 test("Death Note: a skull count over the cap is refused beside the field and writes nothing", async () => {
@@ -740,27 +712,27 @@ test("Death Note: a skull count over the cap is refused beside the field and wri
 
 test("Death Note: the same count the game holds keeps its Crystal Skulls", async () => {
     setSkulls(3, 2);
-    const { row } = await openSkulls();
+    const { row, side } = await openSkulls();
     gga.OptionsListAccount[670] = 7; // the player claims skulls meanwhile
     gga.OptionsListAccount[671] = 5;
     const [input] = elements(row).filter((node) => node.nodeName === "input");
     input.value = "7";
     input.listeners.input({ target: input });
     row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-    await until(() => skullNote(row) === "Crystal Skulls · 5 of 8", "the game's Crystal Skulls to show");
+    await until(() => skullNote(side) === "Crystal Skulls · 5 of 8", "the game's Crystal Skulls to show");
     assert.equal(gga.OptionsListAccount[671], 5);
 });
 
 test("Death Note: trying again after the count saved but the old mob stayed clears the mob", async () => {
     setSkulls(3, 2);
-    const { row } = await openSkulls();
+    const { row, side } = await openSkulls();
     setSkulls(12, 0); // the try before saved the count, and the old mob stayed
     gga.DNSM.h.CelSkl_T = "mob3";
     const [input] = elements(row).filter((node) => node.nodeName === "input");
     input.value = "12";
     input.listeners.input({ target: input });
     row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-    await until(() => skullNote(row) === "Crystal Skulls · 0 of 15", "the game's count to show");
+    await until(() => skullNote(side) === "Crystal Skulls · 0 of 15", "the game's count to show");
     assert.ok(!("CelSkl_T" in gga.DNSM.h), "the old mob goes");
     assert.equal(gga.OptionsListAccount[670], 12);
 });
@@ -778,7 +750,7 @@ test("Death Note: Undo of a skull save puts the count and Crystal Skulls back an
 
 test("Death Note: a refused skull save says so on the row and shows what the game holds", async () => {
     setSkulls(3, 2);
-    const { row } = await openSkulls();
+    const { row, side } = await openSkulls();
     const restore = failWrites(/OptionsListAccount/);
     try {
         await quietly(() => typeAndEnter(row, 10));
@@ -787,7 +759,7 @@ test("Death Note: a refused skull save says so on the row and shows what the gam
     }
     assert.match(classes(byClass(row, "save-state")[0]), /save-state--error/);
     assert.equal(gga.OptionsListAccount[670], 3);
-    assert.equal(skullNote(row), "Crystal Skulls · 2 of 4");
+    assert.equal(skullNote(side), "Crystal Skulls · 2 of 4");
     await typeAndEnter(row, 10); // returns at once: the row still shows the error
     await until(() => classes(byClass(row, "save-state")[0]).includes("save-state--success"), "trying again to work");
     assert.equal(gga.OptionsListAccount[670], 10);
@@ -796,6 +768,7 @@ test("Death Note: a refused skull save says so on the row and shows what the gam
 test("Death Note: Set all sets the minibosses' kills and leaves the skulls alone", async () => {
     setSkulls(3, 2);
     const { root } = await openSkulls();
+    byClass(root, "press-side__close")[0].listeners.click({});
     const setAllRow = byClass(root, "account-setall-row")[0];
     const button = buttonIn(setAllRow, "Set all");
     setAllRow.querySelector = () => button; // the fake DOM has no selectors; the page asks for its button
@@ -838,25 +811,27 @@ const pickSkull = async (row, id) => {
 };
 const rowSaved = (row) => /save-state--success/.test(classes(byClass(row, "save-state")[0]));
 const question = (row) => byClass(row, "dn-ask")[0];
-const total = (row) => text(byClass(row, "dn-mob-row__total")[0]);
+const total = (row) => text(byClass(row, "dn-mob__total")[0]);
 
 test("Death Note: a mob's skull shows what its kills earned on every character, and an empty slot below the first", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     gga.Rift[0] = 0; // Eclipse skulls not unlocked
     setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
     const root = await openDeathNote();
-    const row = firstMobRow(root);
-    // Without pictures from the game (the fake game has none) a skull says its name.
-    assert.equal(text(byClass(skullOpener(row), "dn-skull")[0]), "Normal");
+    const row = await pressMob(root);
+    // Without pictures from the game (the fake game has none) a skull says its name, on the picture and on the right.
+    const note = (i) => byClass(mobTiles(root, 1)[i], "press-tile__note")[0];
+    assert.equal(text(note(0)), "Normal30K");
+    assert.equal(text(skullOpener(row)), "Normal");
     assert.equal(
         skullOpener(row).attributes["aria-label"],
-        `${text(byClass(row, "account-row__name")[0])} skull: Normal`
+        `${text(byClass(row, "press-head__name")[0])} skull: Normal`
     );
     assert.equal(total(row), "30K");
-    // Every row has its slot, a skull or not: the second mob has no kills.
-    const second = byClass(root, "dn-mob-row")[1];
-    assert.ok(classes(byClass(skullOpener(second), "dn-skull")[0]).includes("is-none"));
-    assert.equal(skullOpener(second).attributes["aria-label"].endsWith("skull: None"), true);
+    // Every mob has its slot, a skull or not: the second mob has too few kills for one.
+    assert.ok(classes(byClass(note(1), "dn-skull")[0]).includes("is-none"));
+    assert.equal(text(skullOpener(await pressMob(root, 1, 1))), "None");
+    await pressMob(root);
     assert.equal(skullOption(row, "0"), undefined, "a pick nobody opened has no skulls to draw");
     await openSkullPick(row);
     // The pick lists none and the seven skulls, each with the kills it needs; the earned one is marked.
@@ -871,15 +846,15 @@ test("Death Note: a mob's skull shows what its kills earned on every character, 
 test("Death Note: past 1B kills a mob's skull is Eclipse once the rift's bonus is on (Rift 20), else Lava", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 1_500_000_000 });
-    const skullWord = (root) => text(byClass(skullOpener(firstMobRow(root)), "dn-skull")[0]);
+    const skullWord = async (root) => text(skullOpener(await pressMob(root)));
     try {
         gga.Rift[0] = 19;
-        assert.equal(skullWord(await openDeathNote()), "Lava");
+        assert.equal(await skullWord(await openDeathNote()), "Lava");
         gga.Rift[0] = 20;
         const root = await openDeathNote();
-        assert.equal(skullWord(root), "Eclipse");
-        await openSkullPick(firstMobRow(root));
-        assert.equal(text(skullOption(firstMobRow(root), "7")), "Eclipse1B");
+        assert.equal(await skullWord(root), "Eclipse");
+        await openSkullPick(await pressMob(root));
+        assert.equal(text(skullOption(await pressMob(root), "7")), "Eclipse1B");
     } finally {
         gga.Rift[0] = 0;
     }
@@ -889,7 +864,7 @@ test("Death Note: picking a higher skull sets the mob's total to its step, each 
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     await pickSkull(row, "1"); // Copper: 100K
     await until(() => rowSaved(row), "the skull's kills to save");
     assert.equal(dbKills("Lumi_Main"), 66_667, "two thirds, and the spare kill to the bigger share");
@@ -897,7 +872,7 @@ test("Death Note: picking a higher skull sets the mob's total to its step, each 
     assert.equal(dbKills("Lumi_Alt"), 33_333);
     assert.equal(dbKills("Lumi_Third"), 0, "a character with none keeps none");
     assert.equal(total(row), "100K");
-    assert.equal(text(byClass(skullOpener(row), "dn-skull")[0]), "Copper");
+    assert.equal(text(skullOpener(row)), "Copper");
     assert.ok(isHidden(question(row)), "raising asks nothing");
 });
 
@@ -905,7 +880,7 @@ test("Death Note: kills on no character split evenly when a skull is picked", as
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({});
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     await pickSkull(row, "0"); // Normal: 25K over the 11 characters
     await until(() => rowSaved(row), "the skull's kills to save");
     const each = PLAYERS.map((name) => (name === "Lumi_Main" ? liveKills() : dbKills(name)));
@@ -920,7 +895,7 @@ test("Death Note: a lower skull asks in place first; Cancel changes nothing, Low
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 300_000, Lumi_Alt: 100_000 }); // Iron
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     await pickSkull(row, "0");
     await until(() => !isHidden(question(row)), "the question to show under the row");
     assert.equal(
@@ -944,7 +919,7 @@ test("Death Note: the skull a mob has changes nothing when picked again", async 
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 30_000 }); // Normal, above its 25K
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     const writes = [];
     const realFetch = globalThis.fetch;
     globalThis.fetch = (url, options) => {
@@ -965,11 +940,11 @@ test("Death Note: a refused skull save says why under the row, shows what the ga
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 20_000 });
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     const restore = failWrites(/KillsLeft2Advance/);
     try {
         await quietly(() => pickSkull(row, "2"));
-        await until(() => !isHidden(byClass(row, "dn-failed")[0]), "the failure to show");
+        await until(() => text(byClass(row, "dn-failed")[0]), "the failure to show");
     } finally {
         restore();
     }
@@ -977,7 +952,7 @@ test("Death Note: a refused skull save says why under the row, shows what the ga
     assert.equal(total(row), "20K", "what the game still holds");
     await pickSkull(row, "2");
     await until(() => rowSaved(row), "trying again to work");
-    assert.ok(isHidden(byClass(row, "dn-failed")[0]), "the next try takes the failure away");
+    assert.ok(!text(byClass(row, "dn-failed")[0]), "the next try takes the failure away");
     assert.equal(liveKills(), 250_000);
 });
 
@@ -985,7 +960,7 @@ test("Death Note: a character switch while a skull saves leaves the new characte
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 5_000 });
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     const hold = holdWrites();
     try {
         const save = quietly(() => pickSkull(row, "1"));
@@ -993,7 +968,7 @@ test("Death Note: a character switch while a skull saves leaves the new characte
         switchCharacter("Lumi_Alt");
         hold.release();
         await save;
-        await until(() => !isHidden(byClass(row, "dn-failed")[0]), "the refusal to show");
+        await until(() => text(byClass(row, "dn-failed")[0]), "the refusal to show");
         assert.equal(liveKills(), 5_000, "Alt, in play now, keeps its kills");
         assert.equal(dbKills("Lumi_Main"), 20_000);
     } finally {
@@ -1006,7 +981,7 @@ test("Death Note: picks made quickly one after another end on the last one", asy
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 1_000 });
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     await openSkullPick(row);
     const picks = ["1", "3", "5", "4"].map((id) => click(skullOption(row, id))); // Copper, Gold, Dementia, then Platinum
     await Promise.all(picks);
@@ -1019,10 +994,9 @@ const setMinibosses = (kills) => {
     gga.CustomLists.h.NinjaInfo[30] = kills.map((_, i) => `mob${i + 1}`);
     gga.Ninja[105] = [...kills];
 };
-const minibossRows = (root) =>
-    byClass(root, "account-row").filter(
-        (row) => byClass(row, "dn-skull-opener").length && !classes(row).includes("dn-mob-row")
-    );
+const bossTiles = (root) => mobTiles(root, 0);
+const bossesRead = (n) => (root) => byClass(root, "press-grid").length === 9 && bossTiles(root).length === n;
+const killsRow = (side) => byClass(side, "account-row")[0];
 
 // A click is heard by the change log first, as in the menu: it decides whether a save offers a row Undo.
 const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
@@ -1040,13 +1014,14 @@ const inPick = (option) =>
 test("Death Note: a miniboss's skull follows its own steps, and every miniboss has its slot", async () => {
     setMinibosses([0, 99, 100, 1_000_000]);
     try {
-        const root = await openPage(DEATH_NOTE, (r) => minibossRows(r).length === 4);
-        const skull = (row) => byClass(skullOpener(row), "dn-skull")[0];
-        const rows = minibossRows(root);
+        const root = await openPage(DEATH_NOTE, bossesRead(4));
+        const skull = (tile) => byClass(tile, "dn-skull")[0];
         assert.deepEqual(
-            rows.map((row) => (classes(skull(row)).includes("is-none") ? "none" : text(skull(row)))),
+            bossTiles(root).map((tile) => (classes(skull(tile)).includes("is-none") ? "none" : text(skull(tile)))),
             ["none", "none", "Normal", "Lava"]
         );
+        const rows = [];
+        for (const tile of bossTiles(root)) rows.push(await pressTile(root, tile));
         await openSkullPick(rows[0]);
         assert.deepEqual(
             elements(rows[0])
@@ -1072,9 +1047,9 @@ test("Death Note: a miniboss's skull follows its own steps, and every miniboss h
         assert.equal(undoOn(rows[0]), false);
         // Typing still works.
         clicks.listeners.pointerdown({ target: root }); // the field, not a pick
-        await typeAndEnter(rows[1], 250);
+        await typeAndEnter(killsRow(rows[1]), 250);
         assert.equal(gga.Ninja[105][1], 250);
-        assert.equal(text(skull(rows[1])), "Copper");
+        assert.equal(text(skull(bossTiles(root)[1])), "Copper");
         assert.equal(undoOn(rows[1]), true);
     } finally {
         clicks.listeners.pointerdown({ target: clicks });
@@ -1096,7 +1071,7 @@ test("Death Note: All to raises every mob on a world's tab at once, and asks bef
     openTab(root, "W1");
     const w1 = DN_MOBS_W1();
     await until(() => trayLine(root) === `All ${w1} mobs`, "the W1 tab's tray");
-    const rows = byClass(root, "dn-mob-row").slice(0, w1);
+    const notes = () => mobTiles(root, 1).map((tile) => text(byClass(tile, "press-tile__note")[0]));
     // Copper for all: the first mob is above it, so the tray asks.
     await click(allToOption(root, "1"));
     await until(() => trayLine(root) === "Lower 1 mob to 100K kills?", "the tray's question");
@@ -1106,7 +1081,7 @@ test("Death Note: All to raises every mob on a world's tab at once, and asks bef
 
     await click(allToOption(root, "1"));
     await byClass(root, "tabbed-list__yes")[0].listeners.click({});
-    await until(() => rows.every((row) => total(row) === "100K"), "every W1 mob at Copper");
+    await until(() => notes().every((note) => note === "Copper100K"), "every W1 mob at Copper");
     assert.equal(liveKills(), 100_000);
     // The tab's mobs now share Copper: the pick marks it.
     await until(() => allToOption(root, "1").attributes["aria-selected"] === "true", "Copper marked for all");
@@ -1115,7 +1090,7 @@ test("Death Note: All to raises every mob on a world's tab at once, and asks bef
 test("Death Note: All to on the Minibosses tab sets their kills to the skull's step", async () => {
     setMinibosses([0, 300, 2_000_000]);
     try {
-        const root = await openPage(DEATH_NOTE, (r) => minibossRows(r).length === 3);
+        const root = await openPage(DEATH_NOTE, bossesRead(3));
         openTab(root, "Minibosses");
         await until(() => trayLine(root) === "All 3 minibosses", "the Minibosses tab's tray");
         // Normal for all: the second and third are above it.
@@ -1133,7 +1108,7 @@ test("Death Note: a skull below what the game has counted since the page read it
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 90_000 }); // Normal
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     setMobKills({ Lumi_Main: 400_000 });
     await pickSkull(row, "1"); // Copper, 100K
     await until(() => !isHidden(question(row)), "the question");
@@ -1147,8 +1122,8 @@ test("Death Note: a skull below what the game has counted since the page read it
 test("Death Note: a miniboss's skull below what the game has counted since asks first", async () => {
     setMinibosses([90, 0]);
     try {
-        const root = await openPage(DEATH_NOTE, (r) => minibossRows(r).length === 2);
-        const [row] = minibossRows(root);
+        const root = await openPage(DEATH_NOTE, bossesRead(2));
+        const row = await pressTile(root, bossTiles(root)[0]);
         gga.Ninja[105][0] = 4_000;
         await pickSkull(row, "0"); // Normal, 100
         await until(() => !isHidden(question(row)), "the question");
@@ -1193,7 +1168,7 @@ test("Death Note: a character whose save has no such map counts 0 and doesn't bl
     alt.KillsLeft2Advance = [];
     try {
         const root = await openDeathNote();
-        const row = firstMobRow(root);
+        const row = await pressMob(root);
         await pickSkull(row, "1");
         await until(() => rowSaved(row), "the skull to save");
         assert.equal(liveKills(), 100_000);
@@ -1231,7 +1206,7 @@ test("Death Note: an older pick's failure doesn't stay under a newer pick's ✓"
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 1_000 });
     const root = await openDeathNote();
-    const row = firstMobRow(root);
+    const row = await pressMob(root);
     const realFetch = globalThis.fetch;
     let writes = 0;
     globalThis.fetch = async (url, options) =>
@@ -1248,15 +1223,14 @@ test("Death Note: an older pick's failure doesn't stay under a newer pick's ✓"
     }
     await until(() => rowSaved(row), "Gold to save");
     assert.equal(liveKills(), 500_000);
-    assert.ok(isHidden(byClass(row, "dn-failed")[0]), "no failure under the ✓");
+    assert.ok(!text(byClass(row, "dn-failed")[0]), "no failure under the ✓");
 });
 
 test("Death Note: a character's kills typed while a skull saves land after it", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
     const root = await openDeathNote();
-    const row = firstMobRow(root);
-    openMob(row);
+    const row = await pressMob(root);
     const altRow = playerRow(row, "Lumi_Alt");
     // Only the skull's write is held on its way to the game; the typed one would overtake it.
     const realFetch = globalThis.fetch;
@@ -1283,31 +1257,27 @@ test("Death Note: a character's kills typed while a skull saves land after it", 
     }
 });
 
-test("Death Note: a mob's characters are made when it opens, stay with their drafts while it's closed, and an open mob stays open through a rebuild", async () => {
+test("Death Note: a pressed mob's characters keep their fields while a skull is picked, and are made again for others", async () => {
     gga.UserInfo[0] = "Lumi_Main";
     setMobKills({ Lumi_Main: 20_000, Lumi_Alt: 10_000 });
     const root = await openDeathNote();
-    assert.equal(byClass(root, "dn-player-row").length, 0, "no character's row before a mob opens");
-    const row = firstMobRow(root);
-    openMob(row);
+    const row = await pressMob(root);
     const altRow = playerRow(row, "Lumi_Alt");
-    assert.equal(byClass(root, "dn-player-row").length, PLAYERS.length, "only the opened mob's");
-    // A save made elsewhere on the row (a skull) shows on the characters' rows, closed or not.
-    openMob(row);
-    assert.ok(isHidden(altRow.parentNode), "closed");
-    await pickSkull(row, "1");
-    openMob(row);
-    assert.equal(playerRow(row, "Lumi_Alt"), altRow, "the same row, kept");
+    assert.equal(byClass(row, "dn-player-row").length, PLAYERS.length);
+    await openSkullPick(row);
+    assert.ok(isHidden(altRow.parentNode), "the skulls stand in their place");
+    await click(skullOption(row, "1"));
+    assert.ok(!isHidden(altRow.parentNode));
+    assert.equal(playerRow(row, "Lumi_Alt"), altRow, "the same field, kept");
     assert.equal(elements(altRow).find((node) => node.nodeName === "input").value, "33.3K");
 
-    // Another character in play makes the rows again: the open mob's come with it.
+    // Another character in play makes them again: the pressed mob stays pressed.
     switchCharacter("Lumi_Alt");
     try {
         click(buttonIn(root, "Refresh"));
-        await until(() => firstMobRow(root) !== row, "the rows to be made again");
-        const again = firstMobRow(root);
-        assert.match(text(playerRow(again, "Lumi_Alt")), /In play/);
-        assert.ok(!isHidden(playerRow(again, "Lumi_Alt").parentNode), "still open");
+        const now = () => byClass(root, "dn-player-row").filter((one) => /Lumi_Alt.*In play/.test(text(one)));
+        await until(() => now().length === 1, "the fields to be made again");
+        assert.ok(!isHidden(now()[0].parentNode), "still pressed");
     } finally {
         switchCharacter("Lumi_Main");
     }
