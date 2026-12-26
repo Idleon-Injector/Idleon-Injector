@@ -163,8 +163,8 @@ export function getcheatStateList() {
 }
 
 /**
- * A failed read's reason for the player. At character select most of the game's screens aren't there yet, so a read that
- * needs one fails with the game's own error; that no character is in play is the reason then.
+ * Why the game couldn't answer, for the player. At character select most of the game's screens aren't there yet, so a
+ * read that needs one fails with the game's own error; that no character is in play is the reason then.
  */
 function reasonOf(error) {
     try {
@@ -186,11 +186,6 @@ function reasonOf(error) {
  * @returns {{ value: any } | { error: string }}
  */
 export function readComputed(namespace, name, args = []) {
-    const answer = compute(namespace, name, args);
-    return "error" in answer ? { error: reasonOf(answer.error) } : answer;
-}
-
-function compute(namespace, name, args) {
     if (!namespace || typeof namespace !== "string") return { error: "Missing or invalid namespace" };
     if (!name || typeof name !== "string") return { error: "Missing or invalid name" };
     if (!Array.isArray(args)) return { error: "args must be an array" };
@@ -308,7 +303,7 @@ function compute(namespace, name, args) {
             if (name !== "list") return { value: AUTOMATION_TABS[name]() };
             return { value: getAutomations().filter(({ label }) => label) };
         } catch (error) {
-            return { error: error.message };
+            return { error: reasonOf(error.message) };
         }
     }
 
@@ -332,7 +327,7 @@ function compute(namespace, name, args) {
         }
         return { value: Reflect.apply(fn, actorEvents, [name, ...args]) };
     } catch (e) {
-        return { error: `Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}` };
+        return { error: reasonOf(`Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}`) };
     }
 }
 
