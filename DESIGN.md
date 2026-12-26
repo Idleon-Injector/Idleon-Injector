@@ -1062,9 +1062,13 @@ and Wardrobe and the three Clickers stay sidebar entries.
   scrolls. Nothing in the list moves. In a smaller window it opens under its line.
 - **The newest change shows there** until another is picked; what the player touches there stays when a newer one comes.
   Backups says to pick one: a compare reads the whole save.
-- **A change is a picture and words:** what it is, then what it was and is ("4_Fiona · Chip slot 2", "Empty → Poker
-  Chip"). A shared page says its thing's name and picture (`tellPath`), a slot that holds a code is read in
+- **A change is a picture and words:** what it is, then what it was and is ("4*Fiona · Chip slot 2", "Empty → Poker
+  Chip"), as the page itself says it: a pick by the option's name without its hint ("Lava → Eclipse"), a number as its
+  field shows it (kills, not the game's countdown). A press on many names them ("Power, Speed and 30 more → 120").
+  A press page's things go by their picture's name on their own; a page says the rest with its write (`says`, `thing`),
+  and marks what only goes along (`beside`), which isn't listed but undone with it. A slot that holds a code is read in
   `changeWords.js`. A value nobody has words for says "Changed". Never a path, a code or -1.
+  \_test (change-words)*
 - **What nobody did isn't listed** (the golden food the Wardrobe notes by itself), and Undo all sends only what its line
   shows.
 - **Backups is for when something broke:** the picked one has Go back to this on top, then what is different now, what

@@ -529,7 +529,7 @@ const CogsTab = () => {
                 else
                     await writeManyVerified([
                         { path: order.path, value: nextId, expect: id, together: true },
-                        { path: map.path, value: next, expect: stats, together: true },
+                        { path: map.path, value: next, expect: stats, together: true, says: { beside: true } },
                     ]);
             } catch (error) {
                 if (error.changedSince || error.results?.some((result) => result.error === "changed since"))
@@ -1520,7 +1520,7 @@ const useBuildings = ({ listOf, on }) => {
             try {
                 await writeManyVerified([
                     { path: `TowerInfo[${index}]`, value: level },
-                    { path: `TowerInfo[${index + BUILDING_COUNT}]`, value: level },
+                    { path: `TowerInfo[${index + BUILDING_COUNT}]`, value: level, says: { beside: true } },
                 ]);
             } catch (error) {
                 if (error.results?.some((result) => result.ok)) splitBySave.add(index);
@@ -1542,7 +1542,11 @@ const useBuildings = ({ listOf, on }) => {
                 getWrites: ({ entry, targetValue, valueState }) => {
                     const writes = [entry.index, entry.index + BUILDING_COUNT]
                         .filter((at) => toNum(fresh[at]) !== targetValue)
-                        .map((at) => ({ path: `TowerInfo[${at}]`, value: targetValue }));
+                        .map((at) => ({
+                            path: `TowerInfo[${at}]`,
+                            value: targetValue,
+                            says: { beside: at !== entry.index },
+                        }));
                     if (!writes.length) valueState.val = targetValue;
                     return writes;
                 },
