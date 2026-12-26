@@ -340,7 +340,11 @@ export const levelNote = (level, { stopAt = null, max = null, width = Infinity, 
 
 /* ---- The lines of a pressed thing, and of the automation itself ---- */
 
-/** A number on a line of its own: its word, the field with − and +, and under it `note`, where a save says how it went. */
+/**
+ * A number on a line of its own: its word, the field with − and +, and under it `note`, where a save says how it went.
+ * `mode` "any" by default, so `parse` sees what was typed: "int" drops the point of "1.2M" and it saves as 12M, and drops
+ * "abc" whole, which is no limit.
+ */
 export const FieldLine = ({
     field,
     draft,
@@ -348,7 +352,7 @@ export const FieldLine = ({
     word,
     thing,
     placeholder = "",
-    mode = "int",
+    mode = "any",
     min = 0,
     max = Infinity,
     note,
