@@ -50,6 +50,7 @@
 
 /* How many units each outpost gets, and what puts them there. */
 .outpost-count {
+    min-width: 0;
     margin-bottom: 14px;
 }
 .outpost-count .press-field__word {
@@ -58,6 +59,16 @@
 }
 .outpost-count .number-input-wrapper {
     width: 100%;
+    min-width: 0;
+}
+/* "100 / 100" stands whole; a longer number typed scrolls in the field instead of pushing the − and + out. */
+.viewport .press-kinds.outpost-units {
+    column-gap: 8px;
+}
+.viewport .press-page .outpost-count .number-input-wrapper input {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.875rem;
 }
 .outpost-units__run {
     display: flex;

@@ -436,13 +436,15 @@ export const useOutposts = () => {
             });
         const count = (type) => {
             const value = counts.get(type);
-            const step = (by) => (value.val = String(Math.max(0, toInt(value.val, { min: 0 }) + by)));
+            const step = (by) =>
+                (value.val = String(Math.min(MAX_UNITS_EACH, Math.max(0, toInt(value.val, { min: 0 }) + by))));
             return div(
                 { class: "outpost-count" },
                 span({ class: "press-field__word" }, unitName(type)),
                 NumberInput({
                     value,
                     mode: "int",
+                    cap: MAX_UNITS_EACH,
                     "aria-label": `${unitName(type)} per outpost`,
                     oninput: (e) => (value.val = e.target.value),
                     onDecrement: () => step(-1),
