@@ -77,7 +77,7 @@ const OutpostsAutomationTab = () => {
             name: cleanName(name),
             ...UPGRADES[id],
             facts: [
-                () => `Level ${levels()}`,
+                () => `Level ${levels()} across your outposts`,
                 () =>
                     state.val.unlocks
                         ? `Unlocks with the Armory's ${state.val.unlocks}`

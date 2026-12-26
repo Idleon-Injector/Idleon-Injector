@@ -147,6 +147,8 @@ function spend() {
     if (!picks.length) return;
     for (const map of outposts()) {
         const costs = picks.map(({ id }) => royal("OutpostCost", map, id));
+        // Asked once: the game counts an outpost's ranks for it each time, and buying only takes the cost off.
+        let points = royal("OutpostPTSleft", map);
         // ponytail: a cap per outpost and tick, so points that never run out can't hold up the game.
         for (let left = 100; left > 0; left--) {
             const level = (id) => Number(gga.RoyalMaps[map][id]);
@@ -154,7 +156,8 @@ function spend() {
                 .map((pick, i) => ({ ...pick, cost: costs[i], spent: costs[i] * level(pick.id) }))
                 .filter(({ id, stopAt }) => belowStopAt(level(id), stopAt))
                 .sort((a, b) => b.save - a.save || a.spent - b.spent || a.id - b.id);
-            if (!next || royal("OutpostPTSleft", map) < next.cost) break;
+            if (!next || !(points >= next.cost)) break;
+            points -= next.cost;
             buy(map, next.id);
         }
     }

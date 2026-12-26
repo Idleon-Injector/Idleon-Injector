@@ -588,8 +588,10 @@ export const SystemCheats = (page, content) => {
         watcher.observe(box);
         watcher.observe(header);
         // A page whose right side is taken (PressPage.js) has room for them under what stands there.
-        const slot = content.querySelector("[data-cheats-slot]");
-        if (slot) watcher.observe(slot);
+        // One whose tabs have a side each has it in the one that shows.
+        const slots = [...content.querySelectorAll("[data-cheats-slot]")];
+        slots.forEach((each) => watcher.observe(each));
+        const slot = slots.find((each) => each.clientWidth) ?? slots[0];
         if (slot?.clientWidth) {
             side.val = true;
             narrow.val = slot.clientWidth < DEEP.narrow;
@@ -599,29 +601,16 @@ export const SystemCheats = (page, content) => {
         // The column stands at the same place on every page, a narrower page's too (PageFrame).
         const listEnd = parseFloat(box.closest(".pages-frame")?.style.getPropertyValue("--list-end")) || 0;
         // A page that has a right side on another of its tabs (`slot`) is as wide as the bar: its list ends there too.
-        // Beside a narrower thing (`data-board`, the cogs) they stand where that side does, once it ends before it.
-        const pressed = slot?.closest(".tab-container:not([data-press-sheet])");
-        const pressSide = pressed ? parseFloat(pressed.style.getPropertyValue("--press-side")) || 0 : 0;
-        const board = content.querySelector("[data-board]");
-        if (board) watcher.observe(board);
-        const boardEnd = board ? board.getBoundingClientRect().right - box.getBoundingClientRect().left : Infinity;
-        const besideSide = box.clientWidth - pressSide - SIDE.gap;
-        const isBeside = pressSide > 0 && boardEnd <= besideSide;
-        const taken = isBeside ? besideSide : slot && listEnd ? listEnd : Math.max(header.offsetWidth, listEnd);
+        const taken = slot && listEnd ? listEnd : Math.max(header.offsetWidth, listEnd);
         const room = box.clientWidth - taken - SIDE.gap;
         side.val = room >= SIDE.min;
         if (side.val) {
             if (panel.parentElement !== box) box.append(panel);
             const top = document.querySelector(".menu-top__row")?.getBoundingClientRect().bottom ?? 0;
-            // Under a page's right side its rows reach out by their own room, so they start where its words do.
-            const out = isBeside ? SIDE.out : 0;
-            const left = box.getBoundingClientRect().left + taken + SIDE.gap - out;
+            const left = box.getBoundingClientRect().left + taken + SIDE.gap;
             panel.style.setProperty("--cheats-left", `${left}px`);
             panel.style.setProperty("--cheats-top", `${top}px`);
-            panel.style.setProperty(
-                "--cheats-width",
-                `${(isBeside ? pressSide : Math.min(room, SIDE.max)) + 2 * out}px`
-            );
+            panel.style.setProperty("--cheats-width", `${Math.min(room, SIDE.max)}px`);
             const deepWidth = Math.min(window.innerWidth - left - DEEP.edge, DEEP.max);
             panel.style.setProperty("--deep-width", `${deepWidth}px`);
             narrow.val = deepWidth < DEEP.narrow;

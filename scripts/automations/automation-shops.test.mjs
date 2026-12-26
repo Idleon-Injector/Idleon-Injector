@@ -175,6 +175,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
         readComputed("automation", "list").value.map(({ id, label, on }) => [id, label, on]),
         [
             ["w7.sushi", "Sushi Auto Play", false],
+            ["w7.automation.advicefish", "Advice Fish", false],
             ["classes.automation.armory", "Royal Armory", false],
             ["w7.automation.bubba", "Bubba", false],
             ["w2.automation.bubbles", "Bubbles", false],
