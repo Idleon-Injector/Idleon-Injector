@@ -585,7 +585,8 @@ export const SystemCheats = (page, content) => {
         pane.style.cssText = "";
         if (!box) return;
         const room = box.clientHeight - 8;
-        const from = panel.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        // A long list scrolled up begins over the side's top, where nobody could see it.
+        const from = Math.max(0, panel.getBoundingClientRect().top - box.getBoundingClientRect().top);
         const isFull = from + pane.offsetHeight > room;
         const top = isFull ? 0 : from;
         box.classList.add("is-cheat");
@@ -595,9 +596,10 @@ export const SystemCheats = (page, content) => {
     };
     const sized = new ResizeObserver(fit);
     sized.observe(pane);
-    // Another thing pressed on the page shows where it stands: the side is that one's again.
+    // Another thing pressed on the page shows where it stands, or over it out of sight: the side is that one's again.
     content.addEventListener("click", ({ target }) => {
-        if (taken?.classList.contains("is-cheat-full") && !taken.contains(target)) openId.val = null;
+        if (!taken || taken.contains(target)) return;
+        if (taken.scrollTop || taken.classList.contains("is-cheat-full")) openId.val = null;
     });
 
     // Beside the page when the room right of it holds the panel, else under its title. Measured, not a media query: the
