@@ -225,6 +225,12 @@ The drawings:
 | pin      | a push pin: a cap, a soft body and the needle; the body fills when the cheat is pinned                     | `<path d="M8.8 4.5h6.4"/><path d="M10.3 4.5h3.4v4.4q0 1.1.8 1.9l1.9 1.9q.9 1-.4 1.1H8q-1.3-.1-.4-1.1l1.9-1.9q.8-.8.8-1.9z"/><path d="M12 13.8v5.7"/>`                                                                                                                                                                                                                |
 | key rows | Keys: four keys over three, staggered, above a short space bar; the warning mark's dot and bar             | `<circle cx="4" cy="6.6" r="1.75"/><circle cx="9.33" cy="6.6" r="1.75"/><circle cx="14.67" cy="6.6" r="1.75"/><circle cx="20" cy="6.6" r="1.75"/><circle cx="6.67" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="17.33" cy="12" r="1.75"/><path d="M7.5 17.6h9" stroke-width="2.8"/>`, the dots `fill="currentColor" stroke="none"`                |
 
+**What a cheat does** (3.1) has seventeen drawings in the systems' thinner line (1.7), one for each meaning, in `icons.js`:
+Drop (into a tray), Add (a plus), More (a rising line), Faster (two bends), Sure (a target), No limit (a lying eight), Free
+(a price tag), Unlock (an open lock), Again (a loop), Fix (a wrench), Wipe (a bin), Stop (a struck circle), Hide (a struck
+eye), and four the menu had: the settings' sliders for a value to set, the controller for minigames, the skull and the
+ticked list. A new cheat takes one of these before it gets a new one.
+
 Rejected, so the design pass doesn't drift back:
 
 - **Stock line icons** (the Lucide style the WebUI has now) were "very loud in what is happening instead of easy to
@@ -302,10 +308,14 @@ game's.
       own.
     - **Empty** lists say so in one line: "Nothing pinned yet. Pin the cheats you use often.", "No cheat is on." with
       Open Cheats, "No automation is on yet." with Open Automation; without the game, "Not connected to the game." once.
-- **Every cheat has a picture of its own** (`menu/cheatPictures.js`), the same on Home and in search, and no two share
-  one: what it gives, or whom it is about. A cheat without an entry there takes its page's picture, else its world's
-  portal, else the one for all the rest. An automation has its page's, or its own (`menu/automations.js`). Until the
-  game gives a picture, the page's line icon holds its room.
+- **A picture is the thing itself, or it isn't there** (Lumi, 2026-12-26, picked from a now and a new picture: "I think
+  it's just confusing when I search something and I see a peanut"). A cheat has the game's picture only where that is
+  what it is about (Orion for Orion boosts, a jar for jars, a page's own system); the question to ask is whether a player
+  who searches the picture's own name would mean this cheat. Every other cheat has a quiet grey line icon that says what
+  it does (Icons, below the table). No stamp, quest item or food stands in for a cheat, and several cheats may share a
+  picture or an icon: the name tells them apart, in the game's top bar on hover. "Drop Copper Ore" shows the ore. The same
+  on Home, in search and in the bar (`menu/cheatPictures.js`). An automation has its page's picture, or its own
+  (`menu/automations.js`). Until the game gives a picture, a line icon holds its room. _test (cheat-pictures)_
 - **Every cheat row has a pin and Autostart** (a page's cheats panel, the Cheats area, Home; its Cheats have no pin):
   their rooms are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so
   nothing moves. On a touch screen both wait behind the row's "…".
@@ -555,7 +565,8 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
 - **A tab with several groups can start its pick with "All"** (Summoning's colours, the crop seeds), picked at rest; a
-  group shows its own sign there (a colour's essence stone). A tab that is no list of things (Farming's field) keeps its
+  group shows its own sign there (a colour's essence stone). Picks the game has no true picture of (a kitchen's Speed,
+  Fire and Luck; Insight Lv and Unlocks) are small tabs of words, never one of their things in its place (3.1). A tab that is no list of things (Farming's field) keeps its
   own page (Farming's field): what changes all of it still stands on the right, the cheats under it, so no tab moves
   them. A long name takes a line more, never a cut. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290

@@ -1098,20 +1098,25 @@ export const UpgradesPage = ({
     const jobPicker = () => {
         const all = jobs();
         if (all.length < 2) return span({ hidden: true });
+        // A pick has a picture only where the game has one of the very thing (a colour's essence), and then all have: one
+        // of its things in its place would say something else. Without, they are words, as the menu's other tabs are.
+        // "All" beside them shows one of all it changes.
+        const signs = all.map(({ id, group, set, things: own }) => {
+            if (id === ALL) return standsFor(own[0]);
+            const alone = all.filter((other) => other.id !== ALL && other.group === group).length === 1;
+            return (set ?? group.flip)?.picture ?? (alone ? group.picture : null);
+        });
+        const words = !signs.every(Boolean);
         const box = choiceBox(all.length);
+        const many = all.length === 3 ? "is-three" : all.length > 3 && "is-many";
         return PressChoices({
             name: "Change all of",
-            className: joinClasses("press-jobs", all.length === 3 && "is-three", all.length > 3 && "is-many"),
-            options: all.map(({ id, group, things: own, label, set }, i) => {
-                // What the pick is (a kitchen's Fire), its group's sign, or one of its things: two picks of one group show two.
-                const nth = all.slice(0, i).filter((other) => other.group === group).length;
-                const src = () => {
-                    const sign = id !== ALL && ((set ?? group.flip)?.picture ?? group.picture);
-                    const thing = own[Math.min(nth, own.length - 1)];
-                    return wholeIn(sign || standsFor(thing), box, !sign && Boolean(thing.trim));
-                };
-                return { id, art: img({ alt: "", src }), label };
-            }),
+            className: joinClasses("press-jobs", words ? "is-words" : many),
+            options: all.map(({ id, label }, i) => ({
+                id,
+                art: words ? null : img({ alt: "", src: () => wholeIn(signs[i], box) }),
+                label,
+            })),
             picked: () => job()?.id,
             onPick: (id) => (pickedNow().val = id),
             disabled: (id) => isSearching() && !shownOf(all.find((each) => each.id === id)).length,
