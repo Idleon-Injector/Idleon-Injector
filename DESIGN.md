@@ -749,11 +749,14 @@ the automation's own switch in the same place on all of them. What an automation
 
 World 5 uses the same pieces; two shared pages moved onto them:
 
-- **A list of numbers** (a Hole cavern, a villager's screen) is `NumberList`: its rows under quiet section headings,
-  each with its bonus first where the game has one, and a table where a row has several values.
-- **The Slab and the Greenstack** (`ItemRegistrationTab`) are one list with a switch each, searched from the top bar.
-  "Missing only" (off at the start) is their filter on the line under the title; Register all runs on one press,
-  Unregister all asks in the tray.
+- **Its pages are pictures** (2026-12-24, `UpgradesPage`): Sailing, Divinity, Gaming, Villagers, Caverns and the Slab. A
+  thing is named by what it gives ("Mining Efficiency", not "Bonus 1"); its number in the game's list stands under it on
+  the right, and search finds both. What the game only counts (layers, bonuses) is its name and number, with its
+  cavern's picture on the right. A number that comes alone has no "all" on the right.
+- **The Slab and the Greenstack** are every item in the game's order, dark while it is missing, searched from the top
+  bar. "Missing only" (off at the start) stands over the grid; Register all then adds just those shown. An item switched
+  on stays in its place until the next read, so nothing moves under the pointer. A grid of hundreds is made a few tiles at a time, and
+  asks for the pictures near the window only. _test (world-5-pages, game-picture-rows)_
 - **The menu follows the game's screens:** Sailing and Gaming are one page each, the game's screens as tabs (Sailing:
   Boats, Captains, Islands, Artifacts, Loot Pile; Gaming: Garden, Imports, Rat King, Superbits, Palette), not entries in
   the sidebar (Lumi: "gaming needs subtabs instead of the submenus"). A tab keeps what its page had, its tools show on
@@ -762,7 +765,7 @@ World 5 uses the same pieces; two shared pages moved onto them:
   Villagers (tabs Villagers, Opals, Engineer, Conjuror, Measurer, Librarian) and Caverns (one row of pictures, its 18
   caverns in the game's order; Lumi, #28). A cavern with parts of its own (Fountain) shows them as groups in its list, never tabs in a tab.
 - **The Slab holds the Greenstacks** as its second tab (the game shows them on the Slab); each tab keeps its list, its
-  "Missing only" filter and its tools. A captain's opened row can remove it, asking in place first; it does what the
+  "Missing only" filter and its tools. A pressed captain can be removed, asking in place first; it does what the
   game's discard does and, like the game, refuses a captain on a boat or the last one.
 - **A row that opens has its arrow in one place:** the end of its name's column, centred on the name's lines, the
   same in every opening row (Star Signs, Death Note, the 3D Printer, Captains, the Rat King's plants), so it never

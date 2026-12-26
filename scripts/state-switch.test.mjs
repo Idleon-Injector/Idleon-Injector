@@ -279,17 +279,46 @@ test("weekly bosses: a skin switch flipped while another skin saves still saves"
     }
 });
 
+const SLAB = "src/ui/pages/world-5/slab/slab.js";
+// Items the Slab hasn't registered, pressed: { tile, switches } each.
+const missingItems = async (count) => {
+    const root = await openPage(SLAB, pageRead);
+    const dim = byClass(root, "press-tile").filter((tile) => classes(tile).includes("is-bare"));
+    const names = dim.slice(0, count).map((tile) => text(byClass(tile, "press-tile__name")[0]));
+    const items = [];
+    for (const name of names) items.push(await pressOne(root, name));
+    return items;
+};
+const flipOn = ({ switches }) => switches.Registered.box.listeners.change({ target: { checked: true } });
+const isMissing = ({ tile }) => classes(tile).includes("is-bare");
+
 test("slab: an item switch flipped while another item saves still saves", async () => {
     const before = [...game.gga.Cards[1]];
+    const items = await missingItems(2);
+    const writes = holdEachWrite();
     try {
-        await twoFlipsLand(
-            "src/ui/pages/world-5/slab/slab.js",
-            "",
-            "Registered",
-            () => game.gga.Cards[1].length === before.length + 2
-        );
+        const saves = items.map(flipOn);
+        await until(() => writes.held() === 1, "the first save to reach the game");
+        writes.all();
+        await Promise.all(saves);
+        assert.equal(game.gga.Cards[1].length, before.length + 2, "the game holds both");
+        await until(() => !items.some(isMissing), "both pictures to show it");
     } finally {
+        writes.all();
         game.gga.Cards[1] = before;
+    }
+});
+
+test("slab: a refused save is said on the switch and on its picture", async () => {
+    const [item] = await missingItems(1);
+    const restore = refuseWrites(game.gga.Cards, 1);
+    try {
+        await flipOn(item);
+        await until(() => item.switches.Registered.note() === "game kept old value", "the switch to say why");
+        assert.match(text(item.tile), /Not saved/);
+        assert.ok(isMissing(item), "its picture stays dark");
+    } finally {
+        restore();
     }
 });
 
@@ -369,7 +398,6 @@ test("bribes: Pay all keeps its button's click even when another control is clic
 
 for (const [name, file, list, index, off] of [
     ["event shop", "src/ui/pages/account/event-shop/event-shop.js", () => ola, 311, ""],
-    ["slab", "src/ui/pages/world-5/slab/slab.js", () => game.gga.Cards, 1, ""],
 ]) {
     test(`${name}: a refused row save is said once, on the switch`, async () => {
         let restore = () => {};
@@ -1125,19 +1153,14 @@ const loseAnswers = (path, { forGood = false } = {}) => {
 
 test("slab: a registration whose answer was lost, but which the game kept, isn't said as failed", async () => {
     const before = [...game.gga.Cards[1]];
-    let restore = () => {};
+    const [item] = await missingItems(1);
+    const restore = loseAnswers("Cards[1]");
     try {
-        const root = await openPage(
-            "src/ui/pages/world-5/slab/slab.js",
-            (root) => pageRead(root) && byClass(root, "state-switch").length > 1
-        );
-        const row = byClass(root, "account-row").find((row) => switchOf(row) && wordsOf(row) === "");
-        restore = loseAnswers("Cards[1]");
-        await flip(row, true);
-        await until(() => wordsOf(row) !== "", "the save to end");
+        await flipOn(item);
+        await until(() => !isMissing(item), "the save to end");
         assert.equal(restore.lost(), 1, "the write's answer was lost");
         assert.equal(game.gga.Cards[1].length, before.length + 1, "the game kept it");
-        assert.equal(wordsOf(row), "Registered", "read back, not said as failed");
+        assert.equal(item.switches.Registered.note(), "", "read back, not said as failed");
     } finally {
         restore();
         game.gga.Cards[1] = before;
