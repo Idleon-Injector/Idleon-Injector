@@ -54,7 +54,7 @@ import {
     wardrobePreview,
     wardrobeStatus,
 } from "../helpers/wardrobe/index.js";
-import { characterInPlay } from "../helpers/wardrobe/perfect.js";
+import { characterInPlay, NO_CHARACTER } from "../helpers/wardrobe/perfect.js";
 export { readPath, readPaths, readEntries, deletePath, writePath } from "../utils/pathResolver.js";
 
 /**
@@ -160,6 +160,19 @@ const COMPUTED_SOURCES = {
 /** Which cheats are on, running automations included, for the WebUI's active-cheats list. */
 export function getcheatStateList() {
     return withAutomations(cheatState);
+}
+
+/**
+ * Why the game couldn't answer, for the player. At character select most of the game's screens aren't there yet, so a
+ * read that needs one fails with the game's own error; that no character is in play is the reason then.
+ */
+function reasonOf(error) {
+    try {
+        characterInPlay();
+    } catch ({ message }) {
+        if (message === NO_CHARACTER) return message;
+    }
+    return error;
 }
 
 /**
@@ -290,7 +303,7 @@ export function readComputed(namespace, name, args = []) {
             if (name !== "list") return { value: AUTOMATION_TABS[name]() };
             return { value: getAutomations().filter(({ label }) => label) };
         } catch (error) {
-            return { error: error.message };
+            return { error: reasonOf(error.message) };
         }
     }
 
@@ -314,7 +327,7 @@ export function readComputed(namespace, name, args = []) {
         }
         return { value: Reflect.apply(fn, actorEvents, [name, ...args]) };
     } catch (e) {
-        return { error: `Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}` };
+        return { error: reasonOf(`Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}`) };
     }
 }
 
@@ -348,12 +361,15 @@ export function readComputedMany(namespace, name, argSets = []) {
             try {
                 return { ok: true, value: Reflect.apply(fn, actorEvents, [name, ...args]) };
             } catch (e) {
-                return { ok: false, error: `Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}` };
+                return {
+                    ok: false,
+                    error: reasonOf(`Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}`),
+                };
             }
         });
 
         return { value };
     } catch (e) {
-        return { error: `Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}` };
+        return { error: reasonOf(`Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}`) };
     }
 }
