@@ -48,13 +48,19 @@ function play(t, { crashRescue = true, freezeGuard = true } = {}) {
         Inspector: { enable: async () => {}, targetCrashed() {}, targetReloadedAfterCrash() {} },
         Page: {
             loadEventFired: on("load"),
+            frameNavigated: on("navigated"),
             reload: async () => {
                 game.reloads++;
                 load();
                 client.emit("load");
             },
         },
-        Runtime: { evaluate: async () => ({ result: { value: await gameStopped() } }) },
+        Runtime: {
+            // The other questions are about lost pictures, and these are all there.
+            evaluate: async ({ expression }) => ({
+                result: { value: expression.includes("gameStopped") && (await gameStopped()) },
+            }),
+        },
     });
     const logger = captureLogger();
     const { watchForCrash } = loadCommonJs("src/modules/game/crashRescue.js", {

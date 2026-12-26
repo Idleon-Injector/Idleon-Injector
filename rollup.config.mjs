@@ -117,6 +117,17 @@ const folder = (id, dir) => ({
             : null,
 });
 
+// The menu's font for the crash rescue's words (cheats/core/rescueWords.js), as base64. Its licence lies next to it.
+const GEIST = "src/ui/assets/fonts/geist/geist-latin.woff2";
+const geist = {
+    name: "geist",
+    resolveId: (source) => (source === "virtual:geist" ? "\0virtual:geist" : null),
+    load: (source) =>
+        source === "\0virtual:geist"
+            ? `export default ${JSON.stringify(readFileSync(new URL(GEIST, import.meta.url), "base64"))};`
+            : null,
+};
+
 export default {
     input: "src/cheats/main.js",
     output: {
@@ -136,6 +147,7 @@ export default {
         folder("hooks", hooksDir),
         folder("cheats", cheatsDir),
         folder("automations", automationsDir),
+        geist,
         bundleStats(),
     ],
 };

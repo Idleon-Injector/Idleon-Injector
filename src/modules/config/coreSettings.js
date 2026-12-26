@@ -77,7 +77,8 @@ module.exports = {
         },
         crashRescue: {
             default: true,
-            description: "Loads the game again when it crashes or its picture stops for good, twice in a row at most",
+            description:
+                "Loads the game again when it crashes, its picture stops or its screen stays black, twice in a row at most",
         },
         onLinuxTimeout: { default: 60000, description: "Timeout in milliseconds for Linux-specific operations" },
         target: { default: "web", description: "Injection target platform (steam or web)" },
