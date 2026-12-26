@@ -62,6 +62,7 @@ export const AUTOMATIONS = {
         does: "Harvests and digs while the garden is open",
     },
     "automation fountain": { place: "Fountain", page: "fountain", does: BUYS },
+    "automation farming": { place: "Farming", page: "overview", does: "Grows your crops and harvests them" },
     "automation sneaking": { place: "Sneaking", page: "sneaking", does: BUYS },
     "automation summoning": { place: "Summoning", page: "summoning", does: BUYS },
     "automation summonplay": {

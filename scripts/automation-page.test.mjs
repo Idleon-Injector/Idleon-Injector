@@ -227,6 +227,7 @@ const ALL_LABELS = [
     "Gaming",
     "Gaming Loop",
     "Fountain",
+    "Farming",
     "Sneaking",
     "Summoning",
     "Summoning Autoplay",

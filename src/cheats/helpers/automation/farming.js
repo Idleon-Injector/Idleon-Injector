@@ -30,6 +30,11 @@
  * Planting or harvesting starts the plot's overgrowth again, so it leaves the plots in cheatConfig.automation.
  * farmingSkipPlots (by plot number, from 1) as they are.
  *
+ * The farm is the account's, but the evolution chance and the seeds a player may pick go by the character in play. So
+ * that switching to another character doesn't replant what the farmer grew: seeds go by the account's best farming level
+ * (the seed picked stays picked for every character in the game, too), and only the characters with that level end a
+ * Medal climb. The others go on with it (growMedal).
+ *
  * Harvest and plant are what the plot's click does (ActorEvents_623 _event_5), without the menu: the crops, then "j"
  * + plot (its farming exp and land rank), the plot reset, "a" + plot (its picture, only in the World 6 town, where the
  * game shows the farm: anywhere else it would lie over the map) and Research[10][plot] = 0. Its "c"
@@ -53,6 +58,7 @@ const GMO = [
 
 const MEDAL = 6; // SeedInfo row of the Medal seed, only planted with MedalSeedsAvailable
 const MEDAL_STOP = 0.001; // the Medal column climbs up to the first crop with at most this evolution chance
+const FARMING = 16; // Lv0 index of the farming level
 const HIDE_RANKS = 306; // OptionsListAccount index: 1 hides the land rank badges, the Land Rank menu's own switch
 const TOWN = 250; // the World 6 town (vSpiritaTown), the one map whose scene shows the farm
 const WIDTH = 9; // plots in a farm row: plot i is in column i % 9
@@ -88,9 +94,18 @@ const last = (seed) => Number(seeds()[seed][3]);
 const seedOf = (crop) => seeds().findIndex((_, seed) => first(seed) <= crop && crop <= last(seed));
 const has = (crop) => crops()[crop] !== undefined && crops()[crop] !== null;
 
-/** Seeds the player can pick in the seed menu: by farming level, and the Medal seed once it is available. */
+/** The account's best farming level. The character in play has its own live in Lv0, not in its PlayerDATABASE. */
+const farmingLevel = () =>
+    Math.max(
+        Number(gga.Lv0[FARMING]),
+        ...Object.values(gga.PlayerDATABASE.h).map((player) => Number(player.h.Lv0?.[FARMING]) || 0)
+    );
+/** Whether the character in play is the account's farmer (or as good), whose evolution chance the Medal column goes by. */
+const isFarmer = () => Number(gga.Lv0[FARMING]) >= farmingLevel();
+
+/** Seeds the account can grow: by farming level, and the Medal seed once it is available. */
 const plantable = (seed) =>
-    seed === MEDAL ? farm("MedalSeedsAvailable") >= 1 : Number(gga.Lv0[16]) >= Number(seeds()[seed][4]);
+    seed === MEDAL ? farm("MedalSeedsAvailable") >= 1 : farmingLevel() >= Number(seeds()[seed][4]);
 
 /**
  * The top Medal crop the column climbs to: the first whose evolution chance is at most MEDAL_STOP, or the last. The
@@ -133,11 +148,13 @@ function targets(need = goal(), medal = plantable(MEDAL) ? medalTop() : -1) {
 
 /** The plots it uses, by index: all but the ones in farmingSkipPlots (plot numbers, from 1). */
 const usedPlots = () => {
-    const skipped = new Set((cheatConfig.automation.farmingSkipPlots ?? []).map(Number));
+    const skipped = new Set([cheatConfig.automation.farmingSkipPlots ?? []].flat().map(Number));
     return gga.FarmPlot.map((_, i) => i).filter((i) => !skipped.has(i + 1));
 };
 const cropOf = (i) => first(gga.FarmPlot[i][0]) + Number(gga.FarmPlot[i][2]);
-const ready = (i) => Number(gga.FarmPlot[i][1]) >= farm("GrowthReq", i);
+const ripe = (i) => Number(gga.FarmPlot[i][1]) >= farm("GrowthReq", i);
+/** Ripe with its crops on the vine: the game puts them there with its next second of growth. */
+const ready = (i) => Number(gga.FarmPlot[i][4]) > 0 && ripe(i);
 const ahead = (wanted, seed, crop) => (wanted.get(seed) ?? []).some((id) => id > crop);
 const isTarget = (wanted, seed, crop) => (wanted.get(seed) ?? []).includes(crop);
 const working = (wanted, i) => {
@@ -201,7 +218,9 @@ function harvest(i) {
     const plot = gga.FarmPlot[i];
     const crop = farm("CropType", i);
     const map = crops();
-    map[crop] = Number(map[crop] ?? 0) + Number(plot[4]) * farm("OGmulti", i) * farm("CropsBonusValue", i);
+    const total = Number(map[crop] ?? 0) + Number(plot[4]) * farm("OGmulti", i) * farm("CropsBonusValue", i);
+    if (!Number.isFinite(total)) throw new Error(`The game gave no amount for plot ${i + 1}'s crops`);
+    map[crop] = total;
     // The crops are in: the plot is reset even if the exp throws, or the next tick would harvest them again.
     try {
         gainExp(i);
@@ -255,6 +274,20 @@ function grow(i, wanted, harvested, medal) {
 }
 
 /**
+ * A Medal plot while another character than the farmer plays: harvested as it ripens and locked on a crop below the goal,
+ * but never planted with something else. Once its crop has the goal it waits, locked, or climbs on if it was climbing.
+ */
+function growMedal(i, harvested) {
+    const crop = cropOf(i);
+    const below = () => Number(crops()[crop] ?? 0) < goal();
+    if (ready(i) && (below() || Number(gga.FarmPlot[i][3]) !== 1)) {
+        harvest(i);
+        harvested();
+    }
+    if (below()) lock(i, true);
+}
+
+/**
  * A plot with nothing left to grow: it climbs to the crop for after and stays there, locked. With farmingBeanHarvest
  * on it is harvested when beanHarvestDue says, for beans: the bean trade weighs each crop by its seed and step
  * (BeanTradeQTY), so harvests of a top crop outweigh a harvest of every other crop by far.
@@ -300,7 +333,7 @@ function beanHarvestDue(i) {
 
 /** Instagrows on the Medal column's growing plots: one for the column with talent 205, or else one a plot. */
 function instagrow(column, wanted) {
-    const growing = column.filter((i) => Number(gga.FarmPlot[i][0]) === MEDAL && !ready(i) && working(wanted, i));
+    const growing = column.filter((i) => Number(gga.FarmPlot[i][0]) === MEDAL && !ripe(i) && working(wanted, i));
     if (!growing.length) return;
     const wholeColumn = events(345)._customBlock_getbonus2(1, 205, -1) > 1.01;
     const water = (i) => {
@@ -325,10 +358,10 @@ function instagrow(column, wanted) {
 
 /** Why it can't farm now, or null. */
 export function blocker() {
-    if (!(Number(gga.Lv0?.[16]) > 0) || !gga.FarmPlot?.length) return "Waiting for Farming";
+    if (!(Number(gga.Lv0?.[FARMING]) > 0) || !gga.FarmPlot?.length) return "Waiting for Farming";
     if (!inMap()) return "Waiting for a character to be in game";
     if (!goal()) return "Waiting for a GMO upgrade in the Market";
-    if (!usedPlots().length) return "No plots to use: farmingSkipPlots leaves out every one";
+    if (!usedPlots().length) return "Every plot is left out";
     return null;
 }
 
@@ -347,17 +380,22 @@ export function runFarming() {
 
 function farmPlots() {
     const medal = plantable(MEDAL) ? medalTop() : -1;
+    const farmer = isFarmer();
+    const used = usedPlots();
+    // A plot left out since gets its lock back as it was, as all do when it stops.
+    for (const i of [...locked]) if (!used.includes(i)) lock(i, false);
     let wanted = targets(goal(), medal);
     let harvested = false;
     const onHarvest = () => (harvested = true);
     const column = wanted.has(MEDAL) ? medalColumn() : [];
     const others = () => new Map([...wanted].filter(([seed]) => seed !== MEDAL));
-    usedPlots().forEach((i) => {
+    used.forEach((i) => {
         // A bean trade sets a Medal plot's growth to 0 but leaves its crops on the vine, and the game grows only a plot
         // with none: it would never be ready again.
         const plot = gga.FarmPlot[i];
-        if (Number(plot[4]) > 0 && !ready(i)) plot[4] = 0;
-        if (column.includes(i)) {
+        if (Number(plot[4]) > 0 && !ripe(i)) plot[4] = 0;
+        if (!farmer && Number(plot[0]) === MEDAL) growMedal(i, onHarvest);
+        else if (column.includes(i)) {
             // Planted again, too, once it is past every Medal target: a bean trade empties the crops below it.
             const past = wanted.has(MEDAL) && !working(wanted, i);
             if (Number(gga.FarmPlot[i][0]) !== MEDAL || past) plant(i, MEDAL);
@@ -388,34 +426,20 @@ export const stopFarming = () => {
 };
 
 const plural = (n, one) => `${comma(n)} ${one}${n === 1 ? "" : "s"}`;
-const countBelow = (wanted) => [...wanted.values()].reduce((sum, ids) => sum + ids.length, 0);
 
 export function farmingStatus() {
     const reason = blocker();
     if (reason) return reason;
-    const need = goal();
-    const wanted = targets(need);
-    const below = countBelow(wanted);
-    const parts = [];
-    if (below) parts.push(`${plural(below, "crop")} to grow to ${notate(need)}`);
-    else {
-        const crop = finalCrop();
-        parts.push(`Every crop has ${notate(need)}`);
-        if (crop >= 0 && seedOf(crop) >= 0) {
-            const used = usedPlots();
-            const there = used.filter((i) => Number(gga.FarmPlot[i][0]) >= 0 && cropOf(i) === crop).length;
-            parts.push(`${there} of ${used.length} plots on the crop for when done`);
-            parts.push(`${notate(farm("BeanTradeQTY"))} beans if traded now`);
-        }
-    }
-    if (wanted.has(MEDAL)) {
-        const top = Math.max(...medalColumn().map((i) => (Number(gga.FarmPlot[i][0]) === MEDAL ? cropOf(i) : 0)));
-        const place = (id) => id - first(MEDAL) + 1; // Medal 1 is the seed's first crop
-        parts.push(
-            `Medal column at ${top ? `Medal ${place(top)}` : "no Medal crop yet"}, climbing to Medal ${place(medalTop())}`
-        );
-    }
-    if (harvests || plants) parts.push(`${plural(harvests, "harvest")}, ${plural(plants, "planting")}`);
-    if (instagrows) parts.push(`${plural(instagrows, "Instagrow")} used`);
-    return parts.join(" · ");
+    const need = notate(goal());
+    const below = [...targets().values()].reduce((sum, ids) => sum + ids.length, 0);
+    if (below) return `Growing ${plural(below, "crop")} to ${need}`;
+    const done = `Every crop has ${need}`;
+    const crop = finalCrop();
+    const seed = crop < 0 ? -1 : seedOf(crop);
+    if (seed < 0) return done;
+    if (!plantable(seed))
+        return `${done}. The picked crop needs ${seed === MEDAL ? "Medal seeds" : `Farming level ${seeds()[seed][4]}`}`;
+    const used = usedPlots();
+    const there = used.filter((i) => Number(gga.FarmPlot[i][0]) >= 0 && cropOf(i) === crop).length;
+    return `${done}. ${there} of ${plural(used.length, "plot")} on the picked crop`;
 }

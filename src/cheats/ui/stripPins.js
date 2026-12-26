@@ -60,9 +60,9 @@ export const PINS = {
         "",
     ],
     "automation farming": [
-        "Grow every crop up to the top GMO upgrade's goal, then the crop picked for after on every plot",
-        "",
-        "Automation",
+        "Grow every crop you found up to your top GMO upgrade's goal, then your picked crop on every plot",
+        "page:ClassIcons57",
+        "Farming",
         "",
     ],
     "automation fountain": [
@@ -598,8 +598,8 @@ export const LINES = {
         '<path d="M5 11.5h14v5a3.5 3.5 0 0 1-3.5 3.5h-7A3.5 3.5 0 0 1 5 16.5z"></path><path d="M3.5 11.5h17"></path><path d="M10 4c-.9 1 .9 2.2 0 3.5M14 4c-.9 1 .9 2.2 0 3.5"></path>',
     "Daily Gifts":
         '<path d="M4.5 12.5h15v8h-15z"></path><path d="M3.5 9.5h17v3h-17z"></path><path d="M12 9.5v11"></path><path d="M12 2.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.9l2-.3z"></path>',
-    Automation:
-        '<path d="M16.5 3.5 19.5 6.5l-3 3"></path><path d="M4.5 11.5v-1a4 4 0 0 1 4-4h11"></path><path d="M7.5 20.5l-3-3 3-3"></path><path d="M19.5 12.5v1a4 4 0 0 1-4 4h-11"></path>',
+    Farming:
+        '<path d="M4.5 20.5c1.6-1.9 4.1-2.8 7.5-2.8s5.9.9 7.5 2.8"></path><path d="M12 17.7V11"></path><path d="M12 13.2c-3.1.3-5.3-1.2-6-4.3 3.1-.3 5.3 1.2 6 4.3z"></path><path d="M12 11c.3-3.2 2.3-5.1 5.5-5.2-.3 3.2-2.3 5.1-5.5 5.2z"></path>',
     Fountain:
         '<path d="M4 13.5h16a8 4 0 0 1-16 0z"></path><path d="M10 17.2l-1 3.3h6l-1-3.3"></path><path d="M12 13.5V7"></path><path d="M12 7c-2.6-1.4-5.3-.6-6.5 2.5M12 7c2.6-1.4 5.3-.6 6.5 2.5"></path><circle cx="12" cy="4.8" r="1.2"></circle>',
     Gaming: '<path d="M7.2 8.5h9.6a4 4 0 0 1 3.9 4.8l-.9 4.2a2.1 2.1 0 0 1-3.6 1l-2.2-2.5h-4l-2.2 2.5a2.1 2.1 0 0 1-3.6-1l-.9-4.2a4 4 0 0 1 3.9-4.8z"></path><path d="M8 11.3v3.4M6.3 13h3.4"></path><circle cx="15.6" cy="12.1" r="0.55"></circle><circle cx="17.4" cy="13.9" r="0.55"></circle>',
@@ -690,8 +690,6 @@ export const LINES = {
     Hole: '<path d="M3.5 20.5h17"></path><path d="M5.5 20.5V13a6.5 6.5 0 0 1 13 0v7.5"></path><path d="M10.2 20.5v-7M13.8 20.5v-7"></path><path d="M10.2 15.2h3.6M10.2 18h3.6"></path>',
     Emperor:
         '<path d="M5 17 3.8 8.2l4.6 3.6L12 5.5l3.6 6.3 4.6-3.6L19 17z"></path><path d="M5 20.5h14"></path><circle cx="12" cy="13.6" r="0.9"></circle>',
-    Farming:
-        '<path d="M4.5 20.5c1.6-1.9 4.1-2.8 7.5-2.8s5.9.9 7.5 2.8"></path><path d="M12 17.7V11"></path><path d="M12 13.2c-3.1.3-5.3-1.2-6-4.3 3.1-.3 5.3 1.2 6 4.3z"></path><path d="M12 11c.3-3.2 2.3-5.1 5.5-5.2-.3 3.2-2.3 5.1-5.5 5.2z"></path>',
     "Coral Reef":
         '<path d="M7.5 20.5h9"></path><path d="M12 20.5V12.5c0-2.6-2.6-3.6-2.6-7"></path><path d="M12 15.5c2.6-.8 4.2-2.8 4.2-6.5"></path><path d="M12 18c-2.4-.4-4.2-2-4.8-4.6"></path><path d="M9.6 9.2 7 7.8"></path><path d="M15.9 11.6 18.4 10.4"></path>',
     "Clam Work":
