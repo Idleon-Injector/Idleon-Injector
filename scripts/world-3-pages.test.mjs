@@ -2199,6 +2199,28 @@ test("Cogs: Unlock takes off this spot's own flag, wherever the game has it by n
     }
 });
 
+// Live test of the new pages: the Undo stood cut off over the cog's name, and would have locked a spot with a cog in it.
+test("Cogs: an Unlock's Undo goes once a cog is put on that spot", async () => {
+    const before = [gga.FlagUnlock[96], gga.CogOrder[228]];
+    [gga.FlagUnlock[96], gga.CogOrder[228]] = [0, "Blank"];
+    try {
+        const { popup, open } = await openCogs();
+        open(96);
+        const unlock = buttonIn(popup, "Unlock");
+        await until(() => !isDisabled(unlock), "the tiny spot's Unlock");
+        click(unlock);
+        const acts = byClass(popup, "cogs-acts")[0];
+        await until(() => gga.FlagUnlock[96] === -11 && !/is-another/.test(classes(acts)), "the Unlock and its Undo");
+        const editor = () => byClass(popup, "cogs-tiny-editor")[0];
+        await until(editor, "the tiny editor");
+        click(byClass(editor(), "pick-in-place__option")[0]);
+        await until(() => gga.CogOrder[228] !== "Blank", "the tiny cog");
+        await until(() => /is-another/.test(classes(acts)), "no Undo over the cog");
+    } finally {
+        [gga.FlagUnlock[96], gga.CogOrder[228]] = before;
+    }
+});
+
 // Review of #529 and #532: Automation > Construction > Cogs moves cogs while this page shows an older board, and a stat or
 // a Lock went to whichever cog sat in the spot by then.
 const slotsAside = (t, ...indexes) => {
