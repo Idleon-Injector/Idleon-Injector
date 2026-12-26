@@ -341,6 +341,22 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/ui/components/views/account/ninjaItems.js (RELEASED)",
+        what: "sneaking items of each kind (before raising a number: does the game drop the new one?)",
+        actual: (game) => {
+            const codes = new Set([...game.matchAll(/\.h\.(Nj(?:Item|Wep|Gl|TrP|Tr|Gem|Sym)\d+)=/g)].map((m) => m[1]));
+            const counts = {};
+            for (const code of codes) counts[code.replace(/\d+$/, "")] = (counts[code.replace(/\d+$/, "")] ?? 0) + 1;
+            return sorted(Object.entries(counts).map(([kind, count]) => `${kind}: ${count}`));
+        },
+        expected: (src) =>
+            sorted(
+                src("src/ui/components/views/account/ninjaItems.js")
+                    .match(/RELEASED = \{ ([^}]*) \}/)[1]
+                    .split(", ")
+            ),
+    },
+    {
         where: "src/ui/components/views/account/placeNames.js (PLACE_NAMES)",
         what: "places the menu's search knows by name (cList.MapDispName)",
         actual: (game, src) => {
