@@ -18,6 +18,20 @@
     width: var(--head);
     height: var(--head);
 }
+/* What it raises, where the game has no picture of that: the menu's line icon in the picture's place. */
+.wardrobe-page .press-tile__art svg,
+.wardrobe-page .press-head__art svg {
+    box-sizing: border-box;
+    width: var(--square);
+    height: var(--square);
+    padding: calc(var(--square) / 4);
+    color: var(--c-text-muted);
+}
+.wardrobe-page .press-head__art svg {
+    width: var(--head);
+    height: var(--head);
+    padding: calc(var(--head) / 5);
+}
 .viewport .wardrobe-page[class] .press-choice__art,
 .wardrobe-page[class] .press-choice__art img {
     width: var(--part);
