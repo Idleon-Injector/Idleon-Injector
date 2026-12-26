@@ -171,7 +171,7 @@ test("library.js: a talent's field is its max level over the book cap, and its p
     const talentId = names.indexOf(tileName(tile));
     const row = await pressed(root, tileName(tile));
 
-    assert.equal(capOf(row), `/ ${bookCap}`, "the cap is what Max books sets");
+    assert.equal(capOf(row), `/ ${bookCap}`, "the cap is what Max all sets");
     assert.equal(shown(row), String(game.gga.SkillLevelsMAX[talentId]), "the field is the max level");
     assert.equal(text(badgeOf(row) ?? ""), "", "no badge beside it");
     assert.ok(
