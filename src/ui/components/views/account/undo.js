@@ -100,6 +100,10 @@ const RUNS_ON = new Set([
     "Bubba[0][10]", // Bubba: Nickels
     "Bubba[0][11]", // Bubba: Quarters
     "Bubba[0][12]", // Bubba: Dollars
+    "CauldronInfo[6][0]", // Cauldrons: Water Droplets
+    "CauldronInfo[6][1]", // Cauldrons: Liquid Nitrogen
+    "CauldronInfo[6][2]", // Cauldrons: Trench Seawater
+    "CauldronInfo[6][3]", // Cauldrons: Toxic Mercury
     "Dream[0]", // Equinox: the dream bar
 ]);
 /** Actions the server refused after the player's yes: a write that isn't in History (Search) came later. Asked no more. */

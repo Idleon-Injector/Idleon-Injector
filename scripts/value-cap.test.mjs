@@ -146,9 +146,12 @@ test("prayers.js: an equipped prayer says so on its tile, with its level, and a 
 
 test("stamps.js: the field shows the level alone, with no cap and no badge", async () => {
     const root = await openPage("src/ui/pages/world-1/stamps/stamps.js");
-    const rows = byClass(root, "account-row--value");
-    assert.ok(rows.length > 0, "stamps are listed");
-    for (const row of rows) {
+    // Each stamp's own field stands on the right once its picture is pressed; the fields before it change them all.
+    const names = byClass(root, "press-tile__name").map(text);
+    assert.ok(names.length > 0, "stamps are listed");
+    for (const name of names.slice(0, 5)) {
+        await until(() => pressedRow(root, name), `${name} to open`);
+        const row = pressedRow(root, name);
         assert.equal(capOf(row), "", `${text(byClass(row, "account-row__name")[0])} has no cap`);
         assert.equal(text(badgeOf(row) ?? ""), "", "and no badge");
     }

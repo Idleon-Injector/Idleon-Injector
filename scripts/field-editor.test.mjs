@@ -229,18 +229,13 @@ test("a focused choice shows the tier Set all gave it", async () => {
     const tiers = game.gga.CauldronP2W[4];
     tiers[1] = 0;
     const root = (await importRepo("src/ui/pages/world-2/alchemy/4-sigils.js")).default.component();
-    const attr = (node, name) =>
-        typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
-    const row = () =>
-        byClass(root, "account-row").find((node) => text(byClass(node, "account-row__index")[0]) === "#0");
-    const chosen = () =>
-        text(
-            elements(row()).find((node) => node.attributes.role === "radio" && attr(node, "aria-checked") === "true") ??
-                ""
-        );
-    await until(() => row() && chosen() === "Unlocked", "the sigils to load");
-    focus(elements(row()).find((node) => node.attributes.role === "radio" && attr(node, "aria-checked") === "true"));
-    const tray = byClass(root, "tabbed-list__tools")[0];
+    const name = () => text(byClass(root, "press-tile__name")[0] ?? "");
+    const choices = () => byClass(pressedRow(root, name()) ?? root, "press-choice");
+    const picked = () => choices().find((node) => node.attributes["aria-pressed"] === "true");
+    const chosen = () => text(byClass(picked() ?? root, "press-choice__name")[0] ?? "");
+    await until(() => name() && pressedRow(root, name()) && chosen() === "Unlocked", "the sigils to load");
+    focus(picked());
+    const tray = byClass(root, "press-values--all")[0];
     const eclectic = elements(tray).find((node) => node.nodeName === "button" && text(node).trim() === "Eclectic");
     await eclectic.listeners.click({ target: eclectic, preventDefault() {} });
     await until(() => tiers[1] === 4, "the tier for all to save");
@@ -277,7 +272,7 @@ test("a value typed after a queued Enter stays in the field when the queued save
     const before = ola[188];
     ola[188] = 1;
     const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", "Trophies");
-    const row = findRow(root, "Trophies");
+    const row = byClass(findRow(root, "Trophies"), "press-field")[0];
     const [input] = inputs(row);
     await until(() => shown(input) === "1", "the field to show 1");
     const realFetch = globalThis.fetch;
