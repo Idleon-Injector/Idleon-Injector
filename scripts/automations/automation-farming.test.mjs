@@ -617,3 +617,16 @@ test("the page reads each plot's crop and growth, and what the account can grow"
         ],
     });
 });
+
+test("leaving out a plot of the Medal column doesn't move its climb to another column", async () => {
+    // Plots 9 and 18 climb in the last column; without plot 9, column 1 has more plots than it.
+    const plots = Array.from({ length: 18 }, (_, i) => (i % 9 === 8 ? plot(6, 2) : plot(0, 0)));
+    setGame({ plots, crops: { 0: 0, 9: 2e5, 10: 2e5, 11: 0 }, medal: 1 });
+    settings({ farmingSkipPlots: [9] });
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.FarmPlot[17].slice(0, 4), [6, 0, 2, 1], "it climbs on");
+    assert.deepEqual([gga.FarmPlot[0][0], gga.FarmPlot[9][0]], [0, 0]);
+    await turnOff();
+    settings({ farmingSkipPlots: [] });
+});
