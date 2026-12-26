@@ -354,6 +354,10 @@
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;
 }
+/* "Same for all" beside a longer word than Level ("Insight Lv"), on a narrow side. */
+[data-press-tight="long"] .upgrades-page .press-values--all .account-setall-row input::placeholder {
+    font-size: var(--size-small);
+}
 @media (max-width: 480px) {
     .viewport .press-stats .press-tile {
         padding-left: 6px;
