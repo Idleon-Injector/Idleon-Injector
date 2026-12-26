@@ -19,14 +19,19 @@ import { reachable } from "./construction.js";
 import { bonusPart, masterclass } from "./masterclass.js";
 
 const PARCHMENT = "RGenh";
-// Ten resources a world; only the kinds the map nodes give are real. The game names none (only a picture): the first
-// four go by the names players use for them, the rest by their world and place. Classes > Royal Armory shows these
-// too (readComputed("royal", "resourceNames")).
-const NAMED = ["Wheat", "Berries", "Sticks", "Spider webs"];
-export const RESOURCES = Array.from(
-    { length: 70 },
-    (_, r) => NAMED[r] ?? `W${Math.floor(r / 10) + 1} resource ${(r % 10) + 1}`
-);
+// Ten resources a world; only the kinds the map nodes give are real. The game names none (only a picture), so each goes
+// by what its picture shows, the rest by their world and place. Classes > Royal Armory shows these too
+// (readComputed("royal", "resourceNames")).
+const NAMED = [
+    ["Wheat", "Berries", "Sticks", "Spider webs", "Leaves", "Clouds"],
+    ["Sand", "Amber", "Coconuts", "Shrimp", "Salt", "Water"],
+    ["Pine trees", "Tusks", "Ice", "Crystals", "Wool", "Hides", "Stone"],
+    ["Eggs", "Mushrooms", "Moon rocks", "Tentacles", "Coral", "Slime", "Worms", "Stardust"],
+];
+export const RESOURCES = Array.from({ length: 70 }, (_, r) => {
+    const [world, place] = [Math.floor(r / 10), r % 10];
+    return NAMED[world]?.[place] ?? `W${world + 1} resource ${place + 1}`;
+});
 // ponytail: a cap per tick so a large parchment pile rolls over a few seconds instead of in one frame.
 const ROLLS_PER_TICK = 20;
 

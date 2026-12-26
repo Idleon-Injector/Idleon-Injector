@@ -381,12 +381,12 @@ test("the Armory tab reads the resources in use, the statues and the parchments 
     const { currencies, upgrades, statues, parchments } = readComputed("automation", "armory").value;
     assert.deepEqual(
         currencies.map(({ name }) => name),
-        ["W1 resource 6", "W1 resource 7", "W1 resource 8"]
+        ["Clouds", "W1 resource 7", "W1 resource 8"]
     );
     assert.deepEqual(
         upgrades.map(({ id, currency, max, open, unlockAt }) => [id, currency, max, open, unlockAt]),
         [
-            [2, "W1 resource 6", 1, true, 0],
+            [2, "Clouds", 1, true, 0],
             [0, "W1 resource 7", 3, true, 0],
             [1, "W1 resource 8", null, false, 9],
         ],
