@@ -1,0 +1,31 @@
+/* What was bought and what it went to beside each other, their tiles in one line of five; under each other where it is
+   narrow. */
+.anvil-parts {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 0 2px;
+}
+.anvil-parts .press-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.anvil-parts > :last-child .press-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Beside each other both start on one line. */
+.viewport .anvil-parts > .account-section + .account-section {
+    margin-top: 0;
+}
+.anvil-parts .press-tile__name {
+    font-size: 1rem;
+    line-height: 1.3125rem;
+}
+.anvil-parts .press-tile__note {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+}
+[data-press-sheet] .anvil-parts {
+    grid-template-columns: minmax(0, 1fr);
+}
+.viewport [data-press-sheet] .anvil-parts > .account-section + .account-section {
+    margin-top: 10px;
+}

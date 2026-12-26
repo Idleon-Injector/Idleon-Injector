@@ -4,33 +4,95 @@
  * field that suggests its values and, where the command takes one, an amount (components/ValueFields.js).
  *
  * `noun` names a value in a refusal ("Not a monster."), `amount` is the amount field's word (`amountNeeded` when the
- * command fails without it), `anyText` lets a value outside the list through (nomore takes a pattern), and `name`
- * turns a list entry into the name the player knows.
+ * command fails without it), `anyText` lets a value outside the list through (nomore takes a pattern), `name` turns a
+ * list entry into the name the player knows, and `says` tells what running it with that name does, for the menu's search.
  */
 
 const stripped = (pattern) => (message, code) => message.replace(pattern, "").trim() || code;
 const spaced = (message, code) => code.replace(/_/g, " ");
 
 export const VALUE_COMMANDS = {
-    drop: { label: "Drop an item", noun: "item", amount: "Amount" },
-    nomore: { label: "Stop an item dropping", noun: "item", anyText: true },
-    multiplestacks: { label: "Chest stacks of an item", noun: "item", amount: "Stacks", amountNeeded: true },
-    spawn: { label: "Spawn a monster", noun: "monster", amount: "Amount" },
-    keychain: { label: "Maxed keychain stat", noun: "stat" },
-    buy: { label: "Buy a gem shop pack", noun: "pack", name: stripped(/\s*\(One Time Use.*$/) },
-    bulk: { label: "Drop every item of a type", noun: "type", amount: "Amount", name: spaced },
-    class: { label: "Change class", noun: "class", name: stripped(/^Change to |\s*\(ID: \d+\)$/g) },
+    drop: { label: "Drop an item", noun: "item", amount: "Amount", says: (name) => `Drop ${name}` },
+    nomore: {
+        label: "Stop an item dropping",
+        noun: "item",
+        anyText: true,
+        says: (name) => `Stop ${name} dropping`,
+    },
+    multiplestacks: {
+        label: "Chest stacks",
+        noun: "item",
+        amount: "Stacks",
+        amountNeeded: true,
+        says: (name) => `Chest stacks of ${name}`,
+    },
+    spawn: { label: "Spawn a monster", noun: "monster", amount: "Amount", says: (name) => `Spawn ${name}` },
+    keychain: { label: "Maxed keychain stat", noun: "stat", says: (name) => `Maxed keychain with ${name}` },
+    buy: {
+        label: "Buy a gem shop pack",
+        noun: "pack",
+        name: stripped(/\s*\(One Time Use.*$/),
+        says: (name) => `Buy ${name}`,
+    },
+    bulk: {
+        label: "Drop all of a type",
+        noun: "type",
+        amount: "Amount",
+        name: spaced,
+        says: (name) => `Drop every ${name.toLowerCase().trim()}`,
+    },
+    class: {
+        label: "Change class",
+        noun: "class",
+        name: stripped(/^Change to |\s*\(ID: \d+\)$/g),
+        says: (name) => `Change class to ${name}`,
+    },
     lvl: {
         label: "Set a level",
         noun: "skill",
         amount: "Level",
         amountNeeded: true,
         name: stripped(/^Change | level$/g),
+        // "all stamp levels" says it already.
+        says: (name) => (/levels?$/.test(name) ? `Set ${name.replace(/s levels$/, " levels")}` : `Set ${name} level`),
     },
-    "w4 chips": { label: "Add lab chips", noun: "chip", amount: "Amount", amountNeeded: true, name: spaced },
-    "w5 jargems": { label: "Add jar gems", noun: "gem", amount: "Amount", amountNeeded: true, name: spaced },
-    "w6 sumunit": { label: "Always the same unit", noun: "unit", name: spaced },
+    "w4 chips": {
+        label: "Add lab chips",
+        noun: "chip",
+        amount: "Amount",
+        amountNeeded: true,
+        name: spaced,
+        says: (name) => `Add ${name}`,
+    },
+    "w5 jargems": {
+        label: "Add jar gems",
+        noun: "gem",
+        amount: "Amount",
+        amountNeeded: true,
+        name: spaced,
+        says: (name) => `Add jar gem ${name}`,
+    },
+    "w6 sumunit": {
+        label: "Always the same unit",
+        noun: "unit",
+        name: spaced,
+        says: (name) => `Always summon ${name}`,
+    },
 };
+
+// The game's own leftovers among its items, monsters and classes ("ERROR", "Filler", "Not Yet", "_"): no player looks for one.
+const LEFTOVER = /^(error|error item|null|nope|filler.*|not yet|_+)$/i;
+/** Whether an entry of the cheat list is for such a leftover: the search and the fields don't offer it. Its code still runs. */
+export const isLeftover = ({ value, message = "" }) =>
+    /^(drop|nomore|multiplestacks|spawn|class) /.test(value) &&
+    LEFTOVER.test(value.startsWith("class ") ? VALUE_COMMANDS.class.name(message, "") : message);
+
+/**
+ * What running `command` with a value does, in words ("Drop Copper Ore"). A card goes by its monster's name, or by the ore it
+ * shows, so it says that it is one. The game writes "|" where a long item name breaks.
+ */
+export const saysOf = (command, code, name) =>
+    VALUE_COMMANDS[command].says(`${name.replace(/\|/g, " ")}${/^Cards[A-Z]\d+/.test(code) ? " card" : ""}`);
 
 /** The value command `value` is one entry of ("spawn rift2" -> "spawn"), or "". */
 export const valueCommandOf = (value) =>

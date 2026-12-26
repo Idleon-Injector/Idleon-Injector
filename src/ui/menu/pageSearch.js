@@ -17,6 +17,8 @@
  */
 
 import van from "../vendor/van-1.6.0.js";
+import { paneOf } from "./openPage.js";
+import { tabRequest } from "./pageRegistry.js";
 
 // The rows the search leaves on the open page, or null while it isn't searching. Set only when it changes, so a tray
 // line that redraws (and wakes the search) doesn't set it again.
@@ -31,14 +33,69 @@ export const shownBySearch = (row) => searchHits.val === null || searchHits.val.
 const sameRows = (a, b) =>
     a === b || (a !== null && b !== null && a.size === b.size && [...a].every((row) => b.has(row)));
 
-const ROW = ".account-row:not(.account-row--head)";
-const MISS = "data-search-miss";
-const COUNT = "data-search-count";
+// A tile (Storage's item slots, a plot of the farm) is searched like a row, by its `data-search`.
+const ANY = ".account-row, .item-slot, .game-tile, .press-tile";
+const ROW = ".account-row:not(.account-row--head), .item-slot, .game-tile, .press-tile";
 const normalize = (text) =>
     text
         .toLowerCase()
+        .replace(/\u00ad/g, "") // where a long name may break (PressTile)
         .replace(/[_\s]+/g, " ")
         .trim();
+// A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's, as is what a
+// pressed thing or a picked line shows on the right: the search leaves them as they are.
+const BESIDE = ".strength-pane, .board-card, .field-card, .press-side__stage, .history-side";
+
+const textsIn = (box, text) =>
+    [...box.querySelectorAll("*")].filter((el) => !el.firstElementChild && normalize(el.textContent) === text);
+
+/** Where to look for a line: its tab, if it names one, since another tab can say the same name. */
+const boxOf = (pane, tab) => (tab && pane.querySelector(`.account-page-pane[data-tab="${tab}"]`)) || pane;
+
+/** The rows of `box` that say a line's name, the one that also gives its bonus first; a row before a picture slot. */
+const rowsOfLine = (box, name, { bonus }) => {
+    const rank = (row) =>
+        (textsIn(row, name).length ? 4 : 0) +
+        (rowText(row).includes(normalize(bonus)) ? 2 : 0) +
+        (row.matches(".account-row") ? 1 : 0);
+    return [...box.querySelectorAll(ROW)]
+        .filter((row) => rowText(row).includes(name))
+        .map((row) => ({ row, rank: rank(row) }))
+        .sort((a, b) => b.rank - a.rank)
+        .map(({ row }) => row);
+};
+
+/**
+ * What the menu's search found on a page (a row, a heading, a button) by its text there; a `line` the game names
+ * (pageLines.js) also by its bonus and tab, since a name can stand on a page twice. Null until it is on screen: the
+ * page may still load, and the tab it stands on is opened first.
+ */
+export const findPart = (pageId, part, line = null) => {
+    const pane = paneOf(pageId);
+    // The player went somewhere else meanwhile.
+    if (!pane?.offsetParent) return null;
+    const text = normalize(part);
+    // Never outside the line's tab: its rows may come after the page shows (openTabFirst).
+    const box = boxOf(pane, line?.tab);
+    const [row] = line ? rowsOfLine(box, text, line) : [];
+    const said = row ? [row] : textsIn(box, text);
+    // A number that stands beside the page only once its picture is pressed: the picture that is found by its name.
+    const found = said.length
+        ? said
+        : [...box.querySelectorAll(".press-tile")].filter((tile) => rowText(tile).includes(text));
+    const shown = found.find((el) => el.offsetParent);
+    // A place on the Map is its card, which comes up as it is found.
+    if (shown) return shown.closest(`${ROW}, button, .map-card`) ?? shown;
+    const hidden = found[0]?.closest(".account-page-pane--hidden");
+    if (hidden) {
+        // The page's own tabs and pickers (Caverns) follow a request; a list inside it has only its tab to click.
+        tabRequest.val = { page: pageId, tab: hidden.dataset.tab };
+        document.getElementById(hidden.getAttribute("aria-labelledby"))?.click();
+    }
+    return null;
+};
+const MISS = "data-search-miss";
+const COUNT = "data-search-count";
 
 // What a row is found by: its name and bonus (`.account-row__info`, all of it, a name that opens the row included), or,
 // for a row that keeps its name elsewhere (a tile), its own words without its buttons. Pieces join with spaces ("#1"
@@ -81,16 +138,21 @@ const readPane = (pane) => {
         return !off;
     };
     // A row inside another (a mob's characters) goes with the row that holds it.
-    const insideRow = (row) =>
-        row.parentElement?.closest(".account-row") && pane.contains(row.parentElement.closest(".account-row"));
-    const rows = [...pane.querySelectorAll(ROW)].filter((row) => rendered(row) && !insideRow(row));
+    const insideRow = (row) => row.parentElement?.closest(ANY) && pane.contains(row.parentElement.closest(ANY));
+    const rows = [...pane.querySelectorAll(ROW)].filter(
+        (row) => !row.closest(BESIDE) && rendered(row) && !insideRow(row)
+    );
     const words = new Map(rows.map((row) => [row, rowText(row)]));
     const rowsIn = (box) => rows.filter((row) => box.contains(row));
     const sections = [...pane.querySelectorAll(".account-section")]
         .map((box) => ({ box, rows: rowsIn(box) }))
         .filter(({ rows: inBox }) => inBox.length);
     const tabbed = [...pane.querySelectorAll(".tabbed-list:not(.no-tabs)")].map((list) => {
-        const panes = [...list.querySelectorAll(":scope > .tabbed-list__body > .account-page-pane")];
+        // Its own panes, wherever the page puts them (the Sushi Station's stand beside its tabs), not a list's inside it.
+        const inner = [...list.querySelectorAll(".tabbed-list")];
+        const panes = [...list.querySelectorAll(".tabbed-list__body > .account-page-pane")].filter(
+            (each) => !inner.some((other) => other.contains(each))
+        );
         return { tabs: [...list.querySelectorAll(".tabbed-list__tabs [role=tab]")], panes: panes.map(rowsIn) };
     });
     const lists = [
@@ -120,7 +182,17 @@ const filterPane = (pane, query, read) => {
             tab.setAttribute(COUNT, String((panes[i] ?? []).filter((row) => hits.has(row)).length))
         )
     );
-    boxes.forEach(({ box, rows: inBox }) => anyHit(inBox) || box.append(noteFor(query)));
+    // What it found beside the lists (the Sushi Station's Salt) stays on screen whichever tab is open: no list says
+    // "nothing" then.
+    const listed = new Set(boxes.flatMap(({ rows: inBox }) => inBox));
+    if ([...hits].some((row) => !listed.has(row) && !row.closest(".account-page-pane--hidden"))) return hits;
+    boxes.forEach(({ box, rows: inBox }) => {
+        if (anyHit(inBox)) return;
+        // A list without tabs (a page's Gem shop) steps aside while another list has what the player looks for.
+        const list = hits.size > 0 && box.closest(".tabbed-list.no-tabs");
+        if (list) list.setAttribute(MISS, "");
+        else box.append(noteFor(query));
+    });
     return hits;
 };
 
@@ -130,7 +202,7 @@ const targetOf = (record) => (record.target.nodeType === 1 ? record.target : rec
 const movesRows = (record) =>
     record.type === "childList" &&
     [...record.addedNodes, ...record.removedNodes].some(
-        (node) => node.nodeType === 1 && (node.matches(".account-row") || node.querySelector(".account-row"))
+        (node) => node.nodeType === 1 && (node.matches(ANY) || node.querySelector(ANY))
     );
 // Classes a list puts on itself because the search shows its tools line ("3 matching"): the search's own redraw.
 // ponytail: named one by one; a list that marks itself for the search another way adds its class here.
@@ -145,8 +217,8 @@ const ownClassChange = (record) => {
 const touchesRows = (record) => {
     const target = targetOf(record);
     if (!target || ownClassChange(record)) return false;
-    if (target.closest(".account-row")) return true;
-    return record.type === "childList" ? movesRows(record) : Boolean(target.querySelector(".account-row"));
+    if (target.closest(ANY)) return true;
+    return record.type === "childList" ? movesRows(record) : Boolean(target.querySelector(ANY));
 };
 
 /**
@@ -158,10 +230,9 @@ const wordsOnly = (record, words) => {
     const target = targetOf(record);
     if (!target || movesRows(record)) return null;
     // The row itself changing its class or hidden may show or hide it.
-    if (record.type === "attributes" && target.matches(".account-row")) return null;
+    if (record.type === "attributes" && target.matches(ANY)) return null;
     // A row inside another goes with the row that holds it.
-    for (let row = target.closest(".account-row"); row; row = row.parentElement?.closest(".account-row"))
-        if (words.has(row)) return row;
+    for (let row = target.closest(ANY); row; row = row.parentElement?.closest(ANY)) if (words.has(row)) return row;
     return null;
 };
 
@@ -180,9 +251,7 @@ export const createPageSearch = () => {
     const read = () => (kept ??= readPane(pane));
     const apply = () => {
         observer.disconnect();
-        const found = pageId
-            ? document.querySelector(`#pages-tab [data-page="${pageId}"], .tab-pane[data-page="${pageId}"]`)
-            : null;
+        const found = pageId ? paneOf(pageId) : null;
         if (found !== pane) kept = null;
         pane = found;
         hasRows.val = Boolean(pane?.querySelector(ROW));

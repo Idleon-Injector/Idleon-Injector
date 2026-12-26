@@ -54,6 +54,30 @@ test("a balance that holds saves the claims and the points together", async () =
     }
 });
 
+// On #650's review: the values landed, but the page's save failed and History didn't have it, so no Undo.
+test("a batch whose answer is lost is a save like any other, logged once", async (t) => {
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const realFetch = globalThis.fetch;
+    const saved = [g.OptionsListAccount[300], g.OptionsListAccount[301]];
+    t.after(() => {
+        globalThis.fetch = realFetch;
+        [g.OptionsListAccount[300], g.OptionsListAccount[301]] = saved;
+    });
+    const batch = [
+        { path: "OptionsListAccount[300]", value: 41 },
+        { path: "OptionsListAccount[301]", value: 42 },
+    ];
+    globalThis.fetch = async (url, options) => {
+        const answer = await realFetch(url, options);
+        if (!String(url).endsWith("/game/gga/write-many")) return answer;
+        throw new TypeError("connection lost");
+    };
+    const logged = async () => (await fetchChanges()).actions.flatMap(({ entries }) => entries).length;
+    const before = await logged();
+    assert.equal((await writeManyVerified(batch)).ok, true);
+    assert.equal(await logged(), before + 2);
+});
+
 // CodeRabbit on #248 (#250): a bulk write that partly failed left the rows whose write landed on their old value.
 test("a bulk set that partly fails shows what the game holds on every row it wrote", async () => {
     const { runBulkSet } = await importRepo("src/ui/components/views/account/accountShared.js");

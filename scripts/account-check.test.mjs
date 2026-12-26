@@ -106,6 +106,83 @@ test("the check offers a fix for single values only, guarded by the broken value
     gga.CauldronInfo[4][3] = 3;
 });
 
+test("a broken item amount is found in any shape, and fixed to 1 while its slot holds an item", async () => {
+    const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
+    const names = [
+        "ItemQuantity",
+        "InventoryOrder",
+        "ChestQuantity",
+        "ChestOrder",
+        "EquipmentQuantity",
+        "EquipmentOrder",
+    ];
+    const saved = Object.fromEntries(names.map((name) => [name, gga[name]]));
+    const broken = [
+        [NaN, "is NaN"],
+        [Infinity, "is Infinity"],
+        ["NaN", "is not a number"],
+        ["", "is not a number"],
+        ["1,000", "is not a number"],
+        [-5, "is below 0"],
+        ["-5", "is below 0"],
+        [null, "is empty"],
+        [undefined, "is empty"],
+        [0.4, "has a fraction"],
+    ];
+    const amounts = () => checkSave().problems.filter((p) => /^(ItemQ|ChestQ|EquipmentQ)/.test(p.path));
+    try {
+        gga.InventoryOrder = ["Copper", "Copper", "Blank", "LockedInvSpace"];
+        gga.ChestOrder = ["Copper", "Blank"];
+        gga.EquipmentOrder = [["EquipmentPants18", "Blank"], ["Blank"], ["FoodHealth1"]];
+        const healthy = () => {
+            gga.ItemQuantity = [5, "7", 0, 0];
+            gga.ChestQuantity = [2e9, 0];
+            gga.EquipmentQuantity = [[1, 0], [0], [100]];
+        };
+        healthy();
+        assert.deepEqual(amounts(), [], "a healthy bag, chest and gear, an amount saved as text among them");
+        for (const [value, what] of broken) {
+            for (const [list, index, held] of [
+                [() => gga.ItemQuantity, 0, true],
+                [() => gga.ItemQuantity, 2, false],
+                [() => gga.ItemQuantity, 3, false],
+                [() => gga.ChestQuantity, 0, true],
+                [() => gga.ChestQuantity, 1, false],
+                [() => gga.EquipmentQuantity[0], 0, true],
+                [() => gga.EquipmentQuantity[0], 1, false],
+            ]) {
+                healthy();
+                list()[index] = value;
+                const found = amounts();
+                const label = `${JSON.stringify(value) ?? value} in ${found[0]?.path}`;
+                assert.deepEqual(
+                    [found.length, found[0]?.what, found[0]?.fix?.[0].value],
+                    [1, what, held ? 1 : 0],
+                    label
+                );
+                // The check's answer comes through JSON, where NaN is null: the guard holds all the same.
+                assert.equal(writePaths(JSON.parse(JSON.stringify(found[0].fix))).ok, true, label);
+                assert.equal(list()[index], held ? 1 : 0, label);
+                assert.deepEqual(amounts(), [], label);
+            }
+        }
+        // The game's own definition of a locked slot, which is no item to name.
+        globals.itemDefs.LockedInvSpace = { h: { displayName: "ERROR" } };
+        gga.ItemQuantity = [NaN, "NaN", -1, null];
+        const page = await opened();
+        const lines = [0, 1, 2, 3].map((i) => said(page)[rows(page).indexOf(rowOf(page, `ItemQuantity[${i}]`))][0]);
+        assert.match(lines[0], /^Inventory slot 1.*: the amount is broken$/);
+        assert.match(lines[1], /^Inventory slot 2.*: the amount is broken$/);
+        assert.deepEqual(lines.slice(2), [
+            "Inventory slot 3: the amount is below 0",
+            "Inventory slot 4: the amount is missing",
+        ]);
+    } finally {
+        Object.assign(gga, saved);
+        delete globals.itemDefs.LockedInvSpace;
+    }
+});
+
 test("the shadowban: the flag with the reasons that still hold, nothing while unban keeps it off", () => {
     const { cheatConfig } = state;
     const level = gga.Lv0[0];
@@ -222,7 +299,7 @@ test("Fix copies the save first, writes the fix, and the row goes; restoring the
     assert.deepEqual(gga.ItemQuantity, [1, 2, 1, 3]);
     assert.equal(rows(page).length, before - 1);
     assert.equal(title(page), expectedTitle());
-    assert.equal(headSaid(page), "Fixed. Undo it in History › Save copies.");
+    assert.equal(headSaid(page), "Fixed. Undo it in History › Backups.");
     const copy = (await listCopies(dir)).find((entry) => entry.label?.kind === "fix");
     assert.ok(copy, "a Before fix copy");
     const { labelText } = await importRepo("src/ui/components/views/SaveCopies.js");
@@ -265,7 +342,7 @@ test("a fix the game refuses or can't land says so on its row, and the next try 
     game.page.writeGamePaths = real;
     await fixOf(rowOf(again, "OptionsListAccount[199]")).listeners.click({});
     await until(() => !rowOf(again, "OptionsListAccount[199]"), "the row to go");
-    assert.equal(headSaid(again), "Fixed. Undo it in History › Save copies.");
+    assert.equal(headSaid(again), "Fixed. Undo it in History › Backups.");
 
     // No character in play: the game refuses.
     gga.OptionsListAccount[199] = Infinity;
@@ -332,7 +409,7 @@ test("a fix that lands but can't clear the game's totals says so; a failed fix s
         await fixOf(rowOf(page, "OptionsListAccount[670]")).listeners.click({});
         await until(() => !rowOf(page, "OptionsListAccount[670]"), "the row to go");
         assert.equal(gga.OptionsListAccount[670], 0);
-        assert.equal(headSaid(page), "Fixed. Totals may be off. Refresh. Undo it in History › Save copies.");
+        assert.equal(headSaid(page), "Fixed. Totals may be off. Refresh. Undo it in History › Backups.");
     } finally {
         game.page.deleteGamePath = realDelete;
     }
@@ -358,6 +435,52 @@ test("a check the server can't make says so, and Check again reads it", async (t
     router.get("/api/account-check", real);
     await byClass(page, "support-check__again")[0].listeners.click({});
     await until(() => /^Your save: /.test(title(page)), "the check");
+});
+
+test("an outpost's link to something it can't link to is found, says where, and Fix takes it off", async () => {
+    const { cleanName } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
+    const links = (map, type, first, second) =>
+        Object.assign([...gga.RoyalMaps[map]], { 8: first, 9: second, 10: type });
+    const saved = [gga.RoyalMaps[1], gga.RoyalMaps[2]];
+    const found = () => checkSave().problems.filter(({ path }) => path.startsWith("RoyalMaps"));
+    try {
+        // What each type may link to: nodes for a depot (0) and a savage (2), outposts for a support camp (1).
+        gga.RoyalMaps[1] = links(1, 0, 3, -1);
+        gga.RoyalMaps[2] = links(2, 1, 1001, 1015);
+        assert.deepEqual(found(), []);
+        gga.RoyalMaps[1] = links(1, 2, 4, 1015);
+        gga.RoyalMaps[2] = links(2, 1, 1001, 7);
+        assert.deepEqual(
+            found().map(({ path, what }) => [path, what]),
+            [
+                ["RoyalMaps[1][9]", "links to something that isn't a node"],
+                ["RoyalMaps[2][9]", "links to something that isn't an outpost"],
+            ]
+        );
+        // A broken number is one problem, and its fix is no link: 0 would be a node.
+        gga.RoyalMaps[1] = links(1, 0, Infinity, NaN);
+        gga.RoyalMaps[2] = links(2, 1, 1001, -1);
+        assert.deepEqual(
+            found().flatMap(({ fix }) => fix.map(({ path, value }) => [path, value])),
+            [
+                ["gga.RoyalMaps[1][8]", -1],
+                ["gga.RoyalMaps[1][9]", -1],
+            ]
+        );
+        // A depot left on what a camp links to: the game's collecting stops there.
+        gga.RoyalMaps[1] = links(1, 0, 1015, 1002);
+        const page = await opened();
+        const line = said(page)[rows(page).indexOf(rowOf(page, "RoyalMaps[1]"))].join(" ");
+        assert.match(line, new RegExp(`The outpost on ${cleanName(globals.cList.MapDispName[1])} links to something`));
+        const [{ path, fix }] = found();
+        assert.equal(path, "RoyalMaps[1][8…9]");
+        writePaths(fix);
+        assert.deepEqual(gga.RoyalMaps[1].slice(8, 10), [-1, -1]);
+        assert.deepEqual(found(), []);
+    } finally {
+        [gga.RoyalMaps[1], gga.RoyalMaps[2]] = saved;
+    }
 });
 
 test("a clean save says no problems; the shadowban alone is a quiet line and leaves the sidebar unmarked", async () => {
@@ -419,20 +542,20 @@ test("the check runs by itself until a character is in play, then stops", async 
     assert.equal(asked, 2, "no more checks once one ran in play");
 });
 
-test("the sidebar's Support carries a still dot, said to screen readers, while the save is broken", async () => {
+test("the sidebar says nothing about a broken save: Home and Support do", async () => {
     globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
     globalThis.document.addEventListener ??= () => {};
     const { Sidebar } = await importRepo("src/ui/components/Sidebar.js");
+    store.app.saveBroken = false;
     const sidebar = Sidebar();
-    const dot = () => byClass(sidebar, "support-broken-dot")[0];
-    const support = byClass(sidebar, "system-support-button")[0];
-    store.app.saveBroken = false;
-    await until(() => classOf(dot()).includes("is-hidden"));
-    assert.equal(text(support), "Support");
+    const [status] = byClass(sidebar, "system-status-main");
+    await until(() => text(status) === "Not connected to the game", "the status line");
     store.app.saveBroken = true;
-    await until(() => !classOf(dot()).includes("is-hidden"), "the dot");
-    assert.equal(text(support), "Support: your save has problems");
+    store.app.heartbeat = true;
+    await until(() => text(status) === "", "nothing to say, connected with a broken save");
+    assert.doesNotMatch(text(sidebar), /your save/i);
     store.app.saveBroken = false;
+    store.app.heartbeat = false;
 });
 
 test("list nans finds Infinity too, and drop refuses Bits", async (t) => {
@@ -447,4 +570,20 @@ test("list nans finds Infinity too, and drop refuses Bits", async (t) => {
         ok: false,
         message: "Bits can't be dropped. They only exist in the menu.",
     });
+});
+
+test("drop and bulk refuse an amount the game can't use, and read 1,000 as 1000", async (t) => {
+    t.mock.method(console, "error", () => {}); // the refused drops log
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const { dropAmount } = await importRepo("src/cheats/helpers/dropOnChar.js");
+    const refused = { ok: false, message: "Give a whole number, 1 or more, e.g. drop Copper 100" };
+    for (const amount of ["abc", "NaN", "Infinity", "0", "-5", "1.5", "1,00", "1,0000", ",100", "10x"]) {
+        assert.deepEqual(runCheat(`drop Copper ${amount}`, {}), refused, amount);
+        assert.deepEqual(runCheat(`bulk Potion ${amount}`, {}), refused, amount);
+    }
+    const read = [undefined, "", "5", "1,000", "12,345,678", "1e6"].map((amount) => dropAmount(amount));
+    assert.deepEqual(read, [1, 1, 5, 1000, 12345678, 1e6]);
+    // A recipe's number is its place in the tab: the first is 0.
+    assert.equal(dropAmount("0", "SmithingRecipes7"), 0);
+    assert.throws(() => dropAmount("-1", "SmithingRecipes7"), /0 or more/);
 });

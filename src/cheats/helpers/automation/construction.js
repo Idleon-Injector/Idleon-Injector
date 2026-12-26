@@ -7,9 +7,10 @@
  * index (0-8 buildings, 9-17 towers, 18-26 shrines), save is "Save for it": those take free slots first.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, inMap } from "./engine.js";
+import { belowStopAt, countOn, inMap } from "./engine.js";
 
 const BUILDINGS = Array.from({ length: 27 }, (_, b) => b);
 // TowerInfo[54..61] is the queue; TowerBuildSlots isn't capped and a 9th slot would be cog data.
@@ -22,8 +23,6 @@ const COSTS = [
     [4, "TowerSaltCost"],
     [5, "TowerMatCost"],
 ];
-
-let paid = 0; // levels paid since the automation turned on
 
 const workbench = (...args) => events(345)._customBlock_WorkbenchStuff(...args);
 // The construction menu's behavior: its build rate (_GenINFO[12][0], per hour), tab (_GenINFO[3]) and redraws.
@@ -108,7 +107,7 @@ function pay(b) {
     // A shrine's first level makes it placeable.
     if (b > 17 && tower()[b] < 1) gga.ShrineInfo[b - 18][3] = 1;
     tower()[b] += 1;
-    paid++;
+    logDone("Built", cList.TowerInfo[b][0], { to: tower()[b], many: "buildings" });
     storage()._TRIGGERtext = "z";
     gga.PixelHelperActor[5].shout("_customEvent_PostOfficeIMG");
     redraw(["_customEvent_WorkbenchStuff", "be"], slotsAndPanel());
@@ -189,16 +188,16 @@ export function getAutomationConstruction() {
     };
 }
 
-export const startConstruction = () => {
-    paid = 0;
-};
-
-export function constructionStatus() {
+export function constructionWaiting() {
     if (!switchedOn()) return "No building is switched on";
     if (!inMap()) return "Waiting for a character to be in game";
-    if (busy()) return "Completing and paying wait while the game is busy";
-    const levels = paid === 1 ? "1 level" : `${paid} levels`;
-    return paid ? `Building; ${levels} paid since it started` : "Filling free slots, completing and paying";
+    return busy() ? "Completing and paying wait while the game is busy" : null;
+}
+
+export const constructionPicks = () => [countOn("building", BUILDINGS, cheatConfig.automation.construction)];
+
+export function constructionStatus() {
+    return constructionWaiting() ?? "Filling free slots, completing and paying";
 }
 
 /**

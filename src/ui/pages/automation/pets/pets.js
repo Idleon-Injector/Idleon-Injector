@@ -1,7 +1,7 @@
 /**
- * Automation › Pets: the pets automation's switch, with its line saying what it is doing (the next free pull, the pet
- * it last pulled, or why a ready pull waits), then the daily free pet's switch and the box it comes from: the current
- * set or Legacy, whatever the game's pet menu has picked.
+ * Automation › Pets: the daily free pet, with its switch and the box it comes from: the current set or Legacy, whatever
+ * the game's pet menu has picked. The automation's own switch says what it is doing (the next free pull, or why a ready
+ * pull waits).
  *
  * The line is the automation's status in readComputed("automation", "list"), as on the Overview. Saves
  * cheatConfig.automation.pets: { id: "daily", on, box } ("legacy" for Legacy, left out for the current set).
@@ -9,37 +9,38 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { Said } from "../../../components/inPlace.js";
-import {
-    AutomationPage,
-    PickRow,
-    automationColumns,
-    createAutomationPicks,
-    useAutomationTab,
-} from "../../../components/views/account/automation.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import { createAutomationPicks, useAutomationTab } from "../../../components/views/account/automation.js";
+import { AutomationPress, pickThings, useAutomationPress } from "../../../components/views/account/automationPress.js";
+
+const { div, span } = van.tags;
 
 const CHEAT = "automation pets";
 const DESCRIPTION = "Your daily free pet, pulled when it's ready.";
 const BOX = {
     field: "box",
-    title: "Box",
+    title: "From the box",
     options: [
         { value: null, label: "Current set" },
         { value: "legacy", label: "Legacy" },
     ],
 };
-const COLUMNS = automationColumns({ selects: [BOX], stopAt: null });
 
 const PetsAutomationTab = () => {
+    const page = useAutomationPress();
+    const grid = page.group("pets");
+    const body = div(grid.node);
     const tab = useAutomationTab({
         label: "Pets automation",
         cheats: [CHEAT],
-        switchColumn: COLUMNS.on,
-        read: (automation) => picks.sync(automation.pets),
+        shownIn: [body],
+        read: async (automation) => {
+            await page.ready(["place:Pets"]);
+            picks.sync(automation.pets);
+            grid.show([freePet()]);
+        },
     });
     const [automation] = tab.entries;
-    // Switching one on switches Pets on too (now and at start), in the same save; after every save the page reads the
+    // Switching it on switches Pets on too (now and at start), in the same save; after every save the page reads the
     // game again.
     const picks = createAutomationPicks("pets", {
         cheat: CHEAT,
@@ -47,24 +48,31 @@ const PetsAutomationTab = () => {
         afterSave: tab.afterSave,
         item: "a pull",
     });
+    const things = pickThings({ picks, tab, verb: "Pull it", stopAt: null, selects: [BOX] });
+    const box = picks.field("daily", BOX.field);
+    const freePet = () =>
+        things.thing({
+            id: "daily",
+            name: "Free pet",
+            picture: "place:Pets",
+            bonus: "One free pull a day.",
+            note: () => span(BOX.options.find(({ value }) => value === box.val)?.label ?? BOX.options[0].label),
+        });
 
     tab.load();
 
-    return AutomationPage({
+    return AutomationPress({
+        page,
         title: "Pets",
-        page: "automation.pets",
         description: DESCRIPTION,
-        columns: COLUMNS,
+        what: "Pets",
+        name: "Free pet",
+        views: [{ tab, title: "Daily free pet", things: grid.things, resave: picks.resave }],
+        body,
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
         busy: () => tab.loading.val,
-        notices: Said({ said: tab.waiting.over(van.state(null)), className: "said--line" }),
-        what: "Pets",
-        body: [
-            AccountSection({ title: "Settings", body: [tab.switches] }),
-            COLUMNS.head("Pulls"),
-            PickRow({ picks, id: "daily", name: "Free pet", verb: "Pull", stopAtTitle: null, selects: [BOX] }),
-        ],
+        clear: things.clear,
     });
 };
 

@@ -12,15 +12,9 @@ const kit = await automationTabKit();
 const { text, byClass, sent, fileSent, status, until } = kit;
 const tab = (await importRepo("src/ui/pages/automation/critter-traps/critter-traps.js")).default.component();
 const loadingText = text(tab);
-const row = (name) => kit.row(tab, name);
-await until(() => row("Lumi_Main"), "the Critter Traps page to load");
-// A read-only value of a row, by its column ("Done", "Next done").
-const value = (node, column) =>
-    kit.shown(
-        byClass(node, "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === column)
-            ?.childNodes.at(-1)
-    );
+const row = (name) => kit.thing(tab, name);
+const { note } = kit;
+await until(() => kit.tile(tab, "Lumi_Main"), "the Critter Traps page to load");
 const stats = () => text(byClass(tab, "automation-stats")[0]);
 const refresh = async (change) => {
     change();
@@ -39,24 +33,17 @@ test("while it reads, the page says so", () => {
     assert.match(loadingText, /Reading the traps/);
 });
 
-test("the title says how many placed traps are done; each character has a line with its traps", () => {
+test("the title says how many placed traps are done; each character has its traps", async () => {
     assert.equal(stats(), "5 / 30 done");
     assert.equal(status(tab, "Critter Traps"), "Off");
-    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings"]);
-    assert.deepEqual(
-        byClass(tab, "automation-values").map((node) => text(byClass(node, "account-row__name")[0])),
-        characters()
-    );
-    assert.deepEqual(
-        ["Done", "Placed", "Next done"].map((column) => value(row("Lumi_Main"), column)),
-        ["1", "3", "In 1h 0m"]
-    );
-    assert.deepEqual(
-        ["Done", "Placed", "Next done"].map((column) => value(row("Lumi_Alt"), column)),
-        ["0", "3", "In 30m"]
-    );
-    assert.equal(value(row("Lumi_Beasty"), "Next done"), "None placed");
-    assert.equal(kit.checkbox(row("Lumi_Main")), undefined, "a character has no switch");
+    assert.deepEqual(byClass(tab, "press-tile__name").map(text), characters());
+    assert.equal(note(tab, "Lumi_Main"), "1 of 3 done");
+    assert.match(text(await row("Lumi_Main")), /1 of 3 traps doneNext one in 1h 0m/);
+    assert.match(text(await row("Lumi_Main")), /Critter Traps is off\./);
+    assert.match(text(await row("Lumi_Alt")), /0 of 3 traps doneNext one in 30m/);
+    assert.equal(note(tab, "Lumi_Beasty"), "No traps");
+    assert.match(text(await row("Lumi_Beasty")), /No traps placed/);
+    assert.equal(kit.checkbox(await row("Lumi_Main")), undefined, "a character has no switch");
     assert.equal(kit.button(tab, "Enable all"), undefined, "nothing to switch per character");
 });
 
@@ -64,50 +51,51 @@ test("a character whose traps are all done says so, and the page follows the gam
     await refresh(() => {
         for (const trap of trapsOf("Lumi_Main")) if (trap[0] !== -1) trap[2] = trap[6];
     });
-    assert.equal(value(row("Lumi_Main"), "Next done"), "All done");
-    assert.equal(value(row("Lumi_Main"), "Done"), "3");
+    assert.equal(note(tab, "Lumi_Main"), "3 of 3 done");
+    assert.match(text(await row("Lumi_Main")), /3 of 3 traps done/);
+    assert.doesNotMatch(text(await row("Lumi_Main")), /Next one/);
     assert.equal(stats(), "7 / 30 done");
 });
 
-test("with no traps placed, every line says None placed and the title 0 / 0 done", async () => {
+test("with no traps placed, every character says No traps and the title 0 / 0 done", async () => {
     await refresh(() => {
         for (const name of characters()) for (const trap of trapsOf(name)) trap[0] = -1;
     });
     assert.equal(stats(), "0 / 0 done");
-    for (const name of characters()) assert.equal(value(row(name), "Next done"), "None placed", name);
+    for (const name of characters()) assert.equal(note(tab, name), "No traps", name);
 });
 
 test("Claim at saves on Enter as a whole number; one out of range is refused at its field", async () => {
-    await kit.type(row("Claim at"), "4");
+    await kit.type(await row("Claim at"), "4");
     assert.equal(sent("trapsMinReady"), 4);
     assert.equal(fileSent("trapsMinReady"), 4);
-    assert.equal(kit.field(row("Claim at")).attributes["aria-label"], "Claim at done traps");
+    assert.equal(kit.field(await row("Claim at")).attributes["aria-label"], "Critter Traps claim at");
     for (const typed of ["0", "101", "-1"]) {
         const before = kit.updates.length;
-        await kit.type(row("Claim at"), typed);
+        await kit.type(await row("Claim at"), typed);
         assert.equal(kit.updates.length, before, `${typed} isn't sent`);
-        assert.match(text(row("Claim at")), /from 1 to 100/);
+        assert.match(text(await row("Claim at")), /from 1 to 100/);
     }
 });
 
 test("a Claim at the game refuses says why at its row, and the next try saves", async () => {
     kit.fake.refuseNextUpdates = 1;
-    await kit.type(row("Claim at"), "6");
-    assert.match(text(row("Claim at")), /the game is busy/);
-    await kit.type(row("Claim at"), "6");
+    await kit.type(await row("Claim at"), "6");
+    assert.match(text(await row("Claim at")), /the game is busy/);
+    await kit.type(await row("Claim at"), "6");
     assert.equal(sent("trapsMinReady"), 6);
-    assert.doesNotMatch(text(row("Claim at")), /the game is busy/);
+    assert.doesNotMatch(text(await row("Claim at")), /the game is busy/);
 });
 
 test("the switch turns the automation on now and at start, and says what it waits for", async () => {
-    await kit.flip(row("Critter Traps"), true);
+    await kit.flip(await row("Critter Traps"), true);
     assert.equal(kit.running("automation traps"), true);
     assert.deepEqual(kit.fake.startup, ["automation traps"]);
     await until(
         () => /^Waiting for /.test(status(tab, "Critter Traps")),
         () => `a waiting status line, not ${status(tab, "Critter Traps")}`
     );
-    await kit.flip(row("Critter Traps"), false);
+    await kit.flip(await row("Critter Traps"), false);
     await until(() => status(tab, "Critter Traps") === "Off", "the switch row to say Off");
 });
 

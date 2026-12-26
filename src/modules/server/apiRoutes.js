@@ -10,8 +10,9 @@ const { setupConfigRoutes } = require("./routes/config");
 const { setupUpdateRoutes } = require("./routes/updates");
 const { setupSaveCopyRoutes } = require("./routes/saveCopies");
 const { setupConfigHistoryRoutes } = require("./routes/configHistory");
-const { setupChangeRoutes } = require("./routes/changes");
+const { createChangeLog, setupChangeRoutes } = require("./routes/changes");
 const { setupSupportRoutes } = require("./routes/support");
+const { lanAddress } = require("./lanAddress");
 const { gameClosed } = require("./wsServer");
 
 const log = createLogger("API");
@@ -28,20 +29,25 @@ const log = createLogger("API");
  * @param {number} config.cdpPort - Chrome DevTools Protocol port
  * @param {string} [config.saveCopiesDir] - Where save copies go (the injector's folder by default)
  * @param {string} [config.configCopiesDir] - Where config copies are (the injector's folder by default)
- * @returns {() => Promise<void>} stops the routes' timers; resolves once a save copy being taken is stored
+ * @returns {(() => Promise<void>) & {pullSaveCopy: () => Promise<void>}} stops the routes' timers; resolves once a save
+ *   copy being taken is stored. `pullSaveCopy` stores the copy the game still holds, for a page about to be reloaded
  */
 function setupApiRoutes(app, context, client, config) {
     const gameBridge = createGameBridge(client.Runtime, context);
     const { cdpPort } = config;
+    // The injector reads its own settings once, at start: one changed since waits for a restart.
+    const startedWith = { ...config.injectorConfig };
 
     setupUpdateRoutes(app, client, config.injectorConfig);
     setupCheatRoutes(app, gameBridge, config.cheatConfig);
-    setupGameRoutes(app, gameBridge);
+    const changes = createChangeLog();
+    setupGameRoutes(app, gameBridge, changes);
+    setupChangeRoutes(app, changes, gameBridge);
     setupSearchRoutes(app, gameBridge);
     setupConfigRoutes(app, gameBridge, config);
     const saveCopies = setupSaveCopyRoutes(app, gameBridge, config.saveCopiesDir);
     setupConfigHistoryRoutes(app, gameBridge, config, config.configCopiesDir);
-    const support = setupSupportRoutes(app, gameBridge, config, setupChangeRoutes(app));
+    const support = setupSupportRoutes(app, gameBridge, config, changes.actions);
 
     // Nothing re-attaches after the game closes, so the status stays "game closed" until a restart.
     let gameOpen = true;
@@ -61,7 +67,7 @@ function setupApiRoutes(app, context, client, config) {
 
     app.get("/api/app-info", (req, res) => {
         try {
-            res.json({ version });
+            res.json({ version, address: lanAddress(), startedWith });
         } catch (error) {
             log.error("Error in /api/app-info:", error);
             res.status(500).json({ error: error.message });
@@ -111,7 +117,7 @@ function setupApiRoutes(app, context, client, config) {
         });
     });
 
-    return stop;
+    return Object.assign(stop, { pullSaveCopy: saveCopies.pullSaveCopy });
 }
 
 module.exports = { setupApiRoutes };

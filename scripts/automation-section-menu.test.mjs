@@ -1,5 +1,5 @@
-// The sidebar's Automation entry (#249, Lumi's picks on #255): it opens like the worlds, its list only, and its code
-// column shows its drawing instead of "AUT".
+// The sidebar's Automation entry (#249, Lumi's picks on #255): it opens like the worlds, its list only, with its
+// drawing before its name.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
@@ -11,6 +11,8 @@ const TinyRouter = require("../src/modules/server/tinyRouter");
 const router = new TinyRouter();
 // The sidebar's My cheats reads the startup cheats from the config.
 router.get("/api/config", (req, res) => res.json({ startupCheats: [] }));
+// No game picture: every entry shows its drawing.
+router.get("/api/game/pictures", (req, res) => res.json({ pictures: null }));
 const { store } = await loadUi(router);
 // The Sidebar reads the window size when it loads, the pins listen for the window's focus, and the Sidebar's status line
 // listens on the document for outside clicks.
@@ -59,19 +61,32 @@ for (const [key, first] of [
     });
 }
 
-test("Automation's code column shows its drawing, not AUT, in the menu and atop its list", async () => {
+test("an entry shows its drawing while the game has no picture of it, in the menu and atop its list", async () => {
     const codeOf = (node) =>
-        find(node, (el) => /menu-nav-code/.test(el.className ?? el.attributes?.class ?? ""))[0].childNodes[0];
+        find(node, (el) => /menu-nav-code/.test(el.className ?? el.attributes?.class ?? ""))[0].childNodes[0]
+            .childNodes[0];
     menuLevel.val = null;
     await settle();
     assert.equal(codeOf(entry(Sidebar(), "automation")).nodeName, "svg");
-    assert.equal(
-        String(codeOf(entry(Sidebar(), 2)).data ?? codeOf(entry(Sidebar(), 2))),
-        "W2",
-        "a world keeps its code"
-    );
+    assert.equal(codeOf(entry(Sidebar(), 2)).nodeName, "svg");
     menuLevel.val = "automation";
     await settle();
     const head = find(Sidebar(), (el) => /drill-title/.test(el.className ?? el.attributes?.class ?? ""))[0];
     assert.equal(codeOf(head).nodeName, "svg");
+});
+
+test("a list that closed stops following the open page", async () => {
+    globalThis.document.body.append(Sidebar());
+    const { default: vanX } = await importRepo("src/ui/vendor/van-x-0.6.3.js");
+    // VanJS lets go of what follows a state once its node has left the page; what no node owns, it keeps for good.
+    const keptForGood = () =>
+        vanX.stateFields(store.app).activeTab._listeners.filter((l) => l._dom && !l._dom.nodeType).length;
+    menuLevel.val = null;
+    await settle();
+    const before = keptForGood();
+    for (const level of [2, null, "automation", null]) {
+        menuLevel.val = level;
+        await settle();
+    }
+    assert.equal(keptForGood(), before);
 });

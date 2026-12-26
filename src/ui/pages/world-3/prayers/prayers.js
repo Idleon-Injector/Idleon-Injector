@@ -1,39 +1,51 @@
 /**
  * Account-wide prayer levels and per-character equipment.
  *
- * One list in the game's order, each prayer's bonus first, its name and curse under it. The character whose prayers
- * Equip changes is picked on the line under the title. Unlock all, Max all and Unequip all sit in the tray and act on
- * the prayers the top bar's search shows; Unequip asks there first.
+ * A grid in the game's order. A pressed prayer shows on the right with its bonus, its curse, its level and whether the
+ * character picked on the line under the title has it on; with none pressed the same place unlocks, maxes or unequips the
+ * ones the top bar's search shows (components/PressLevels.js). Unequip all asks first.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { askAtField } from "../../../components/inPlace.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
+import { LevelNote, roomOf, usePressLevels } from "../../../components/views/account/components/PressLevels.js";
+import {
+    failedFlip,
+    notSaved,
+    PressHead,
+    PressSwitch,
+} from "../../../components/views/account/components/PressPage.js";
+import { BigPicture, PressField } from "../../../components/views/account/components/PressParts.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
     CHARACTER_CHANGED,
     bonusText,
     cleanName,
-    createStaticRowReconciler,
     getOrCreateState,
     readCharacterInPlay,
-    resolveNumberInput,
     unwrapH,
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, span } = van.tags;
+// What a prayer gives and takes at a level, as the game's own list counts it.
+const prayerLines = ([bonus, curse, gives, takes], level) => {
+    const at = (value) => Math.round(Number(value) * Math.max(1, 1 + (level - 1) / 10));
+    return [bonusText(bonus, at(gives)), `Curse: ${bonusText(curse, at(takes))}`];
+};
+
+// The game's list starts with a stand-in and has rows still to come (no max level).
+const isPrayer = (data) => data[0] !== "Some_Prayer_Name0" && Number(data[9]) > 0;
+
+const { div } = van.tags;
+
+const ACROSS = [7, 6, 5, 4, 3];
 
 export const savedPath = (name, slot) => `PlayerDATABASE.h[${name}].h.Prayers[${slot}]`;
 
@@ -43,15 +55,6 @@ export const calculateCapacity = (wizardLevel, thresholds, gemSlots) => {
         if (wizardLevel >= threshold) capacity = index + 1;
     });
     return Math.max(0, Math.min(12, Math.round(capacity + Number(gemSlots || 0))));
-};
-
-export const calculateGamingPercent = (gamingBits, letters) => {
-    if (typeof gamingBits !== "string") return 0;
-    const letterList = toIndexedArray(letters ?? []);
-    const bits = [9, 39, 53].map(
-        (index) => Boolean(letterList[index]) && gamingBits.includes(String(letterList[index]))
-    );
-    return 20 * bits.filter(Boolean).length;
 };
 
 export const equipmentPlan = (state, player, ids) => {
@@ -91,21 +94,21 @@ const PrayersTab = () => {
     const selected = van.state("");
     const snapshot = van.state(null);
     const message = van.state("");
-    const levelStates = new Map();
-    const metadataStates = new Map();
     const bulkStatus = useWriteStatus();
-    const rows = div({ class: "account-page-pane" });
-    // Each prayer's row, so the tools act only on the prayers the top bar's search shows.
-    const rowOf = new Map();
-    const shownIds = () =>
-        (snapshot.val?.definitions ?? []).map(({ id }) => id).filter((id) => shownBySearch(rowOf.get(id)));
-    const reconcileRows = createStaticRowReconciler(rows);
+    // Each prayer's Equipped switch: its last failed save, about the picked character.
+    const flips = new Map();
+    const flipOf = (id) => getOrCreateState(flips, id, null);
+    const forgetFlips = () => flips.forEach((flip) => (flip.val = null));
     const characterSelector = createCharacterSelector({
         id: "prayers-character",
         selected,
         disabled: () => busy.val || loading.val || Boolean(error.val),
+        // A change that failed says so on this character's prayers: they stay.
+        stay: () => Boolean(message.val),
         onChange: (event) => {
-            if (!busy.val) selected.val = event.target.value;
+            if (busy.val) return;
+            selected.val = event.target.value;
+            forgetFlips();
         },
         info: () => (snapshot.val ? slotsLine() : ""),
     });
@@ -113,40 +116,29 @@ const PrayersTab = () => {
 
     const readSnapshot = async () => {
         const current = await readCharacterInPlay();
-        const [
-            rawNames,
-            rawLevels,
-            rawDefinitions,
-            rawActive,
-            gemSlots,
-            rawThresholds,
-            gamingBits,
-            letters,
-            rawTrials,
-        ] = await Promise.all([
+        const [rawNames, rawLevels, rawDefinitions, rawActive, gemSlots, rawThresholds, rawTrials] = await Promise.all([
             gga("GetPlayersUsernames"),
             gga("PrayersUnlocked"),
             readCList("PrayerInfo"),
             gga("PrayersActive"),
             gga("GemItemsPurchased[114]"),
             readCList("RANDOlist[9]"),
-            gga("Gaming[12]"),
-            gga("Number2Letter"),
             readCList("WorshipBASEinfos"),
         ]);
         const roster = toIndexedArray(rawNames);
         const names = roster.filter((name) => typeof name === "string" && name && !name.startsWith("__"));
-        const entries = await readGgaEntries("PlayerDATABASE.h", names, ["Prayers", "CharacterClass", "Lv0"]);
         const trials = toIndexedArray(rawTrials).map((raw) => toIndexedArray(raw)[2]);
         const trialKeys = [...new Set(trials.filter((key) => typeof key === "string" && key.length > 0))];
-        const trialMonsters =
-            trialKeys.length > 0 ? await readGgaEntries("MonsterDefinitionsGET.h", trialKeys, ["Name"]) : {};
+        const [entries, trialMonsters] = await Promise.all([
+            readGgaEntries("PlayerDATABASE.h", names, ["Prayers", "CharacterClass", "Lv0"]),
+            trialKeys.length > 0 ? readGgaEntries("MonsterDefinitionsGET.h", trialKeys, ["Name"]) : {},
+        ]);
         if (!names.includes(current)) throw new Error(CHARACTER_CHANGED);
         await readCharacterInPlay(current);
         const levels = toIndexedArray(rawLevels).map(Number);
         const definitions = toIndexedArray(rawDefinitions)
             .map((raw, id) => ({ id, data: toIndexedArray(raw) }))
-            .filter(({ data }) => data[0] !== "Some_Prayer_Name0" && Number(data[9]) > 0);
+            .filter(({ data }) => isPrayer(data));
         const active = toIndexedArray(rawActive).map(Number);
         const thresholds = toIndexedArray(rawThresholds).slice(0, 8).map(Number);
         const players = names.map((name) => {
@@ -175,7 +167,6 @@ const PrayersTab = () => {
             ...players.filter((player) => [32, 34, 35].includes(player.classId)).map((player) => player.level)
         );
         const capacity = calculateCapacity(wizardLevel, thresholds, gemSlots);
-        const gamingPercent = calculateGamingPercent(gamingBits, letters);
         return {
             current,
             players,
@@ -183,31 +174,42 @@ const PrayersTab = () => {
             definitions,
             trialNames: trials.map((key) => cleanName(unwrapH(trialMonsters[key])?.Name || key || "")),
             capacity,
-            gamingPercent,
         };
     };
 
-    const applySnapshot = (next) => {
+    const applySnapshot = async (next) => {
+        // The row over the prayers too, or it would push them down when it comes in.
+        await characterSelector.setCharacters(next.players.map((player) => player.name));
         if (!next.players.some((player) => player.name === selected.val)) selected.val = next.current;
         snapshot.val = next;
-        characterSelector.setCharacters(next.players.map((player) => player.name));
-        next.definitions.forEach(({ id, data }) => {
-            getOrCreateState(levelStates, id).val = next.levels[id];
-            getOrCreateState(metadataStates, id, data).val = data;
-        });
-        reconcileRows(next.definitions.map(({ id }) => id).join("|"), () =>
-            next.definitions.map(({ id }) => renderRow(id))
-        );
+        await prayers.show([
+            {
+                things: next.definitions.map(({ id, data }) => ({
+                    index: id,
+                    name: cleanName(data[0]),
+                    lines: [bonusText(data[1]), `Curse: ${bonusText(data[2])}`],
+                    says: data.slice(1, 5),
+                    // Prayer<id>, the picture on the game's prayer list.
+                    picture: `prayer:${id}`,
+                    level: next.levels[id],
+                    max: Number(data[9]),
+                })),
+            },
+        ]);
     };
 
+    // Reads and changes run one at a time: `turn` ends with the one that runs now.
+    let turn = null;
+    const takeTurn = (task) => {
+        busy.val = true;
+        const mine = task().finally(() => (busy.val = false));
+        turn = mine.catch(() => {});
+        return mine;
+    };
     const load = async () => {
         if (busy.val) return;
-        busy.val = true;
-        try {
-            await runLoad(async () => applySnapshot(await readSnapshot()));
-        } finally {
-            busy.val = false;
-        }
+        message.val = "";
+        await takeTurn(() => runLoad(async () => applySnapshot(await readSnapshot())));
     };
 
     const checkContext = async (current, target) => {
@@ -233,7 +235,9 @@ const PrayersTab = () => {
     // character the change is for; once another is picked, it refuses.
     const execute = async (buildPlan, ask, target = selected.val) => {
         if (unavailable()) throw new Error("Prayers are busy or unavailable. Refresh and try again.");
-        busy.val = true;
+        return takeTurn(() => change(buildPlan, ask, target));
+    };
+    const change = async (buildPlan, ask, target) => {
         message.val = "";
         let attempted = 0;
         let verified = 0;
@@ -267,8 +271,10 @@ const PrayersTab = () => {
                 attempted += writes.length;
                 touchedLive = touchedLive || writes.some((write) => write.path.startsWith("PrayersActive["));
                 try {
-                    if (writes.length === 1) await writeVerified(writes[0].path, writes[0].value);
-                    else await writeManyVerified(writes);
+                    // PrayersActive holds the prayers of whoever is in play: the game checks who that is as it writes.
+                    const whose = touchedLive ? { character: initial.current } : {};
+                    if (writes.length === 1) await writeVerified(writes[0].path, writes[0].value, whose);
+                    else await writeManyVerified(writes, whose);
                     verified += writes.length;
                 } catch (caught) {
                     if (caught.results) verified += caught.results.filter((result) => result.ok).length;
@@ -283,7 +289,7 @@ const PrayersTab = () => {
                 touchedLive = false;
             }
             await writeBatch(plan.levels);
-            applySnapshot(await readSnapshot());
+            await applySnapshot(await readSnapshot());
             return { value: plan.value };
         } catch (caught) {
             // Asking again happens beside the field, before anything was written.
@@ -299,9 +305,9 @@ const PrayersTab = () => {
                 }
             }
             await runLoad(async () => applySnapshot(await readSnapshot()));
+            // Said where it was pressed, with how much of it may have landed.
+            caught.message = message.val;
             throw caught;
-        } finally {
-            busy.val = false;
         }
     };
 
@@ -310,7 +316,7 @@ const PrayersTab = () => {
     const lockAsks = new Map();
     const askAtLevel = (id) => {
         if (!lockAsks.has(id)) {
-            const label = `${cleanName(getOrCreateState(metadataStates, id).val[0])} level`;
+            const label = `${prayers.things.val.find(({ index }) => index === id).name} level`;
             const field = () =>
                 [...document.querySelectorAll("input[aria-label]")].find(
                     (input) => input.getAttribute("aria-label") === label
@@ -325,29 +331,37 @@ const PrayersTab = () => {
         return result.cancelled ? result : result.value;
     };
 
-    const toggleEquipment = (id, wasEquipped) =>
-        execute((state) => {
-            const player = state.players.find((entry) => entry.name === selected.val);
-            if (!player) throw new Error("Selected character no longer exists.");
-            const equipped = player.prayers.includes(id);
-            if (equipped !== wasEquipped) throw new Error("Equipment changed. Refresh and try again.");
-            if (equipped) return { equipment: equipmentPlan(state, player, [id]), levels: [] };
-            if (!(state.levels[id] > 0)) throw new Error("Unlock this prayer before equipping it.");
-            if (player.prayers.filter((val) => val !== -1).length >= state.capacity) {
-                throw new Error("No usable prayer slots remain.");
-            }
-            const slot = player.prayers.indexOf(-1);
-            if (slot === -1) throw new Error("No usable prayer slots remain.");
-            const equipment = [{ path: savedPath(player.name, slot), value: id }];
-            if (player.name === state.current) equipment.push({ path: `PrayersActive[${slot}]`, value: id });
-            return { equipment, levels: [] };
-        });
+    // Its switch stays on while another change saves (it would lose the keys' place), so a flip waits for that one.
+    const toggleEquipment = async (id, wasEquipped, target = selected.val) => {
+        while (busy.val) await turn;
+        return execute(
+            (state) => {
+                const player = state.players.find((entry) => entry.name === target);
+                if (!player) throw new Error("Selected character no longer exists.");
+                const equipped = player.prayers.includes(id);
+                if (equipped !== wasEquipped) throw new Error("Equipment changed. Refresh and try again.");
+                if (equipped) return { equipment: equipmentPlan(state, player, [id]), levels: [] };
+                if (!(state.levels[id] > 0)) throw new Error("Unlock this prayer before equipping it.");
+                if (player.prayers.filter((val) => val !== -1).length >= state.capacity) {
+                    throw new Error("No usable prayer slots remain.");
+                }
+                const slot = player.prayers.indexOf(-1);
+                if (slot === -1) throw new Error("No usable prayer slots remain.");
+                const equipment = [{ path: savedPath(player.name, slot), value: id }];
+                if (player.name === state.current) equipment.push({ path: `PrayersActive[${slot}]`, value: id });
+                return { equipment, levels: [] };
+            },
+            undefined,
+            target
+        );
+    };
 
     // `only`: the prayers the search showed when the tool was pressed. Unequip was asked in the tray already, about
     // `asked`: it unequips that character's prayers, and refuses once another is picked.
     const bulk = async (mode, only, asked = selected.val) => {
         if (unavailable()) return;
-        await bulkStatus.run(() =>
+        let raised = [];
+        const { ok } = await bulkStatus.run(() =>
             execute(
                 (state) => {
                     if (mode === "unequip") {
@@ -363,16 +377,14 @@ const PrayersTab = () => {
                             confirmation: `unequip ${ids.length} from ${player.name}`,
                         };
                     }
-                    const levels = state.definitions
+                    raised = state.definitions
                         .filter(({ id }) => only.includes(id))
                         .filter(({ id, data }) =>
                             mode === "unlock" ? state.levels[id] === 0 : state.levels[id] !== Number(data[9])
                         )
-                        .map(({ id, data }) => ({
-                            path: `PrayersUnlocked[${id}]`,
-                            value: mode === "unlock" ? 1 : Number(data[9]),
-                        }));
-                    if (!levels.length) return { equipment: [], levels: [], cancelled: true };
+                        .map(({ id, data }) => ({ id, value: mode === "unlock" ? 1 : Number(data[9]) }));
+                    if (!raised.length) return { equipment: [], levels: [], cancelled: true };
+                    const levels = raised.map(({ id, value }) => ({ path: `PrayersUnlocked[${id}]`, value }));
                     // Unlock and Max all run on one click (#25). Max brings a prayer above its cap down to it: that
                     // is what Max means (Lumi, 2026-11-20), and Undo puts it back.
                     return { equipment: [], levels, confirmation: null };
@@ -381,57 +393,21 @@ const PrayersTab = () => {
                 asked
             )
         );
-    };
-
-    const renderRow = (id) => {
-        const level = getOrCreateState(levelStates, id);
-        const metadata = getOrCreateState(metadataStates, id);
-        const equipmentStatus = useWriteStatus();
-        const isEquipped = () =>
-            Boolean(snapshot.val?.players.find((player) => player.name === selected.val)?.prayers.includes(id));
-        const row = EditableNumberRow({
-            valueState: level,
-            normalize: (raw) => resolveNumberInput(raw, { min: 0, max: Number(metadata.val[9]) }),
-            write: (next) => setLevel(id, next),
-            // Not while a save runs: the field keeps focus, and `execute` refuses a save that overlaps.
-            disabled: () => loading.val || Boolean(error.val) || !snapshot.val,
-            rowClass: "prayer-row",
-            inputProps: { "aria-label": `${cleanName(metadata.val[0])} level` },
-            maxAction: { label: "Max", value: () => Number(metadata.val[9]) },
-            // The bonus first, then the name and the curse it brings, in the game's words.
-            renderInfo: () =>
-                span(
-                    { class: "prayer-row__titles" },
-                    RowTitles({ bonus: () => bonusText(metadata.val[1]), name: () => cleanName(metadata.val[0]) }),
-                    span({ class: "prayer-row__curse" }, () => `Curse: ${bonusText(metadata.val[2])}`)
-                ),
-            cap: () => Number(metadata.val[9]),
-            renderBadge: () => (level.val === 0 ? "Locked" : isEquipped() ? "Equipped" : ""),
-            renderExtraActions: () =>
-                ActionButton({
-                    label: () => (isEquipped() ? "Unequip" : "Equip"),
-                    status: equipmentStatus.status,
-                    className: "prayer-row__equip-btn",
-                    disabled: () => unavailable() || (!isEquipped() && level.val === 0),
-                    onClick: () => {
-                        if (unavailable()) return;
-                        const wasEquipped = isEquipped();
-                        void equipmentStatus.run(() => toggleEquipment(id, wasEquipped));
-                    },
-                }),
-        });
-        rowOf.set(id, row);
-        return row;
+        // What one's own save couldn't do is done now.
+        if (ok)
+            for (const { id, value } of raised) if (prayers.levels(id).val === value) prayers.failures.of(id).val = "";
     };
 
     const selectedPlayer = () => snapshot.val?.players.find((entry) => entry.name === selected.val);
     const prayerWord = (n) => `prayer${n === 1 ? "" : "s"}`;
+    const isOn = (id) => Boolean(selectedPlayer()?.prayers.includes(id));
+    const shownIds = () => prayers.shown().map(({ index }) => index);
     // The shown prayers the picked character has on.
-    const equippedShown = () => shownIds().filter((id) => selectedPlayer()?.prayers.includes(id));
+    const equippedShown = () => shownIds().filter(isOn);
 
     // Unlock and Max all only raise (Max brings a level above its cap down to it: that is what Max means, Lumi
     // 2026-11-20, and Undo puts it back), so they run on one press. Unequip takes prayers off, so it asks first.
-    const tools = (_activeId, ask) => {
+    const tools = (ask) => {
         const unequipAll = ActionButton({
             label: "Unequip all",
             status: bulkStatus.status,
@@ -460,48 +436,103 @@ const PrayersTab = () => {
                 },
             });
         return [
-            div({ class: "tabbed-list__tool-group" }, raise("Unlock all", "unlock"), raise("Max all", "max")),
-            div({ class: "tabbed-list__tool-group" }, unequipAll),
+            div(
+                { class: "press-buttons is-alone" },
+                raise("Unlock all", "unlock"),
+                raise("Max all", "max"),
+                unequipAll
+            ),
         ];
     };
 
-    // What the picked character's slots hold, and what Gaming gives with them all empty.
+    const usedSlots = () => selectedPlayer()?.prayers.filter((id) => id !== -1).length ?? 0;
+    const prayers = usePressLevels({
+        one: "Prayer",
+        word: prayerWord,
+        across: ACROSS,
+        state: { loading, error },
+        reload: load,
+        linesAt: ({ says }, level) => prayerLines(says, level),
+        bulk: bulkStatus,
+        // The levels are the account's; what is asked and equipped is the picked character's.
+        whose: () => selected.val,
+        tools,
+        // The ones the picked character has on say so; a locked one stands back.
+        note: ({ index, max }, level) => {
+            const failed = notSaved(failedFlip(flipOf(index), isOn(index)));
+            if (failed) return failed;
+            if (level === 0) return "Locked";
+            if (!isOn(index)) return LevelNote(level, max);
+            return roomOf(prayers.press, ACROSS).roomy ? `Equipped · ${level} / ${max}` : `Equipped · ${level}`;
+        },
+        detail: (prayer) => {
+            const { index, name, picture, max } = prayer;
+            const level = prayers.levels(index);
+            const write = useWriteStatus();
+            return div(
+                { class: "press-lines" },
+                PressHead({ art: BigPicture(prayers.press, picture), name, lines: prayers.linesFor(prayer) }),
+                PressField({
+                    thing: name,
+                    label: "Level",
+                    valueState: level,
+                    write: (next) => setLevel(index, next),
+                    max,
+                    maxAction: true,
+                    failure: prayers.failures.of(index),
+                    // Not while a save runs: the field keeps focus, and `execute` refuses a save that overlaps.
+                    inputProps: { disabled: () => loading.val || Boolean(error.val) || !snapshot.val },
+                }),
+                PressSwitch({
+                    label: "Equipped",
+                    thing: name,
+                    note: () => {
+                        if (level.val === 0) return "Unlock it first.";
+                        if (!isOn(index) && usedSlots() >= snapshot.val.capacity)
+                            return `All ${snapshot.val.capacity} slots are used.`;
+                        return `On ${selected.val}`;
+                    },
+                    checked: () => isOn(index),
+                    // Not while a save runs: the switch keeps focus, and a flip waits its turn.
+                    disabled: () =>
+                        loading.val || Boolean(error.val) || !snapshot.val || (!isOn(index) && level.val === 0),
+                    failed: flipOf(index),
+                    onFlip: (on) => write.run(() => toggleEquipment(index, !on)),
+                })
+            );
+        },
+    });
+
+    // What the picked character's slots hold.
     const slotsLine = () => {
         const player = selectedPlayer();
         if (!player) return "";
-        const used = `${player.prayers.filter((id) => id !== -1).length} / ${snapshot.val.capacity} slots used`;
-        if (!snapshot.val.gamingPercent) return used;
-        const gaming = `${snapshot.val.gamingPercent}% of owned bonuses and no curses`;
-        return player.prayers.every((id) => id === -1)
-            ? `${used}. Gaming gives ${gaming}.`
-            : `${used}. With every slot empty, Gaming gives ${gaming}.`;
+        return `${player.prayers.filter((id) => id !== -1).length} / ${snapshot.val.capacity} slots used`;
     };
 
     void load();
-    return PersistentAccountListPage({
+    return prayers.page({
         title: "Prayers",
-        rootClass: "tab-container scroll-container prayers-page",
         description: "Prayer levels and each character's prayers. Level 0 unequips a prayer everywhere first.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => busy.val || loading.val }),
+        // Only the player's own Refresh takes back what failed.
+        load: () => {
+            prayers.failures.clear();
+            forgetFlips();
+            return load();
+        },
+        busy: () => busy.val,
         toolbar: characterSelector.node,
-        state: { loading, error },
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            div({ class: "write-status", role: "status", "aria-live": "polite", hidden: () => !message.val }, message),
-            ListPanel({
-                body: rows,
-                tools,
-                toolsLabel: () => {
-                    const n = shownIds().length;
-                    return isSearching() ? `${n} matching ${prayerWord(n)}` : `All ${n} ${prayerWord(n)}`;
-                },
-            })
-        ),
-        initialWrapperClass: "account-list",
-        loadingText: "Reading prayers",
-        errorTitle: "Couldn't read prayers",
+        reads: "prayers",
+        className: "press-tall-2",
     });
 };
+
+// Its lines, for the menu's search.
+const lines = async () =>
+    linesOf(
+        await readCList("PrayerInfo"),
+        (prayer) => isPrayer(prayer) && [cleanName(prayer[0]), bonusText(prayer[1])]
+    );
 
 export default definePage({
     id: "w3.prayers",
@@ -509,5 +540,6 @@ export default definePage({
     system: "Prayers",
     description: "Prayer levels and the prayers each character has equipped.",
     keywords: ["Curses"],
+    lines,
     component: PrayersTab,
 });

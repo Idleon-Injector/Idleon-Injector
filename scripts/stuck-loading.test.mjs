@@ -122,6 +122,7 @@ function startWithoutCheats(t, { enableUI = false, mocks = {} } = {}) {
             gameIsOpen: async () => false,
         },
         "./modules/game/cheatInjection": { setupIntercept: async () => client, createCheatContext: () => "window.x" },
+        "./modules/game/crashRescue": { watchForCrash: async () => {} },
         "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
         "./modules/server/apiRoutes": { setupApiRoutes() {} },
         "./modules/cli/cliInterface": { startCliInterface: async () => {} },
@@ -310,6 +311,28 @@ test("a page load that comes while the menu still starts waits to hear if it did
     );
 });
 
+test("every load that got the cheats sends what is on to the console, with the menu off too", async (t) => {
+    const calls = [];
+    const { page, screen } = startWithoutCheats(t, {
+        mocks: {
+            "./modules/server/wsServer": {
+                connectGame: () => calls.push("game"),
+                broadcastCheatStates: async () => calls.push("states"),
+            },
+        },
+    });
+    await until(() => page.reloaded, "the injector's reload");
+    page.emit("load");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(calls, [], "a load without the cheats has nothing to tell");
+    page.cheats = true;
+    page.emit("load");
+    await until(() => screen.parts.includes("3 off"), "the menu's part");
+    page.emit("load"); // the game reloaded: the startup cheats are on again
+    await until(() => calls.length === 4, "the second load's states");
+    assert.deepEqual(calls, ["game", "states", "game", "states"]);
+});
+
 /** main.js stopped without cheats, its keys answered by `choices` in turn; `closes` says each time if the game closed. */
 function stopped(t, { choices, closes }) {
     const order = [];
@@ -335,7 +358,7 @@ function stopped(t, { choices, closes }) {
             "./modules/server/webServer": { createWebServer: () => ({}), startServer: async () => {} },
             "./modules/server/apiRoutes": { setupApiRoutes: () => step("save copy stored") },
             "./modules/shutdown": {
-                closeWithGame() {},
+                closeWithGame: () => order.push("closed with the game"),
                 exitAfterWrites: async (code) => order.push(`exit ${code}`),
                 settle: step("settings saved"),
             },
@@ -371,6 +394,16 @@ test("Try again lets go of the game, closes it, and only then starts the new cop
         "new copy",
     ]);
     assert.deepEqual(screens, ["The cheats didn't load. Press Enter to try again. The game restarts."]);
+});
+
+test("what watches the game hears that the stop screen let it go, and the injector stays open", async (t) => {
+    let answer;
+    const { order, client } = stopped(t, { choices: [new Promise((resolve) => (answer = resolve))], closes: [] });
+    client.on("disconnect", () => order.push("crash rescue ends"));
+    client.close = async () => client.emit("disconnect");
+    await until(() => order.includes("crash rescue ends"), "the end of the connection");
+    assert.ok(!order.includes("closed with the game"));
+    answer("close");
 });
 
 test("a connection that fails to close doesn't stop Try again", async (t) => {

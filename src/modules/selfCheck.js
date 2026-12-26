@@ -11,8 +11,8 @@ const { createLogger } = require("./utils/logger");
 
 const log = createLogger("SelfCheck");
 const uiDir = path.join(__dirname, "../ui");
-// The menu's own files a file names: imports, fetches, href= and CSS url(); local paths only, not the server's /api/.
-const IMPORT = /(?:\bfrom|\bimport|\bfetch|\bhref=|\burl)\s*\(?\s*["'](?!\/api\/)([./][^"']*)["']/g;
+// The menu's own files a file names: imports, fetches, new URL(), href= and CSS url(); local paths only, not the server's /api/.
+const IMPORT = /(?:\bfrom|\bimport|\bfetch|\bnew URL|\bhref=|\burl)\s*\(?\s*["'](?!\/api\/)([./][^"']*)["']/g;
 
 /**
  * Reads the menu's entry page and every file it reaches through the paths files name, plus every page the menu lists.

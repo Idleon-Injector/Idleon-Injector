@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -174,22 +175,24 @@ test("automation shops buys switched-on items into the chest each second, cheape
         readComputed("automation", "list").value.map(({ id, label, on }) => [id, label, on]),
         [
             ["w7.sushi", "Sushi Auto Play", false],
+            ["w7.automation.advicefish", "Advice Fish", false],
             ["classes.automation.armory", "Royal Armory", false],
             ["w7.automation.bubba", "Bubba", false],
             ["w2.automation.bubbles", "Bubbles", false],
             ["w1.automation.orion", "Orion", false],
             ["w2.automation.poppy", "Poppy", false],
-            ["w2.automation.tarpit", "Tar Pit", false],
             ["w3.automation.cogs", "Cogs", false],
             ["classes.automation.compass", "Compass", false],
             ["w3.automation.construction", "Construction", false],
             ["w4.automation.cooking", "Cooking", false],
             ["account.automation.dailygifts", "Daily Gifts", false],
+            ["w6.automation.farming", "Farming", false],
             ["w5.automation.fountain", "Fountain", false],
             ["w5.automation.gaming", "Gaming", false],
             ["w5.automation.gamingloop", "Gaming Loop", false],
             ["account.automation.gemshop", "Gem shop", false],
             ["classes.automation.grimoire", "Grimoire", false],
+            ["classes.automation.outposts", "Outposts", false],
             ["w1.automation.pets", "Pets", false],
             ["w3.automation.refinery", "Refinery", false],
             ["w1.automation.resfund", "Resource Fund", false],
@@ -216,7 +219,9 @@ test("automation shops buys switched-on items into the chest each second, cheape
         [0, 10],
     ]);
     assert.equal(gga.DummyText2, "done");
-    assert.equal(shops().status, "Buying 2 items; 110 bought since it started");
+    assert.equal(shops().status, "Buying cheapest first");
+    assert.deepEqual(didOf("account.automation.shops"), ["Bought 50 Bread", "Bought 60 Copper Ore"]);
+    assert.deepEqual(standsOf("account.automation.shops").picks, [{ what: "item", on: 2, total: 4 }]);
 
     // Nothing left to buy: the chest holds the stop-at and Bread is sold out.
     assert.deepEqual(gga.ChestQuantity, [100, 0, 0, 55, 0]);

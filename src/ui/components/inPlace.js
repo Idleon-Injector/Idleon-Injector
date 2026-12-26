@@ -7,9 +7,15 @@
 
 import van from "../vendor/van-1.6.0.js";
 import { Icons } from "../assets/icons.js";
+import { NO_ANSWER } from "../services/api.js";
+import { lastUndone, lastUnsure } from "../services/changeLog.js";
 import { hideTooltip, showTooltip } from "./Tooltip.js";
 
 const { span } = van.tags;
+
+// One end handler per animation, so replaying one that never ends (less motion asked for, the page left midway) doesn't add
+// another each time.
+const ends = {};
 
 /**
  * Play a one-shot animation again (`data-confirmed`, `data-refused`), even when it is already on; the attribute
@@ -21,24 +27,27 @@ export const replay = (el, name) => {
     el.removeAttribute(attribute);
     void el.offsetWidth; // restart the animation
     el.setAttribute(attribute, "");
-    const done = (e) => {
-        if (e.target !== el) return; // a child's own animation
-        el.removeAttribute(attribute);
-        el.removeEventListener("animationend", done);
+    ends[name] ??= ({ target, currentTarget }) => {
+        if (target !== currentTarget) return; // a child's own animation
+        target.removeAttribute(attribute);
+        target.removeEventListener("animationend", ends[name]);
     };
-    el.addEventListener("animationend", done);
+    el.addEventListener("animationend", ends[name]);
 };
 
 /**
  * What a control last said: null, or `{ kind, text }` with kind "done", "refused" or "failed".
  * "done" and "refused" fade after `ms`; "failed" stays until the next `say`. A said state may also hold kind
  * "waiting" (a step still waiting for the game): muted words with no mark, like "saving…".
+ * "It may have saved." goes once that save is undone.
  */
 export const useSaid = (ms = 4000) => {
     const said = van.state(null);
     let timer = null;
+    let about = null;
     const say = (kind, text) => {
         clearTimeout(timer);
+        about = String(text).includes(NO_ANSWER) ? lastUnsure : null;
         said.val = { kind, text: String(text).replace(/\s*\n\s*/g, " · "), n: (said.val?.n ?? 0) + 1 };
         if (kind === "failed") return;
         // It fades out (the `leaving` class) before it goes.
@@ -51,6 +60,10 @@ export const useSaid = (ms = 4000) => {
         clearTimeout(timer);
         said.val = null;
     };
+    van.derive(() => {
+        const undone = lastUndone.val;
+        if (about && undone?.id === about) clear();
+    });
     return { said, say, clear };
 };
 
@@ -108,6 +121,15 @@ export const announce = (text) => {
     askRegion.textContent = text;
 };
 
+// An answer can stand where the button that asked stood: a press made before the question stood there this long is the
+// second one of a double press, and no answer. It counts from when it was pressed, as a busy page hears of it late.
+export const ANSWER_AFTER = 400;
+// Nor is a key held down since it asked: only a new press answers.
+export const ignoreHeldKey = (e) => {
+    if (e.repeat && e.key === "Enter") e.preventDefault();
+};
+export const isSecondPress = (event, askedAt) => Boolean(event?.isTrusted) && event.timeStamp - askedAt < ANSWER_AFTER;
+
 const armed = new WeakMap();
 const repeatGuarded = new WeakSet();
 /** Forget `button`'s question, if it asked one: the press it was about no longer needs asking. */
@@ -126,31 +148,34 @@ export const disarm = (button) => {
  * The in-place confirm (#25), where a click used to open the browser's confirm popup. `question` is what the second click
  * does, as words that follow "Click again to" ("disable 12 bribes."). The first click arms `button` and returns
  * false: it reads "Click again", the menu's tooltip and screen readers say "Click again to …", and its fill drains
- * over `ms`. A second click within `ms` returns true. If the question or `targets` (what the change touches,
+ * over `ms`. A second click within `ms` returns true, but not the second one of a double click (`event`, the click's:
+ * every caller passes it): the question stays for a click of its own. If the question or `targets` (what the change touches,
  * ids the question doesn't name) changed meanwhile, the button asks again instead.
  */
-export const clickAgain = (button, question, { targets = null, ms = 4000 } = {}) => {
+export const clickAgain = (button, question, { targets = null, ms = 4000, event = null } = {}) => {
     // A held Enter repeats the click: from the first press on, its repeats are let go, so each arm and each run needs
     // a press of its own (one held key can't arm a dangerous command and run it, again and again).
     if (!repeatGuarded.has(button)) {
         repeatGuarded.add(button);
-        button.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && e.repeat) e.preventDefault();
-        });
+        button.addEventListener("keydown", ignoreHeldKey);
     }
     const state = armed.get(button);
     const touches = JSON.stringify(targets);
     if (state && state.question === question && state.touches === touches) {
+        if (isSecondPress(event, state.askedAt)) return false;
         disarm(button);
         return true;
     }
     if (state) disarm(button);
-    armed.set(button, {
+    const asked = {
         question,
         touches,
         label: button.getAttribute("aria-label"),
         timer: setTimeout(() => disarm(button), ms),
-    });
+        askedAt: performance.now(),
+    };
+    armed.set(button, asked);
+    requestAnimationFrame(() => (asked.askedAt = performance.now())); // on screen from this frame on
     button.style.setProperty("--again-ms", `${ms}ms`);
     button.removeAttribute("data-again");
     void button.offsetWidth; // a new question drains from full again

@@ -31,9 +31,11 @@ function addChoices(choices, source, formatter) {
 
 /**
  * Get autocomplete suggestions for the CLI/WebUI.
- * @returns {Array<{value: string, message: string, category: string, needsParam?: boolean, toggle?: boolean, dangerous?: boolean}>}
+ * @returns {Array<{value: string, message: string, category: string, needsParam?: boolean, toggle?: boolean, dangerous?: boolean}> | null}
+ *   null while the game hasn't loaded its data yet (asked again later)
  */
 export function getAutoCompleteSuggestions() {
+    if (!gga) return null;
     const choices = [];
     const pendingProviders = new Map(Object.entries(cheats).filter(([, definition]) => definition.suggestions));
     const addCommandSuggestions = (name) => {
@@ -43,7 +45,7 @@ export function getAutoCompleteSuggestions() {
         pendingProviders.delete(name);
     };
 
-    // Add "cheats" as the first choice (default when Enter pressed with empty input)
+    // "cheats" is the first choice
     if (cheats.cheats) {
         choices.push({
             value: "cheats",

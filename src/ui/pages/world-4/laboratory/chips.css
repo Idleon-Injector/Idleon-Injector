@@ -1,0 +1,125 @@
+/*
+ * Chips: every character's chips as the game's lab screen shows them, a column each with its slots from top to bottom,
+ * and the chips the account owns under them. The slots stand on the page itself (item-slots.css, bare-slots). How the
+ * characters lie goes by the page's own width (data-fit, chips.js): the lab's columns, else a line for each.
+ */
+.chip-people {
+    --slot: 58px;
+    margin-bottom: 26px;
+}
+.chip-people .item-slot {
+    width: var(--slot);
+    padding-bottom: var(--slot);
+}
+.chip-person__name {
+    max-width: 100%;
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: 1.25;
+    letter-spacing: -0.012em;
+    /* Between its words first (chips.js, nameParts); a word wider than its column breaks where it has to. */
+    overflow-wrap: anywhere;
+    color: var(--c-text-main);
+    transition: color var(--dur-hover) var(--ease-soft);
+}
+.chip-person__name.is-other {
+    color: var(--c-text-muted);
+}
+.chip-people .item-slot.is-closed .item-slot__glyph svg {
+    width: 15px;
+    height: 15px;
+}
+/* A save that failed, once its slot is closed: a mark on the slot, the reason under the pointer. */
+.chip-people .item-slot[data-failed="true"]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c-danger-soft-text);
+}
+/* What a slot said that went with its characters. */
+.chip-said {
+    padding: 4px 14px;
+    font-size: var(--size-small);
+    color: var(--c-danger-soft-text);
+}
+.chip-said:empty {
+    display: none;
+}
+
+/* "Motherboard" is one word, whole. */
+.chip-body .press-tile__name {
+    padding: 0;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+}
+
+/* ---- The lab's columns ---- */
+.chip-people[data-fit="lab"] {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: auto repeat(7, var(--slot));
+    grid-template-columns: 62px repeat(calc(var(--columns) - 1), minmax(0, 1fr));
+    justify-items: center;
+    row-gap: 8px;
+    padding: 0 0 0 14px;
+}
+[data-fit="lab"] .chip-person,
+[data-fit="lab"] .chip-person__slots,
+[data-fit="lab"] .chip-slot-names {
+    display: contents;
+}
+[data-fit="lab"] .chip-person__name {
+    align-self: end;
+    padding: 4px;
+    text-align: center;
+}
+[data-fit="lab"][data-tight="true"] .chip-person__name {
+    padding: 4px 3px;
+    font-size: 0.875rem;
+}
+.chip-slot-name {
+    justify-self: start;
+    font-size: var(--size-small);
+    line-height: var(--slot);
+    color: var(--c-text-muted);
+}
+/* A window too low for all of it at once: smaller, so the slots and the owned chips show together. */
+.chip-people[data-fit="lab"][data-size="mid"] {
+    --slot: 52px;
+    row-gap: 6px;
+}
+.chip-people[data-fit="lab"][data-size="small"] {
+    --slot: 44px;
+    row-gap: 4px;
+    margin-bottom: 16px;
+}
+
+/* ---- A line for each character ---- */
+.chip-people:not([data-fit="lab"]) .chip-slot-names {
+    display: none;
+}
+.chip-people:not([data-fit="lab"]) .chip-person {
+    padding: 0 14px 18px;
+}
+.chip-people:not([data-fit="lab"]) .chip-person__name {
+    padding: 4px 0;
+}
+.chip-people:not([data-fit="lab"]) .chip-person__slots {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+}
+.chip-people[data-fit="line"] {
+    --slot: 50px;
+}
+.chip-people[data-fit="phone"] .chip-person {
+    padding: 0 6px 14px;
+}
+.chip-people[data-fit="phone"] .item-slot {
+    width: auto;
+    padding-bottom: 100%;
+}

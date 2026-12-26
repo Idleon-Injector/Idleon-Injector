@@ -5,11 +5,14 @@
  * It lies over the space beside that control, out of the layout, so nothing moves; it stays for UNDO_MS (longer
  * while the pointer or focus is on it), then goes. Undoing shows "saving…", then confirms in place (an accent wash
  * and ✓); a refusal says why there and pulses twice.
+ * A page's own change that isn't in the change log (a setting) offers it with `offerUndo`, which takes how to undo it.
+ * Undo of a save nobody knows the end of stays until it is used, and so does one that got no answer itself: its button
+ * stands beside the reason, for the next press.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../assets/icons.js";
-import { lastBulkAction, undoesItself } from "../../../services/changeLog.js";
-import { UNDO_MS } from "./autoSave.js";
+import { lastBulkAction, lastUndone, undoesItself } from "../../../services/changeLog.js";
+import { ignoreHeldKey, isSecondPress, UNDO_MS } from "./autoSave.js";
 import { undoAction } from "./undo.js";
 
 const { span, button } = van.tags;
@@ -61,16 +64,26 @@ export const place = (node, anchor) => {
         const at = anchor.getBoundingClientRect();
         const mid = at.top + at.height / 2;
         const end = tools.getBoundingClientRect().right;
-        const boxes = [...tools.children].map((child) => child.getBoundingClientRect()).filter((box) => box.width);
+        // Tools of pictures and full-width fields keep an empty line free for it.
+        const kept = tools.querySelector("[data-undo-line]");
+        // Not the offer's own box: placed again for its reason, it may take the line it is on.
+        const boxes = [...tools.children]
+            .filter((child) => child !== kept && child !== node)
+            .map((child) => child.getBoundingClientRect())
+            .filter((box) => box.width);
         // The words' line ends where its words do.
         const words = document.createRange();
         if (tools.previousElementSibling) words.selectNodeContents(tools.previousElementSibling);
         const said = tools.previousElementSibling ? [words.getBoundingClientRect()] : [];
         const middleOf = (box) => box.top + box.height / 2;
         const others = boxes.filter((box) => Math.abs(middleOf(box) - mid) >= 8);
-        const lines = [mid, ...said.map(middleOf), ...others.map(middleOf)];
+        const lines = kept
+            ? [middleOf(kept.getBoundingClientRect())]
+            : [mid, ...said.map(middleOf), ...others.map(middleOf)];
         for (const lineMid of lines) {
-            const onLine = [...boxes, ...said].filter((box) => Math.abs(middleOf(box) - lineMid) < 8);
+            // Beside a kept line the words may run to a second one, with their middle under it.
+            const near = (box) => (kept ? box.top < lineMid + 14 && box.bottom > lineMid - 14 : false);
+            const onLine = [...boxes, ...said].filter((box) => Math.abs(middleOf(box) - lineMid) < 8 || near(box));
             const used = Math.max(...onLine.map((box) => box.right));
             if (end - used < natural + GAP) continue;
             node.style.setProperty("--undo-all-bg", "transparent");
@@ -78,6 +91,19 @@ export const place = (node, anchor) => {
             node.style.left = `${anchor.offsetLeft + (end - at.left) - natural}px`;
             node.style.width = `${natural}px`;
             return false;
+        }
+        // A reason too long for what the words leave free of the kept line takes all of it while it stands there.
+        if (kept) {
+            const keptMid = lines[0];
+            const top = Math.min(keptMid - 14, ...said.map((box) => box.top));
+            const bottom = Math.max(keptMid + 14, ...said.map((box) => box.bottom));
+            const { left } = tools.getBoundingClientRect();
+            node.style.setProperty("--undo-all-bg", surfaceOf(tools));
+            node.style.top = `${middle(anchor) + (top + bottom) / 2 - mid}px`;
+            node.style.height = `${bottom - top}px`;
+            node.style.left = `${anchor.offsetLeft + left - at.left}px`;
+            node.style.width = `${end - left}px`;
+            return true;
         }
     }
     const right = anchor.offsetLeft - GAP;
@@ -116,6 +142,11 @@ const offer = (action, anchor) => {
     const reason = van.state("");
     const count = action.entries;
     const over = van.state(false);
+    /** The next press may work, though this one was refused. */
+    const again = van.state(false);
+    /** The refusal was a question (a number moved on), so the next press is the yes: when it was asked. */
+    let asked = null;
+    let stays = Boolean(action.unsure);
     // The pointer and focus each keep the offer; it goes only once neither is on it.
     const holds = { pointer: false, focus: false };
     const held = () => holds.pointer || holds.focus;
@@ -128,7 +159,7 @@ const offer = (action, anchor) => {
     };
     const hideIn = (ms) => {
         clearTimeout(self.timer);
-        self.timer = setTimeout(hide, ms);
+        if (!stays) self.timer = setTimeout(hide, ms);
     };
     const hold = (by, on) => {
         holds[by] = on;
@@ -137,21 +168,36 @@ const offer = (action, anchor) => {
         if (held()) clearTimeout(self.timer);
         else hideIn(UNDO_MS / 2);
     };
-    const undo = async () => {
-        if (state.val !== "offer") return;
+    const undo = async (event) => {
+        if (state.val !== "offer" && !again.val) return;
+        const moved = asked !== null;
+        if (moved && isSecondPress(event, asked)) return;
+        asked = null;
         state.val = "loading";
+        again.val = false;
         clearTimeout(self.timer);
         try {
-            const { warning } = await undoAction(action.id);
+            const { warning } = (await (action.undo ? action.undo() : undoAction(action.id, { moved }))) ?? {};
             // Undone with a warning: it says so where a refusal would, and stays as long.
             reason.val = warning ?? "";
             state.val = "done";
+            stays = false;
             hideIn(warning ? UNDO_MS : DONE_MS);
         } catch (error) {
             reason.val = error?.message || "not undone";
             state.val = "refused";
+            asked = error?.ask ? performance.now() : null;
+            again.val = Boolean(error?.again);
+            stays = again.val && asked === null;
             if (!held()) hideIn(UNDO_MS);
         }
+        // The words need more room than the button did; they are there from VanJS's next draw on.
+        if (reason.val) setTimeout(() => self.node.isConnected !== false && settle());
+    };
+    const settle = () => {
+        // Measured by what it says, not by the room where it stands now.
+        Object.assign(self.node.style, { left: "0", width: "max-content", height: "" });
+        over.val = place(self.node, anchor);
     };
 
     self.node = span(
@@ -167,9 +213,10 @@ const offer = (action, anchor) => {
             {
                 type: "button",
                 class: "btn-quiet btn-sm undo-all__button",
-                hidden: () => state.val === "refused" || state.val === "done",
+                hidden: () => (state.val === "refused" && !again.val) || state.val === "done",
                 title: `Put back the ${count === 1 ? "value" : `${count} values`} this changed`,
-                onclick: () => void undo(),
+                onclick: (event) => void undo(event),
+                onkeydown: ignoreHeldKey,
             },
             Icons.Undo({ class: "undo-all__icon" }),
             span({ class: "undo-all__offer" }, count === 1 ? "Undo" : "Undo all"),
@@ -190,8 +237,16 @@ const offer = (action, anchor) => {
     anchor.after(self.node);
     over.val = place(self.node, anchor);
     hideIn(UNDO_MS);
+    // Undone from History: there is nothing left to offer.
+    van.derive(() => {
+        const undone = lastUndone.val;
+        if (undone?.done && undone.id === action.id && ["offer", "refused"].includes(state.rawVal)) hide();
+    });
     return self;
 };
+
+/** Offer to undo what `anchor` just did with `undo`, which throws why when it can't. */
+export const offerUndo = (anchor, undo) => (lastBulkAction.val = { action: { id: null, entries: 1, anchor, undo } });
 
 van.derive(() => {
     const action = lastBulkAction.val?.action;

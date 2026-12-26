@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat } = await loadGame();
@@ -110,7 +111,7 @@ test("buys what the ores pay for, cheapest first, as the menu does; skips the re
         ],
     });
     await turnOn();
-    assert.equal(automation().status, "Next: Starting Copper Investment for 10 Copper.");
+    assert.equal(automation().status, "Saving for Starting Copper Investment, 10 Copper");
     tick();
     assert.deepEqual(gga.ResFund[0], [1, 1, 0, 1, 0]);
     assert.deepEqual(gga.ResFund[4], [0], "the Class grant waits for more Copper");
@@ -122,7 +123,8 @@ test("buys what the ores pay for, cheapest first, as the menu does; skips the re
     assert.equal(gga.ItemQuantity[0] + gga.ChestQuantity[0], 0, "inventory first, then the chest");
     assert.equal(gga.ChestQuantity[1], 5, "Iron untouched");
     assert.deepEqual(world.order.slice(-2), ["recount", "bonuses"], "one recount, then the bonuses, after the buys");
-    assert.match(automation().status, /^Bought Two Fiddy Copper, 0m ago \(3 since it started\)\.$/);
+    assert.match(automation().status, /^Saving for Starting Iron Investment, 10 Iron$/);
+    assert.deepEqual(didOf("w1.automation.resfund"), ["Bought 3 upgrades"]);
     await turnOff();
 });
 
@@ -142,12 +144,14 @@ test("covers every live tab, never the stand-ins", async () => {
 });
 
 test("a tick with nothing to afford buys nothing and doesn't recount", async () => {
+    const did = didOf("w1.automation.resfund");
     setGame({ chest: [["Copper", 5]] });
     await turnOn();
     tick();
     tick();
     assert.equal(world.removed.length, 0);
     assert.equal(world.recounts, 0);
+    assert.deepEqual(didOf("w1.automation.resfund"), did);
     assert.equal(world.bonusCounts, 0);
     await turnOff();
 });
@@ -160,7 +164,7 @@ test("everything owned: nothing to do, and it says so", async () => {
     await turnOn();
     tick();
     assert.equal(world.removed.length, 0);
-    assert.equal(automation().status, "Every upgrade is owned.");
+    assert.equal(automation().status, "Every upgrade is owned");
     await turnOff();
 });
 
@@ -170,12 +174,12 @@ test("waits while the Stamps menu is open, and outside a map", async () => {
     await turnOn();
     tick();
     assert.equal(world.removed.length, 0);
-    assert.equal(automation().status, "Waiting for Stamps to close.");
+    assert.equal(automation().status, "Waiting for Stamps to close");
     gga.MenuType2 = 0;
     context["com.stencyl.Engine"].engine.scene = { name: "Title" };
     tick();
     assert.equal(world.removed.length, 0);
-    assert.equal(automation().status, "Waiting for a character to be in game.");
+    assert.equal(automation().status, "Waiting for a character to be in game");
     context["com.stencyl.Engine"].engine.scene = { name: "W1_Town" };
     tick();
     assert.ok(world.removed.length > 0, "buys once both clear");
@@ -213,6 +217,6 @@ test("once the last upgrade is bought, it says every upgrade is owned", async ()
     });
     await turnOn();
     tick();
-    assert.equal(automation().status, "Every upgrade is owned.");
+    assert.equal(automation().status, "Every upgrade is owned");
     await turnOff();
 });

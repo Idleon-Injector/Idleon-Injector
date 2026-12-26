@@ -3,7 +3,8 @@
  *
  * The build picks up every file in this folder, so adding the file is all it takes; there is no list to edit.
  * Files starting with "_" are skipped, so this one never runs. A row's `config` becomes cheatConfig[name] in
- * config.js: after changing it, run `npm run config:generate` (npm run check fails until you do).
+ * config.js: after changing it, run `npm run config:generate`, and give each setting its words in
+ * src/ui/config/strengthWords.js (npm run check fails until you do both).
  */
 
 import { defineCheat } from "../core/registration.js";

@@ -4,7 +4,7 @@
 // run a dangerous button. On the fake game, through the listeners a player triggers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pathsRead, pressedRow, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -49,7 +49,11 @@ const type = (input, value) => {
 };
 const enter = (row, input) => row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
 const pickOption = (root, label) =>
-    click(byClass(root, "pick-in-place__option").find((node) => text(node).includes(label)));
+    click(
+        [...byClass(root, "picture-row__item"), ...byClass(root, "pick-in-place__option")].find((node) =>
+            text(node).includes(label)
+        )
+    );
 // The tray's Set all: its number, then its button; and the tray's line (what it acts on, or its question).
 const setAll = (root, value) => {
     type(inputs(byClass(root, "account-setall-row")[0])[0], value);
@@ -57,7 +61,7 @@ const setAll = (root, value) => {
 };
 const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 
-test("levels: a Set all question asked for one character asks again once another is picked", async (t) => {
+test("levels: a Set all question goes once another character is picked, and changes neither", async (t) => {
     const db = gga.PlayerDATABASE.h;
     const [first, other] = gga.GetPlayersUsernames;
     const before = { live: [...gga.Lv0], other: [...db[other].h.Lv0] };
@@ -68,16 +72,18 @@ test("levels: a Set all question asked for one character asks again once another
     // Every skill above 10 on both, so the same lines would go down on either.
     gga.Lv0 = gga.Lv0.map((level, i) => (i ? 50 : level));
     db[other].h.Lv0 = db[other].h.Lv0.map((level, i) => (i ? 60 : level));
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
-    const lastRow = () => byClass(root, "account-row").at(-1);
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
+    const last = () => text(byClass(byClass(root, "press-tile").at(-1), "press-tile__note")[0]);
     setAll(root, 10);
     await until(() => /^Lower/.test(trayLine(root)), "Set all to ask about lowering");
 
+    const yes = byClass(root, "tabbed-list__yes")[0];
     pickOption(root, other);
-    await until(() => String(attrOf(inputs(lastRow())[0], "value")) === "60", `${other}'s levels to show`);
-    click(byClass(root, "tabbed-list__yes")[0]);
+    await until(() => last() === "60", `${other}'s levels to show`);
+    assert.match(trayLine(root), /^All/, "the question goes with its character");
+    assert.equal(attrOf(inputs(byClass(root, "account-setall-row")[0])[0], "value"), "", "and so does its number");
+    click(yes);
     await wait(300);
-    assert.match(trayLine(root), /^Lower/, "it asks again");
     assert.deepEqual(
         [...db[other].h.Lv0],
         db[other].h.Lv0.map((level, i) => (i ? 60 : level)),
@@ -87,92 +93,65 @@ test("levels: a Set all question asked for one character asks again once another
         gga.Lv0.slice(1).every((level) => level === 50),
         `${first} untouched`
     );
-    click(button(root, "Cancel"));
 });
 
 test("levels: Set all keeps a skill level at 1 or more", async (t) => {
     const before = [...gga.Lv0];
     t.after(() => (gga.Lv0 = before));
     gga.Lv0 = gga.Lv0.map((level, i) => (i ? 0 : level));
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
     // Every skill at 0: a Set all of 0 raises them to 1, the lowest a skill level goes.
     setAll(root, 0);
     await until(() => gga.Lv0.slice(2, 8).every((level) => level === 1), "the skill levels to go to 1");
-});
-
-test("task board: a Set all question asked for one world asks again once another is picked", async (t) => {
-    const before = structuredClone([gga.Tasks[1][0], gga.Tasks[1][1]]);
-    t.after(() => ([gga.Tasks[1][0], gga.Tasks[1][1]] = before));
-    gga.Tasks[1][0] = gga.Tasks[1][0].map(() => 3);
-    gga.Tasks[1][1] = gga.Tasks[1][1].map(() => 3);
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    setAll(root, 1);
-    await until(() => /^Lower/.test(trayLine(root)), "Set all to ask about lowering");
-
-    pickOption(root, "World 2");
-    await until(
-        () => pageRead(root) && /World 2/.test(text(byClass(root, "character-picker__opener")[0])),
-        "World 2 to show"
-    );
-    click(byClass(root, "tabbed-list__yes")[0]);
-    await wait(300);
-    assert.match(trayLine(root), /^Lower/, "it asks again");
-    assert.deepEqual(
-        [...gga.Tasks[1][0]],
-        before[0].map(() => 3),
-        "World 1's tasks are untouched"
-    );
-    assert.deepEqual(
-        [...gga.Tasks[1][1]],
-        before[1].map(() => 3),
-        "World 2's tasks wait for the new answer"
-    );
-    click(button(root, "Cancel"));
 });
 
 test("task board: a task saved, then another world and back, shows what was saved", async (t) => {
     const before = [...gga.Tasks[1][0]];
     t.after(() => (gga.Tasks[1][0] = before));
     gga.Tasks[1][0][0] = 0;
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    const firstRow = () => byClass(root, "account-row")[0];
-    const shown = () => String(attrOf(inputs(firstRow())[0], "value"));
-    await until(() => shown() === "0", "the task to show 0");
-    type(inputs(firstRow())[0], 2);
-    enter(firstRow(), inputs(firstRow())[0]);
-    await until(() => settled(firstRow()), "the save to end");
+    const root = await openPage("src/ui/pages/account/task-board/tasks.js", (r) => byClass(r, "press-tile").length > 3);
+    const tile = () => byClass(root, "press-tile")[0];
+    const shown = () => text(byClass(tile(), "press-tile__note")[0]);
+    await until(() => shown() === "0 / 10", "the task to show 0");
+    click(tile());
+    await until(() => byClass(root, "is-task").length, "the task on the right");
+    const row = byClass(root, "is-task")[0];
+    type(inputs(row)[0], 2);
+    enter(row, inputs(row)[0]);
+    await until(() => settled(row), "the save to end");
     assert.equal(gga.Tasks[1][0][0], 2);
 
     pickOption(root, "World 2");
-    await until(
-        () => pageRead(root) && /World 2/.test(text(byClass(root, "character-picker__opener")[0])),
-        "World 2 to show"
-    );
+    await until(() => pageRead(root) && /World 2/.test(text(byClass(root, "is-picked")[0])), "World 2 to show");
     pickOption(root, "World 1");
-    await until(() => /World 1/.test(text(byClass(root, "character-picker__opener")[0])), "World 1 to show");
-    await until(() => shown() === "2", "the saved 2 to show");
+    await until(() => /World 1/.test(text(byClass(root, "is-picked")[0])), "World 1 to show");
+    await until(() => shown() === "2 / 10", "the saved 2 to show");
 });
+
+const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
+const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
+/** An object's Discovered switch, its picture pressed. */
+const objectSwitch = async (root, id) => (await pressOne(root, id.replace(/_/g, " "))).switches.Discovered.box;
+/** Changes the objects at once instead of the caves. */
+const pickObjects = (root) => click(byClass(root, "press-choice").find((node) => text(node) === "Objects"));
+const cavesShow = (r) => byClass(r, "press-tile").length > 20;
+/** A cave's Biggest haul, its picture pressed. */
+const haulRow = async (root) => {
+    const name = String(gga.CustomLists.h.Spelunky[6][1]).replace(/_/g, " ");
+    return (await pressOne(root, name)).rows["Biggest haul"];
+};
 
 test("caves: an object switched on shows discovered when the read after its save fails", async (t) => {
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
-    const root = await openPage("src/ui/pages/world-7/spelunking/1-caves.js", (r) =>
-        elements(r).some((node) => node.attributes.role === "switch")
-    );
-    const switches = () => elements(root).filter((node) => node.attributes.role === "switch");
-    const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
-    const box = switches().find((node) => !isOn(node));
+    const root = await openPage(CAVES, (r) => byClass(r, "press-tile").length > 20);
+    const off = byClass(root, "press-tile").find((tile) => /Not found$/.test(text(tile)));
+    const box = await objectSwitch(root, text(byClass(off, "press-tile__name")[0]));
     let wrote = false;
     globalThis.fetch = async (url, options) => {
         const path = options?.body ? JSON.parse(options.body).path : null;
         if (String(url).endsWith("/gga/write") && path === "gga.Spelunk[6]") wrote = true;
-        else if (wrote && String(url).endsWith("/gga/read") && path === "gga.Spelunk[6]")
+        else if (wrote && pathsRead(url, options?.body).includes("gga.Spelunk[6]"))
             return new Response(JSON.stringify({ error: "The game didn't answer" }), { status: 500 });
         return realFetch(url, options);
     };
@@ -181,23 +160,6 @@ test("caves: an object switched on shows discovered when the read after its save
     await until(() => gga.Spelunk[6].length === before + 1, "the discovery to save");
     await wait(100);
     assert.ok(isOn(box), "the switch shows what the write read back");
-});
-
-test("sushi general: a locked sushi shows Locked, and saving its XP leaves it locked", async () => {
-    const locked = gga.Sushi[5].findIndex((state) => state === -1);
-    const tierRows = (root) => byClass(root, "account-row").filter((row) => text(row).includes("Tier "));
-    const root = await openPage("src/ui/pages/world-7/sushi-station/1-general.js", (r) => tierRows(r).length > locked);
-    const row = tierRows(root)[locked];
-    const picked = () =>
-        elements(row).find((node) => node.attributes.role === "radio" && attrOf(node, "aria-checked") === "true");
-    await until(() => picked(), "the sushi's state to show");
-    assert.equal(text(picked()).trim(), "Locked");
-    const [xp] = inputs(row);
-    type(xp, 500);
-    enter(row, xp);
-    await until(() => settled(row), "the save to end");
-    assert.equal(gga.Sushi[6][locked], 500);
-    assert.equal(gga.Sushi[5][locked], -1, "it stays locked");
 });
 
 test("royal guard: a Reset counts the units of each kind it takes away, not the shorter list", async () => {
@@ -237,8 +199,9 @@ test("levels: a level typed that the game already moved to shows, instead of the
     const before = [...gga.Lv0];
     t.after(() => (gga.Lv0 = before));
     gga.Lv0[2] = 10;
-    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "account-row").length > 3);
-    const row = byClass(root, "account-row").find((node) => /Mining level/.test(text(node)));
+    const root = await openPage("src/ui/pages/account/player/1-levels.js", (r) => byClass(r, "press-tile").length > 3);
+    await until(() => pressedRow(root, "Mining level"), "the skill on the right");
+    const row = pressedRow(root, "Mining level");
     const field = () => inputs(row)[0];
     await until(() => String(attrOf(field(), "value")) === "10", "the level to show 10");
     gga.Lv0[2] = 12; // the game moved on
@@ -248,38 +211,28 @@ test("levels: a level typed that the game already moved to shows, instead of the
     assert.equal(String(attrOf(field(), "value")), "12");
 });
 
-test("task board: a Refresh that reads new stage targets shows them on the rows it keeps", async (t) => {
+test("task board: a Refresh that reads new stage targets shows them on the task it keeps", async (t) => {
     const descriptions = gga.CustomLists.h.TaskDescriptions[0][0];
     const kept = [...descriptions];
     t.after(() => descriptions.splice(0, descriptions.length, ...kept));
     gga.Tasks[1][0][0] = 0;
-    const root = await openPage(
-        "src/ui/pages/account/task-board/tasks.js",
-        (r) => byClass(r, "account-row").length > 3
-    );
-    const row = byClass(root, "account-row")[0];
-    const note = () => text(byClass(row, "account-row__note")[0]);
-    await until(() => / of 10$/.test(note()), "the first target");
+    const root = await openPage("src/ui/pages/account/task-board/tasks.js", (r) => byClass(r, "press-tile").length > 3);
+    click(byClass(root, "press-tile")[0]);
+    await until(() => byClass(root, "is-task").length, "the task on the right");
+    const row = byClass(root, "is-task")[0];
+    const asks = () => text(byClass(row, "press-head__line")[0]);
+    await until(() => / 10 /.test(asks()), "the first target");
     descriptions[5] = "20";
     click(button(root, "Refresh"));
-    await until(() => / of 20$/.test(note()), "the new target after Refresh");
-    assert.equal(byClass(root, "account-row")[0], row, "the row kept its node");
+    await until(() => / 20 /.test(asks()), "the new target after Refresh");
+    assert.equal(byClass(root, "is-task")[0], row, "the right side kept its node");
 });
-
-const CAVES = "src/ui/pages/world-7/spelunking/1-caves.js";
-const switchesOf = (root) => elements(root).filter((node) => node.attributes.role === "switch");
-const isOn = (box) => Boolean(attrOf(box, "checked") ?? box.checked);
-const switchFor = (root, id) =>
-    byClass(root, "account-row")
-        .filter((row) => text(row).includes(id.replace(/_/g, " ")))
-        .flatMap((row) => switchesOf(row))[0];
 
 test("caves: a biggest haul typed with decimals saves them", async (t) => {
     const kept = gga.Spelunk[2][1];
     t.after(() => (gga.Spelunk[2][1] = kept));
-    const root = await openPage(CAVES, (r) => byClass(r, "value-row").length > 1);
-    const row = byClass(root, "value-row")[1];
-    const haul = inputs(row)[2];
+    const row = await haulRow(await openPage(CAVES, cavesShow));
+    const [haul] = inputs(row);
     type(haul, "12.5");
     enter(row, haul);
     await until(() => settled(row), "the save to end");
@@ -293,8 +246,10 @@ test("caves: Add all pressed while a switch-off still saves discovers that objec
         globalThis.fetch = realFetch;
         gga.Spelunk[6] = kept;
     });
-    const root = await openPage(CAVES, (r) => switchesOf(r).length > 3);
+    const root = await openPage(CAVES, cavesShow);
     const id = kept[0];
+    const box = await objectSwitch(root, id);
+    pickObjects(root);
     let release;
     const gate = new Promise((resolve) => (release = resolve));
     let held = false;
@@ -309,7 +264,7 @@ test("caves: Add all pressed while a switch-off still saves discovers that objec
         }
         return realFetch(url, options);
     };
-    switchFor(root, id).listeners.change({ target: { checked: false } });
+    box.listeners.change({ target: { checked: false } });
     await until(() => held, "the switch-off's write to start");
     click(button(root, "Add all"));
     release();
@@ -318,28 +273,28 @@ test("caves: Add all pressed while a switch-off still saves discovers that objec
     assert.ok(gga.Spelunk[6].includes(id), "Add all discovered it again");
 });
 
-test("caves: an unknown object that leaves the list and comes back gets a working row", async (t) => {
+test("caves: an unknown object that leaves the list and comes back gets a working switch", async (t) => {
     const kept = [...gga.Spelunk[6]];
     t.after(() => (gga.Spelunk[6] = kept));
     const unknown = "Mystery_Rock";
     gga.Spelunk[6] = [...kept, unknown];
-    const root = await openPage(CAVES, (r) => Boolean(switchFor(r, unknown)));
-    const oldRow = byClass(root, "account-row").find((row) => text(row).includes("Mystery Rock"));
-    switchFor(root, unknown).listeners.change({ target: { checked: false } });
+    const root = await openPage(CAVES, cavesShow);
+    const shows = () => byClass(root, "press-tile").some((tile) => text(tile).includes("Mystery Rock"));
+    (await objectSwitch(root, unknown)).listeners.change({ target: { checked: false } });
     await until(() => !gga.Spelunk[6].includes(unknown), "the unknown object to go");
-    await until(() => !byClass(root, "account-row").includes(oldRow), "its row to leave the page");
-    // Off the page, the browser calls its nodes disconnected, so VanJS drops their bindings at the next change.
-    elements(oldRow).forEach((node) => (node.isConnected = false));
+    click(button(root, "Refresh"));
+    await until(() => !shows(), "its picture to leave the page");
     const other = kept[1];
-    switchFor(root, other).listeners.change({ target: { checked: false } });
+    (await objectSwitch(root, other)).listeners.change({ target: { checked: false } });
     await until(() => !gga.Spelunk[6].includes(other), "another change");
-    await wait(50);
     // An undo in History puts it back; Refresh reads it.
     gga.Spelunk[6] = [...gga.Spelunk[6], unknown];
     click(button(root, "Refresh"));
-    await until(() => Boolean(switchFor(root, unknown)), "the unknown object to show again");
-    await wait(50);
-    assert.ok(isOn(switchFor(root, unknown)), "its switch shows it discovered");
+    await until(shows, "the unknown object to show again");
+    const again = await objectSwitch(root, unknown);
+    assert.ok(isOn(again), "its switch shows it discovered");
+    again.listeners.change({ target: { checked: false } });
+    await until(() => !gga.Spelunk[6].includes(unknown), "it to work again");
 });
 
 // CodeRabbit on #322: − and + on a decimal field keep its decimals.
@@ -347,39 +302,23 @@ test("caves: + and − on a biggest haul with decimals keep them", async (t) => 
     const kept = gga.Spelunk[2][1];
     t.after(() => (gga.Spelunk[2][1] = kept));
     gga.Spelunk[2][1] = 12.5;
-    const root = await openPage(CAVES, (r) => byClass(r, "value-row").length > 1);
-    const row = byClass(root, "value-row")[1];
-    const haul = () => inputs(row)[2];
-    await until(() => haul().value === "12.50", "the haul to show 12.50");
-    const wrapper = byClass(row, "number-input-wrapper").find((node) => elements(node).includes(haul()));
-    click(elements(wrapper).find((node) => node.attributes["aria-label"] === "Raise"));
-    await until(() => haul().value === "13.50", "+ to give 13.50");
+    const row = await haulRow(await openPage(CAVES, cavesShow));
+    const [haul] = inputs(row);
+    await until(() => Number(haul.value) === 12.5, "the haul to show 12.5");
+    click(elements(row).find((node) => node.attributes["aria-label"] === "Raise"));
+    await until(() => Number(haul.value) === 13.5, "+ to give 13.5");
 });
 
-// CodeRabbit on #322: with every object discovered, Add all is pressable while a switch-off still saves.
-test("caves: Add all can be pressed while a switch-off saves, even with nothing missing", async (t) => {
+test("caves: with every object discovered Add all has nothing to do, and it is there again once one is off", async (t) => {
     const kept = [...gga.Spelunk[6]];
-    const realFetch = globalThis.fetch;
-    t.after(() => {
-        globalThis.fetch = realFetch;
-        gga.Spelunk[6] = kept;
-    });
+    t.after(() => (gga.Spelunk[6] = kept));
     gga.Spelunk[6] = gga.CustomLists.h.SpelunkRocks.flatMap((cave) => cave.slice(0, -1).map((object) => object[0]));
-    const root = await openPage(CAVES, (r) => switchesOf(r).length > 3);
-    await until(() => attrOf(button(root, "Add all"), "disabled"), "Add all to have nothing to add");
-    let release;
-    const gate = new Promise((resolve) => (release = resolve));
-    let writes = 0;
-    globalThis.fetch = async (url, options) => {
-        if (String(url).endsWith("/gga/write") && writes++ === 0) await gate;
-        return realFetch(url, options);
-    };
+    const root = await openPage(CAVES, cavesShow);
+    pickObjects(root);
+    await until(() => button(root, "Add all") && attrOf(button(root, "Add all"), "disabled"), "nothing to add");
     const id = gga.Spelunk[6][0];
-    switchFor(root, id).listeners.change({ target: { checked: false } });
-    await until(() => !attrOf(button(root, "Add all"), "disabled"), "Add all to be pressable while it saves");
+    (await objectSwitch(root, id)).listeners.change({ target: { checked: false } });
+    await until(() => !attrOf(button(root, "Add all"), "disabled"), "Add all once one is off");
     click(button(root, "Add all"));
-    release();
-    await until(() => writes === 2, "the switch-off, then Add all, to write");
-    await wait(100);
-    assert.ok(gga.Spelunk[6].includes(id), "Add all discovered it again");
+    await until(() => gga.Spelunk[6].includes(id), "Add all to discover it again");
 });

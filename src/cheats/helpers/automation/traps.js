@@ -12,14 +12,13 @@
  * cheatConfig.automation.trapsMinReady.
  */
 
+import { logDone } from "../../core/automations.js";
 import { events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
 import { inMap } from "./engine.js";
 
 const EAGLE_EYE = 310; // TalentIconNames[310]
 const DEAD = 7; // PlayerMoveMaps[0] state the game sets with the death animation
-
-let claimed = 0;
 
 const trapMenu = () => gga.PixelHelperActor[8].behaviors.getBehavior("ActorEvents_481");
 const minReady = () => Math.max(1, Number(cheatConfig.automation.trapsMinReady) || 1);
@@ -39,7 +38,7 @@ const canClaim = () =>
     gga.GetPlayersUsernames.some((name) => Number((saveOf(name) ?? gga).SkillLevels[EAGLE_EYE]) > 0);
 
 /** Why nothing can be claimed now, or null. */
-function blocker() {
+export function blocker() {
     if (!inMap()) return "Waiting for a character to be in game";
     if (!canClaim()) return "Waiting for the Trapper Drone or Eagle Eye";
     // Neither the drone nor Eagle Eye is in reach in a dungeon.
@@ -59,9 +58,11 @@ function claim(menu) {
     // as it was, so a menu the player has open keeps its mode.
     const deleteMode = menu._GenINFO[52];
     let count = 0;
+    const clicked = [];
     try {
         traps().forEach((trap, n) => {
             if (!done(trap)) return;
+            clicked.push(n);
             menu._GenINFO[52] = 0;
             menu._TRIGGEREDtext = `g${n}`;
             menu._customEvent_anotherThing();
@@ -70,19 +71,19 @@ function claim(menu) {
     } finally {
         menu._TRIGGEREDtext = text;
         menu._GenINFO[52] = deleteMode;
+        // A claimed trap starts again: one still done wasn't taken.
+        const now = traps();
+        const taken = clicked.filter((n) => !done(now[n])).length;
+        if (taken) logDone("Claimed", taken === 1 ? "1 trap" : `${taken} traps`);
     }
     return count;
 }
-
-export const startTraps = () => {
-    claimed = 0;
-};
 
 export function runTraps() {
     if (blocker() || traps().filter(done).length < minReady()) return;
     // ponytail: a trap the player is collecting on its map right now (the game waits a second before resetting it)
     // can be claimed here too and pay twice.
-    claimed += claim(trapMenu());
+    claim(trapMenu());
 }
 
 export function trapsStatus() {
@@ -90,11 +91,10 @@ export function trapsStatus() {
     if (reason) return reason;
     const ready = traps().filter(done).length;
     const due = ready >= minReady();
-    const parts = [due ? `${ready} done` : `${ready} of ${minReady()} done`];
-    if (claimed) parts.push(`${claimed} claimed`);
+    if (!due) return `Waiting for traps, ${ready} of ${minReady()} done`;
+    const claiming = `Claiming ${ready === 1 ? "1 trap" : `${ready} traps`}`;
     // Only while it matters: a claim is due and its critters would drop at the player.
-    if (!cheatState.wide.autoloot && due) parts.push("critters drop at the player (autoloot off)");
-    return parts.join(" · ");
+    return cheatState.wide.autoloot ? claiming : `${claiming}; critters drop at the player (autoloot off)`;
 }
 
 /** What the Critter Traps page shows: every character's done and placed traps, and when its next one is done. */

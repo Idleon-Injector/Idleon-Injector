@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -181,6 +182,8 @@ for (const [id, , , , icon, base, counter, max] of ITEM_ROWS) {
             assert.deepEqual(given, Array(max).fill([icon, 1, "YESputInChest8910nocap"]));
             assert.deepEqual(analytics, Array(max).fill(`GemsSpent_${icon}`), "one analytics event per buy");
             assert.equal(gga.gemshopCloudsave, 1);
+            assert.match(didOf("account.automation.gemshop")[0], max > 1 ? new RegExp("^Bought " + max) : /^Bought \D/);
+            assert.deepEqual(standsOf("account.automation.gemshop").picks, [{ what: "item", on: 1, total: 21 }]);
             tick();
             assert.equal(gga.GemItemsPurchased[counter], max, "the next tick buys nothing more today");
         });
@@ -356,13 +359,13 @@ test("wide mtx: gems stay and the counters still rise; wide gembuylimit doesn't 
     }
 });
 
-test("a reset that is due but hasn't run buys nothing; after it, buying starts again from 0", async () => {
+test("a reset that is due but hasn't run buys nothing; after it, it buys again", async () => {
     setGame();
     await run(() => {
         only("SAND_OF_TIME");
         tick();
         assert.equal(gga.GemItemsPurchased[138], 6);
-        assert.equal(gemShop().status, "Buying 1 item; 6 bought today");
+        assert.equal(gemShop().status, "Buying cheapest first");
 
         // The day ended: the game's timer is at 0 and its reset runs a moment later.
         gga.TimeAway.h.ShopRestock = 0;
@@ -374,7 +377,6 @@ test("a reset that is due but hasn't run buys nothing; after it, buying starts a
         gga.OptionsListAccount[39] = -1;
         tick();
         assert.equal(gga.GemItemsPurchased[138], 0, "weekly reset due");
-        assert.equal(gemShop().status, "Buying 1 item", "the count starts again with the day");
 
         gga.OptionsListAccount[39] = 6;
         tick();

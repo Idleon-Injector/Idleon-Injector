@@ -15,9 +15,10 @@ const MAX_SEARCH_RESULTS = 20000;
 
 /**
  * Get all available GGA keys (excluding blacklisted ones).
- * @returns {string[]} Sorted array of available top-level key names
+ * @returns {string[]|null} Sorted array of available top-level key names; null while the game hasn't loaded its data yet
  */
 export function getGgaKeys() {
+    if (!gga) return null;
     return Object.keys(gga)
         .filter((key) => !blacklist_gga.has(key))
         .sort();

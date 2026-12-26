@@ -28,21 +28,24 @@ Object.defineProperty(Object.getPrototypeOf(globalThis.document.createElement("d
 });
 
 const ola = kit.gga.OptionsListAccount;
-const page = (await importRepo("src/ui/pages/automation/clickers/clickers.js")).ClickersAutomation();
-await until(() => row(page, "The Great Mega Reset"), "the clickers page to load");
+const page = (await importRepo("src/ui/pages/automation/clickers/clickers.js")).default.component();
+await until(() => kit.tile(page, "The Great Mega Reset"), "the clickers page to load");
 const orionLine = () => kit.status(page, "Orion");
 const stats = () => text(byClass(page, "automation-stats")[0]);
+const thing = (name) => kit.thing(page, name);
+const flipThing = async (name, on) => kit.flip(await thing(name), on);
+// A pressed upgrade's level.
 const level = (name) =>
     text(
-        byClass(row(page, name), "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === "Level")
-            ?.childNodes.at(-1)
-    );
+        byClass(page, "press-side__one").find(
+            (node) => !kit.isHidden(node) && text(byClass(node, "press-head__name")[0]) === name
+        )
+    ).match(/Level ([\d,]+)/)?.[1];
 const fieldText = (node) => {
     const input = field(node);
     return String(input.value ?? input.attributes.value ?? "");
 };
-const metric = (node) => byClass(node, "account-field-metric")[0];
+const metric = (node) => byClass(node, "press-field")[0];
 const openTab = async (label) => {
     await byClass(page, "tabbed-list__tab")
         .find((node) => text(node).trim() === label)
@@ -57,12 +60,12 @@ const orionOff = async () => {
 
 test("the saving % says what the others may spend of the goal", () => {
     assert.equal(automation.SAVING_DETAIL, "Others are bought first up to this % of the goal's price");
-    assert.match(text(row(page, "While saving")), /Others are bought first up to this % of the goal's price/);
+    assert.match(text(byClass(page, "auto-settings")[0]), /Others are bought first up to this % of the goal's price/);
 });
 
 test("an upgrade switched on while Orion is off turns Orion on, and Orion's row says why", async () => {
     assert.equal(orionLine(), "Off");
-    await kit.flip(row(page, "Feather Generation"), true);
+    await flipThing("Feather Generation", true);
     assert.equal(kit.running("automation orion"), true);
     await until(
         () => /^On, since an upgrade was switched on/.test(orionLine()),
@@ -80,15 +83,15 @@ test("Orion's own switch is the player's choice: its row no longer says an upgra
 });
 
 test("an upgrade switched on while Orion already runs doesn't claim it turned Orion on", async () => {
-    await kit.flip(row(page, "Feather Multiplier"), true);
+    await flipThing("Feather Multiplier", true);
     assert.doesNotMatch(orionLine(), /since an upgrade/);
-    await kit.flip(row(page, "Feather Multiplier"), false);
+    await flipThing("Feather Multiplier", false);
 });
 
 test("Orion switched off elsewhere: the open page shows it off without Refresh, and the reason is gone", async () => {
     await orionOff();
-    await kit.flip(row(page, "Feather Generation"), false);
-    await kit.flip(row(page, "Feather Generation"), true); // Orion on by the upgrade again
+    await flipThing("Feather Generation", false);
+    await flipThing("Feather Generation", true); // Orion on by the upgrade again
     await until(() => /since an upgrade/.test(orionLine()), "the reason");
     const orion = kit.getAutomations().find(({ cheat }) => cheat === "automation orion");
     kit.switchAutomation(orion.id, false); // the game's own Off, not the page's
@@ -105,6 +108,7 @@ test("Orion switched off elsewhere: the open page shows it off without Refresh, 
 test("while Orion runs, the open page follows the feathers and the levels without Refresh", async () => {
     assert.equal(kit.running("automation orion"), true);
     const [feathers, generation] = [ola[253], ola[254]];
+    await thing("Feather Generation");
     try {
         ola[253] = 7.5e12;
         ola[254] = generation + 5;
@@ -112,10 +116,10 @@ test("while Orion runs, the open page follows the feathers and the levels withou
             () => stats().includes(`${formatNumber(7.5e12)} feathers`),
             () => `the feathers to follow, not "${stats()}"`
         );
-        await until(() => level("Feather Generation") === formatNumber(generation + 5), "the level to follow");
+        await until(() => level("Feather Generation") === String(generation + 5), "the level to follow");
     } finally {
         [ola[253], ola[254]] = [feathers, generation];
-        await until(() => level("Feather Generation") === formatNumber(generation), "the level back");
+        await until(() => level("Feather Generation") === String(generation), "the level back");
     }
 });
 
@@ -178,22 +182,23 @@ test("a page doesn't read by itself while the in-game menu is marked closed, and
 
 test("only the open tab reads: Orion's rows wait while Poppy's tab is open", async () => {
     const generation = ola[254];
-    const shown = level("Feather Generation");
+    const level = () => kit.note(page, "Feather Generation"); // it is on, so its tile says the level
+    const shown = level();
     await openTab("Poppy");
     try {
         ola[254] = generation + 9;
         await ticks();
-        assert.equal(level("Feather Generation"), shown, "Orion's pane is hidden");
+        assert.equal(level(), shown, "Orion's pane is hidden");
     } finally {
         await openTab("Orion");
     }
-    await until(() => level("Feather Generation") === formatNumber(generation + 9), "Orion's tab follows once open");
+    await until(() => level() === `Lv ${generation + 9}`, "Orion's tab follows once open");
     ola[254] = generation;
-    await until(() => level("Feather Generation") === shown, "the level back");
+    await until(() => level() === shown, "the level back");
 });
 
 test("a stop-at being typed while the page follows the game keeps its text, and Enter saves it", async () => {
-    const generation = row(page, "Feather Generation");
+    const generation = await thing("Feather Generation");
     const feathers = ola[253];
     field(generation).listeners.input({ target: { value: "77" } });
     try {
@@ -215,7 +220,7 @@ test("a stop-at being typed while the page follows the game keeps its text, and 
 });
 
 test("a save still answering isn't put back by a live read queued behind it", async () => {
-    const generation = row(page, "Feather Generation");
+    const generation = await thing("Feather Generation");
     let release;
     kit.fake.holdUpdates = new Promise((resolve) => (release = resolve));
     try {
@@ -247,7 +252,7 @@ test("a live read that fails is said for the page, and the next one that works c
 test("Shops: an item switched on says so on Shops' row", async () => {
     const shops = (await importRepo("src/ui/pages/automation/shops/shops.js")).default.component();
     await until(() => row(shops, "Shops"), "the Shops page to load");
-    const item = byClass(shops, "automation-pick")[0];
+    const item = await kit.thing(shops, text(byClass(byClass(shops, "press-tile")[0], "press-tile__name")[0]));
     await kit.flip(item, true);
     await until(
         () => /^On, since an item was switched on/.test(kit.status(shops, "Shops")),

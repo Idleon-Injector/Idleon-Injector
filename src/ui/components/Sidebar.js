@@ -3,33 +3,23 @@ import store from "../state/store.js";
 import { VIEWS, IS_ELECTRON } from "../state/constants.js";
 import { Icons } from "../assets/icons.js";
 import { withTooltip } from "./Tooltip.js";
-import { WORLDS, AREAS, worldClass } from "../menu/menuModel.js";
+import { WORLDS, AREAS } from "../menu/menuModel.js";
 import { menuError, menuTree } from "../menu/pageRegistry.js";
 import { isRail, menuLevel, levelHead, LevelItems, DRILL_AREAS } from "./MenuLevels.js";
+import { PagePicture } from "./PagePicture.js";
 import { replay } from "./inPlace.js";
 
 const { nav, div, button, span, a, p, ul, li } = van.tags;
 
-const SHORTCUTS_TOOLTIP_TEXT =
-    "Keyboard shortcuts:\n" +
-    "Ctrl+K - Search the menu\n" +
-    "1 - Cheats\n" +
-    "3 - Settings\n" +
-    "4 - Value search\n" +
-    "5 - DevTools\n" +
-    "/ - Focus this page's search\n" +
-    "Ctrl+S - Save config (Settings)\n";
-
 const areaActive = (area) => (area.tabs || [area]).some((tab) => store.app.activeTab === VIEWS[tab.view].id);
 
-// `tip`: the rail's hover label, in normal case ("World 1"); the rail shows only the code.
-const MenuBtn = ({ code, label, tip = label, active, onclick, colorClass = "", key = null, drill = false }) =>
+// One entry: the place's picture, then its name; the rail shows only the picture, the name is its hover label.
+const MenuBtn = ({ label, active, onclick, key = null, drill = false }) =>
     withTooltip(
         button(
             {
                 type: "button",
-                class: () =>
-                    `tab-button menu-nav-btn ${colorClass} ${drill ? "is-drill" : ""} ${active() ? "active" : ""}`,
+                class: () => `tab-button menu-nav-btn ${drill ? "is-drill" : ""} ${active() ? "active" : ""}`,
                 "aria-current": () => (active() ? "page" : "false"),
                 "data-key": key === null ? undefined : String(key),
                 onclick,
@@ -41,18 +31,18 @@ const MenuBtn = ({ code, label, tip = label, active, onclick, colorClass = "", k
                     }
                 },
             },
-            span({ class: "menu-nav-code", "aria-hidden": "true" }, code),
+            span({ class: "menu-nav-code", "aria-hidden": "true" }, PagePicture(label, 28)),
             span({ class: "tab-label" }, label),
             drill ? span({ class: "menu-nav-more", "aria-hidden": "true" }, Icons.Chevron({ dir: "right" })) : null
         ),
-        tip,
+        label,
         "right",
         isRail
     );
 
 /*
  * The menu drills down. Picking a world (or Account, Classes, Advanced) opens it and slides the list
- * over to its systems; the row at the top goes back. Home above and the status and keys below
+ * over to its systems; the row at the top goes back. Home above and the links below
  * stay put while the middle slides. In the icon rail a world just opens; its list is the line above the page.
  */
 let focusFirst = false; // a pick moves focus to the first entry of the new list
@@ -70,11 +60,7 @@ const drillInto = (key, target) => {
 
 const WorldBtn = (world) =>
     MenuBtn({
-        // A world or section with a drawing shows it instead of its code (Automation's loop: "AUT" read as a cut word).
-        code: Icons.System({ name: world.label }) ?? world.code,
-        label: world.label.toUpperCase(),
-        tip: world.label,
-        colorClass: worldClass(world),
+        label: world.label,
         key: world.id,
         drill: true,
         active: () => store.app.activeTab === VIEWS.PAGES.id && store.app.menuWorld === world.id,
@@ -95,14 +81,15 @@ const TopList = () =>
             const drill = DRILL_AREAS.includes(area);
             const target = { view: area.view || area.tabs[0].view };
             return MenuBtn({
-                // Like a world: an area with a drawing (Cheats, Settings) shows it instead of its code.
-                code: Icons.System({ name: area.label }) ?? area.code,
-                label: area.label.toUpperCase(),
-                tip: area.label,
+                label: area.label,
                 key: area.id,
                 drill,
                 active: () => areaActive(area),
-                onclick: () => (drill ? drillInto(area.id, target) : store.openMenu(target)),
+                onclick: () => {
+                    if (drill && !area.opens) return drillInto(area.id, target);
+                    focusFirst = drill && !isRail();
+                    store.openMenu(target);
+                },
             });
         })
     );
@@ -128,19 +115,16 @@ const LevelList = (key) => {
             button(
                 { type: "button", class: "tab-button menu-nav-btn drill-back", onclick: back },
                 span({ class: "menu-nav-code", "aria-hidden": "true" }, Icons.Chevron({ dir: "left" })),
-                span({ class: "tab-label" }, "MENU")
+                span({ class: "tab-label" }, "Menu")
             ),
             div(
                 {
-                    class: `tab-button menu-nav-btn drill-title ${worldClass(head)}`,
+                    class: "tab-button menu-nav-btn drill-title",
                     role: "heading",
                     "aria-level": "2",
                 },
-                span(
-                    { class: "menu-nav-code", "aria-hidden": "true" },
-                    Icons.System({ name: head.label }) ?? head.code
-                ),
-                span({ class: "tab-label" }, head.label.toUpperCase())
+                span({ class: "menu-nav-code", "aria-hidden": "true" }, PagePicture(head.label, 28)),
+                span({ class: "tab-label" }, head.label)
             ),
             div({ class: "menu-nav-sep", role: "separator" })
         ),
@@ -149,30 +133,34 @@ const LevelList = (key) => {
 };
 
 const MenuNav = () => {
-    const box = div({ class: "nav-menu menu-nav menu-drill" });
     let shownKey;
-    van.derive(() => {
+    // A child of the box, not built in a derive: what its entries follow ends with the list. Built in a derive, every
+    // list opened left its entries following the open page for as long as the menu ran.
+    const box = div({ class: "nav-menu menu-nav menu-drill" }, (old) => {
         const key = isRail() ? null : menuLevel.val;
         menuTree.val; // a world's list fills in once the pages load
         const dir = shownKey === undefined || key === shownKey ? "" : key === null ? "back" : "fwd";
         const animate = dir && !reduceMotion.matches;
         const next = key === null ? TopList() : LevelList(key);
-        for (const old of [...box.children]) {
-            if (!animate || old.classList.contains("is-leaving")) {
-                old.remove();
-                continue;
-            }
-            old.classList.add("is-leaving", `menu-panel--leave-${dir}`);
-            setTimeout(() => old.remove(), 240);
-        }
         if (animate) next.classList.add(`menu-panel--enter-${dir}`);
-        box.append(next);
-        box.scrollTop = 0;
-        if (focusFirst && key !== null) next.querySelector(".drill-item")?.focus();
-        if (focusBackTo !== null && key === null) next.querySelector(`[data-key="${focusBackTo}"]`)?.focus();
+        const toEntry = focusFirst && key !== null ? ".drill-item" : null;
+        const toOpener = focusBackTo !== null && key === null ? `[data-key="${focusBackTo}"]` : null;
         focusFirst = false;
         focusBackTo = null;
         shownKey = key;
+        // Once the new list stands in the old one's place, before anything paints.
+        queueMicrotask(() => {
+            for (const left of box.querySelectorAll(".menu-panel.is-leaving")) left.remove();
+            if (animate) {
+                old.classList.add("is-leaving", `menu-panel--leave-${dir}`);
+                box.insertBefore(old, next);
+                setTimeout(() => old.remove(), 240);
+            }
+            box.scrollTop = 0;
+            const focused = toEntry ?? toOpener;
+            if (focused) next.querySelector(focused)?.focus();
+        });
+        return next;
     });
     // A long list scrolls inside the middle; the open entry is kept in view, on a new list and after search.
     van.derive(() => {
@@ -198,7 +186,7 @@ const systemProblems = () => {
     const problems = [];
     if (store.app.gameClosed)
         problems.push({
-            short: "GAME CLOSED",
+            short: "Game closed",
             title: "The game closed",
             body: () => [p("Restart the injector to use cheats again.")],
         });
@@ -207,7 +195,7 @@ const systemProblems = () => {
         // A hook's id names its cheats ("w5.holes", "w4.labpx, w2.sigilspeed").
         const cheats = [...new Set(hooks.flatMap((line) => line.split(": ")[0].split(/,\s*/)))];
         problems.push({
-            short: hooks.length === 1 ? "HOOK FAILED" : "HOOKS FAILED",
+            short: hooks.length === 1 ? "Hook failed" : "Hooks failed",
             title: `${plural(hooks.length, "game hook")} didn't install`,
             body: () => [
                 p("So these cheats won't work:"),
@@ -218,7 +206,7 @@ const systemProblems = () => {
     }
     if (menuError.val)
         problems.push({
-            short: "PAGES FAILED",
+            short: "Pages failed",
             title: "Some pages didn't load",
             body: () => [p(menuError.val), p("Restart the injector to try again.")],
         });
@@ -226,8 +214,8 @@ const systemProblems = () => {
 };
 
 /**
- * The status line: SYSTEM ONLINE, or what's wrong in warm. With a problem it's a button that opens the details
- * (which hooks, which cheats) above it; it goes back to normal once nothing is wrong.
+ * The status line, only while something is off: the game isn't connected (quiet: it may just be starting), or what's
+ * wrong in warm, as a button that opens the details (which hooks, which cheats) above it.
  */
 const SystemStatus = () => {
     const open = van.state(false);
@@ -239,8 +227,8 @@ const SystemStatus = () => {
     const tone = () => (problems.val.length ? "is-warn" : online() ? "is-online" : "is-offline");
     const label = () => {
         const list = problems.val;
-        if (list.length) return list.length === 1 ? list[0].short : `${list.length} PROBLEMS`;
-        return online() ? "SYSTEM ONLINE" : "CONNECTION LOST";
+        if (list.length) return list.length === 1 ? list[0].short : `${list.length} problems`;
+        return online() ? "" : "Not connected to the game";
     };
 
     const toggle = button(
@@ -286,22 +274,21 @@ const SystemStatus = () => {
         if (open.val && !e.target.closest?.(".system-status")) open.val = false;
     });
 
-    // The tone on the line itself lets the icon rail drop a calm "online" dot that says nothing.
+    // The tone on the line itself: connected, the line isn't there.
     return div({ class: () => `system-status ${tone()}` }, toggle, panel);
 };
 
 /**
- * A brand link on the footer (GitHub, Discord): its mark alone, its name as the hover label. The desktop app opens it
- * through the injector; why it didn't open is said at that link only.
+ * Discord and GitHub under the list, like its entries. The desktop app opens them through the injector; why one didn't
+ * open is said at that link only.
  */
-const FootLink = ({ name, label, href, icon }) => {
+const FootLink = ({ name, href, icon }) => {
     const failed = van.state("");
-    const says = () => (failed.val ? `Couldn't open ${name}: ${failed.val}` : label);
+    const says = () => (failed.val ? `Couldn't open ${name}: ${failed.val}` : name);
     return withTooltip(
         a(
             {
-                class: () =>
-                    `btn-quiet btn-icon btn-sm system-shortcuts-button system-${name.toLowerCase()}-link ${failed.val ? "is-failed" : ""}`,
+                class: () => `tab-button menu-nav-btn foot-link ${failed.val ? "is-failed" : ""}`,
                 href,
                 target: "_blank",
                 "aria-label": says,
@@ -311,11 +298,12 @@ const FootLink = ({ name, label, href, icon }) => {
                     failed.val = await store.openExternalUrl(href);
                 },
             },
-            icon
+            span({ class: "menu-nav-code", "aria-hidden": "true" }, icon),
+            span({ class: "tab-label" }, name)
         ),
         says,
         "right",
-        () => !isRail()
+        () => isRail() || Boolean(failed.val)
     );
 };
 
@@ -334,28 +322,9 @@ export const Sidebar = () => {
             { class: "brand" },
             div(
                 { class: "brand-main" },
-                // Home is the first thing at the top, where the logo was: on the menu's code column, so it lines up
-                // with every entry and stays put in the rail (Lumi, 2026-11-24).
-                withTooltip(
-                    button(
-                        {
-                            type: "button",
-                            class: () =>
-                                `tab-button menu-nav-btn brand-home ${store.app.activeTab === VIEWS.HOME.id ? "active" : ""}`,
-                            "aria-label": "Home",
-                            "aria-current": () => (store.app.activeTab === VIEWS.HOME.id ? "page" : "false"),
-                            onclick: () => store.openMenu({ view: "HOME" }),
-                        },
-                        span({ class: "menu-nav-code", "aria-hidden": "true" }, Icons.System({ name: "Home" }))
-                    ),
-                    "Home",
-                    "right",
-                    isRail
-                ),
                 div(
                     { class: "brand-text" },
-                    span("IDLEON"),
-                    span({ class: "highlight" }, "INJECTOR"),
+                    span("Idleon Injector"),
                     div(
                         {
                             class: () =>
@@ -399,76 +368,35 @@ export const Sidebar = () => {
                             })
                         )
                     )
-                )
+                ),
+                // Home stands over the list and stays there while it scrolls.
+                MenuBtn({
+                    label: "Home",
+                    active: () => store.app.activeTab === VIEWS.HOME.id,
+                    onclick: () => store.openMenu({ view: "HOME" }),
+                })
             )
         ),
         MenuNav(),
         SystemStatus(),
-
-        // GitHub, Discord, Keys and Support share the last line with the collapse chevron. The rail keeps Support (its
-        // speech bubble) and the chevron; the game's narrow menu only Support (#411).
         div(
             { class: "sidebar-foot" },
+            FootLink({ name: "Discord", href: "https://discord.gg/ySH2Rfk7SN", icon: Icons.Discord() }),
             FootLink({
                 name: "GitHub",
-                label: "Official GitHub Repository",
                 href: "https://github.com/Idleon-Injector/Idleon-Injector",
                 icon: Icons.GitHub(),
             }),
-            FootLink({
-                name: "Discord",
-                label: "Discord",
-                href: "https://discord.gg/ySH2Rfk7SN",
-                icon: Icons.Discord(),
-            }),
             withTooltip(
                 button(
                     {
                         type: "button",
-                        class: "btn-quiet btn-icon btn-sm system-shortcuts-button system-keys-button",
-                        "aria-label": "Keys: keyboard shortcuts",
-                    },
-                    Icons.Keys()
-                ),
-                SHORTCUTS_TOOLTIP_TEXT,
-                "right",
-                () => !isRail(),
-                true
-            ),
-            withTooltip(
-                button(
-                    {
-                        type: "button",
-                        class: () =>
-                            `btn-quiet btn-sm system-support-button ${store.app.activeTab === VIEWS.SUPPORT.id ? "is-on" : ""}`,
-                        "aria-current": () => (store.app.activeTab === VIEWS.SUPPORT.id ? "page" : "false"),
-                        onclick: () => store.openMenu({ view: "SUPPORT" }),
-                    },
-                    span(
-                        { class: "system-support-button__icon", "aria-hidden": "true" },
-                        Icons.System({ name: "Support" })
-                    ),
-                    span({ class: "system-support-button__word" }, "Support"),
-                    // The account check found a break in the save (#411): a still dot, said to screen readers too.
-                    span({
-                        class: () => `support-broken-dot ${store.app.saveBroken ? "" : "is-hidden"}`,
-                        "aria-hidden": "true",
-                    }),
-                    span({ class: "sr-only" }, () => (store.app.saveBroken ? ": your save has problems" : ""))
-                ),
-                "Support",
-                "right",
-                isRail
-            ),
-            withTooltip(
-                button(
-                    {
-                        type: "button",
-                        class: "btn-quiet btn-icon btn-sm sidebar-toggle",
+                        class: "sidebar-toggle",
                         "aria-label": () => (store.app.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"),
+                        "aria-expanded": () => String(!store.app.sidebarCollapsed),
                         onclick: () => store.toggleSidebar(),
                     },
-                    () => Icons.Chevron({ dir: store.app.sidebarCollapsed ? "right" : "left" })
+                    Icons.Panel()
                 ),
                 () => (store.app.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"),
                 "right"

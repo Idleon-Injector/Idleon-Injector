@@ -1,9 +1,9 @@
 /*
- * History › Changes (#31): one line per action in the shared list panel, newest first, like Save copies' timeline. The
- * line reads its time, what it was (the page under it), the one value's change when it saved one, then Undo or Undo all;
- * it opens its values, old → new, in place under it.
+ * History › Game (#31): one line per action in the shared list, newest first under its day, like Backups' timeline. The
+ * line reads its time, its picture, what it was over what changed, then Undo or Undo all; it opens its values, old → new,
+ * in place under it. Settings has the same lines.
  */
-/* The page scrolls: its panel stands at its full height (flex: none below), so a long session's lines and copies, past
+/* The page scrolls: its list stands at its full height (flex: none below), so a long session's lines and copies, past
    the window's foot, are reached by scrolling the page. */
 .history-pane {
     display: flex;
@@ -11,7 +11,7 @@
     gap: 12px;
     overflow-y: auto;
 }
-/* The panel's list has no scroll of its own here, so the wheel over it scrolls the page (a list box that keeps its
+/* The list has no scroll of its own here, so the wheel over it scrolls the page (a list box that keeps its
    overscroll to itself would swallow the wheel, Chromium 87 included). */
 .history-pane .tabbed-list__body {
     overflow: visible;
@@ -27,12 +27,156 @@
 .history-panel {
     flex: none;
 }
-.history-panel[hidden] {
+.history-pane .tabbed-list > .tabbed-list__body {
+    padding-bottom: 10px;
+}
+
+/*
+ * With room, the picked line's detail stands beside the list, where Raw settings has its picked setting, and stays in
+ * view while the page scrolls. In a smaller window it opens under its line.
+ */
+.history-side,
+.row-detail > .history-side__head {
     display: none;
+}
+@media (min-width: 1280px) {
+    #history-tab,
+    #save-copies-tab,
+    #config-history-tab {
+        --page-measure: 96rem;
+    }
+    .history-panel:not([hidden]),
+    .save-copies__panel:not([hidden]) {
+        display: flex;
+        align-items: flex-start;
+        gap: 36px;
+    }
+    .history-panel > .tabbed-list,
+    .save-copies__panel > .tabbed-list {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    .history-side {
+        position: sticky;
+        top: 0;
+        display: block;
+        box-sizing: border-box;
+        flex: 0 0 23rem;
+        min-width: 0;
+        max-height: calc(100vh - 120px);
+        padding: 14px 4px 40px;
+        overflow-y: auto;
+    }
+    .history-side > .row-detail > .history-side__head {
+        display: block;
+        margin-bottom: 18px;
+    }
+    /* Its values stand on the side's own edge; an Undo of one at the right. */
+    .history-side .change-group__entries,
+    .history-side .save-copy__bar,
+    .history-side .save-copy__note,
+    .history-side .save-copy__keys > .account-row {
+        padding-right: 0;
+        padding-left: 0;
+    }
+    .history-side .change-entry {
+        padding: 8px 0;
+        font-size: 0.9375rem;
+    }
+    /* The one value of a line leads. */
+    .history-side .change-entry.is-alone .change-entry__values,
+    .history-side .config-entry:only-child .change-entry__values {
+        font-size: 1.375rem;
+        line-height: 1.3;
+    }
+    .history-side .save-value {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 16px;
+    }
+    .history-side .save-value__place {
+        flex: 1 1 6rem;
+    }
+    .history-side .save-value__copy {
+        min-width: 3.5rem;
+    }
+    .history-side .save-value__now {
+        min-width: 5.5rem;
+        margin-left: auto;
+    }
+    .history-side .save-value__kept {
+        flex-basis: 100%;
+    }
+    .history-side .save-value > * {
+        overflow-wrap: anywhere;
+    }
+    .history-side .change-entry__who:empty {
+        display: none;
+    }
+    /* A setting's own name is the head over it. */
+    .history-side .is-named .config-entry:only-child .config-entry__what {
+        display: none;
+    }
+    .history-side__head > h3 {
+        width: fit-content;
+        margin: 0;
+        font: 620 1.375rem/1.25 var(--font-display);
+        letter-spacing: -0.022em;
+        color: var(--c-text-main);
+    }
+    /* A line picked with a key goes on here. */
+    .history-side__name:focus-visible {
+        outline: 2px solid var(--c-accent);
+        outline-offset: 4px;
+        border-radius: 4px;
+    }
+    .history-side__head > p {
+        margin: 6px 0 0;
+        font-size: 0.9375rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--c-text-muted);
+    }
+    .history-side__head > .history-side__said {
+        margin-top: 12px;
+        color: var(--c-text-body);
+    }
+    .history-side__head > [hidden],
+    .history-side__head > p:empty,
+    .history-side__none:not(:only-child) {
+        display: none;
+    }
+    .history-side__none {
+        max-width: 38ch;
+        margin: 0;
+        font-size: 1rem;
+        line-height: 1.55;
+        color: var(--c-text-muted);
+    }
+    /* The picked line wears the list's picked colour; it opens nothing under it, so it has no arrow. */
+    .history-pane .row-opener.change-group__head::after,
+    .history-pane .row-opener.save-copy__head::after {
+        display: none;
+    }
+    .history-pane .change-group.is-open,
+    .history-pane .save-copy.is-open {
+        background: var(--c-well-hover);
+    }
+    .save-copy div.save-copy__head {
+        padding-right: 0;
+    }
+}
+@media (min-width: 1501px) {
+    .history-panel:not([hidden]),
+    .save-copies__panel:not([hidden]) {
+        gap: 48px;
+    }
+    .history-side {
+        flex-basis: 27rem;
+    }
 }
 
 /* A line: its opener, then Undo at the end. */
-.viewport .tabbed-list .change-group {
+.change-group {
     grid-template-columns: minmax(0, 1fr) auto;
 }
 .change-group .change-group__head {
@@ -44,9 +188,8 @@
 }
 .change-group__time {
     flex: none;
-    width: 4.25rem;
-    font-size: var(--size-small);
-    font-weight: 500;
+    width: 3.25rem;
+    font-size: var(--size-name);
     font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
 }
@@ -57,34 +200,72 @@
 .change-group__titles {
     flex: 1 1 auto;
 }
-.change-group__label,
+.change-group__label {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
 .change-group__where {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.viewport .change-group__where {
+.change-group__where {
     font-variant-numeric: tabular-nums;
 }
 
-/* One value's change, old → new: the new value leads, the old one steps back. */
+/* What a line or a value is about, as the game draws it; the menu's line icon until it is in. */
+.change-art {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--art);
+    height: var(--art);
+    color: var(--c-text-muted);
+}
+.change-art svg {
+    width: 70%;
+    height: 70%;
+}
+
+/* What changed, under what it was: old → new, the new value leading, then where. The old value gives way first. */
+.change-group__under {
+    display: flex;
+    min-width: 0;
+}
 .change-group__change {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+}
+.change-group__change > :not(:empty) {
+    margin-right: 14px;
+}
+.change-group__change > .change-turn {
+    display: flex;
+    white-space: pre;
+}
+.change-group__change .change-turn__before,
+.change-group__change .change-turn__after {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.875rem;
+}
+.change-group__change .change-turn__before {
+    flex-shrink: 1000;
+}
+.change-group__where {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--c-text-faint);
+}
+.change-turn {
     font-variant-numeric: tabular-nums;
-}
-.change-group__change:empty {
-    display: none;
-}
-.change-group__before {
     color: var(--c-text-muted);
 }
-.change-group__after {
-    font-weight: 600;
+.change-turn__after {
+    font-weight: 550;
     color: var(--c-text-main);
 }
 .change-entry__arrow {
@@ -93,9 +274,9 @@
 }
 
 /* Undo keeps one place at the line's end; what the last undo said sits before it. */
-.viewport .change-group .account-row__controls {
+.change-group .account-row__controls {
     justify-content: flex-end;
-    min-width: 6.5rem;
+    min-width: 108px;
 }
 .change-group__reason {
     max-width: 16rem;
@@ -103,7 +284,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--size-small);
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .change-group__reason:empty {
@@ -113,11 +293,49 @@
     color: var(--c-danger-soft-text);
     animation: refusal-pulse 760ms cubic-bezier(0.4, 0, 0.6, 1);
 }
+/* In a small window the words take the change's place and two lines, so the name keeps its room. */
+@media (min-width: 601px) and (max-width: 1279px) {
+    .change-group.is-said .change-group__change {
+        display: none;
+    }
+    .change-group__reason.is-said {
+        max-width: 12rem;
+        text-align: right;
+        white-space: normal;
+    }
+}
 .change-group__button {
+    justify-content: center;
+    min-width: 108px; /* Undo and Undo all as wide as Put back, so all three stand in one column */
     gap: 6px;
 }
-.change-group__button[hidden] {
-    display: none;
+/* The question in Put back's place; in a smaller window under the line, so its name keeps its room (it is the last line). */
+.viewport .change-group__ask .tabbed-list__tools {
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+}
+.viewport .change-group__ask .tabbed-list__tools-label {
+    flex: 0 1 auto;
+    padding: 0;
+    line-height: 1.35;
+}
+.viewport .change-group__ask .tabbed-list__tools-row {
+    flex: none;
+    padding: 0;
+}
+@media (max-width: 1279px) {
+    .change-group.is-asking > .account-row__controls {
+        grid-area: 2 / 1 / auto / -1;
+    }
+}
+@media (max-width: 600px) {
+    .viewport .change-group__ask .tabbed-list__tools {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+    }
 }
 .change-group.is-undone {
     animation: confirm-wash 800ms cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -125,41 +343,38 @@
 
 /* Undone: the line stays, quiet, with when it was undone in Undo's place. */
 .change-group.is-all-undone .change-group__titles,
-.change-group.is-all-undone .change-group__change,
 .change-group.is-all-undone .change-group__time {
     opacity: 0.55;
 }
 
-/* The values, opened under the line on the tray's ground: where each sits, old → new, and whose. */
+/* The values, opened under the line: each its thing, old → new, and whose. */
 .change-group__entries {
     display: flex;
     flex-direction: column;
-    padding: 8px 14px 10px;
+    padding: 4px var(--row-pad) 10px;
 }
 .change-entry {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 7rem);
-    gap: 16px;
-    align-items: baseline;
-    padding: 3px 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 6px 0;
     font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
 }
-.change-entry__path {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--c-text-faint);
+.config-entry {
+    grid-template-columns: minmax(0, 1fr) auto;
 }
-.change-entry__values {
-    white-space: nowrap;
+.change-entry__words {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
-.change-entry__before {
-    color: var(--c-text-muted);
+.change-entry__name {
+    color: var(--c-text-body);
 }
-.change-entry__after {
-    font-weight: 600;
-    color: var(--c-text-main);
+.change-entry.is-alone .change-entry__values {
+    font-size: 1.125rem;
 }
 .change-entry__who {
     overflow: hidden;
@@ -173,23 +388,9 @@
     text-decoration: line-through;
     text-decoration-color: var(--c-text-faint);
 }
-.change-entry.is-undone-entry .change-entry__after {
-    font-weight: 500;
+.change-entry.is-undone-entry .change-turn__after,
+.change-entry.is-undone-entry .change-entry__name {
     color: var(--c-text-muted);
-}
-
-/* Config history: a time can carry its day ("Dec 6 17:12"); each setting says its change in words, with its own Undo. */
-.config-history .change-group__time {
-    width: 5.75rem;
-}
-.config-entry {
-    align-items: center;
-}
-.config-entry .config-entry__what {
-    color: var(--c-text-body);
-}
-.config-entry.is-undone-entry .config-entry__what {
-    color: var(--c-text-faint);
 }
 
 /* "N more" opens like Save copies' "N more": quiet words, the chevron turns. */
@@ -201,7 +402,7 @@
     padding: 4px 0;
     color: var(--c-text-muted);
     font-size: var(--size-small);
-    font-weight: 600;
+    font-weight: 550;
     list-style: none;
     cursor: pointer;
     transition: color 150ms var(--ease-soft);
@@ -227,33 +428,29 @@
 }
 
 /*
- * History › Save copies (#32): a timeline in the shared list panel. Each copy is one line: its time, then what changed
+ * History › Backups (#32): a timeline in the shared list. Each copy is one line: its time, then what changed
  * since the copy before it (the line a player scans), then how long ago or what a restore's copy is. Days fold, today
  * open; other characters' copies wait in one folded group at the end. A copy opens in place, like a row that holds a
- * list: one line per save key with its Restore, the game's own progress in one closed line, Restore all at the foot.
+ * list: one line per save key with its Restore, the game's own progress in one closed line, Go back to this over them.
  */
 .save-copies__panel {
     flex: none;
 }
-.save-copies__panel[hidden],
-.save-copies__rows[hidden],
-.save-key__under[hidden],
-.save-copy__bar[hidden] {
-    display: none;
-}
 
-/* A day: the panel's quiet group line, pressed to fold; its arrow sits where the copies' arrows do. */
-.viewport .tabbed-list .save-copies__day-toggle {
+/* A day: the list's group line, pressed to fold; its arrow sits where the copies' arrows do. */
+.save-copies__day-toggle {
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 16px 16px 8px;
+    padding: 16px var(--row-pad) 8px;
+    border: 0;
+    background: none;
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
 }
-.viewport .tabbed-list .save-copies__day-toggle[aria-expanded="false"] {
+.save-copies__day-toggle[aria-expanded="false"] {
     padding-bottom: 16px;
 }
 .save-copies__day-toggle::after {
@@ -287,7 +484,7 @@
 }
 
 /* A copy: time, what changed, when. The line has no controls, so its opener takes the whole row. */
-.viewport .tabbed-list .save-copy {
+.save-copy {
     grid-template-columns: minmax(0, 1fr);
 }
 .save-copy .save-copy__head {
@@ -304,11 +501,13 @@
 .save-copy div.save-copy__head {
     padding-right: 32px; /* the opener's arrow and its room, so "when" lines up on every line */
 }
+.account-row.save-copy {
+    min-height: 48px;
+}
 .save-copy__time {
     flex: none;
     width: 3.25rem;
     font-size: var(--size-name);
-    font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--c-text-muted);
 }
@@ -318,18 +517,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--size-name);
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-body);
 }
 .save-copy__what.is-quiet,
 .save-copy.is-other .save-copy__what {
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .save-copy__when {
     flex: none;
     font-size: var(--size-small);
-    font-weight: 500;
     color: var(--c-text-faint);
 }
 .save-copy__when.is-label {
@@ -340,28 +537,23 @@
     color: var(--c-text-body);
 }
 
-/* The opened copy, on the page's own ground under its line: a line per key, then the foot. Restore keeps one column,
+/* The opened copy, under its line: a line per key, then the foot. Restore keeps one column,
    so every line's arrow sits in one place, with or without a button. */
-.viewport .tabbed-list .save-copy > .save-copy__open {
+.save-copy > .save-copy__open {
     margin-bottom: 2px;
 }
-.viewport .tabbed-list .save-copy__keys > .account-row,
-.viewport .tabbed-list .save-copy__itself > .account-row {
+.save-copy__keys > .account-row,
+.save-copy__itself > .account-row {
     grid-template-columns: minmax(0, 1fr) 5.5rem;
     min-height: 50px;
-    border-width: 0;
     border-radius: 0;
     background: transparent;
 }
-.viewport .tabbed-list .save-copy__keys > .account-row + .account-row,
-.viewport .tabbed-list .save-copy__itself > .account-row + .account-row {
-    border-top: 1px solid var(--c-hairline);
-}
-.viewport .tabbed-list .save-copy__keys > .account-row:hover,
-.viewport .tabbed-list .save-copy__itself > .account-row:hover {
+.save-copy__keys > .account-row:hover,
+.save-copy__itself > .account-row:hover {
     background: transparent;
 }
-.viewport .tabbed-list .save-copy__itself > .account-row {
+.save-copy__itself > .account-row {
     padding-right: 0;
 }
 .save-key__toggle:hover .save-key__name {
@@ -369,16 +561,14 @@
 }
 .save-key.is-itself .save-key__name,
 .save-key.is-kept .save-key__name {
-    font-weight: 500;
     color: var(--c-text-muted);
 }
-.viewport .save-key .account-row__controls {
+.save-key .account-row__controls {
     justify-content: flex-end;
 }
 .save-key__kept {
     padding: 0 13px;
     font-size: 0.875rem;
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .save-key__under {
@@ -412,7 +602,7 @@
 }
 .save-value__copy {
     text-align: right;
-    font-weight: 600;
+    font-weight: 550;
     color: var(--c-text-main);
 }
 .save-value__now {
@@ -421,7 +611,6 @@
     color: var(--c-text-muted);
 }
 .save-value.is-kept .save-value__copy {
-    font-weight: 500;
     color: var(--c-text-muted);
 }
 .save-value__kept {
@@ -440,7 +629,7 @@
     color: var(--c-text-muted);
     font: inherit;
     font-size: var(--size-small);
-    font-weight: 600;
+    font-weight: 550;
     cursor: pointer;
 }
 .save-values__more:hover {
@@ -453,14 +642,38 @@
     border-radius: 4px;
 }
 
-/* The foot: what the last restore did on the left, Restore all on the right. */
+/* What to press, and beside it what happens first or what the last restore did. */
 .save-copy__bar {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 16px;
     align-items: center;
-    padding: 10px 16px 12px;
-    border-top: 1px solid var(--c-hairline);
+    padding: 10px var(--row-pad) 12px;
+}
+/* The question stands in the note's place, its answers in the button's, so nothing under them moves. */
+.save-copy__bar > .tabbed-list__tools {
+    display: contents;
+}
+.viewport .save-copy__bar .tabbed-list__tools-row {
+    flex: none;
+    padding: 0;
+}
+.viewport .save-copy__bar .tabbed-list__tools-label {
+    display: none;
+    flex: 1 1 10rem;
+    order: 1;
+    padding: 0;
+    line-height: 1.45;
+}
+.viewport .save-copy__bar .tabbed-list__tools-label.is-question {
+    display: block;
+}
+.save-copy__bar .save-copy__restore-all {
+    padding: 0 13px;
+}
+.save-copy__bar .tabbed-list__tools .btn-main.btn-sm:not([aria-disabled="true"]) {
+    background-color: var(--c-accent);
+    color: var(--c-accent-ink);
 }
 .save-copy__status {
     flex: 1 1 14rem;
@@ -470,11 +683,19 @@
 .save-copy__status.is-refused {
     color: var(--c-danger-soft-text);
 }
-.save-copy__restore-all {
-    margin-left: auto;
+.save-copy__heading {
+    margin: 0;
+    padding: 12px var(--row-pad) 6px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--c-text-main);
+}
+.history-side .save-copy__heading {
+    padding-right: 0;
+    padding-left: 0;
 }
 .save-copy__note {
-    padding: 14px 16px;
+    padding: 14px var(--row-pad);
     font-size: 0.875rem;
     color: var(--c-text-muted);
 }
@@ -531,55 +752,76 @@
     }
 }
 
-/* A phone, or the in-game overlay: a line's change goes under what it was, and a value's place over old → new. */
+/*
+ * A phone, or the in-game overlay: the picture, then a line each for the words, the change, where and when, with Undo at
+ * the end of the last ones.
+ */
 @media (max-width: 600px) {
+    .change-group {
+        row-gap: 6px;
+    }
     .change-group .change-group__head {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        column-gap: 10px;
-        row-gap: 2px;
-        padding-block: 4px;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        align-items: start;
     }
-    .change-group__time,
-    .change-group__titles,
-    .change-group__change {
-        grid-column: 1;
+    .change-group .change-art {
+        grid-area: 1 / 1 / span 2 / auto;
+    }
+    /* Only the name keeps clear of the arrow, so a long value has the whole width. */
+    .change-group__titles {
+        grid-area: 1 / 2 / auto / -1;
+    }
+    .change-group__label {
+        padding-right: 28px;
+    }
+    .change-group__time {
+        grid-area: 2 / 2;
         width: auto;
+        font-size: var(--size-small);
     }
     .change-group .change-group__head::after {
-        grid-column: 2;
-        grid-row: 1 / span 3;
+        grid-area: 1 / 3;
+        margin-top: 8px;
     }
-    /* What the last undo said goes under Undo, so the line keeps its name. */
-    .viewport .change-group .account-row__controls {
-        flex-wrap: wrap;
-        row-gap: 4px;
-        max-width: 9rem;
+    .change-group__under {
+        flex-direction: column;
     }
-    .change-group__reason {
-        order: 2;
-        flex-basis: 100%;
-        max-width: none;
-        text-align: right;
+    .change-group__where {
         white-space: normal;
     }
-    .change-entry {
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 0 12px;
+    /* Undo keeps a column of its own, as narrow as its words, so the line's words never run under it. */
+    .change-group > .account-row__controls {
+        align-self: end;
+        min-width: 84px;
     }
-    .change-entry__path {
-        grid-column: 1 / -1;
+    .change-group__button {
+        min-width: 84px;
     }
-    .change-entry__who {
-        text-align: right;
+    .change-group__button .undo-all__icon {
+        display: none;
     }
-    .config-history .change-group__time {
-        width: auto;
+    /* The words stand in the change's place, beside the picture, so no line moves. */
+    .change-group.is-said .change-group__under,
+    .change-group.is-said .change-group__time {
+        visibility: hidden;
     }
-    /* The change in words is the line here: it wraps, never cut short. */
-    .config-history .change-group__label,
-    .config-history .change-group__where,
-    .config-entry .config-entry__what {
+    .change-group.is-said > .account-row__info,
+    .change-group.is-said > .account-row__controls {
+        grid-area: 1 / 1 / auto / -1;
+    }
+    .change-group.is-said > .account-row__controls {
+        gap: 12px;
+        padding-left: 42px;
+        pointer-events: none;
+    }
+    .change-group.is-said .change-group__button {
+        pointer-events: auto;
+    }
+    .change-group__reason {
+        flex: 1;
+        max-width: none;
         white-space: normal;
     }
 }

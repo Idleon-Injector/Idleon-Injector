@@ -517,7 +517,9 @@ export const Search = () => {
         ui.isLoading = true;
         ui.error = null;
         try {
-            const allKeys = await store.fetchGgaKeys();
+            let allKeys;
+            // None yet while the game is still loading: the page keeps its loading line and asks again.
+            while (!(allKeys = await store.fetchGgaKeys())) await new Promise((resolve) => setTimeout(resolve, 2000));
             ui.allKeys = allKeys;
             const validFavorites = getValidFavorites();
             ui.selectedKeys = pickInitialSelectedKeys(allKeys, restoredWorkspace.selectedKeys, validFavorites);

@@ -11,7 +11,7 @@ const { router } = await createFakeApi();
 const { store } = await loadUi(router);
 const { default: vanX } = await importRepo("src/ui/vendor/van-x-0.6.3.js");
 const { PAGE_CHEATS, startupEntry } = await importRepo("src/ui/menu/pageCheats.js");
-const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
+const { SystemCheats, useCheatsConfig } = await importRepo("src/ui/components/SystemCheats.js");
 const { HomeLists } = await importRepo("src/ui/components/HomeLists.js");
 
 const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -50,9 +50,9 @@ const renderAll = () => {
     rendered = true;
     for (const key of Object.keys(PAGE_CHEATS)) {
         const [world, system] = key.split(":");
-        SystemCheats({ world, system, id: key }, {});
+        SystemCheats({ world, system, id: key }, globalThis.document.createElement("div"));
     }
-    HomeLists();
+    HomeLists(useCheatsConfig());
 };
 
 test("the cheat list's items stay plain objects, not reactive states", async () => {
@@ -89,12 +89,12 @@ test("a startup entry still splits off the longest command it starts with", () =
     assert.deepEqual(startupEntry("multiply damage 3", list), {
         command: "multiply damage",
         value: "3",
-        cheat: list[1],
     });
-    assert.deepEqual(startupEntry("multiply", list), { command: "multiply", value: null, cheat: list[0] });
-    assert.equal(startupEntry("w4 chips", list).cheat, list[3], "of two equal commands the first wins");
-    assert.deepEqual(startupEntry("not a command", list), { command: "not a command", value: null, cheat: null });
-    assert.deepEqual(startupEntry({ odd: 1 }, list), { command: '{"odd":1}', value: null, cheat: null });
+    assert.deepEqual(startupEntry("multiply", list), { command: "multiply", value: null });
+    const chips = startupEntry("w4 chips 5", list);
+    assert.deepEqual(chips, { command: "w4 chips 5", value: null }, "of two equal commands the first wins");
+    assert.deepEqual(startupEntry("not a command", list), { command: "not a command", value: null });
+    assert.deepEqual(startupEntry({ odd: 1 }, list), { command: '{"odd":1}', value: null });
 });
 
 test("a cheat click works out the cheats that are on once, not once per row", async () => {

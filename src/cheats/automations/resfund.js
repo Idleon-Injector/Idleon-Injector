@@ -4,7 +4,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { resfundStatus, runResfund, startResfund } from "../helpers/automation/resfund.js";
+import { resfundStatus, resfundWaiting, runResfund, startResfund } from "../helpers/automation/resfund.js";
 
 defineAutomation({
     id: "w1.automation.resfund",
@@ -14,4 +14,6 @@ defineAutomation({
     tick: runResfund,
     start: startResfund,
     status: resfundStatus,
+    waiting: resfundWaiting,
+    picks: () => [],
 });

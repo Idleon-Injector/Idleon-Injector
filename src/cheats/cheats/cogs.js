@@ -23,8 +23,8 @@ defineCheat({
             return "Every cog is back where it was.";
         }
         const { label, before, after } = arrangeCogs(goal);
-        return after > before
-            ? `${label}: ${big(before)} to ${big(after)} per hour.`
-            : `${label}: ${big(after)} per hour, no better layout found.`;
+        const [was, now] = [big(before), big(after)];
+        // Also after a gain too small to see in the game's short numbers.
+        return now === was ? `${label} is at its best: ${now} per hour.` : `${label}: ${was} to ${now} per hour.`;
     },
 });

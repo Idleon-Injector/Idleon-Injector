@@ -13,9 +13,10 @@
  * buy per day (or week); none means the game's limit.
  */
 
+import { logDone } from "../../core/automations.js";
 import { bEngine, cList, events, firebase, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { buyCheapestFirst, inMap } from "./engine.js";
+import { buyCheapestFirst, buyingLine, countOn, inMap } from "./engine.js";
 import { chestRoom, giveToChest } from "./shops.js";
 
 const random = (list) => list[Math.floor(Math.random() * list.length)];
@@ -152,9 +153,6 @@ const WEEKLY = [
 ];
 const ROWS = [...DAILY.map((row) => [...row, "day"]), ...WEEKLY.map((row) => [...row, "week"])];
 
-let bought = 0; // items bought since the last daily reset
-let restock = null; // the daily reset timer last seen; it jumps up when the reset ran
-
 /** Each row as the shop has it now: undefined when the game's row at that place isn't this item any more. */
 function readRow([id, tab, page, slot, max, period]) {
     const mtx = cList.MTXinfo[tab]?.[page]?.[slot];
@@ -185,10 +183,6 @@ export function getAutomationGemShop() {
     };
 }
 
-export const startGemShop = () => {
-    bought = 0;
-};
-
 /** The scene is the current map, not the gem shop, character select or a tutorial. */
 const inGame = () => inMap() && !bEngine.scene.name.includes("Tutorial");
 
@@ -196,19 +190,24 @@ const inGame = () => inMap() && !bEngine.scene.name.includes("Tutorial");
 const resetDue = () => Number(gga.TimeAway.h.ShopRestock) <= 0 || Number(gga.OptionsListAccount[39]) < 0;
 
 export function runGemShop() {
-    const now = Number(gga.TimeAway.h.ShopRestock);
-    if (restock !== null && now > restock) bought = 0;
-    restock = now;
     if (inGame() && !resetDue()) buyCheapestFirst(gemShopItems, () => gga.GemsOwned);
 }
 
-export function gemShopStatus() {
-    const on = cheatConfig.automation.gemshop.filter((entry) => entry.on).length;
-    if (!on) return "No gem shop item is switched on";
+export function gemShopWaiting() {
+    if (!cheatConfig.automation.gemshop.some((entry) => entry.on)) return "No gem shop item is switched on";
     if (bEngine.scene.name === "GemShop") return "Waiting for the gem shop to close";
-    if (!inGame()) return "Waiting for a character to be in game";
-    const items = on === 1 ? "1 item" : `${on} items`;
-    return bought ? `Buying ${items}; ${bought} bought today` : `Buying ${items}`;
+    return inGame() ? null : "Waiting for a character to be in game";
+}
+
+export const gemShopPicks = () => {
+    const ids = ROWS.filter(readRow).map(([id]) => id);
+    return [countOn("item", ids, cheatConfig.automation.gemshop)];
+};
+
+export function gemShopStatus() {
+    const wait = gemShopWaiting();
+    if (wait) return wait;
+    return buyingLine();
 }
 
 /** The effect of one buy, or nothing when it can't land now. */
@@ -242,7 +241,7 @@ function gemShopItems() {
                     gga.GemsOwned = Math.floor(gga.GemsOwned - row.cost);
                     gga.GemItemsPurchased[counter] = Number(gga.GemItemsPurchased[counter]) + 1;
                     if (qty > 0 || SPECIAL[id]?.save) gga.gemshopCloudsave = 1;
-                    bought++;
+                    logDone("Bought", row.name, { many: "items" });
                     firebase.analyticsEvent("GemsSpent_" + icon);
                 },
             },

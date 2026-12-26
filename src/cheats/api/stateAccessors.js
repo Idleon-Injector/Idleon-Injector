@@ -10,14 +10,17 @@
 
 import { cheatState } from "../core/state.js";
 import { getAutomations, withAutomations } from "../core/automations.js";
+import { cloudSaveTrouble } from "../core/cloudSave.js";
 import { events } from "../core/globals.js";
 import { getPlayerExpRequired } from "../helpers/player.js";
 import { getPetTokens } from "../helpers/petTokens.js";
 import { getFollowerId } from "../helpers/petFollower.js";
 import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
+import { eventShopGifts, planEventShop, writeEventShop } from "../helpers/eventShop.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
-import { storageStatus } from "../helpers/storageSlots.js";
+import { mapPlaces } from "../helpers/mapPlaces.js";
+import { addableItems, storageSlots, storageStatus } from "../helpers/storageSlots.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -26,6 +29,7 @@ import { getAutomationConstruction } from "../helpers/automation/construction.js
 import { getAutomationCooking } from "../helpers/automation/cooking.js";
 import { getAutomationGaming } from "../helpers/automation/gaming.js";
 import { getAutomationRefinery } from "../helpers/automation/refinery.js";
+import { getAutomationFarming } from "../helpers/automation/farming.js";
 import { getAutomationFountain } from "../helpers/automation/fountain.js";
 import { RESOURCES as ROYAL_RESOURCES, getAutomationArmory, outpostRules } from "../helpers/automation/armory.js";
 import { compass } from "../helpers/automation/compass.js";
@@ -35,28 +39,31 @@ import { getAutomationShops } from "../helpers/automation/shops.js";
 import { getAutomationGemShop } from "../helpers/automation/gemshop.js";
 import { getAutomationSneaking } from "../helpers/automation/sneaking.js";
 import { getAutomationSummoning } from "../helpers/automation/summoning.js";
+import { adviceFish } from "../helpers/automation/advicefish.js";
 import { getAutomationVault } from "../helpers/automation/vault.js";
 import { getAutomationResfund } from "../helpers/automation/resfund.js";
 import { getAutomationTraps } from "../helpers/automation/traps.js";
+import { getAutomationOutposts } from "../helpers/automation/outposts.js";
 import {
     captureWardrobe,
     wardrobeCompare,
     wardrobeFood,
+    wardrobeGain,
     wardrobePerfect,
     wardrobePerfectFood,
     wardrobePreview,
     wardrobeStatus,
 } from "../helpers/wardrobe/index.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
-import { writePaths as writeAllPaths } from "../utils/pathResolver.js";
 export { readPath, readPaths, readEntries, deletePath, writePath } from "../utils/pathResolver.js";
 
 /**
  * Write many game values (see pathResolver's writePaths). With `character`, the one the writes were planned for:
  * when another character is in play, nothing is written and the error (marked `refused`) says who is. The check and
- * the writes run in this one call, so the player can't switch characters between them.
+ * the writes run in this one call, so the player can't switch characters between them. `restore`: they put a save copy
+ * back.
  */
-export function writePaths(writes, character) {
+export function writePaths(writes, character, restore) {
     if (character !== undefined) {
         try {
             characterInPlay(character);
@@ -64,7 +71,7 @@ export function writePaths(writes, character) {
             return { error: error.message, refused: true };
         }
     }
-    return writeAllPaths(writes);
+    return writeEventShop(writes, restore);
 }
 
 // The Wardrobe page's reads (#101): readComputed("wardrobe", name, [args]).
@@ -72,8 +79,9 @@ const WARDROBE = {
     status: wardrobeStatus,
     preview: wardrobePreview,
     compare: wardrobeCompare,
-    capture: () => {
-        characterInPlay();
+    gain: wardrobeGain,
+    capture: ({ character } = {}) => {
+        characterInPlay(character);
         return captureWardrobe();
     },
     food: wardrobeFood,
@@ -104,6 +112,7 @@ const AUTOMATION_TABS = {
     armory: getAutomationArmory,
     sneaking: getAutomationSneaking,
     summoning: getAutomationSummoning,
+    farming: getAutomationFarming,
     fountain: getAutomationFountain,
     cooking: getAutomationCooking,
     gaming: getAutomationGaming,
@@ -112,8 +121,10 @@ const AUTOMATION_TABS = {
     construction: getAutomationConstruction,
     cogs: getAutomationCogs,
     vault: getAutomationVault,
+    advicefish: adviceFish.read,
     resfund: getAutomationResfund,
     traps: getAutomationTraps,
+    outposts: getAutomationOutposts,
 };
 
 const COMPUTED_SOURCES = {
@@ -126,13 +137,22 @@ const COMPUTED_SOURCES = {
     atomCollider: { eventId: 579, method: "_customBlock_AtomCollider" },
     runCode: { eventId: 12, method: "_customBlock_RunCodeOfTypeXforThingY" },
     runCodeType: { eventId: 12, method: "_customBlock_RunCodeOfType" },
+    ninja: { eventId: 579, method: "_customBlock_Ninja" },
     dream: { eventId: 579, method: "_customBlock_Dreamstuff" },
     skillStats: { eventId: 12, method: "_customBlock_SkillStats" },
     thingies: { eventId: 579, method: "_customBlock_Thingies" },
     // readComputed("stuff2", "ResFund_BonTOT", [-1, 0]) counts the Resource Fund's bonuses again, as its buy does.
     stuff2: { eventId: 579, method: "_customBlock_Stuff2" },
     minehead: { eventId: 579, method: "_customBlock_Minehead" },
+    sailing: { eventId: 579, method: "_customBlock_Sailing" },
+    divinity: { eventId: 579, method: "_customBlock_Divinity" },
+    gaming: { eventId: 579, method: "_customBlock_GamingStatType" },
+    holes: { eventId: 579, method: "_customBlock_Holes" },
     farming: { eventId: 579, method: "_customBlock_FarmingStuffs" },
+    // The masterclasses' upgrades, what each gives now: ("windwalker", "CompassBonus", [n, 0]), and so on.
+    windwalker: { eventId: 579, method: "_customBlock_Windwalker" },
+    arcane: { eventId: 579, method: "_customBlock_ArcaneType" },
+    royalGuard: { eventId: 579, method: "_customBlock_RoyalG" },
     // A talent's number as the game uses it: readComputed("talent", "1", [281]) is GetTalentNumber(1, 281).
     talent: { eventId: 124, method: "_customBlock_GetTalentNumber" },
 };
@@ -174,6 +194,9 @@ export function readComputed(namespace, name, args = []) {
         }
     }
 
+    // Cloud saves that no longer get through, for Home's line.
+    if (namespace === "cloudSave" && name === "trouble") return { value: cloudSaveTrouble() };
+
     // The royal resources' names, the ones Automation's Armory uses, for Classes > Royal Armory.
     if (namespace === "royal" && name === "resourceNames") return { value: ROYAL_RESOURCES };
     // What building an outpost takes, for Classes > Royal Armory's Outposts.
@@ -202,11 +225,39 @@ export function readComputed(namespace, name, args = []) {
         }
     }
 
+    // The Event Shop items that give something once, and the writes that own the items at args[0] with it, for
+    // Account > Event Shop.
+    if (namespace === "eventShop" && (name === "gifts" || name === "plan")) {
+        try {
+            return { value: name === "gifts" ? eventShopGifts() : planEventShop(args[0]) };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
     // One character's bags (args[0], else the one in play) and the storage chests, with the sizes they give, for
     // Account > Storage.
     if (namespace === "storage" && name === "status") {
         try {
             return { value: storageStatus(args[0]) };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // Every item Storage can add; and the slots of the chest ("chests") or a character's inventory ("bags", args[1]).
+    if (namespace === "storage" && (name === "items" || name === "slots")) {
+        try {
+            return { value: name === "items" ? addableItems() : storageSlots(args[0], args[1]) };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // One world's places (args[0], 1 to 7), open or locked for each character, for Account > Map.
+    if (namespace === "map" && name === "places") {
+        try {
+            return { value: mapPlaces(args[0]) };
         } catch (error) {
             return { error: error.message };
         }

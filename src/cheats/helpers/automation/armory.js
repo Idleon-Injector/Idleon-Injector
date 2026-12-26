@@ -11,30 +11,39 @@
  * { id, on, stopAt } per statue.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, inMap } from "./engine.js";
+import { belowStopAt, countOn, inMap } from "./engine.js";
 import { reachable } from "./construction.js";
 import { bonusPart, masterclass } from "./masterclass.js";
 
 const PARCHMENT = "RGenh";
-// Ten resources a world; only the kinds the map nodes give are real. The game names none (only a picture): the first
-// four go by the names players use for them, the rest by their world and place. Classes > Royal Armory shows these
-// too (readComputed("royal", "resourceNames")).
-const NAMED = ["Wheat", "Berries", "Sticks", "Spider webs"];
-export const RESOURCES = Array.from(
-    { length: 70 },
-    (_, r) => NAMED[r] ?? `W${Math.floor(r / 10) + 1} resource ${(r % 10) + 1}`
-);
+// Ten resources a world; only the kinds the map nodes give are real. The game names none (only a picture), so each goes
+// by what its picture shows, the rest by their world and place. Classes > Royal Armory shows these too
+// (readComputed("royal", "resourceNames")).
+const NAMED = [
+    ["Wheat", "Berries", "Sticks", "Spider webs", "Leaves", "Clouds"],
+    ["Sand", "Amber", "Coconuts", "Shrimp", "Salt", "Water"],
+    ["Pine trees", "Tusks", "Ice", "Crystals", "Wool", "Hides", "Stone"],
+    ["Eggs", "Mushrooms", "Moon rocks", "Tentacles", "Coral", "Slime", "Worms", "Stardust"],
+];
+export const RESOURCES = Array.from({ length: 70 }, (_, r) => {
+    const [world, place] = [Math.floor(r / 10), r % 10];
+    return NAMED[world]?.[place] ?? `W${world + 1} resource ${place + 1}`;
+});
 // ponytail: a cap per tick so a large parchment pile rolls over a few seconds instead of in one frame.
 const ROLLS_PER_TICK = 20;
 
 const royal = (...args) => events(579)._customBlock_RoyalG(...args);
 const shelf = (id) => cList.Research[43].findIndex((entry) => Number(entry) === id);
 const cost = (id) => royal("ArmoryUpgCost", shelf(id), 0);
-const open = (id) => {
-    const p = shelf(id);
-    return p >= 0 && p < royal("ArmoryUpgUNLOCKED", 0, 0);
+const open = () => {
+    const shelves = royal("ArmoryUpgUNLOCKED", 0, 0);
+    return (id) => {
+        const p = shelf(id);
+        return p >= 0 && p < shelves;
+    };
 };
 // The Royal Guardian's menu behavior, which holds the Armory's buy event.
 const guardian = () => gga.PixelHelperActor[27].behaviors.getBehavior("ActorEvents_741");
@@ -42,14 +51,14 @@ const guardian = () => gga.PixelHelperActor[27].behaviors.getBehavior("ActorEven
 const storage = () => gga.PixelHelperActor[5].behaviors.getBehavior("ActorEvents_232");
 
 /**
- * The Armory's buy click: its checks (unlocked, affordable, below max) done here, then the game's own buy event
- * (_customEvent_RG_Stuff "b"), so the shelves that add map units or an outpost do it as the game does.
+ * The Armory's buy click: its checks (affordable, below max; masterclass.js asks what is unlocked) done here, then the
+ * game's own buy event (_customEvent_RG_Stuff "b"), so the shelves that add map units or an outpost do it as the game
+ * does.
  */
 function buy(id) {
     const p = shelf(id);
     const resource = Number(cList.ArmoryUpg[p][3]);
-    if (!(open(id) && gga.RoyalG[1][resource] >= cost(id) && gga.RoyalG[2][id] < Number(cList.ArmoryUpg[id][4])))
-        return false;
+    if (!(gga.RoyalG[1][resource] >= cost(id) && gga.RoyalG[2][id] < Number(cList.ArmoryUpg[id][4]))) return false;
     const actor = guardian();
     const picked = actor._GenINFO[204];
     actor._GenINFO[204] = p;
@@ -75,9 +84,8 @@ export const armory = masterclass({
     extra: (id) => ({ unlockAt: Number(cList.ArmoryUpg[shelf(id)][6]) }),
 });
 
-let rolls = 0; // parchments rolled since the automation turned on
-let raised = 0; // statue levels those won
-
+// "}千_TOTAL_DAMAGE": the name comes after the 千.
+const statueName = (s) => String(cList.Research[40][s]).replace(/^.*千/, "");
 const statueIds = () => cList.Research[40].flatMap((line, s) => (/^\d+$/.test(String(line)) ? [] : [s]));
 
 /** The switched-on statues a parchment may roll now: unlocked, below their stop-at; the lowest level first. */
@@ -91,13 +99,16 @@ function statuesToRoll() {
 
 /**
  * Parchments the roll can take: what removeitems reaches, and the owned-items map the game checks, refreshed first
- * (the injector's w6.royal makes the game's own check always say yes, so it is counted here).
+ * (the injector's w6.royal makes the game's own check always say yes, so it is counted here). Without a parchment there
+ * is nothing to refresh it for, every second.
  */
 function parchments() {
+    const held = reachable(PARCHMENT);
+    if (!held) return 0;
     const owned = storage();
     owned._TRIGGERtext = "z";
     owned._customEvent_PostOfficeIMG();
-    return Math.min(reachable(PARCHMENT), Number(owned._ItemsAndStorageOWNED.h[PARCHMENT] ?? 0));
+    return Math.min(held, Number(owned._ItemsAndStorageOWNED.h[PARCHMENT] ?? 0));
 }
 
 /**
@@ -109,6 +120,7 @@ function rollStatues() {
     const cost = royal("Statue_Cost", 0, 0);
     let left = parchments();
     let rolled = 0;
+    let won = 0;
     for (; rolled < ROLLS_PER_TICK && left >= cost; rolled++) {
         const [s] = statuesToRoll();
         if (s === undefined) break;
@@ -118,18 +130,18 @@ function rollStatues() {
         }
         if (Math.random() < royal("StatueUpgOdds", s, 0)) {
             gga.RoyalG[0][s] = Math.round(Number(gga.RoyalG[0][s]) + 1);
-            raised++;
+            won++;
+            logDone("Raised", statueName(s), { to: gga.RoyalG[0][s], many: "statues" });
         }
     }
     if (!rolled) return;
-    rolls += rolled;
+    if (!won) logDone("Rolled", rolled === 1 ? "a statue once" : `statues ${rolled} times`);
     storage()._TRIGGERtext = "z";
     gga.PixelHelperActor[5].shout("_customEvent_PostOfficeIMG");
 }
 
 export const startArmory = () => {
     armory.start();
-    rolls = raised = 0;
 };
 
 export function runArmory() {
@@ -138,15 +150,18 @@ export function runArmory() {
     rollStatues();
 }
 
+const statuesOn = () => cheatConfig.automation.statues.filter((entry) => entry.on).length;
+
+export const armoryWaiting = () => (statuesOn() && inMap() ? null : armory.waiting());
+
+export const armoryPicks = () => [...armory.picks(), countOn("statue", statueIds(), cheatConfig.automation.statues)];
+
 export function armoryStatus() {
-    const statues = cheatConfig.automation.statues.filter((entry) => entry.on).length;
+    const statues = statuesOn();
     const upgrades = armory.status();
     if (!statues || !inMap()) return upgrades;
-    const rolling = `${statues === 1 ? "1 statue" : `${statues} statues`}`;
-    const done = rolls
-        ? `; ${rolls === 1 ? "1 roll" : `${rolls} rolls`}, ${raised === 1 ? "1 level" : `${raised} levels`} since it started`
-        : "";
-    return upgrades.startsWith("No ") ? `Rolling ${rolling}${done}` : `${upgrades}; rolling ${rolling}${done}`;
+    const rolling = statues === 1 ? "1 statue" : `${statues} statues`;
+    return upgrades.startsWith("No ") ? `Rolling ${rolling}` : `${upgrades}; rolling ${rolling}`;
 }
 
 /** The Armory for the Masterclasses page, with the statues (each with its line, level and odds) and the parchments held. */

@@ -24,7 +24,7 @@ function buy(i) {
     const ola = gga.OptionsListAccount;
     const tachyon = 388 + Number(row[3]);
     const price = cost(i);
-    if (!(i < unlocked() && ola[tachyon] >= price && gga.Arcane[i] < Number(row[4]))) return false;
+    if (!(ola[tachyon] >= price && gga.Arcane[i] < Number(row[4]))) return false;
     ola[tachyon] -= price;
     gga.Arcane[i] = Math.round(gga.Arcane[i] + 1);
     ola[480] = Number(ola[480]) + 1;
@@ -43,7 +43,10 @@ export const tesseract = masterclass({
     cost,
     currency: (i) => Number(cList.ArcaneUpg[i][3]),
     owned: (tachyon) => gga.OptionsListAccount[388 + tachyon],
-    open: (i) => i < unlocked(),
+    open: () => {
+        const rows = unlocked();
+        return (i) => i < rows;
+    },
     buy,
     bonus: (i) => bonusPart(cList.ArcaneUpg[i][9], arcane("ArcaneUpgBonus", i, 0)),
     extra: (i) => ({ unlockAt: Number(cList.ArcaneUpg[i][6]) }),

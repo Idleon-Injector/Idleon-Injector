@@ -2,7 +2,7 @@
  * Autoboss: while "wide autoboss" is on, a boss map whose boss was seen alive and then dead reloads 5 seconds later.
  */
 
-import { defineAutomation } from "../core/automations.js";
+import { defineAutomation, logDone } from "../core/automations.js";
 import { behavior, gga } from "../core/globals.js";
 
 const bossMaps = new Set([29, 66, 114, 165, 214, 266]);
@@ -13,6 +13,12 @@ let map = null;
 const reset = () => {
     armed = false;
     reloadIn = 0;
+};
+
+const status = () => {
+    if (!bossMaps.has(gga.CurrentMap)) return "Not on a boss map";
+    if (reloadIn) return `Reloading the map in ${reloadIn} s`;
+    return armed ? "Waiting for the boss to die" : "Waiting for a boss";
 };
 
 defineAutomation({
@@ -34,12 +40,11 @@ defineAutomation({
         if (reloadIn && --reloadIn === 0) {
             armed = false;
             behavior.reloadCurrentScene(behavior.createFadeOut(0.4, 0), behavior.createFadeIn(0.5, 0));
+            logDone("Reloaded", "the boss map");
         }
     },
     stop: reset,
-    status: () => {
-        if (!bossMaps.has(gga.CurrentMap)) return "Not on a boss map";
-        if (reloadIn) return `Reloading the map in ${reloadIn} s`;
-        return armed ? "Waiting for the boss to die" : "Waiting for a boss";
-    },
+    status,
+    waiting: () => (reloadIn ? null : status()),
+    picks: () => [],
 });

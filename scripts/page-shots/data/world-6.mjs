@@ -19,6 +19,17 @@ import {
 // Crops: the last seed's last crop is the depot's last index.
 const CROPS = Number(SEEDS[SEEDS.length - 1][3]) + 1;
 const PLOTS = 36;
+// What grows on the farm: [seed, crop (from its seed's first), growth done (1: ripe), crops on it, overgrowths], a line
+// a row of the field; the last one is bare soil, and two plots aren't the player's yet.
+const GROWTH_RATE = 4;
+const growthReq = (seed) => (seed === 6 ? 25200 * GROWTH_RATE : 14400 * 1.5 ** seed);
+// prettier-ignore
+const FIELD = [
+    [6, 13, 1, 4, 7], [6, 13, 1, 5, 5], [6, 8, 0.86, 0, 0], [6, 8, 0.41, 0, 0], [5, 24, 1, 5, 8], [5, 24, 1, 4, 6], [5, 12, 1, 5, 6], [5, 12, 0.68, 0, 0], [5, 5, 1, 4, 4],
+    [4, 13, 1, 5, 9], [4, 13, 1, 4, 7], [4, 8, 1, 5, 6], [4, 8, 0.71, 0, 0], [3, 19, 1, 5, 10], [3, 19, 1, 5, 8], [3, 7, 1, 4, 7], [3, 5, 0.52, 0, 0], [3, 3, 1, 5, 5],
+    [1, 23, 1, 5, 11], [1, 19, 1, 4, 9], [1, 16, 0.9, 0, 0], [1, 16, 1, 5, 8], [2, 12, 1, 5, 6], [2, 7, 1, 4, 5], [2, 4, 0.22, 0, 0], [2, 3, 1, 5, 3], [2, 3, 0.63, 0, 0],
+    [0, 18, 1, 5, 6], [0, 16, 1, 4, 4], [0, 13, 1, 5, 2], [0, 8, 0.66, 0, 0], [0, 4, 0.2, 0, 0], [0, 0, 0.004, 0, 0], [-1, 0, 0, 0, 0],
+];
 // Ninja Knowledge rows (cList.NinjaUpg): [name, bonus per level, base cost, cost scale, parent]; row 9 is the
 // game's placeholder. Rows 17+ unlock with the Coral Reef level Spelunk[13][3] instead of a parent. The costs are the
 // automation's test numbers; the names and bonus texts are the game's (world-6-game.mjs).
@@ -56,6 +67,15 @@ const KNOWLEDGE = [
     ["Grievance_Garlands", 25, 1e28, 323.5, 0],
     ["Omnijade_Usable", 1, 1e20, 1e15, 0],
 ];
+// Some of Sneaking's items (CustomMaps.NjEQ): [kind, which of it, name, base, line, most].
+const NINJA_ITEMS = {
+    Blank: ["0", "0", "Nothing", "0", "0"],
+    NjItem1: ["0", "1", "Wig_Bandana", "A_hat", "filler"],
+    NjWep0: ["1", "1", "Wood_Nunchaku", "10", "0"],
+    NjTr0: ["2", "0", "Ninja_Log", "8", "If_detected,_+{%_chance_to_not_be_knocked_out", "13"],
+    NjTr9: ["2", "9", "Gold_Coin", "5", "If_in_Inventory,_all_ninjas_find_}x_Jade_Coins.", "100"],
+    NjGem0: ["4", "130", "Aquamarine", "40", "Hold_down_to_add_this_Gemstone_to_your_collection.", "10000"],
+};
 const KNOWLEDGE_LEVELS = { 13: 40, 14: 35, 12: 30, 15: 25, 8: 20, 16: 3, 7: 12, 2: 10, 11: 4 };
 const knowledgeLevel = (i) => KNOWLEDGE_LEVELS[i] ?? 0;
 const GOLD_FOOD_IDS = GOLD_FOODS.filter((_, i) => i % 3 === 2);
@@ -106,7 +126,12 @@ const computed = {
         // The Day Market's caps, then the Night Market's.
         MarketMaxLV: (mode, i) => [20, 50, 60, 40, 25, 50, 30, 20][i] * (mode + 1),
         LandRank5thColumnMaxLV: 50,
+        // The crop a Day Market upgrade costs.
+        MarketCostType: (mode, i) => Number(MARKET[i][2]),
         ExoticBonusQTY: 12,
+        GrowthRate: GROWTH_RATE,
+        CropsOnVine: 5,
+        MedalSeedsAvailable: 0,
     },
     _customBlock_MenagerieStuff: { OrganicLabelOwned: 4, OmniJadeDailyLVs: 3 },
     _customBlock_Thingies: { MaxEmperorAttemptStack: 3, DailyEmperorTries: 2 },
@@ -121,7 +146,12 @@ const computed = {
     _customBlock_CommaNotation: new Proxy({}, { get: (_, n) => String(Math.round(Number(n) * 100) / 100) }),
     _customBlock_timeDisp2: new Proxy({}, { get: (_, n) => `${Math.floor(Number(n) / 3600)}h` }),
     // The Knowledge price, without the game's discounts.
-    _customBlock_Ninja: { JadeUpgCost: (i) => KNOWLEDGE[i][2] * KNOWLEDGE[i][3] ** knowledgeLevel(i) },
+    _customBlock_Ninja: {
+        InvSpace: 39,
+        // The best level a ninja finds a weapon, a charm or a gemstone at, by the upgrade that raises it.
+        NLbonuses: (i) => ({ 6: 12, 7: 40, 10: 25, 11: 55, 12: 60 })[i] ?? 0,
+        JadeUpgCost: (i) => KNOWLEDGE[i][2] * KNOWLEDGE[i][3] ** knowledgeLevel(i),
+    },
     // The game's number text, keyed by the number: whole for "Big", two decimals for a multiplier.
     _customBlock_NotateNumber: new Proxy(
         {},
@@ -135,6 +165,16 @@ export default () => ({
         FarmCrop: h(
             Object.fromEntries(list(CROPS, (i) => [i, i > 240 || i % 9 === 4 ? 0 : Math.round(9.5e7 / (i + 3))]))
         ),
+        // [seed, growth, crop, keeps its crop, crops on it, overgrowths, seconds ripe]
+        FarmPlot: FIELD.map(([seed, crop, grown, vine, over], i) => [
+            seed,
+            seed < 0 ? 0 : growthReq(seed) * grown,
+            crop,
+            i === 4 ? 1 : 0,
+            vine,
+            over,
+            vine ? 600 : 0,
+        ]),
         // [0] plot ranks, [1] plot rank EXP, [2] Land Rank Database levels.
         FarmRank: [
             list(PLOTS, (i) => (i < 24 ? level(i, 30) : 0)),
@@ -143,13 +183,29 @@ export default () => ({
         ],
         // Day Market [2..9], Night Market [10..17], Exotic Market from [20].
         FarmUpg: list(100, (i) => (i < 20 ? level(i, 20) : i < 80 ? (i * 17) % 60 : 0)),
-        Research: { 9: list(STICKERS.length, (i) => (i < 7 ? (i * 3) % 8 : 0)) },
+        // [9] stickers held, [10] the plots with a megacrop.
+        Research: {
+            9: list(STICKERS.length, (i) => (i < 7 ? (i * 3) % 8 : 0)),
+            10: list(PLOTS, (i) => (i === 21 ? 1 : 0)),
+        },
         // [50] exotic upgrades given organic labels. ([13][3], the Coral Reef level that opens Knowledge rows 17+,
         // comes from world-7.mjs.)
         Spelunk: { 50: [2, 5, 9] },
         // [102][1] jade, [102][9] Jade upgrades bought (letters), [103] Ninja Knowledge levels, [104] beanstalk,
         // [107] charms unlocked.
         Ninja: {
+            // The ninjas' inventory: two charms, a gemstone and a hat, then empty slots.
+            ...Object.fromEntries(
+                list(40, (i) => [
+                    60 + i,
+                    [
+                        ["NjTr0", 30],
+                        ["NjTr9", 12],
+                        ["NjGem0", 5],
+                        ["NjItem1", 0],
+                    ][i] ?? ["Blank", 0],
+                ])
+            ),
             102: list(10, (i) => (i === 9 ? "_acdhkmqx" : i === 1 ? 42500000 : 0)),
             103: list(KNOWLEDGE.length, knowledgeLevel),
             104: list(GOLD_FOOD_IDS.length, (i) => (i < 9 ? 1 + (i % 3) : 0)),
@@ -169,7 +225,9 @@ export default () => ({
         TimeAway: { h: { ShopRestock: 43200 } },
         CustomMaps: {
             // Pristine charms: [?, index, name, ?, how to add it, bonus].
-            h: { NjEQ: h(Object.fromEntries(CHARMS.map((charm, i) => [`NjTrP${i}`, charm]))) },
+            h: {
+                NjEQ: h({ ...NINJA_ITEMS, ...Object.fromEntries(CHARMS.map((charm, i) => [`NjTrP${i}`, charm])) }),
+            },
         },
         // The game's caches: the Emperor's reward totals, the summoning win bonuses.
         DNSM: { h: { EmperorBon: list(12, (i) => i * 3), SummWinBonus: list(32, (i) => (i < 3 ? 8 - i : 0)) } },

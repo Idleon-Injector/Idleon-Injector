@@ -5,7 +5,7 @@
 // refuses puts the row back and says why at the row.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { holdsControls, importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // An automation a test leaves on (a filtered run, a failed assertion) keeps its timer; like loadGame, don't let it
@@ -36,6 +36,7 @@ let holdNextConfigRead = null; // a promise the next config read waits on, answe
 let failNextConfigRead = false; // the next config read fails
 let failNextListRead = false; // the next automation list read fails
 let failListReadAt = null; // the automation list read with this number (listAsked once it arrived) fails
+let shopsFails = false; // whether that error still holds (the newest tick threw too)
 let shopsTickError = null; // an error the automation list reads give Shops, as after a tick that threw
 let holdNextOff = null; // a promise the next switch-off waits on before the game applies it
 let holdNextOn = null; // a promise the next switch-on waits on before the game applies it
@@ -104,7 +105,9 @@ router.routes.POST.set("/api/game/computed/read", async (req, res) => {
         read = {
             ...read,
             value: read.value.map((entry) =>
-                entry.cheat === "automation shops" ? { ...entry, error: shopsTickError } : entry
+                entry.cheat === "automation shops"
+                    ? { ...entry, error: shopsTickError, failed: shopsFails ? shopsTickError : null }
+                    : entry
             ),
         };
     listAnswered++;
@@ -211,53 +214,58 @@ const startup = () => fileStartup;
 const fileShops = () => saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops;
 const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation shops").on;
 
-// Every automation the game declares with a label, in the overview's order.
+// Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
 const ALL_LABELS = [
-    "Sushi Auto Play",
-    "Royal Armory",
-    "Bubba",
+    "Pets",
+    "Resource Fund",
     "Bubbles",
-    "Orion",
-    "Poppy",
-    "Tar Pit",
-    "Cogs",
-    "Compass",
     "Construction",
+    "Cogs",
+    "Refinery",
+    "Critter Traps",
     "Cooking",
-    "Daily Gifts",
-    "Fountain",
     "Gaming",
     "Gaming Loop",
-    "Gem shop",
-    "Grimoire",
-    "Pets",
-    "Refinery",
-    "Resource Fund",
-    "Shops",
+    "Fountain",
+    "Farming",
     "Sneaking",
     "Summoning",
     "Summoning Autoplay",
+    "Sushi Auto Play",
+    "Advice Fish",
+    "Orion",
+    "Poppy",
+    "Bubba",
+    "Grimoire",
+    "Compass",
     "Tesseract",
-    "Critter Traps",
+    "Royal Armory",
+    "Outposts",
+    "Shops",
+    "Gem shop",
     "Upgrade Vault",
+    "Daily Gifts",
 ];
+// Their cheats, in the order the game lists (and Disable all switches) them.
 const ALL_CHEATS = [
+    "automation advicefish",
     "automation armory",
     "automation bubba",
     "automation bubbles",
     "automation orion",
     "automation poppy",
-    "automation tarpit",
     "automation cogs",
     "automation compass",
     "automation construction",
     "automation cooking",
     "automation dailygifts",
+    "automation farming",
     "automation fountain",
     "automation gaming",
     "automation gamingloop",
     "automation gemshop",
     "automation grimoire",
+    "automation outposts",
     "automation pets",
     "automation refinery",
     "automation resfund",
@@ -274,9 +282,27 @@ const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click
 const overview = (await importRepo("src/ui/pages/automation/overview/overview.js")).default.component();
 await until(() => row(overview, "Shops"), "the overview to list Shops");
 
+test("the overview's tools act on every automation, and their title says so while the page is searched", async () => {
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const all = /All \d+ automations/;
+    assert.match(text(overview), all);
+    holdsControls(); // the page's body asks what it stands in while it is searched
+    searchHits.val = new Set();
+    try {
+        await settle();
+        assert.match(text(overview), all, "Enable all still switches all of them on");
+        assert.doesNotMatch(text(overview), /matching/);
+    } finally {
+        searchHits.val = null;
+        await settle();
+        delete Object.getPrototypeOf(globalThis.document.createElement("i")).closest;
+    }
+});
+
 test("the overview lists the automations with a label, each with its status", () => {
     assert.deepEqual(byClass(overview, "account-row__name").map(text), ALL_LABELS, "autoboss stays a cheat");
     assert.equal(text(byClass(row(overview, "Shops"), "automation-row__status")[0]), "Off");
+    assert.equal(byClass(overview, "row-art").length, ALL_LABELS.length, "each with its picture");
     assert.equal(button(overview, "Disable all"), undefined, "nothing runs, so nothing to disable");
 });
 
@@ -326,16 +352,49 @@ test("Enable all runs on one click; Disable all asks in the tray and writes noth
 });
 
 const shops = (await importRepo("src/ui/pages/automation/shops/shops.js")).default.component();
-await until(() => row(shops, "Lucky Whisker"), "the Shops tab to load");
-const pickRow = (name) => row(shops, name);
-// The open world's items (W1, the first tab): what Enable all and Disable all cover.
-const w1Items = () => byClass(byClass(shops, "automation-rows")[0], "automation-pick").length;
+const tileOf = (name) =>
+    byClass(shops, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
+await until(() => tileOf("Lucky Whisker"), "the Shops tab to load");
+// An item as it shows once its tile was pressed: its switch and its stop-at. The page keeps what it once showed, so the
+// tests press the items they use once.
+const pickRow = (name) =>
+    byClass(shops, "press-side__one").find((node) => text(byClass(node, "press-head__name")[0]) === name);
+for (const name of [
+    "Golden Bramble",
+    "Grand Drift",
+    "Hollow Lantern",
+    "Pink Headband",
+    "Royal Pebble",
+    "Sleepy Fang",
+    "Tiny Spark",
+    "Velvet Stone",
+    "Lucky Whisker",
+]) {
+    tileOf(name).listeners.click({ detail: 1 });
+    await until(() => pickRow(name), `${name} pressed`);
+}
+// The open world's items (World 1, the first tab): what Enable all and Disable all cover.
+const itemsOf = (i) => byClass(byClass(shops, "account-page-pane")[i], "press-tile").length;
+const w1Items = () => itemsOf(0);
 // Shops' Disable all asks in its tray; this answers the question.
 const saved = () => updates.at(-1)?.cheatConfig.automation.shops ?? [];
 const field = (name) =>
     elements(pickRow(name)).find((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
-const metric = (name) => byClass(pickRow(name), "account-field-metric")[0];
-const saveState = (name) => classes(byClass(pickRow(name), "save-state")[0]);
+const metric = (name) => byClass(pickRow(name), "press-field")[0];
+// How an item's saves stand: its stop-at's line and its switch.
+const saveState = (name) => {
+    const node = pickRow(name);
+    const flip = text(byClass(byClass(node, "state-switch")[0], "account-write-feedback")[0]);
+    const refused = classes(byClass(node, "press-switch__note")[0]).includes("is-failed");
+    return [
+        classes(byClass(node, "save-state")[0]),
+        /Saving/.test(flip) && "save-state--loading",
+        /Saved/.test(flip) && "save-state--success",
+        refused && "save-state--error",
+    ]
+        .filter(Boolean)
+        .join(" ");
+};
 const { rowSaving } = await importRepo("src/ui/components/views/account/autoSave.js");
 async function typeStopAt(name, value) {
     const input = field(name);
@@ -354,13 +413,13 @@ test("the Shops tab shows the shop automation's switch, the shops by world, and 
     assert.ok(row(shops, "Shops"), "the same switch as the overview");
     assert.deepEqual(
         byClass(shops, "tabbed-list__tab").map((node) => text(node).trim()),
-        ["W1", "W2", "W3", "W4", "W5", "W6", "W7"]
+        [1, 2, 3, 4, 5, 6, 7].map((world) => `World ${world}`)
     );
-    assert.match(text(pickRow("Lucky Whisker")), /In stock50/);
-    assert.match(text(pickRow("Grand Drift")), /In stock0/, "sold out still lists");
-    assert.match(text(pickRow("Hollow Lantern")), /Locked/, "a shop in a world not reached yet says Locked");
-    assert.doesNotMatch(text(pickRow("Hollow Lantern")), /In stock\d/);
-    assert.match(text(shops), /All \d+ shop items in W1/, "the tray says what Enable all covers: the open world");
+    assert.match(text(pickRow("Lucky Whisker")), /50 left in the shop today/);
+    assert.match(text(pickRow("Grand Drift")), /Sold out for today/, "sold out still lists");
+    assert.match(text(pickRow("Hollow Lantern")), /World not reached yet/, "a shop in a world not reached yet says so");
+    assert.doesNotMatch(text(pickRow("Hollow Lantern")), /left in the shop/);
+    assert.match(text(shops), /All \d+ shop items in World 1/, "the tray says what Enable all covers: the open world");
 });
 
 test("switching an item on while Shops is off switches Shops on too, now and at start", async () => {
@@ -469,7 +528,7 @@ test("Shops: Disable all asks in the tray, then switches every item off and keep
     const before = updates.length;
     await disable.listeners.click({ preventDefault() {} });
     await settle();
-    assert.match(text(shops), /Disable \d+ shop items? in W1\?/, "the tray's line asks");
+    assert.match(text(shops), /Disable \d+ shop items? in World 1\?/, "the tray's line asks");
     assert.equal(updates.length, before, "asking saves nothing");
 
     await answerYes(shops);
@@ -483,11 +542,11 @@ test("Shops: Disable all asks in the tray, then switches every item off and keep
 // Lumi's pick (#205): like every other page's tools, Shops' act on the open tab, a world.
 test("Shops: Enable all and Disable all act on the open world only, as the tray's line says", async () => {
     const tab = (label) => byClass(shops, "tabbed-list__tab").find((node) => text(node).trim() === label);
-    await tab("W2").listeners.click({ preventDefault() {} });
+    await tab("World 2").listeners.click({ preventDefault() {} });
     await settle();
-    const w2 = byClass(byClass(shops, "automation-rows")[1], "automation-pick").length;
-    assert.ok(w2 > 0 && w2 < byClass(shops, "automation-pick").length, "W2 holds some of the items");
-    assert.match(text(shops), new RegExp(`All ${w2} shop items? in W2`));
+    const w2 = itemsOf(1);
+    assert.ok(w2 > 0 && w2 < byClass(shops, "press-tile").length, "W2 holds some of the items");
+    assert.match(text(shops), new RegExp(`All ${w2} shop items? in World 2`));
     const before = updates.length;
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
     await until(() => updates.length > before && button(shops, "Disable all"), "W2's items to go on");
@@ -495,10 +554,13 @@ test("Shops: Enable all and Disable all act on the open world only, as the tray'
     assert.equal(switchedOn.length, w2, "only W2's items went on");
     await button(shops, "Disable all").listeners.click({ preventDefault() {} });
     await settle();
-    assert.ok(text(shops).includes(`Disable ${w2} shop item${w2 === 1 ? "" : "s"} in W2?`), "the tray's line asks");
+    assert.ok(
+        text(shops).includes(`Disable ${w2} shop item${w2 === 1 ? "" : "s"} in World 2?`),
+        "the tray's line asks"
+    );
     await answerYes(shops);
     await until(() => !saved().some(({ on }) => on), "W2's items to go off");
-    await tab("W1").listeners.click({ preventDefault() {} });
+    await tab("World 1").listeners.click({ preventDefault() {} });
     await settle();
     await switchAutomation("account.automation.shops", false);
 });
@@ -928,8 +990,7 @@ test("reader: the Shops tab's own switch shows Shops running after an item's fil
         () => statusOf(shops) !== "Off",
         () => `the tab's switch to show Shops on, not ${statusOf(shops)}`
     );
-    await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: false } });
-    await until(() => !saved().some(({ id, on }) => id === "0:item2" && on), "the item off");
+    assert.equal(checkbox(pickRow("Tiny Spark")).checked, false, "the item isn't on");
     await ui.switchAutomation("automation shops", false);
 });
 
@@ -1891,8 +1952,15 @@ test("a tick error follows what the automation is doing instead of hiding it", a
         await button(shops, "Refresh").listeners.click({ preventDefault() {} });
         await until(() => /the shop closed/.test(statusOf(shops)), "the tab to read Shops with its tick error");
         assert.equal(statusOf(shops), `${doing.replace(/\.$/, "")}. Last error: the shop closed`);
+        const red = () => byClass(byClass(row(shops, "Shops"), "automation-row__status")[0], "is-failed").map(text);
+        assert.deepEqual(red(), [], "one it went on from is as quiet as the rest");
+        shopsFails = true;
+        await button(shops, "Refresh").listeners.click({ preventDefault() {} });
+        await until(() => red().length === 1, "red while it fails");
+        assert.equal(red()[0], "Last error: the shop closed", "the error only, not what it is doing");
     } finally {
         shopsTickError = null;
+        shopsFails = false;
         await ui.switchAutomation("automation shops", false);
     }
 });
@@ -1972,10 +2040,10 @@ test("local review: an item row shows no check while a later save on it is still
     holdNextUpdate = new Promise((resolve) => (releaseFirst = resolve));
     const sent = updates.length;
     try {
-        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: false } });
+        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: true } });
         // Held: the update took the hold, so the next hold is the second save's.
         await until(() => updates.length > sent && !holdNextUpdate, "the first save to reach the game and be held");
-        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: true } });
+        void checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: false } });
         holdNextUpdate = new Promise((resolve) => (releaseSecond = resolve));
         releaseFirst();
         await until(() => updates.length > sent + 1, "the first save to end and the second to be held");
@@ -1987,7 +2055,6 @@ test("local review: an item row shows no check while a later save on it is still
         releaseSecond?.();
     }
     await until(() => /save-state--success/.test(saveState("Golden Bramble")), "the second save's outcome");
-    await checkbox(pickRow("Golden Bramble")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id, on }) => id === "1:item5" && on), "Golden Bramble off");
     await ui.switchAutomation("automation shops", false);
 });
@@ -2216,7 +2283,7 @@ test("the overview reads again each time it is shown, so a switch made on a syst
     await until(() => overviewStatus() === "Off", "the overview to read the switch-off");
 });
 
-test("the menu tells a page each time it is shown: picked, or the Pages view shown again", async () => {
+test("the menu tells a page each time it is shown again: picked, or the Pages view shown again", async () => {
     const store = (await importRepo("src/ui/state/store.js")).default;
     const { menuTree } = await importRepo("src/ui/menu/pageRegistry.js");
     const { buildMenuTree, whenShown } = await importRepo("src/ui/menu/menuModel.js");
@@ -2234,7 +2301,12 @@ test("the menu tells a page each time it is shown: picked, or the Pages view sho
     await settle();
     store.openMenu({ world: "automation", page: "automation.shops" });
     await settle();
-    assert.deepEqual(shown, ["shops"]);
+    assert.deepEqual(shown, [], "its first showing is its mount");
+    store.openMenu({ world: "automation", page: "automation.overview" });
+    await settle();
+    store.openMenu({ world: "automation", page: "automation.shops" });
+    await settle();
+    assert.deepEqual(shown, ["shops"], "picked again");
     store.openMenu({ view: "CHEATS" });
     await settle();
     store.openMenu({ world: "automation", page: "automation.shops" });
@@ -2252,11 +2324,14 @@ test("after a reload, a change the config file lacks is said again until Enter s
         () => /Not saved to the config file/.test(said()),
         () => `the page to say it, not "${said()}"`
     );
-    const input = elements(row(page, "Lucky Whisker")).find(
-        (node) => node.nodeName === "input" && node.attributes.type !== "checkbox"
-    );
+    byClass(page, "press-tile")
+        .find((node) => text(byClass(node, "press-tile__name")[0]) === "Lucky Whisker")
+        .listeners.click({ detail: 1 });
+    await until(() => byClass(page, "press-field").length, "Lucky Whisker pressed");
+    const line = byClass(page, "press-field")[0];
+    const input = elements(line).find((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
     const since = saves.length;
-    byClass(row(page, "Lucky Whisker"), "account-field-metric")[0].listeners.keydown({
+    line.listeners.keydown({
         key: "Enter",
         target: input,
         preventDefault() {},
@@ -2295,4 +2370,33 @@ test("Sushi Auto Play on the overview: off it says it needs the board, and Enabl
     assert.ok(shopsOn(), "the rest still switched on");
     assert.ok(!startup().includes("w7 sushitools"), "never in the startup cheats");
     for (const { id } of getAutomations()) switchAutomation(id, false);
+});
+
+// Last: its ✓ on Royal Pebble would still show in the tests that wait for one there.
+test("a stop-at typed key by key as 1.2M is 1,200,000, and one with a point or letters never saves as another number", async () => {
+    const input = field("Royal Pebble");
+    const press = (key) => metric("Royal Pebble").listeners.keydown({ key, target: input, preventDefault() {} });
+    const typeKeys = (word) => {
+        const target = { value: "" };
+        for (const key of word) {
+            target.value += key;
+            input.listeners.input({ target });
+        }
+    };
+    for (const word of ["2.5", "abc", "1.2"]) {
+        const before = updates.length;
+        typeKeys(word);
+        press("Enter");
+        await until(() => /save-state--error/.test(saveState("Royal Pebble")), `${word} to be refused`);
+        assert.equal(updates.length, before, word);
+        press("Escape");
+        await settle();
+    }
+    const before = updates.length;
+    typeKeys("1.2M");
+    press("Enter");
+    await until(() => updates.length > before, "the save");
+    assert.match(JSON.stringify(updates[updates.length - 1]), /"stopAt":1200000\b/);
+    await until(() => /save-state--success/.test(saveState("Royal Pebble")), "the save to end");
+    await typeStopAt("Royal Pebble", "");
 });

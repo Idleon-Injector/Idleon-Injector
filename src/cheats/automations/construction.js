@@ -4,7 +4,12 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { constructionStatus, runConstruction, startConstruction } from "../helpers/automation/construction.js";
+import {
+    constructionPicks,
+    constructionStatus,
+    constructionWaiting,
+    runConstruction,
+} from "../helpers/automation/construction.js";
 
 defineAutomation({
     id: "w3.automation.construction",
@@ -13,5 +18,6 @@ defineAutomation({
     interval: 1000,
     tick: runConstruction,
     status: constructionStatus,
-    start: startConstruction,
+    waiting: constructionWaiting,
+    picks: constructionPicks,
 });

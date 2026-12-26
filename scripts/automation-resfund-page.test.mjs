@@ -19,12 +19,12 @@ test("while it reads, the page says so", () => {
     assert.match(loadingText, /Reading the Resource Fund/);
 });
 
-test("one switch under Settings, and the live upgrades owned beside the title", async () => {
+test("one switch, and the live upgrades owned beside the title", async () => {
     await until(() => stats() !== "", "the owned count");
     assert.equal(stats(), "4 / 9 owned");
     assert.equal(status(tab, "Resource Fund"), "Off");
-    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Settings"]);
-    assert.equal(byClass(tab, "account-row").length, 1, "nothing to pick per upgrade");
+    assert.ok(byClass(tab, "press-tile").length > 0, "what it owns stands below");
+    assert.equal(kit.byTag(tab, "input").length, 1, "nothing to pick per upgrade");
     assert.equal(kit.button(tab, "Enable all"), undefined);
 });
 

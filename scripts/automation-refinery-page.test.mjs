@@ -12,91 +12,73 @@ import { automationTabKit } from "./automation-tab-kit.mjs";
 const kit = await automationTabKit();
 const { text, byClass, sent, fileSent, status, until } = kit;
 const tab = (await importRepo("src/ui/pages/automation/refinery/refinery.js")).default.component();
-const row = (name) => kit.row(tab, name);
-await until(() => row("Redox Salts"), "the Refinery page to load");
-// A read-only value of a row, by its column ("Rank", "Bar").
-const value = (node, column) =>
-    kit.shown(
-        byClass(node, "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === column)
-            ?.childNodes.at(-1)
-    );
+const row = (name) => kit.thing(tab, name);
+await until(() => kit.tile(tab, "Redox Salts"), "the Refinery page to load");
 // The fake game's salts: [3 + i] is [charge, rank], the first five unlocked.
 const refinery = kit.gga.Refinery;
 
-test("the page shows the switch, then each salt under its tab with its rank and bar; locked salts say so", () => {
+test("the page shows the switch, then each salt under its tab with its rank and bar; locked salts say so", async () => {
     assert.equal(status(tab, "Refinery"), "Off");
-    assert.deepEqual(byClass(tab, "account-section__title").map(text), [
-        "Settings",
-        "Combustion",
-        "Synthesis",
-        "Polymerization",
-    ]);
+    assert.deepEqual(byClass(tab, "account-section__title").map(text), ["Combustion", "Synthesis", "Polymerization"]);
     assert.deepEqual(
-        byClass(tab, "account-section")
-            .slice(1)
-            .map((section) =>
-                byClass(section, "automation-pick").map((node) => text(byClass(node, "account-row__name")[0]))
-            ),
+        byClass(tab, "account-section").map((section) => byClass(section, "press-tile__name").map(text)),
         [
             ["Redox Salts", "Explosive Salts", "Spontaneity Salts"],
             ["Dioxide Synthesis", "Purple Salt", "Nullo Salt"],
             ["Crosslink Salt", "Propagated Salt", "Anionic Salt"],
         ]
     );
-    assert.equal(value(row("Redox Salts"), "Rank"), String(refinery[3][1]));
-    assert.match(value(row("Redox Salts"), "Bar"), / \/ /);
-    assert.doesNotMatch(text(row("Purple Salt")), /Locked/, "the fifth salt is unlocked");
-    assert.match(text(row("Nullo Salt")), /Locked/);
-    assert.equal(value(row("Nullo Salt"), "Bar"), "Locked");
-    assert.equal(value(row("Nullo Salt"), "Rank"), "");
-    assert.equal(kit.checkbox(row("Redox Salts")).attributes["aria-label"], "Claim Redox Salts");
-    assert.equal(kit.field(row("Redox Salts")).attributes["aria-label"], "Redox Salts stop at rank");
+    assert.match(text(await row("Redox Salts")), new RegExp(`Rank ${refinery[3][1]}Bar [\\d.KM]+ of [\\d.KM]+`));
+    assert.doesNotMatch(text(await row("Purple Salt")), /Not unlocked yet/, "the fifth salt is unlocked");
+    assert.match(text(await row("Nullo Salt")), /Not unlocked yet/);
+    assert.doesNotMatch(text(await row("Nullo Salt")), /Rank \d|Bar/);
+    assert.equal(kit.checkbox(await row("Redox Salts")).attributes["aria-label"], "Redox Salts: Claim it");
+    assert.equal(kit.field(await row("Redox Salts")).attributes["aria-label"], "Redox Salts stop at rank");
 });
 
 test("switching a salt on saves the list like Shops' and switches Refinery on, now and at start", async () => {
-    await kit.flip(row("Explosive Salts"), true);
+    await kit.flip(await row("Explosive Salts"), true);
     assert.deepEqual(sent("refinery"), [{ id: "Refinery2", on: true }]);
     assert.deepEqual(fileSent("refinery"), [{ id: "Refinery2", on: true }]);
     assert.equal(kit.running("automation refinery"), true);
     assert.deepEqual(kit.fake.startup, ["automation refinery"]);
-    assert.equal(kit.checkbox(row("Explosive Salts")).checked, true);
+    assert.equal(kit.checkbox(await row("Explosive Salts")).checked, true);
     await until(
-        () => status(tab, "Refinery") === "On, since a salt was switched on. Waiting for a full bar.",
+        () => status(tab, "Refinery") === "On, since a salt was switched on. Waiting for a full bar",
         () => `the status line, not ${status(tab, "Refinery")}`
     );
 });
 
 test("a stop-at rank saves on Enter; emptied, it saves no stop-at", async () => {
-    await kit.flip(row("Spontaneity Salts"), true);
-    await kit.type(row("Spontaneity Salts"), "12");
+    await kit.flip(await row("Spontaneity Salts"), true);
+    await kit.type(await row("Spontaneity Salts"), "12");
     assert.deepEqual(
         sent("refinery").find(({ id }) => id === "Refinery3"),
         { id: "Refinery3", on: true, stopAt: 12 }
     );
-    await kit.type(row("Spontaneity Salts"), "");
+    await kit.type(await row("Spontaneity Salts"), "");
     assert.deepEqual(
         sent("refinery").find(({ id }) => id === "Refinery3"),
         { id: "Refinery3", on: true }
     );
-    await kit.flip(row("Spontaneity Salts"), false);
+    await kit.flip(await row("Spontaneity Salts"), false);
 });
 
 test("switching a salt off takes it out of the list; the page reads the saved picks back", async () => {
-    await kit.flip(row("Redox Salts"), true);
-    await kit.flip(row("Explosive Salts"), false);
+    await kit.flip(await row("Redox Salts"), true);
+    await kit.flip(await row("Explosive Salts"), false);
     assert.deepEqual(sent("refinery"), [{ id: "Refinery1", on: true }]);
     await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
     await kit.idle();
-    assert.equal(kit.checkbox(row("Redox Salts")).checked, true);
-    assert.equal(kit.checkbox(row("Explosive Salts")).checked, false);
+    assert.equal(kit.checkbox(await row("Redox Salts")).checked, true);
+    assert.equal(kit.checkbox(await row("Explosive Salts")).checked, false);
 });
 
 test("a save the game refuses puts the switch back and says why at the row", async () => {
     kit.fake.refuseNextUpdates = 1;
-    await kit.flip(row("Anionic Salt"), true);
-    assert.equal(kit.checkbox(row("Anionic Salt")).checked, false);
-    assert.match(text(row("Anionic Salt")), /the game is busy/);
+    await kit.flip(await row("Anionic Salt"), true);
+    assert.equal(kit.checkbox(await row("Anionic Salt")).checked, false);
+    assert.match(text(await row("Anionic Salt")), /the game is busy/);
 });
 
 test("Enable all switches every salt on in one save; Disable all asks in the tray", async () => {
@@ -112,7 +94,7 @@ test("Enable all switches every salt on in one save; Disable all asks in the tra
 });
 
 test("switched off, the switch row says Off", async () => {
-    await kit.flip(row("Refinery"), false);
+    await kit.flip(await row("Refinery"), false);
     await until(() => status(tab, "Refinery") === "Off", "the switch row to say Off");
     assert.equal(kit.running("automation refinery"), false);
 });

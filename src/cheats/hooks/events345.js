@@ -118,7 +118,7 @@ defineHook(
 defineHook({ id: "w4.labpx, w2.sigilspeed", target: () => events(345), method: "_customBlock_Labb" }, (base, key) => {
     if (cheatState.w4.labpx && (key === "Dist" || key === "BonusLineWidth")) return 1000;
     if (cheatState.w2.sigilspeed && key === "SigilBonusSpeed") {
-        return cheatConfig.w2.alchemy.sigilspeed(base);
+        return cheatConfig.w2.sigilspeed(base);
     }
     return base;
 });

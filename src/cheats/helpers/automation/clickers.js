@@ -2,13 +2,15 @@
  * Clickers: Orion the owl (W1), and Poppy the kangaroo with her Tar Pit (W2). Switched-on upgrades are bought through
  * the owl menu's own buy event, which checks the price and takes it, so every level is paid for in feathers or fish.
  *
- * Settings: cheatConfig.automation[key], one { id, on, stopAt, save } per upgrade row (stopAt is a level), and
- * cheatConfig.automation[`${key}Saving`], how much of what it saves for the other upgrades may cost, in %.
+ * Settings: cheatConfig.automation[list], one { id, on, stopAt, save } per upgrade row (stopAt is a level), and
+ * cheatConfig.automation[`${list}Saving`], how much of what it saves for the other upgrades may cost, in %. The list is
+ * the shop's key: orion, poppy, and poppyTarpit for the Tar Pit.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 const ola = () => gga.OptionsListAccount;
 const summoning = (...args) => events(579)._customBlock_Summoning(...args);
@@ -64,16 +66,15 @@ export function shinyFish(tiers, sizes) {
 // The catch on its way in: { lands (ms), fish }. It lives only here, so a page reload loses it (its bar was paid);
 // ponytail: keeping it in the save would need a save key of our own, add one if lost catches get reported.
 let shinyCatch = null;
-let shinyCatches = 0; // shiny catches played since Poppy's automation started
 
 /** Puts the catch on its way into the shiny fish (OLA 281 + tier); the game then adds up its shiny total again. */
 function landShinyCatch() {
     const { fish } = shinyCatch;
     shinyCatch = null; // first, so a throw below can't pay the same fish again every second
-    shinyCatches++;
     const o = ola();
     for (const [tier, amount] of fish) o[281 + tier] += amount;
     summoning("RooShinyMulti", -99, 0);
+    logDone("Played", "the shiny catch");
 }
 
 /**
@@ -121,30 +122,36 @@ let megaHeld = null; // what The Great Mega Reset costs while it holds back the 
  * least feathers made / today's rate, since the rate only grows within a run.
  * ponytail: an estimate. Today's rate for both waits leans towards the restart; shiny feathers (OLA 264), which a
  * restart keeps, make the new run quicker still. A full replay of the buys is the upgrade if it picks wrong.
+ *
+ * Today's rate is the dearest thing Orion asks the game. While `buying`, it isn't asked when the answer can't matter:
+ * neither reset is saved for and another upgrade is cheaper than both.
  */
-function orionResets(items, settings) {
+function orionResets(items, settings, price, buying) {
     watchOrionRun();
     megaHeld = null;
     const restart = items.find((item) => item.id === 4);
     const megaEntry = settings.get("8");
     const o = ola();
+    if (!restart || !megaEntry?.on || !belowStopAt(o[262], megaEntry.stopAt)) return items;
+    const megaCost = price(8);
+    // The picked reset is saved for when either one is, or the other upgrades would spend what it waits for.
+    const save = restart.save || Boolean(megaEntry.save);
+    const others = items.filter((item) => item !== restart && item.id !== 8);
+    const cheaper = (item) => !item.save && item.cost < Math.min(restart.cost, megaCost);
+    if (buying && !save && others.some(cheaper)) return others;
     const rate = summoning("OwlFeatherRate", 0, 0);
-    if (!restart || !megaEntry?.on || !belowStopAt(o[262], megaEntry.stopAt) || !(rate > 0)) return items;
-    const megaCost = summoning("OwlCost", 8, 0);
+    if (!(rate > 0)) return items;
     // A locked Mega Reset counts too: it waits for the feathers it unlocks at, as well as its price.
     const megaWait = Math.max(0, megaCost - o[253], Number(cList.Owlz[8][3]) - o[263]) / rate;
     const runTime = Math.max(o[263] / rate, runStart === null ? 0 : (Date.now() - runStart) / 1000);
     const boost = 3 + 2 * summoning("OwlMegafeather", 6, 0);
     const restartFirst = Math.max(0, restart.cost - o[253]) / rate + (runTime + megaWait) / boost;
-    // The picked reset is saved for when either one is, or the other upgrades would spend what it waits for.
-    const save = restart.save || Boolean(megaEntry.save);
-    const others = items.filter((item) => item !== restart && item.id !== 8);
     if (restartFirst < megaWait) return [...others, { ...restart, save }];
     megaHeld = megaCost;
     const mega = items.find((item) => item.id === 8);
     if (mega) return [...others, { ...mega, save }];
     // Still locked, it can't be bought (waits), but its feathers stay saved.
-    return save ? [...others, { id: 8, name: label(cList.Owlz[8]), cost: megaCost, save, waits: true }] : others;
+    return save ? [...others, { id: 8, row: cList.Owlz[8], cost: megaCost, save, waits: true }] : others;
 }
 
 /** Notes when an Orion run begins: a restart or Mega Reset, bought by anyone, drops feathers made (OLA 263). */
@@ -157,6 +164,7 @@ function watchOrionRun() {
 const CLICKERS = {
     // OLA 253 feathers, 254 + i levels, 263 feathers produced this run. Owlz rows 0-8; 4 = Feather Restart, 8 = Mega Reset.
     orion: {
+        coin: "feathers",
         rows: () => cList.Owlz.slice(0, 9),
         money: () => ola()[253],
         rate: () => summoning("OwlFeatherRate", 0, 0),
@@ -184,10 +192,11 @@ const CLICKERS = {
             runStart = null;
             lastProduced = ola()[263];
         },
-        held: () => megaHeld !== null && `Feather Restart waits for The Great Mega Reset (${notate(megaHeld)})`,
+        held: () => megaHeld !== null && `Feather Restart waits for The Great Mega Reset, ${notate(megaHeld)} feathers`,
     },
     // OLA 267 fish, 268 + i levels, 280 fish caught this run. Owlz rows 9-20; 6 = Fisheroo Reset, 11 = Greatest Catch.
     poppy: {
+        coin: "fish",
         rows: () => cList.Owlz.slice(9, 21),
         money: () => ola()[267],
         level: (i) => ola()[268 + i],
@@ -203,15 +212,13 @@ const CLICKERS = {
             landCatches();
             playShinyCatch();
         },
-        start: () => {
-            shinyCatches = 0;
-        },
         // A catch on its way in still lands.
         stop: () => shinyCatch && landShinyCatch(),
-        note: () => (shinyCatches === 1 ? "1 shiny catch" : shinyCatches ? `${shinyCatches} shiny catches` : ""),
     },
-    // OLA 296 tartar fish, 297 + i levels. Owlz rows 21-28; RooTarOwned of them are open (it grows with megafish).
+    // Poppy's second shop. OLA 296 tartar fish, 297 + i levels. Owlz rows 21-28; RooTarOwned of them are open (it grows with megafish).
     tarpit: {
+        list: "poppyTarpit",
+        coin: "tartar fish",
         rows: () => cList.Owlz.slice(21, 29),
         money: () => ola()[296],
         level: (i) => ola()[297 + i],
@@ -220,18 +227,22 @@ const CLICKERS = {
         isUnlocked: (i) => i < summoning("RooTarOwned", 0, 0),
         bonus: (i, row) => rooBonus(row, ola()[297 + i]),
         buy: buyWith("h"),
-        before: landCatches,
     },
 };
 
-export const CLICKER_KEYS = Object.keys(CLICKERS);
+// The shops each automation buys from. Each has its own currency, so they buy and save apart.
+const SHOPS = { orion: ["orion"], poppy: ["poppy", "tarpit"] };
 
-const bought = Object.fromEntries(CLICKER_KEYS.map((key) => [key, 0])); // levels bought since each turned on
+const picksOf = (key) => cheatConfig.automation[CLICKERS[key].list ?? key];
+const savingOf = (key) => cheatConfig.automation[`${CLICKERS[key].list ?? key}Saving`];
 
 const unlocked = (clicker, i, row) =>
     clicker.isUnlocked ? clicker.isUnlocked(i) : clicker.progress() >= clicker.unlockAt(i, row);
-// The game writes spaces as "_" and line breaks as "|".
-const label = (row) => String(row[0]).replace(/[_|]/g, " ");
+// The game writes spaces as "_" and line breaks as "|", and "fishy|discount" in lower case.
+const label = (row) =>
+    String(row[0])
+        .replace(/[_|]/g, " ")
+        .replace(/^./, (first) => first.toUpperCase());
 // What each Orion level adds to its line's "}" (Owlz rows 0-8), as the owl menu has it.
 const ORION_PER_LEVEL = [1, 0, 5, 10, 0, 5, 1, 20, 0];
 // The game's text with each placeholder replaced everywhere, as its StringTools.replace does, and spaces for "_".
@@ -255,10 +266,28 @@ const rooBonus = (row, level) => {
 /**
  * The upgrades that may be bought now: switched on, unlocked, below their stop-at, and allowed by the game (and, for
  * Orion, the reset that brings the next megafeather sooner).
+ *
+ * One tick hands the same `kept` prices to all its scans, as { level, cost } by row: a row is priced again once its
+ * level changed. The discounts lower every row's price, so one row that is still at its level tells whether the rest
+ * still holds.
  */
-function buyable(key) {
+function buyable(key, kept = new Map(), buying = false) {
     const clicker = CLICKERS[key];
-    const settings = new Map(cheatConfig.automation[key].map((entry) => [String(entry.id), entry]));
+    const [sure, was] =
+        [...kept].find(([i, { level, cost }]) => cost > 0 && cost < Infinity && clicker.level(i) === level) ?? [];
+    if (!was || clicker.cost(sure) !== was.cost) kept.clear();
+    const price = (i) => {
+        const level = clicker.level(i);
+        if (kept.get(i)?.level !== level) kept.set(i, { level, cost: clicker.cost(i) });
+        return kept.get(i).cost;
+    };
+    const settings = new Map(picksOf(key).map((entry) => [String(entry.id), entry]));
+    // The game can refuse a buy: only a level that went up is one.
+    const buy = (i, row) => {
+        const before = clicker.level(i);
+        clicker.buy(i);
+        if (clicker.level(i) > before) logDone("Bought", label(row), { to: clicker.level(i), many: "upgrades" });
+    };
     const items = clicker.rows().flatMap((row, i) => {
         const entry = settings.get(String(i));
         if (!entry?.on || !unlocked(clicker, i, row) || !belowStopAt(clicker.level(i), entry.stopAt)) return [];
@@ -266,12 +295,12 @@ function buyable(key) {
         // One the game refuses for now is left out, unless it is saved for: then what was saved must stay unspent.
         const waits = clicker.canBuy?.(i) === false;
         if (waits && !save) return [];
-        return [{ id: i, name: label(row), cost: clicker.cost(i), save, waits, buy: () => clicker.buy(i) }];
+        return [{ id: i, row, cost: price(i), save, waits, buy: () => buy(i, row) }];
     });
-    return clicker.choose ? clicker.choose(items, settings) : items;
+    return clicker.choose ? clicker.choose(items, settings, price, buying) : items;
 }
 
-/** One clicker's currency and upgrades, for its Automation tab. */
+/** One shop's currency and upgrades, for its Automation tab. */
 export function getAutomationClicker(key) {
     const clicker = CLICKERS[key];
     return {
@@ -290,7 +319,6 @@ export function getAutomationClicker(key) {
 }
 
 export const startClicker = (key) => () => {
-    bought[key] = 0;
     CLICKERS[key].start?.();
 };
 
@@ -298,27 +326,46 @@ export const stopClicker = (key) => () => {
     CLICKERS[key].stop?.();
 };
 
-/** One tick: land Poppy's catches, then buy what qualifies, saving for the cheapest saved-for upgrade (see engine.js). */
+/**
+ * One tick: land Poppy's catches, then buy what qualifies in each shop, saving for its cheapest saved-for upgrade (see
+ * engine.js). A shop that throws doesn't keep the others from buying; the first failure is thrown once all were tried.
+ */
 export const runClicker = (key) => () => {
     if (!inMap()) return;
-    CLICKERS[key].before?.();
-    bought[key] += buyCheapestFirst(
-        () => buyable(key),
-        () => CLICKERS[key].money(),
-        cheatConfig.automation[`${key}Saving`]
-    );
+    let failure = null;
+    for (const shop of SHOPS[key]) {
+        try {
+            CLICKERS[shop].before?.();
+            const kept = new Map();
+            buyCheapestFirst(() => buyable(shop, kept, true), CLICKERS[shop].money, savingOf(shop));
+        } catch (error) {
+            failure ??= error;
+        }
+    }
+    if (failure) throw failure;
+};
+
+const anyOnIn = (key) => SHOPS[key].some((shop) => picksOf(shop).some((entry) => entry.on));
+
+export const clickerWaiting = (key) => () => {
+    // Poppy still lands her catches with no upgrade switched on.
+    if (!anyOnIn(key) && !CLICKERS[key].before) return "No upgrade is switched on";
+    return inMap() ? null : "Waiting for a character to be in game";
+};
+
+export const clickerPicks = (key) => () => {
+    const lists = SHOPS[key].map((shop) => countOn("upgrade", [...CLICKERS[shop].rows().keys()], picksOf(shop)));
+    const sum = (part) => lists.reduce((all, list) => all + list[part], 0);
+    return [{ what: "upgrade", on: sum("on"), total: sum("total") }];
 };
 
 export const clickerStatus = (key) => () => {
-    const anyOn = cheatConfig.automation[key].some((entry) => entry.on);
-    // Poppy and the Tar Pit still land their catches with no upgrade switched on.
-    if (!anyOn && !CLICKERS[key].before) return "No upgrade is switched on";
-    if (!inMap()) return "Waiting for a character to be in game";
-    const goal = anyOn && nextGoal(buyable(key));
-    let doing = goal ? `Saving for ${goal.name} (${notate(goal.cost)})` : "Buying cheapest first";
-    doing = CLICKERS[key].held?.() || doing;
-    if (!anyOn) doing = "Landing catches; no upgrade is switched on";
-    const levels = bought[key] === 1 ? "1 level" : `${bought[key]} levels`;
-    const done = [bought[key] && `${levels} bought`, CLICKERS[key].note?.()].filter(Boolean).join(" and ");
-    return done ? `${doing}; ${done} since it started` : doing;
+    const wait = clickerWaiting(key)();
+    if (wait) return wait;
+    if (!anyOnIn(key)) return "Landing catches; no upgrade is switched on";
+    const goals = SHOPS[key].flatMap((shop) => {
+        const goal = nextGoal(buyable(shop));
+        return goal ? [{ name: label(goal.row), cost: `${notate(goal.cost)} ${CLICKERS[shop].coin}` }] : [];
+    });
+    return CLICKERS[key].held?.() || buyingLine(goals);
 };

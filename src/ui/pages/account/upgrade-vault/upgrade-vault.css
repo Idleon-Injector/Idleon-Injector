@@ -1,0 +1,35 @@
+/* The vault's upgrades (components/PressPage.js lays the page out): an upgrade is 51 x 56 in the game. */
+.vault-page {
+    --art-w: 51;
+    --art-h: 56;
+    --art-scale: 1.5;
+}
+.vault-page .press-head__art {
+    --art-scale: max(2, var(--press-big) - 2);
+}
+/* Behind one another, far enough apart to tell what each is: they have no frame. As tall as a pressed one's picture, so
+   Max all stands where its level does. */
+.vault-page .press-stack {
+    --art-scale: max(1.5, var(--press-big) - 3);
+    --art-stack: calc(28 * var(--art-scale));
+    align-items: center;
+    height: calc(var(--art-h) * max(2, var(--press-big) - 2) * 1px);
+}
+/* Room between two long names beside each other. */
+.vault-page .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
+}
+.vault-page [data-narrow-tiles] .press-tile__name {
+    max-width: 100%;
+}
+/* No line over the grid names its first part, so the part does. */
+.vault-page .press-part:first-child > .account-section__header {
+    display: flex;
+    padding-top: 0;
+}
+.vault-level.is-short > span {
+    font-weight: 600;
+    color: var(--c-text-main);
+}

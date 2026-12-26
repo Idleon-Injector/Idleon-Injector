@@ -1,7 +1,12 @@
-/* The Gem shop group above the stamp tabs holds one row: it keeps its own height, and the tabs take the rest. The
-   selector outranks `.account-list > .tabbed-list`, which lets tabbed panels shrink. */
-.viewport .account-list > .tabbed-list.stamps-gem-shop {
-    flex: none;
-    min-height: 0;
-    margin-bottom: 12px;
+/* The uses bought stand on a line of their own over the tabs. */
+.stamps-uses.press-grid {
+    grid-template-columns: max-content;
+    margin: 4px 0 6px;
+}
+.viewport .stamps-uses .press-tile {
+    padding: 6px 14px 6px 6px;
+}
+.viewport .stamps-page .press-tile:not(.press-tile--small) .press-tile__note {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
 }

@@ -1,35 +1,15 @@
 /**
- * Advanced › DevTools: the page top, then the frame filling the rest of the page; inside the game, one plain line and
- * the two ways out instead.
+ * Advanced › DevTools: the page top, then the button that opens it, and inside the game one plain line and the way to the
+ * Web UI too.
  */
 
 .devtools-page > .account-header {
     max-width: var(--page-measure);
 }
 
-.devtools-body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-}
-
-/* The frame is a panel of the page: the panels' corners and hairline, DevTools' own light ground inside. */
-.viewport .devtools-frame {
-    flex: 1;
-    height: auto;
-    min-height: 0;
-    border: 1px solid var(--c-border);
-    border-radius: 12px;
-}
-
-.devtools-body > .account-loader,
-.devtools-body > .empty-state {
-    max-width: var(--page-measure);
-}
-
 .devtools-away {
     max-width: var(--page-measure);
+    padding: 12px var(--row-pad) 0;
 }
 
 .devtools-away__line {
@@ -41,14 +21,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+}
+.devtools-away__line + .devtools-away__actions {
     margin-top: 16px;
 }
 
 .devtools-away__error {
     margin: 12px 0 0;
     color: var(--c-danger-soft-text);
-}
-
-.devtools-away__error[hidden] {
-    display: none;
 }

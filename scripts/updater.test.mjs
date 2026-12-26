@@ -73,6 +73,23 @@ const releaseInfo = (names) => ({
     assets: names.map((name) => ({ name, url: DOWNLOADS + name })),
 });
 
+/** The release packed the way the release workflow packs it: once per content, since PowerShell takes a second each. */
+const archives = new Map();
+function packed(release, dir, releaseFiles) {
+    const content = JSON.stringify(releaseFiles);
+    if (!archives.has(content)) {
+        const archivePath = join(dir, archiveName);
+        if (process.platform === "win32") {
+            const command = `Compress-Archive -Path '${release}\\*' -DestinationPath '${archivePath}'`;
+            execFileSync("powershell", ["-NoProfile", "-Command", command], { stdio: "pipe" });
+        } else {
+            execFileSync("tar", ["-czf", archivePath, "-C", release, "."], { stdio: "pipe" });
+        }
+        archives.set(content, fs.readFileSync(archivePath));
+    }
+    return archives.get(content);
+}
+
 /**
  * An installed previous release and a new one, packed the way the release workflow packs it.
  * `load(routes)` returns the updater wired to a fake GitHub serving `routes`.
@@ -90,14 +107,7 @@ function setup(t, releaseFiles = { ...NEW_RELEASE, ...DECOYS }) {
     writeTree(install, installed);
     writeTree(release, releaseFiles);
 
-    const archivePath = join(dir, archiveName);
-    if (process.platform === "win32") {
-        const command = `Compress-Archive -Path '${release}\\*' -DestinationPath '${archivePath}'`;
-        execFileSync("powershell", ["-NoProfile", "-Command", command], { stdio: "pipe" });
-    } else {
-        execFileSync("tar", ["-czf", archivePath, "-C", release, "."], { stdio: "pipe" });
-    }
-    const archive = fs.readFileSync(archivePath);
+    const archive = packed(release, dir, releaseFiles);
 
     process.pkg = {}; // the updater only runs in packaged builds
     const tempDirsBefore = updateTempDirs();

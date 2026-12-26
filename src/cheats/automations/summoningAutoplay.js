@@ -9,6 +9,7 @@ import {
     runSummoningAutoplay,
     startSummoningAutoplay,
     summoningAutoplayStatus,
+    summoningAutoplayWaiting,
 } from "../helpers/automation/summoningAutoplay.js";
 
 defineAutomation({
@@ -19,4 +20,6 @@ defineAutomation({
     tick: runSummoningAutoplay,
     start: startSummoningAutoplay,
     status: summoningAutoplayStatus,
+    waiting: summoningAutoplayWaiting,
+    picks: () => [],
 });

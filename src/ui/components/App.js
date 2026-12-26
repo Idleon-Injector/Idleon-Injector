@@ -7,12 +7,14 @@ import { loadPages } from "../menu/pageRegistry.js";
 import { Sidebar } from "./Sidebar.js";
 import { MenuSearch } from "./MenuSearch.js";
 import { SystemBar } from "./MenuLevels.js";
+import { PageBar, pageRoom } from "./PageFrame.js";
 import { TooltipContainer, withTooltip } from "./Tooltip.js";
 import { UpdateModal } from "./UpdateModal.js";
 import { Home } from "./views/Home.js";
 import { Pages } from "./views/Pages.js";
 import { Cheats } from "./views/Cheats.js";
 import { Config } from "./views/Config.js";
+import { RawSettings } from "./views/RawSettings.js";
 import { AccountOptions } from "./views/AccountOptions.js";
 import { DevTools } from "./views/DevTools.js";
 import { Search } from "./views/Search.js";
@@ -23,6 +25,7 @@ import { Support } from "./views/Support.js";
 import { startChangeLog } from "../services/changeLog.js";
 import { mountAnnouncer } from "./inPlace.js";
 import { setClosedInGame } from "../state/onScreen.js";
+import { revealFound } from "../utils/index.js";
 import { Icons } from "../assets/icons.js";
 
 const { div, main, button, span } = van.tags;
@@ -48,7 +51,7 @@ const CloseMenu = () =>
         ),
         "Close",
         "bottom",
-        () => window.matchMedia("(max-width: 760px)").matches
+        () => window.matchMedia("(max-width: 1199px)").matches
     );
 
 const viewFactories = {
@@ -56,6 +59,7 @@ const viewFactories = {
     [VIEWS.PAGES.id]: Pages,
     [VIEWS.CHEATS.id]: Cheats,
     [VIEWS.CONFIG.id]: Config,
+    [VIEWS.RAW.id]: RawSettings,
     [VIEWS.ACCOUNT_OPTIONS.id]: AccountOptions,
     [VIEWS.DEVTOOLS.id]: DevTools,
     [VIEWS.SEARCH.id]: Search,
@@ -116,46 +120,39 @@ export const App = () => {
     const inOverlay = document.documentElement.classList.contains("in-overlay");
     const sayReady = () => window.parent.postMessage("idleon-injector:ready", "*");
     if (inOverlay) sayReady();
-    if (inOverlay)
-        window.addEventListener(
-            "message",
-            (e) => e.source === window.parent && e.data === "idleon-injector:ping" && sayReady()
-        );
-    // The game page focuses the menu each time it opens it: pages that read the game by themselves go on (onScreen.js).
-    if (inOverlay) window.addEventListener("focus", () => setClosedInGame(false));
+    if (inOverlay) {
+        window.addEventListener("message", ({ source, data }) => {
+            if (source !== window.parent) return;
+            if (data === "idleon-injector:ping") sayReady();
+            if (data === "idleon-injector:closed") setClosedInGame(true);
+            // A pin in the game's bar that needs a value: Home's Pinned has its row, with the field.
+            const [, pin] = String(data).match(/^idleon-injector:cheat:(.+)$/) ?? [];
+            if (!pin) return;
+            store.openMenu({ view: "HOME" });
+            // Its field or Run by name: the row's Autostart comes first in the page and would take the cursor.
+            const controls = `#home-tab [data-cheat="${CSS.escape(pin)}"] .account-row__controls`;
+            revealFound(() => document.querySelector(`${controls} input, ${controls} button`), true, 120);
+        });
+        // The game page focuses the menu each time it opens it: pages that read the game by themselves go on (onScreen.js).
+        window.addEventListener("focus", () => setClosedInGame(false));
+        // The bar's tray of pins hangs over the menu: a press here or Escape puts it away, and only this page hears them.
+        const sayPressed = () => window.parent.postMessage("idleon-injector:pressed", "*");
+        window.addEventListener("pointerdown", sayPressed, true);
+        window.addEventListener("keydown", (e) => e.key === "Escape" && sayPressed(), true);
+    }
 
     const viewInstances = {};
-    const tabContent = div({ id: "tab-content" });
+    const search = MenuSearch();
+    // The page steps back while the search's answers hang over it.
+    const tabContent = div({ id: "tab-content", class: () => (search.open.val ? "is-behind" : "") });
 
     van.derive(() => {
         const activeId = store.app.activeTab;
-        const isCheatsTab = activeId === VIEWS.CHEATS.id;
-
-        if (!isCheatsTab && store.app.configDrawerOpen) {
-            store.closeConfigDrawer();
+        if (!viewInstances[activeId] && viewFactories[activeId]) {
+            viewInstances[activeId] = viewFactories[activeId]();
+            van.add(tabContent, viewInstances[activeId]);
         }
-
-        const isDrawerVisible = isCheatsTab && store.app.configDrawerOpen;
-        const visibleViewIds = new Set([activeId]);
-        if (isDrawerVisible) visibleViewIds.add(VIEWS.CONFIG.id);
-
-        visibleViewIds.forEach((viewId) => {
-            if (!viewInstances[viewId] && viewFactories[viewId]) {
-                const instance = viewFactories[viewId]();
-                viewInstances[viewId] = instance;
-                van.add(tabContent, instance);
-            }
-        });
-
-        Object.entries(viewInstances).forEach(([id, domNode]) => {
-            const isConfigDrawerNode = id === VIEWS.CONFIG.id && isDrawerVisible;
-            const isActiveNode = visibleViewIds.has(id);
-
-            domNode.classList.toggle("active", isActiveNode);
-            domNode.classList.toggle("drawer-open", isConfigDrawerNode);
-
-            domNode.classList.toggle("drawer-host-open", id === VIEWS.CHEATS.id && isDrawerVisible);
-        });
+        for (const [id, node] of Object.entries(viewInstances)) node.classList.toggle("active", id === activeId);
     });
 
     return div(
@@ -163,12 +160,9 @@ export const App = () => {
         Sidebar(),
         main(
             { class: "viewport" },
+            pageRoom,
             // An area's views are its list in the sidebar, so the page area has no tab row.
-            div(
-                { class: "menu-top" },
-                div({ class: "menu-top__row" }, MenuSearch(), inOverlay ? CloseMenu() : null),
-                SystemBar()
-            ),
+            div({ class: "menu-top" }, PageBar(search, inOverlay ? CloseMenu() : null), SystemBar()),
             tabContent
         ),
         UpdateModal(),

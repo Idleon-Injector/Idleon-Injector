@@ -1,7 +1,17 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import js from "@eslint/js";
 import globals from "globals";
 import esx from "eslint-plugin-es-x";
 import noStaticInlineStyles from "./scripts/eslint/no-static-inline-styles.mjs";
+
+// Our own rule. ESLint's cache knows a plugin by its name and version, so its version is its code: a change to the rule
+// checks every file again.
+const ruleCode = readFileSync(new URL("./scripts/eslint/no-static-inline-styles.mjs", import.meta.url));
+const ui = {
+    meta: { name: "ui", version: createHash("sha256").update(ruleCode).digest("hex") },
+    rules: { "no-static-inline-styles": noStaticInlineStyles },
+};
 
 // The Steam client runs Chromium 87 (Electron 11.5): game-side and UI code may only use what it supports.
 // That is ES2021 plus the class fields and private methods Chromium 87 already has. "aggressive" also flags
@@ -74,7 +84,7 @@ export default [
     },
     {
         files: ["src/ui/**/*.js"],
-        plugins: { ui: { rules: { "no-static-inline-styles": noStaticInlineStyles } } },
+        plugins: { ui },
         rules: { "ui/no-static-inline-styles": "error" },
         languageOptions: {
             ecmaVersion: 2022,

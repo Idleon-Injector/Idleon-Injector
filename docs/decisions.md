@@ -56,6 +56,22 @@ swap is part of the handler, not a hook of its own.
 
 Source: [hook core](../src/cheats/core/hooks.js), [example hook](../src/cheats/hooks/_example.js).
 
+## Let the game go on after a one-off timer failure, never with a broken save
+
+Decision: catch an error in a game timer, tell it like any uncaught one, and let the game go on. Let the error stop the
+game as it always did while a character loads, while the local or the cloud save is written, and when one timer has
+failed for 5 seconds' worth of its turns in a row (at least 3). The crash rescue then loads the game again.
+
+Why: the game catches errors in its events but not in its timers, so one failing timer, the game's own or one of our
+hooks', froze it for good. But its regular cloud save is the last thing a one-second timer does, and a cloud save that
+breaks off keeps later ones from working: going on there would look fine and lose hours.
+
+Alternative: guard every timer all the time, or only our own hooks.
+
+Trade-off: a freeze is still possible, and with the crash rescue switched off it stays one.
+
+Source: [Freeze guard](../src/cheats/core/freezeGuard.js).
+
 ## One row per cheat, and a generated config.js
 
 Decision: a cheat is a `defineCheat` row in a file under `src/cheats/cheats/`, found by the build the way hooks are.
@@ -158,6 +174,21 @@ tests use controlled adapters without exercising socket transport.
 
 Source: [Server Monitors](../src/modules/server/monitor.js).
 
+## Bring a crashed game back, never a slow one
+
+Decision: the injector loads the game page again when its process died, or when its picture loop has ended (two checks,
+10 seconds apart). After two reloads less than 10 minutes apart it stops and says so.
+
+Why: neither state heals by itself, and nothing saves in it, so a reload loses nothing more. The loop is asked, not
+timed, so a slow, loading or saving game is never taken for a dead one.
+
+Alternative: reload after a time without an answer, or when the picture stays white.
+
+Trade-off: a white picture whose loop still runs looks the same as loading, so it is left to the player.
+`injectorConfig.crashRescue` turns it off.
+
+Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js).
+
 ## Share Royal Guard behavior outside views
 
 Decision: keep Royal Guard unit rules and reset operations in a shared domain module.
@@ -169,6 +200,51 @@ Alternative: keep shared behavior exported from the Outposts view.
 Trade-off: the domain module still uses the existing account helpers and game API.
 
 Source: [Royal Guard domain](../src/ui/components/views/account/royalGuardDomain.js).
+
+## Make an actor's parts when they are asked for
+
+Decision: an actor's pictures and hit boxes are made by the game's own code, but only when the game reads them, and
+monsters of one color share a recolored frame. Both sit in the cheats' core: they change nothing a player sees and need
+nothing from a cheat.
+
+Why: the game makes 253 of each for every monster and recolors every frame of every monster again. That is a freeze on
+each map change and most of the memory an actor takes.
+
+Alternative: keep removed actors and use them again, which also has to reset everything the game left on them.
+
+Trade-off: both rely on how the game's engine reads those parts. They check that first and step aside when it changed.
+
+Source: [actor parts](../src/cheats/core/actorParts.js) and [shared tints](../src/cheats/core/sharedTints.js).
+
+## Limit the drawing, not the game's rounds
+
+Decision: the 60 fps limit runs every round of the game's loop and leaves out only the last part, placing and drawing
+the pictures. It sits in the cheats' core: it belongs to the game's loop, not to a game system.
+
+Why: some of the game's counters go by its rounds, not by time. Fewer rounds would slow those down.
+
+Alternative: the game's own frame time (`framePeriod`), which skips whole rounds.
+
+Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
+
+A minimized game draws once a second in the same way, not never: the game lets go of removed pictures only while it
+draws. A window that is only covered isn't told so on Steam, so it draws as usual.
+
+Source: [60 fps limit](../src/cheats/core/fpsLimit.js).
+
+## Hand the game its quests in order, not a finished list
+
+Decision: the quest list is still sorted by the game. The injector only hands it the quests in the order that lets its
+sort finish at once. It sits in the cheats' core: it changes nothing a player sees and needs nothing from a cheat.
+
+Why: the sort freezes the game on every map change, but the list has to stay the game's own, also after an update that
+ranks quests differently. A wrong order from us only makes the game's sort slow again.
+
+Alternative: write the finished list ourselves, which is a little faster and wrong once the game's ranking changes.
+
+Trade-off: the ranking is written down a second time, only for speed.
+
+Source: [quest list](../src/cheats/core/questList.js).
 
 ## Decode game catalogs in focused helpers
 
@@ -253,7 +329,7 @@ Source: [Configuration manager](../src/modules/config/configManager.js).
 Decision: a page that keeps settings sends only the settings it changed, built from a read taken in its turn. It
 goes in one save, which writes `config.custom.js` first and then takes it into the session and the game, and the
 page shows the read after it. The
-menu's configuration reads and saves, the Config view's included, run one at a time in the order asked.
+menu's configuration reads and saves, Settings' included, run one at a time in the order asked.
 
 Why: pages that saved the whole configuration put back what another page changed in between, and a page that
 updated the session first had to take a failed file save back by hand, which erased a list another tab had saved.
@@ -413,7 +489,7 @@ Decision: each write of config.custom.js leaves a copy of the file as written in
 copy named by time. A save less than 5 minutes after the newest copy replaces it, so a burst of changes is one copy; a
 save that changes nothing adds none. The file as it was before a save that no copy has (the first save, or a file
 edited by hand) is kept first, so every change has a before. Copies are kept like save copies (24 hours, then the
-newest of each day for 30 days, and the copy an undo followed while the undo is kept). History › Config history shows each change: what differs between a copy and the copy
+newest of each day for 30 days, and the copy an undo followed while the undo is kept). History › Settings shows each change: what differs between a copy and the copy
 before it, read as a start reads config.custom.js and compared by written text, each startup cheat on its own. Undo
 puts the values from before back through `saveConfiguration` (its copy is the undo's own change, so an undo can be
 undone), refuses when a value changed since, and turns a startup cheat it turned back on or off in the running game.
@@ -422,9 +498,9 @@ same way, and is never pruned.
 
 Why: settings save on every change, so the file alone keeps no earlier version, and a player lost theirs. A list of
 copies to compare read as "go back to this time", which players took for "undo this change" (Config copies, #463):
-changes with Undo, like History › Changes, say what happened and what Undo does. The file holds functions and
+changes with Undo, like History › Game, say what happened and what Undo does. The file holds functions and
 patterns, so only its written text compares them truly. Going through the settings save keeps one way to change
-settings: the running game gets them, and the Settings page shows them.
+settings: the running game gets them, and the menu shows them.
 
 Trade-off: a setting a page added (no value before) can't be taken away (a save merges and never removes one), the
 steps inside a burst are not kept, and pruned days' changes merge into one.
@@ -462,19 +538,19 @@ Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
 
 ## Let each Wardrobe part be kept as worn
 
-Decision: the Wardrobe page has a switch per part (gear, tools, food, prayers, lab chips, cards, obols), saved in
-`cheatConfig.wide.wardrobe.parts`. A part switched off is left out of the plan: no writes for it, and its preview
+Decision: on the Wardrobe page each part (gear, tools, food, prayers, lab chips, cards, obols) can be left out, saved in
+`cheatConfig.wide.wardrobe.parts`. A part left out is not in the plan: no writes for it, and its preview
 section says it is kept. Food kept as worn keeps its stacks too.
 
 Why: a player switching between a skilling and a fighting loadout often wants only some parts to change, such as cards
 and prayers, while keeping the gear and obols they wear.
 
-Trade-off: the switches are account-wide, not per loadout, so a loadout picked after a flip also keeps those parts.
+Trade-off: the parts are account-wide, not per loadout, so a loadout picked later also leaves them out.
 
 A predefined loadout may also name its own `parts`: the masterclass sets (Arcane Cultist, Wind Walker) list only
 `gear` and keep every slot but the weapon and rings, since nothing else the character equips moves masterclass damage
-or drops. A part is changed only when the page's switch and the loadout both allow it, and the page shows the parts the
-loadout leaves alone as switched off.
+or drops. A part is changed only when the page and the loadout both allow it, and the page shows the parts the
+loadout leaves alone as left out and locked.
 
 A loadout never takes more than the account has or lowers what is worn: a lab chip goes on while the account owns more
 copies than all its characters wear (and once per character where the game says so), a masterclass item is rebuilt only
@@ -484,11 +560,15 @@ Source: [Wardrobe planner](../src/cheats/helpers/wardrobe/planner.js).
 
 ## Compare a Wardrobe loadout with what is worn
 
-Decision: after a loadout is picked, the page reads `wardrobe.compare`: the game's stats for skilling, fighting and the
+Decision: once a loadout is pressed, the page reads `wardrobe.compare`: the game's stats for skilling, fighting and the
 character's masterclass, as worn and with the plan put on for the reading only (the same put-on-and-back as the food
 capacity), and an hour of the character's AFK activity by the game's own AFKgains math (resources or kills, and EXP).
-The page shows the stats that move, the loadout's own group first, eight at most. The picker lists loadouts under
-Skilling, Combat & farming, Masterclass and Yours.
+The page shows the four stats that gain the most and the four that lose the most, and every one that moves with the
+slots.
+
+Each predefined loadout names the one stat it is for (`main` in the presets). The grid shows that stat's gain for every
+loadout at once, from `wardrobe.gain`: the same comparison for one stat, one loadout per call, with a pause between two
+calls, so the game never stands still for the whole list.
 
 Why: a loadout's name says what it is for, not how much it helps this character, nor what it costs elsewhere.
 
@@ -496,6 +576,25 @@ Trade-off: the hour leaves out food time and the fishing toolkit's split, so it 
 not on an AFK target gets the stats only.
 
 Source: [Wardrobe compare](../src/cheats/helpers/wardrobe/compare.js).
+
+## Leave the game's own tables out of its save on the PC
+
+Decision: the game's save in the browser no longer holds its two fixed tables (`CustomLists`, `CustomMaps`), and when a
+write fails, the save before it is put back. This only happens in a run where the game was seen filling both tables
+itself; otherwise its save stays as it is, and the help report says so.
+
+Why: the game writes that save every 30 seconds. With the tables it is 5.1 million characters: a freeze of about 0.13
+seconds each time, and so close to a browser's limit (5.24 million) that a growing account stops fitting, which left no
+save at all. The tables are the same for everyone, and the game fills them before it reads its save. So it reads the
+smaller save without the injector too.
+
+Alternative: write the save less often, or pack it (then the game can't read it without the injector).
+
+Trade-off: a game update that keeps something of the player's in those tables would lose it; nothing in today's game
+does. The cloud save never held them, and the save copies and the save check read the running game, not this save.
+`cheatConfig.smallSave` turns it off.
+
+Source: [Small save](../src/cheats/core/smallSave.js).
 
 ## Show game pictures only from the running game
 
@@ -505,10 +604,13 @@ no game picture goes into the repo, CI, the page shots or a PR. Without a pictur
 monsters not loaded yet at character select, an unreadable canvas) a pet shows its name as before. A gem shop pack's
 picture, its shop banner, comes the same way from the images the game loads at start (`getBundlePicture`); a pack the
 game's files have no picture for isn't sold yet, which the Bundles page reads instead of a list kept by hand. Small
-pictures (cards and their tier frames, items' own icons, the Death Note's skulls from the letters of the game's font)
-come several to a strip (`getGamePictures`): the menu names a known kind and plain names (for an item, an id the game's
-item list has), the game draws only files and letters it has, never a path the menu gives. Any monster's picture comes
-the way a pet's does, by its key (`getMonsterPicture`: the Death Note's mobs).
+pictures (cards and their tier frames, items' own icons, talents, the Royal Armory's resources, the Death Note's skulls
+and the world map's dots from the letters of the game's fonts) come several to a strip (`getGamePictures`): the menu names a known kind and plain
+names (for an item, an id the game's item list has), the game draws only files and letters it has, never a path the menu
+gives. The menu pages' own pictures (3.1) are fixed lists of names there: single files, things standing in a town (the
+first frame of a sprite's sheet, found by the animation's name, so the town needn't be loaded), and the worlds'
+backgrounds and maps, which come one at a time as the game's own file. The game hands them over uncut; cutting, edges and
+darkening are the menu's work. Any monster's picture comes the way a pet's does, by its key (`getMonsterPicture`: the Death Note's mobs).
 
 Why: the art belongs to the game. Taking it from the game on the player's PC means the injector ships none of it.
 
@@ -517,11 +619,30 @@ Alternative: a picture set kept in the repo or downloaded from a wiki, which wou
 Trade-off: no pictures without a running game, and none at character select, since loading the monster sprite there
 stalls the game for about a second. The server asks the game for one picture a frame, so a long list fills in over a
 second or two instead of stalling the game (all 177 at once does, for about 0.2 s). Small pictures go 40 to a strip
-(about 7 ms in the game; 40 one by one take 40 ms), so all 290 cards are in within a second.
+(about 7 ms in the game; 40 one by one take 40 ms), so all 290 cards are in within a second. A background drawn into a
+PNG would hold the game up for 30 to 60 ms, so it's the one picture that isn't drawn.
 
 Source: [game side](../src/cheats/helpers/petPictures.js), [packs](../src/cheats/helpers/bundles.js),
 [small pictures](../src/cheats/helpers/gamePictures.js),
 [routes](../src/modules/server/routes/game.js).
+
+## Load songs and animation frames when they're used
+
+Decision: as the game loads its first file, three of its loading steps change. Songs load when they're first
+played, a picture reaches the browser as text instead of a file of its own, and an animation's frame is cut out of its
+sheet when its picture is first used. Everything they rely on is checked first; when one part is missing or different,
+none of them is made and the help report says so.
+
+Why: the game unpacks every song and cuts all 15,224 frames at its start. That is most of its loading time and about
+2 GB of memory, while a town and a fight together used about 130 frames and one or two songs.
+
+Alternative: change the game's files (the Steam copy and the web page would each need it, and again at every update), or
+load the short sounds late too (a first hit would sound late).
+
+Trade-off: a song starts up to half a second late the first time it plays, and a new monster's frames are cut while it
+walks. `cheatConfig.quickStart` turns it off from the next start.
+
+Source: [Quick start](../src/cheats/core/quickStart.js).
 
 ## Give automation its own menu section
 
@@ -561,3 +682,22 @@ Trade-off: which page owns a cheat is a hand-kept list (`src/ui/menu/pageCheats.
 it is real and every cheat outside it is in one of the nine groups.
 
 Source: [page cheats](../src/ui/menu/pageCheats.js), [panel](../src/ui/components/SystemCheats.js).
+
+## Let browsers keep the menu's files by version
+
+Decision: the server hands out the menu page with a version in every file's address (`/v-<version>/`), and a browser
+keeps those files for good. The version is made from the contents of every file under `src/ui`, checked again each
+time the page opens; the page itself is never kept. An address of another version answers 404. A menu asks for its own
+address at every connection and when it's looked at again, and loads again when that is gone, so no menu stays old or
+runs files of two versions. Text goes out compressed to other devices, not to this computer.
+
+Why: the menu is about 300 modules and styles without a bundler, and a phone asked for all of them at every open.
+
+Alternative: ask with an ETag each time (still 300 round trips, and a restored tab skips the asking, so it could mix old
+files with new ones), or bundle the menu (a build step for every source run).
+
+Trade-off: a file named without the version is another module with its own state, so UI code imports by relative path
+only (a test checks it), and a script that reaches into the open page imports from the page's own address
+(`MENU_FILES` in [shoot.mjs](../scripts/page-shots/shoot.mjs)).
+
+Source: [web server](../src/modules/server/webServer.js), [menu pages](../src/ui/menu/pageRegistry.js).

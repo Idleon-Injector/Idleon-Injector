@@ -33,6 +33,7 @@ const ORE_MUNCH_COMPUTED = {
     _customBlock_OreMunch: {
         UpgBonus: (m, k) => Number(ORE_MUNCH[m][k][3]) * FOOD_LEVELS[5 * m + k],
         RankREQ_forBonus: (k) => [0, 0, 5, 15, 25][k],
+        CostType: (m, k) => Math.round(2 * m + 1 + Math.floor(k / 3)),
         EXP_perHR: 3.4,
         CostReduxPerRank: 1 + FOOD_LEVELS[6],
     },

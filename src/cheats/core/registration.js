@@ -4,7 +4,7 @@
  * Contains cheat registration functions and the main cheat dispatcher.
  */
 
-import { cheatState, setupDone, cheatConfig } from "./state.js";
+import { cheatState, setupDone, cheatConfig, tellCheatNews } from "./state.js";
 import { followToggles } from "./automations.js";
 // Note: setup.js is imported dynamically below to avoid circular dependency
 
@@ -48,6 +48,9 @@ const GONE = {
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`w${n}`, `on the World ${n} pages`])),
 };
 
+// Renamed commands keep their old names working: a startup list or a habit still types them.
+const RENAMED = { "w5 collider": "w3 collider", "automation tarpit": "automation poppy" };
+
 /**
  * Run a cheat command now. Parses the action string to find matching cheat commands,
  * passing remaining parts as parameters.
@@ -61,8 +64,7 @@ export function runCheat(action, context, on) {
     try {
         const gone = GONE[action.trim()];
         if (gone) return { ok: false, message: `${action.trim()} is gone. Its cheats are ${gone}.` };
-        // Renamed commands keep their old names working: a startup list or a habit still types them.
-        const command = action.replace(/^w5 collider(?= |$)/, "w3 collider").split(" ");
+        const command = action.replace(/^\S+ \S+(?= |$)/, (name) => RENAMED[name] ?? name).split(" ");
         const params = [];
         let foundCheat = cheats[command.join(" ")];
 
@@ -83,6 +85,8 @@ export function runCheat(action, context, on) {
         // The stack stays in the game's console; the result carries only the reason.
         console.error(`Cheat '${action}' failed:`, error);
         return { ok: false, message: error?.message || String(error) };
+    } finally {
+        tellCheatNews();
     }
 }
 
@@ -96,14 +100,16 @@ export const cheatRows = [];
  * Declare a cheat: one row per command, or one row per group with its subcheats. Copy cheats/_example.js.
  *
  * A row with `fn` and no `subcheats` is a command: `fn(params, on)` gets the words after its name.
+ * With `toggle: true` it's an on/off cheat all the same: its `fn` sets its state in cheatState to `on`, or flips it.
  * Any other row is a toggle (cheatState[name]), or a group whose subcheats toggle cheatState[name][sub]; a
- * subcheat with its own `fn` gets [subName, ...params]. Whatever `fn` returns or throws, the player gets
+ * subcheat with its own `fn` gets [subName, ...params] and `on`. Whatever `fn` returns or throws, the player gets
  * `{ ok, message }` (see runCheat).
  *
  * @param {object} row
  * @param {string} row.name - The command ("drop"), or the group's first word ("w1")
  * @param {string} row.message - What it does, shown in the CLI and the WebUI
  * @param {Function} [row.fn] - Runs the command (otherwise it's a toggle)
+ * @param {boolean} [row.toggle] - An on/off cheat with an `fn` of its own
  * @param {boolean} [row.needsParam] - The command takes words after its name (true for `configurable`)
  * @param {boolean} [row.configurable] - A toggle that also takes a number or boolean, stored in cheatConfig
  * @param {boolean} [row.dangerous] - Can damage the account; subcheats inherit it
@@ -114,10 +120,8 @@ export const cheatRows = [];
  * @param {Function} [row.suggestions] - Returns CLI/WebUI choices using current game data
  * @param {object} [row.config] - This cheat's settings, cheatConfig[name]: each setting is
  *   `{ default, description }`, or `{ example, description }` for one config.js only shows commented out, or
- *   `{ description }` alone for one the cheat sets at runtime. Nest plain objects for groups of settings. An on/off
- *   setting adds `on`, the value the game checks for (`on: 1` for `1 == MainframeBonus(5)`): the WebUI then shows a
- *   switch that writes `(t) => on` or the game's own value. A true/false setting is a switch without it. A setting
- *   whose description would wrap in a page's cheats panel adds `short`, the name the panel shows instead.
+ *   `{ description }` alone for one the cheat sets at runtime. Nest plain objects for groups of settings. Each
+ *   setting also gets its plain words, for the menu, in src/ui/config/strengthWords.js.
  */
 export function defineCheat(row) {
     cheatRows.push(row);
@@ -136,7 +140,7 @@ export function defineCheat(row) {
  * @param {boolean} [cheatDef.needsParam=false] - Whether this cheat needs/accepts a parameter input
  * @param {Function} [cheatDef.suggestions] - Returns CLI/WebUI choices using current game data
  * @param {boolean} [cheatDef.dangerous] - Can damage the account
- * @param {boolean} [cheatDef.toggle] - An on/off cheat (a row with no `fn`), not a command that runs once
+ * @param {boolean} [cheatDef.toggle] - An on/off cheat, not a command that runs once
  */
 function registerCheat({
     name,
@@ -201,7 +205,7 @@ function registerCheats(cheatMap, higherKeys = [], parentCategory = null, parent
     // Create the cheat handler function
     const fn = function (params, on) {
         if ("fn" in cheatMap) {
-            return cheatMap.fn.call(this, higherKeys.concat(cheatMap.name).concat(params).splice(1));
+            return cheatMap.fn.call(this, higherKeys.concat(cheatMap.name).concat(params).splice(1), on);
         }
 
         // Handle configurable cheats with value input
@@ -271,7 +275,7 @@ function registerCheats(cheatMap, higherKeys = [], parentCategory = null, parent
             needsParam,
             suggestions: cheatMap.suggestions,
             dangerous,
-            toggle: !("fn" in cheatMap),
+            toggle: cheatMap.toggle ?? !("fn" in cheatMap),
         });
     }
 

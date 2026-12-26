@@ -16,7 +16,7 @@ import { deepCopy } from "../utils/deepCopy.js";
 import { rollAllObols } from "../helpers/obolRolling.js";
 import { recalculateStats } from "../helpers/attire/outfits.js";
 import { perfectEquipped } from "../helpers/wardrobe/perfect.js";
-import { recalculateWardrobe } from "../helpers/wardrobe/index.js";
+import { recalculateEquipped } from "../helpers/wardrobe/index.js";
 
 // Wide (account-wide) cheats
 defineCheat({
@@ -55,6 +55,11 @@ defineCheat({
             category: "Items & drops",
             message: "dungeon runs count x20 alone, any time (see config for free runs)",
         },
+        {
+            name: "fastballoons",
+            category: "Items & drops",
+            message: "hold an EXP balloon to use 50 at a time",
+        },
         { name: "autoparty", category: "Tools", message: "Automatically add on screen players to your party" },
         { name: "arcade", message: "arcade cost nullify" },
         { name: "eventspins", message: "Infinite event spins" },
@@ -78,9 +83,15 @@ defineCheat({
             name: "perfectobols",
             category: "Items & drops",
             message: "Roll all obols perfectly for class. Family and inventory obols update on character change",
-            fn: function () {
-                cheatState.wide.perfectobols = !cheatState.wide.perfectobols;
-                if (cheatState.wide.perfectobols) rollAllObols();
+            toggle: true,
+            fn: function (params, on = !cheatState.wide.perfectobols) {
+                cheatState.wide.perfectobols = on;
+                try {
+                    if (on) rollAllObols();
+                } catch (error) {
+                    cheatState.wide.perfectobols = false; // it isn't on when nothing was rolled
+                    throw error;
+                }
                 return `${
                     cheatState.wide.perfectobols ? "Activated" : "Deactivated"
                 } Perfect obol rolls. Family and inventory obols update on character change.`;
@@ -134,7 +145,7 @@ defineCheat({
             message:
                 "work out the stats, chips and talents of the character in play again after its gear changed (the Wardrobe page runs this)",
             fn: () => {
-                recalculateWardrobe();
+                recalculateEquipped();
                 return "Worked out the stats of the character in play again";
             },
         },

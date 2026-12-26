@@ -13,5 +13,7 @@ defineAutomation({
     interval: 1000,
     tick: compass.run,
     status: () => compass.status(),
+    waiting: compass.waiting,
+    picks: compass.picks,
     start: compass.start,
 });

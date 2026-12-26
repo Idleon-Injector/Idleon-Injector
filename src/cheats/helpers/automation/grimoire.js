@@ -23,7 +23,7 @@ function buy(i) {
     const ola = gga.OptionsListAccount;
     const bone = 330 + Number(row[3]);
     const price = cost(i);
-    if (!(i < unlocked() && gga.Grimoire[i] < Number(row[4]) && ola[bone] >= price)) return false;
+    if (!(gga.Grimoire[i] < Number(row[4]) && ola[bone] >= price)) return false;
     ola[bone] -= price;
     gga.Grimoire[i] = Math.round(gga.Grimoire[i] + 1);
     ola[480] = Number(ola[480]) + 1;
@@ -42,7 +42,10 @@ export const grimoire = masterclass({
     cost,
     currency: (i) => Number(cList.GrimoireUpg[i][3]),
     owned: (bone) => gga.OptionsListAccount[330 + bone],
-    open: (i) => i < unlocked(),
+    open: () => {
+        const rows = unlocked();
+        return (i) => i < rows;
+    },
     buy,
     bonus: (i) => bonusPart(cList.GrimoireUpg[i][9], summoning("GrimoireUpgBonus", i, 0)),
     extra: (i) => ({ unlockAt: Number(cList.GrimoireUpg[i][6]) }),

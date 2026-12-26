@@ -2,10 +2,10 @@
 // so Pets shows Off once an undo took Pets+ away, without Refresh. Shown again with nothing saved since, it reads nothing.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
-const { router } = await createFakeApi();
+const { router, game } = await createFakeApi();
 const { store } = await loadUi(router);
 // Click again places its tooltip on the next frame and on <body>, as in the menu.
 globalThis.requestAnimationFrame = () => {};
@@ -36,12 +36,15 @@ const byClass = (root, name) =>
 store.app.activeTab = VIEWS.PAGES.id;
 startChangeLog(store.app, globalThis.document.createElement("div"));
 const page = (await importRepo("src/ui/pages/world-1/pets/pets.js")).default.component();
-const rows = () => byClass(page, "pet-row");
-const rowOf = (id) => rows().find((row) => Number(row.attributes["data-pet-id"]) === id);
+const petName = (id) =>
+    game.gga.MonsterDefinitionsGET.h[game.gga.CustomLists.h.CompanionDB[id][0]].h.Name.replaceAll("_", " ");
+// A pet, pressed: its tier shows on the right.
+const pet = 0;
+const rowOf = (id) => pressedRow(page, petName(id));
 const stepsOf = (row) => byClass(row, "step-picker__step");
 const tierOf = (id) => text(stepsOf(rowOf(id)).find((step) => step.attributes["aria-checked"] === "true"));
 const press = (button) => button.listeners.click({ preventDefault() {}, stopPropagation() {}, currentTarget: button });
-await until(() => rows().length > 3, "the pets to load");
+await until(() => byClass(page, "press-tile").length > 3 && rowOf(pet), "the pets to load");
 // The view the menu's derivations last saw: the page's run before this one, as they were made first.
 let seen = store.app.activeTab;
 van.derive(() => (seen = store.app.activeTab));
@@ -63,7 +66,6 @@ test("shown again with nothing saved since, the page reads nothing", async () =>
 });
 
 test("Pets+ on, then an undo elsewhere takes it away: reopened, Pets shows Off without Refresh", async () => {
-    const [pet] = rows().map((row) => Number(row.attributes["data-pet-id"]));
     await press(stepsOf(rowOf(pet)).find((step) => text(step) === "Pets+"));
     await until(() => tierOf(pet) === "Pets+", "Pets+ on the page");
 
@@ -86,7 +88,6 @@ test("Pets+ on, then an undo elsewhere takes it away: reopened, Pets shows Off w
 });
 
 test("a save while the page is shown is read on its next showing", async () => {
-    const [pet] = rows().map((row) => Number(row.attributes["data-pet-id"]));
     await saveConfigFile({
         cheatConfig: { w1: { companion: { companions: `${pet}:1` } } },
         startupCheats: ["w1 companion"],
@@ -97,7 +98,6 @@ test("a save while the page is shown is read on its next showing", async () => {
 });
 
 test("a reread that fails on showing says so, and the next showing reads again", async () => {
-    const [pet] = rows().map((row) => Number(row.attributes["data-pet-id"]));
     await away();
     await saveConfigFile({ cheatConfig: { w1: { companion: { companions: `${pet}:0` } } } });
     router.routes.GET.set("/api/config", (req, res) => (reads++, res.status(500).json({ error: "disk gone" })));

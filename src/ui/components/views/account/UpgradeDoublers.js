@@ -1,10 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { gga, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { useWriteStatus, writeVerified } from "./accountShared.js";
-import { ActionButton } from "./components/ActionButton.js";
-
-const { span } = van.tags;
+import { oneAtATime, useWriteStatus, writeVerified } from "./accountShared.js";
 
 export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading) => {
     const selected = van.state([]);
@@ -50,17 +47,25 @@ export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading)
         ready.val = true;
     };
 
-    const toggle = async (index) => {
-        if (disabled(index)) return;
-        const isSelected = selected.val.includes(index);
-        const next = isSelected ? selected.val.filter((current) => current !== index) : [...selected.val, index];
+    // From the list the game holds when its turn comes, one change after another: the player doubles in the game too.
+    const inTurn = oneAtATime();
+    const set = (index, on) => {
         lastIndex.val = index;
         writeError.val = "";
-        await run(
-            async () => {
-                await writeVerified(path, next);
-                selected.val = next;
-            },
+        return run(
+            () =>
+                inTurn(async () => {
+                    const held = toIndexedArray((await gga(path)) ?? []);
+                    if (held.includes(index) !== on) {
+                        if (on && held.length >= capacity.val) {
+                            selected.val = held;
+                            throw new Error("No doubler left.");
+                        }
+                        const next = on ? [...held, index] : held.filter((current) => current !== index);
+                        await writeVerified(path, next);
+                        selected.val = next;
+                    } else selected.val = held;
+                }),
             {
                 onError: (error) => {
                     writeError.val = error.message;
@@ -68,50 +73,24 @@ export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading)
             }
         );
     };
+    const toggle = async (index) => {
+        if (!disabled(index)) await set(index, !selected.val.includes(index));
+    };
 
-    return { selected, eligible, capacity, lastIndex, status, writeError, disabled, load, toggle };
-};
+    /** An upgrade's Doubled switch on a press page (UpgradesPage's `switches`), none for one that can't be doubled. */
+    const switchesOf = (index) =>
+        eligible.val.includes(index)
+            ? [
+                  {
+                      label: "Doubled",
+                      note: () => (capacity.val ? `${selected.val.length} of ${capacity.val} used` : ""),
+                      checked: () => selected.val.includes(index),
+                      disabled: () =>
+                          !ready.val || (!selected.val.includes(index) && selected.val.length >= capacity.val),
+                      onFlip: (on) => set(index, on),
+                  },
+              ]
+            : [];
 
-/** A ClampedLevelRow's Max and 2× after its field; a line without a max keeps Max's room, so the fields line up. */
-export const doublerRow = (entry, doublers) => ({
-    rowClass: "doubler-row",
-    maxAction: entry.maxLevel === null ? null : true,
-    renderExtraActions: () => [
-        entry.maxLevel === null ? span({ class: "account-row__max-slot", "aria-hidden": "true" }) : null,
-        UpgradeDoublerButton({ doublers, index: entry.index, name: entry.name }),
-    ],
-});
-
-/**
- * A doubler is a setting on its line (DESIGN.md's row toggle, like Omni Jade): a quiet "2×" that is lavender while the
- * upgrade is doubled. A line that can't be doubled keeps the button's room, so the fields line up. Why a press didn't
- * save is said before the button.
- */
-export const UpgradeDoublerButton = ({ doublers, index, name }) => {
-    const status = () => (doublers.lastIndex.val === index ? doublers.status.val : null);
-    return span(
-        { class: "row-toggle" },
-        span({ class: "row-toggle__failure" }, () => (status() === "error" ? doublers.writeError.val : "")),
-        span(
-            { class: "upgrade-doubler-slot" },
-            ActionButton({
-                label: "2×",
-                status,
-                className: "row-toggle__button",
-                buttonProps: {
-                    hidden: () => !doublers.eligible.val.includes(index),
-                    "aria-label": `Double ${name}`,
-                    "aria-pressed": () => String(doublers.selected.val.includes(index)),
-                },
-                disabled: () => doublers.disabled(index),
-                onClick: () => void doublers.toggle(index),
-            })
-        ),
-        span({ class: "account-write-feedback", role: "status" }, () => {
-            if (status() === "loading") return `${name}: saving doubler.`;
-            if (status() === "success") return `${name}: doubler saved.`;
-            if (status() === "error") return `${name}: ${doublers.writeError.val}`;
-            return "";
-        })
-    );
+    return { selected, eligible, capacity, lastIndex, status, writeError, disabled, load, toggle, switchesOf };
 };

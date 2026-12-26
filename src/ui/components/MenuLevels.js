@@ -9,7 +9,9 @@ import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
 import { Icons } from "../assets/icons.js";
+import { PagePicture } from "./PagePicture.js";
 import { WORLDS, AREAS, pageTitle } from "../menu/menuModel.js";
+import { openPagePane } from "../menu/openPage.js";
 import { menuTree } from "../menu/pageRegistry.js";
 import { pageNow } from "./views/Pages.js";
 
@@ -53,7 +55,7 @@ van.derive(() => {
 document.addEventListener(
     "scroll",
     (e) => {
-        const nodes = [...document.querySelectorAll(".world-sub-pane.active [data-section]")];
+        const nodes = [...(openPagePane()?.querySelectorAll("[data-section]") ?? [])];
         // The page itself scrolling (`document`) has no box to measure: only an inner box keeps the section.
         if (!(e.target instanceof Element) || !nodes.length || !e.target.contains(nodes[0])) return;
         const line = e.target.getBoundingClientRect().top + 120;
@@ -66,7 +68,7 @@ document.addEventListener(
     true
 );
 const jumpTo = (id) => {
-    const node = document.querySelector(`.world-sub-pane.active [data-section="${id}"]`);
+    const node = openPagePane()?.querySelector(`[data-section="${id}"]`);
     if (!node) return;
     sectionNow.val = id;
     node.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -80,8 +82,8 @@ const shownPage = (world) =>
         : null;
 
 /**
- * One entry of a level: the sidebar's own row. A system shows its drawing in the code column (a waypoint until it has
- * one); a sub-entry leaves the column empty, so its words sit under the system's.
+ * One entry of a level: the sidebar's own row. A system shows its picture in the first column; a sub-entry leaves the
+ * column empty, so its words sit under the system's.
  */
 const Item = ({ label, current, pick, sub = false }) =>
     button(
@@ -92,17 +94,14 @@ const Item = ({ label, current, pick, sub = false }) =>
             "aria-current": () => (current() ? (sub ? "true" : "page") : "false"),
             onclick: pick,
         },
-        span(
-            { class: "menu-nav-code", "aria-hidden": "true" },
-            sub ? null : (Icons.System({ name: label }) ?? Icons.Waypoint())
-        ),
+        span({ class: "menu-nav-code", "aria-hidden": "true" }, sub ? null : PagePicture(label, 28)),
         span({ class: "tab-label" }, label)
     );
 
 /**
  * A level's entries, shared by the sidebar and the rail's line. Built once per level; only the marks follow the open
  * page, so nothing moves under the pointer and focus stays where it was. `after` runs after a pick (the rail's line
- * closes). The sidebar's capitals come from its buttons' style, so the words stay as written.
+ * closes).
  */
 export const LevelItems = (key, { after = () => {} } = {}) => {
     const area = areaOf(key);

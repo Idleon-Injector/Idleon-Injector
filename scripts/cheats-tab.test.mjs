@@ -15,9 +15,9 @@ Object.getPrototypeOf(globalThis.document.createElement("input")).value = "";
 await store.loadCheats();
 
 const { Cheats } = await importRepo("src/ui/components/views/Cheats.js");
-const { CHEAT_NAMES } = await importRepo("src/ui/menu/cheatNames.js");
+const { CHEAT_NAMES, cheatName } = await importRepo("src/ui/menu/cheatNames.js");
 const { CATEGORY_ORDER } = await importRepo("src/ui/state/constants.js");
-const { isPageCheat, PAGE_RUNS } = await importRepo("src/ui/menu/pageCheats.js");
+const { isPageCheat, PAGE_RUNS, pageRowOf } = await importRepo("src/ui/menu/pageCheats.js");
 const { valueCommandOf } = await importRepo("src/ui/menu/valueCommands.js");
 
 const text = (node) =>
@@ -70,13 +70,32 @@ test("the short names are real cheats of the area, on one line, and a cheat that
     for (const [command, { label }] of Object.entries(CHEAT_NAMES)) {
         // A cheat a page runs itself ("wide attire") has no row here, but Home lists it when it's on.
         assert.ok(
-            area.some((cheat) => cheat.value === command) || command in PAGE_RUNS,
+            area.some((cheat) => cheat.value === command) ||
+                Object.keys(PAGE_RUNS).some((run) => `${command} `.startsWith(`${run} `)),
             `${command} is a cheat of the Cheats area, or one a page runs`
         );
         assert.ok(label.length <= 30, `"${label}" fits on one line`);
     }
     for (const cheat of area.filter((c) => c.needsParam && CHEAT_NAMES[c.value]))
         assert.ok(CHEAT_NAMES[cheat.value].hint, `${cheat.value} says what its value is`);
+});
+
+// Seen on Home and in the pinned strip: "The Ballot and Meritocracy bonuses picked on their page, all of them…" on four lines.
+test("no cheat that can be on, or pinned, is called by a whole sentence", () => {
+    const { cheats } = store.data;
+    const ran = Object.keys(PAGE_RUNS)
+        .filter((value) => !/stats$/.test(value)) // run by a page after a change, never on
+        .map((value) => cheats.find((cheat) => cheat.value === value));
+    // An item's or list's own name can be longer; an automation's name is its page's.
+    const long = [...area, ...ran.filter((cheat) => cheat && cheat.value !== "automation")]
+        .filter(({ value }) => !pageRowOf(value) && !/^(drop|nomore|multiplestacks|lvl) /.test(value))
+        .filter((cheat) => cheatName(cheat).label.length > 30)
+        .map(({ value }) => value);
+    assert.deepEqual(long, []);
+    assert.equal(
+        cheatName({ value: "drop X", message: "3rd Anniversary|Ice Cream Topper" }).label.includes("|"),
+        false
+    );
 });
 
 test("Dangerous says what it can do, and its commands ask on their button before they run", async () => {
@@ -162,32 +181,22 @@ test("a config read that fails is said with Try again, and Try again that works 
     await until(() => view.querySelectorAll(".row-opener").length > 0, "the settings openers");
 });
 
-test("a page cheat's setting picked from search is shown and focused in the drawer", async (t) => {
-    const owner = store.data.cheats.find((cheat) => isPageCheat(cheat.value)).value;
-    const key = `cheatConfig.${owner.split(" ").join(".")}.test`;
-    let focused = false;
-    const setting = {
-        offsetParent: {},
-        scrollIntoView() {},
-        classList: { add() {}, remove() {} },
-        addEventListener() {},
-        matches: () => false,
-        querySelectorAll: () => [{ offsetParent: {}, focus: () => (focused = true) }],
-    };
-    const realQuery = globalThis.document.querySelector;
-    globalThis.document.querySelector = (selector) =>
-        selector === `[data-config-key="${key}"]` ? setting : realQuery?.call(globalThis.document, selector);
-    const { activeTab, cheatFocus, configDrawerOpen, configForcedPath } = store.app;
-    t.after(() => {
-        if (realQuery) globalThis.document.querySelector = realQuery;
-        else delete globalThis.document.querySelector;
-        Object.assign(store.app, { activeTab, cheatFocus, configDrawerOpen, configForcedPath });
-    });
-    store.openMenu({ view: "CHEATS", cheat: owner, setting: key, focus: true });
-    await until(() => focused, "the setting's field to take focus");
+test("a setting picked from search opens its cheat's strength under the row", async (t) => {
+    const { VIEWS } = await importRepo("src/ui/state/constants.js");
+    const { activeTab, cheatFocus } = store.app;
+    t.after(() => Object.assign(store.app, { activeTab, cheatFocus }));
+    const key = "cheatConfig.godlike.respawn";
+    const view = Cheats();
+    store.app.activeTab = VIEWS.CHEATS.id;
+    const setting = () => elements(view).find((node) => node.attributes["data-setting"] === key);
+    await until(() => view.querySelectorAll(".row-opener").length > 0, "the settings openers");
+    assert.equal(setting(), undefined, "closed until it is asked for");
+    store.openMenu({ view: "CHEATS", cheat: "godlike respawn", setting: key, focus: true });
+    await until(setting, "the setting under its cheat");
+    assert.match(text(setting()), /Respawn/);
 });
 
-test("an older config read that ends last changes nothing: no old failure over the settings", async (t) => {
+test("config reads take turns, and an older one that fails says nothing once a newer one was asked for", async (t) => {
     const { VIEWS } = await importRepo("src/ui/state/constants.js");
     const realFetch = globalThis.fetch;
     const answers = [];
@@ -208,13 +217,14 @@ test("an older config read that ends last changes nothing: no old failure over t
     again.listeners.click({ currentTarget: again });
     await until(() => answers.length === 1, "the first read");
     again.listeners.click({ currentTarget: again });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(answers.length, 1, "Try again's read waits: the file is read after every save asked for before it");
+    answers[0].reject(new TypeError("down"));
     await until(() => answers.length === 2, "Try again's read");
+    assert.equal(notice().attributes.hidden, true, "the older failure isn't said");
     answers[1].resolve(await realFetch("/api/config"));
     await until(() => view.querySelectorAll(".row-opener").length > 0, "the newer read's settings");
-    answers[0].reject(new TypeError("down"));
-    // A refused fetch settles in promise steps only, so one turn of the event loop lets the older read finish.
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(notice().attributes.hidden, true, "the older failure isn't said");
+    assert.equal(notice().attributes.hidden, true);
 });
 
 test("the settings notice waits for the cheat list: without it, only the list's own message shows", async (t) => {

@@ -434,7 +434,12 @@ export const KeysSection = ({ ui, handlers }) => {
                             oninput: (e) => (ui.allKeysFilter = e.target.value),
                         })
                     ),
-                    () => keyRows(handlers.getOtherKeys(), ui, handlers)
+                    () => {
+                        const keys = handlers.getOtherKeys();
+                        return ui.allKeysFilter && keys.length === 0
+                            ? div({ class: "keys-loading" }, "Nothing matches.")
+                            : keyRows(keys, ui, handlers);
+                    }
                 )
             )
         ),
@@ -566,7 +571,7 @@ export const SearchInputSection = ({ ui, handlers }) =>
                                 const question = `drop ${count} result${count === 1 ? "" : "s"} and start over.`;
                                 // The results it drops are what it touches: a Refresh to other results asks again.
                                 const targets = ui.scan.results.map((result) => result.path);
-                                if (count === 0 || clickAgain(e.currentTarget, question, { targets }))
+                                if (count === 0 || clickAgain(e.currentTarget, question, { targets, event: e }))
                                     handlers.startNewScan();
                             },
                             label: () => (ui.scan.active ? "New scan" : "First scan"),
@@ -1021,7 +1026,11 @@ export const SavedResultsSection = ({ ui, handlers }) => {
                         onclick: (e) => {
                             const count = ui.savedResults.length;
                             if (
-                                !clickAgain(e.currentTarget, `clear all ${count} saved value${count === 1 ? "" : "s"}.`)
+                                !clickAgain(
+                                    e.currentTarget,
+                                    `clear all ${count} saved value${count === 1 ? "" : "s"}.`,
+                                    { event: e }
+                                )
                             )
                                 return;
                             handlers.clearSavedResults();

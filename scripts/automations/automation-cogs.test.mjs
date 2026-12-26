@@ -1,11 +1,15 @@
-// Automation (#447): "automation cogs" keeps the cog board arranged for the picked rate. A search stops the game for a
-// moment, so most of this is about when it doesn't search.
+// Automation (#447): "automation cogs" keeps the cog board arranged for the picked rate. A search is a lot of work, so most
+// of this is about when it doesn't search.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { COG_MATRICES, cogMenu, setCogs } from "../fake-cog-board.mjs";
 import { importRepo, loadCommonJs, loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
-mock.timers.enable({ apis: ["setInterval"] });
+mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+// How long each look at the clock takes, in ms: at 0 a search is done in one go, above it one slice at a time.
+let [clock, passes] = [0, 0];
+mock.method(performance, "now", () => (clock += passes));
 const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
@@ -109,8 +113,9 @@ testOn("on: the board is arranged within a second, then only looked at", async (
     assert.equal(read().status, "Checking the board");
     seconds(1);
     assert.equal(read().rates.build, "225", "the booster between the character and the cog");
-    assert.equal(read().status, "Best layout found for build rate · cogs moved 0m ago");
+    assert.equal(read().status, "Keeping the best layout for build rate");
     assert.equal(automation().status, read().status);
+    assert.deepEqual(didOf("w3.automation.cogs"), ["Moved cogs for build rate"]);
     assert.deepEqual(names(), cogs, "no cog lost or doubled");
     assert.equal(searched(), true);
     seconds(600);
@@ -209,15 +214,17 @@ testOn("another rate picked is arranged for at once", async () => {
         assert.equal(read().rate, rate);
         assert.equal(searched(), true);
         assert.equal(Number(read().rates[rate]), value);
-        assert.match(read().status, new RegExp(`^Best layout found for ${name}`));
+        assert.match(read().status, new RegExp(`^Keeping the best layout for ${name}`));
     }
 });
 
 testOn("a board that is at its best already says so, without cogs moved", async () => {
+    const did = didOf("w3.automation.cogs");
     await cheat("cogs build");
     await cheat(CHEAT, true);
     seconds(1);
-    assert.equal(read().status, "Best layout found for build rate");
+    assert.equal(read().status, "Keeping the best layout for build rate");
+    assert.deepEqual(didOf("w3.automation.cogs"), did);
 });
 
 testOn("a rate the config file can't mean counts as build", async () => {
@@ -336,6 +343,69 @@ testOn("a search that fails is reported once, not every second, and tried again 
     gga.CogMap[110] = { h: { a: 400 } };
     seconds(3);
     assert.ok(gga.CogOrder.indexOf("Cog1A02") < 3);
+});
+
+/** Runs `during` in the middle of a search, then the search to its end. */
+async function searching(during) {
+    passes = 1;
+    try {
+        await cheat(CHEAT, true);
+        mock.timers.tick(1100);
+        await during();
+        // In small steps: a timer started inside a tick waits for the next one.
+        for (let i = 0; i < 4000; i++) mock.timers.tick(15);
+    } finally {
+        passes = 0;
+    }
+}
+
+testOn("a search goes on over many frames, moves nothing until it's done, and ends on the same board", async () => {
+    await cheat("cogs build");
+    const best = [...gga.CogOrder];
+    await cheat("cogs undo");
+    const start = [...gga.CogOrder];
+    await searching(() => {
+        assert.equal(read().status, "Checking the board");
+        assert.equal(automation().failed, null);
+        assert.deepEqual(gga.CogOrder, start);
+    });
+    assert.deepEqual(gga.CogOrder, best);
+    assert.equal(didOf("w3.automation.cogs")[0], "Moved cogs for build rate");
+    searched();
+    seconds(600);
+    assert.equal(searched(), false, "one search was enough");
+});
+
+testOn("a cog that lands during a search is kept and placed by the next one", async () => {
+    await searching(() => {
+        gga.CogOrder[110] = "Cog1A02";
+        gga.CogMap[110] = { h: { a: 400 } };
+    });
+    assert.ok(gga.CogOrder.indexOf("Cog1A02") < 3);
+    assert.deepEqual(names(), ["Cog1A00", "Cog1A01", "Cog1A02", "Cog2A00", "Player_one", "Player_two"]);
+});
+
+testOn("a cog picked up during a search stops it from moving any until the cog is down", async () => {
+    const order = [...gga.CogOrder];
+    const cog = { recycled: false, behaviors: { getBehavior: () => ({ _PixelType: 3 }) } };
+    await searching(() => (held = [cog]));
+    assert.deepEqual(gga.CogOrder, order);
+    assert.equal(automation().error, null);
+    cog.recycled = true;
+    seconds(1);
+    assert.equal(read().rates.build, "225");
+});
+
+testOn("another rate picked during a search is the one arranged for", async () => {
+    await searching(() => setRate("flaggy"));
+    assert.equal(read().rates.flaggy, "80");
+    assert.equal(didOf("w3.automation.cogs")[0], "Moved cogs for flaggy rate");
+});
+
+testOn("switched off during a search, no cog moves", async () => {
+    const order = [...gga.CogOrder];
+    await searching(() => cheat(CHEAT, false));
+    assert.deepEqual(gga.CogOrder, order);
 });
 
 testOn("while it's on, the one-time commands and undo are refused; nothing moves", async () => {

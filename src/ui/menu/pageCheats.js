@@ -99,15 +99,15 @@ export const PAGE_CHEATS = {
     "4:Breeding": [
         { cheat: "w4 eggcap", label: "All egg slots", tab: "Eggs" },
         { cheat: "w4 fasteggs", label: "Faster incubation", tab: "Eggs" },
-        { cheat: "w4 petchance", label: "Better new pet chance", tab: "Eggs" },
-        { cheat: "w4 petrng", label: "Strongest pets for their level", tab: "Eggs" },
+        { cheat: "w4 petchance", label: "Better new mob chance", tab: "Eggs" },
+        { cheat: "w4 petrng", label: "Strongest mobs for their level", tab: "Eggs" },
         { cheat: "w4 genes", label: "Free gene upgrades", tab: "Upgrades" },
-        { cheat: "w4 petupgrades", label: "Cheaper pet upgrades", tab: "Upgrades" },
-        { cheat: "w4 fenceyard", label: "All fence yard slots", tab: "Pets" },
+        { cheat: "w4 petupgrades", label: "Cheaper mob upgrades", tab: "Upgrades" },
+        { cheat: "w4 fenceyard", label: "All Fenceyard slots", tab: "Fenceyard" },
         { cheat: "w4 battleslots", label: "All 6 battle slots", tab: "Territory" },
         { cheat: "w4 fastforaging", label: "Faster foraging", tab: "Territory" },
         { cheat: "w4 arena", label: "Unlimited arena entries", tab: "Arena" },
-        { cheat: "w4 superpets", label: "Stronger pets in fights" },
+        { cheat: "w4 superpets", label: "Stronger mobs in fights" },
     ],
     "4:Laboratory": [
         { cheat: "w4 labpx", label: "Longer lab connections" },
@@ -145,6 +145,7 @@ export const PAGE_CHEATS = {
         { cheat: "w5 lantern", label: "No daily lantern limit", tab: "Caverns" },
         { cheat: "w5 lanternreset", label: "Reset today's lantern uses", tab: "Caverns" },
         { cheat: "w5 skillcaverns", label: "No daily cavern node limit", tab: "Caverns" },
+        { cheat: "w5 instantjars", label: "Instant jars", tab: "Caverns" },
         { cheat: "w5 jargems", label: "Add jar gems", tab: "Caverns" },
     ],
 
@@ -173,7 +174,10 @@ export const PAGE_CHEATS = {
         { cheat: "w7 bigfish", label: "Free Big Fish upgrades" },
     ],
     "7:Clam Work": [{ cheat: "w7 clam", label: "Clam boosts" }],
-    "7:Zenith Market": [{ cheat: "w7 zenith", label: "Zenith Market boosts" }],
+    "7:Zenith Market": [
+        { cheat: "w7 zenith", label: "Zenith Market boosts" },
+        { cheat: "w7 fastclusters", label: "Faster Zenith Clusters" },
+    ],
     "7:Research": [
         { cheat: "w7 research", label: "Research boosts" },
         { cheat: "fix_magnifier", label: "Fix magnifier data" },
@@ -187,8 +191,8 @@ export const PAGE_CHEATS = {
 
 /**
  * Cheats a page runs itself (its own switch, button or picker), so they leave the Cheats area with no panel row:
- * the automation pages, the Attire Rack and Wardrobe, Ballot & Meritocracy, Storage, the Pets companions and the Sushi
- * tools.
+ * the automation pages, the Attire Rack and Wardrobe, Ballot & Meritocracy, Storage, the Map, the Pets companions and the
+ * Sushi tools.
  */
 export const PAGE_RUNS = {
     automation: "Automation",
@@ -198,6 +202,7 @@ export const PAGE_RUNS = {
     "wide votebonus": "Ballot & Meritocracy",
     bags: "Storage",
     chests: "Storage",
+    map: "Map",
     "w1 companion": "Pets",
     "w1 follower": "Pets",
     "w7 sushitools": "Sushi Station",
@@ -209,11 +214,9 @@ const rowsByCommand = new Map(
 
 /** The longest page command `value` runs ("w4 chips Copper 5" -> "w4 chips"), or "". */
 const pageCommandOf = (value) => {
-    const words = value.split(" ");
-    for (let i = words.length; i > 0; i--) {
-        const command = words.slice(0, i).join(" ");
+    // Asked several times for each of the list's ~9,500 cheats: cut a word off the end, nothing built per call.
+    for (let command = value; command; command = command.slice(0, Math.max(0, command.lastIndexOf(" "))))
         if (rowsByCommand.has(command) || command in PAGE_RUNS) return command;
-    }
     return "";
 };
 
@@ -223,11 +226,22 @@ export const isPageCheat = (value) => pageCommandOf(value) !== "";
 /** The panel row `value` belongs to ({ key, cheat, label, tab? }), or null. */
 export const pageRowOf = (value) => rowsByCommand.get(pageCommandOf(value)) ?? null;
 
-/** A page's panel rows: all its system's rows, on every tab. */
-export const cheatsOfPage = (page) => PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
+/** The system whose page has `value` or runs it ("w1 stamp cost" -> "Stamps"), or "". */
+export const pageOfCheat = (value) => {
+    const command = pageCommandOf(value);
+    return rowsByCommand.get(command)?.key.split(":")[1] ?? PAGE_RUNS[command] ?? "";
+};
+
+/** A page's panel rows: all its system's rows, on every tab, a tab's own first. */
+export const cheatsOfPage = (page) => {
+    const rows = PAGE_CHEATS[`${page.world}:${page.system}`] ?? [];
+    // Three games of their own: Orion's boosts do nothing on Bubba's page.
+    if (page.system === "Clickers") return rows.filter((row) => row.tab === page.tab);
+    return page.tab ? [...rows].sort((a, b) => (b.tab === page.tab) - (a.tab === page.tab)) : rows;
+};
 
 /** Old command names that still run (the game side maps them in runCheat): search finds a cheat by them too. */
-export const OLD_NAMES = { "w5 collider": "w3 collider" };
+export const OLD_NAMES = { "w5 collider": "w3 collider", "automation tarpit": "automation poppy" };
 
 /** A startup list with old names put as the new ones, so Home's Autostart reads what runs at start. */
 export const withNewNames = (list) =>
@@ -237,17 +251,17 @@ export const withNewNames = (list) =>
     });
 
 /**
- * A startup entry as `{ command, value, cheat }`: `cheat` is the one of `cheats` (the cheat list) it runs, the longest
- * command it starts with, and the value is split off only for a cheat that takes one ("multiply damage 3" is
- * "multiply damage" with "3"). Settings › Startup and Home's Autostart read the list through this.
+ * A startup entry as `{ command, value }`: the command is the longest one of `cheats` (the cheat list) it starts
+ * with, and the value is split off only for a cheat that takes one ("multiply damage 3" is
+ * "multiply damage" with "3"). Every row's Autostart (menu/autostart.js) reads the list through this.
  */
 export const startupEntry = (action, cheats) => {
     // A hand-edited config.custom.js can hold something else than a command: it shows as written.
-    if (typeof action !== "string") return { command: JSON.stringify(action), value: null, cheat: null };
-    // Home asks this for every startup cheat on every Autostart box: a lookup per word, not a scan of the list.
+    if (typeof action !== "string") return { command: JSON.stringify(action), value: null };
+    // Every cheat row asks this for every startup cheat: a lookup per word, not a scan of the list.
     let cheat = cheatOf(cheats, action) ?? null;
     for (let space = action.lastIndexOf(" "); !cheat && space > 0; space = action.lastIndexOf(" ", space - 1))
         cheat = cheatOf(cheats, action.slice(0, space)) ?? null;
-    if (!cheat?.needsParam) return { command: action, value: null, cheat };
-    return { command: cheat.value, value: action.slice(cheat.value.length + 1), cheat };
+    if (!cheat?.needsParam) return { command: action, value: null };
+    return { command: cheat.value, value: action.slice(cheat.value.length + 1) };
 };

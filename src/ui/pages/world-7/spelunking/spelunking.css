@@ -1,7 +1,0 @@
-/* W7 Spelunking */
-
-/* Caves: a cave's records are a table of four columns, so the page takes the wider measure. */
-.spelunking-caves-tab {
-    --page-measure: 60rem;
-    --value-columns: repeat(4, 8.5rem);
-}

@@ -5,6 +5,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { mock, test } from "node:test";
 import { importRepo, loadGame, loadUi } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../../src/modules/server/tinyRouter");
@@ -95,6 +96,7 @@ test("Auto Play buys, merges and waits for East Wind on the same steps, then idl
     assert.equal(status.message, "Finished: 2/2 tier 3+ sushi.");
     assert.deepEqual([status.enabled, status.busy, status.merges, status.cycles], [true, false, 6, 3]);
     assert.deepEqual(board.slice(0, 6), [2, 2, -1, -1, -1, -1], "sorted at the end");
+    assert.deepEqual(didOf("w7.sushi"), ["Finished 2 tier 3+ sushi", "Merged sushi 2 times", "Bought 1 tier 1 sushi"]);
     assert.deepEqual(log, [
         "50:A",
         "150:A",
@@ -131,6 +133,16 @@ test("Auto Play buys, merges and waits for East Wind on the same steps, then idl
     assert.equal(log.length, 28);
     assert.deepEqual(await run("w7 sushitools"), OFF);
     assert.equal((await run("w7 sushitools status")).enabled, false);
+});
+
+test("a goal the board has met already isn't noted as its doing", async () => {
+    station([2, 2]);
+    const did = didOf("w7.sushi");
+    assert.deepEqual(await run("w7 sushitools"), ON);
+    await advance(1000);
+    assert.equal((await run("w7 sushitools status")).message, "Finished: 2/2 tier 3+ sushi.");
+    assert.deepEqual(didOf("w7.sushi"), did);
+    assert.deepEqual(await run("w7 sushitools"), OFF);
 });
 
 test("turning it off stops it before its next step", async () => {
@@ -170,6 +182,11 @@ test("a sushi picked up mid-run stops it with the reason, and it stays on until 
     let status = await run("w7 sushitools status");
     assert.deepEqual(after.log, ["50:A"]);
     assert.equal(status.message, "Stopped: A sushi is being dragged; purchasing stopped.");
+    assert.deepEqual(standsOf("w7.sushi"), {
+        waiting: null,
+        failed: "Stopped: A sushi is being dragged; purchasing stopped.",
+        picks: [],
+    });
     assert.deepEqual([status.enabled, status.busy], [true, false]);
     assert.deepEqual(await run("w7 sushitools"), OFF);
 
@@ -333,33 +350,41 @@ async function openTools() {
     await loadUi(router);
     const root = (await importRepo("src/ui/pages/automation/sushi-station/sushi-station.js")).default.component();
     openRoot = root;
+    const field = (title) => elements(root).find((node) => node.attributes["aria-label"] === title);
+    // What it buys and what it makes hold their own numbers, there once pressed.
+    const open = async (title) => {
+        const owner = { "Purchase tier": "Buys", "Target tier": "Makes", "Target quantity": "Makes" }[title];
+        if (!owner || field(title)) return;
+        byClass(root, "press-tile")
+            .find((tile) => text(tile).startsWith(owner))
+            .listeners.click({});
+        await until(() => field(title), `${title}'s field`);
+    };
     const tab = {
         root,
-        button: (label) => elements(root).find((node) => node.nodeName === "button" && text(node) === label),
-        // Auto Play's line: what it is doing, or why the last press didn't work.
-        status: () => text(byClass(root, "automation-row__status")[0]),
-        // A setting's own save state, on its row.
-        saveState: (title) =>
-            text(
-                byClass(
-                    byClass(root, "automation-setting").find((row) =>
-                        elements(row).some((node) => node.attributes["aria-label"] === title)
-                    ),
-                    "save-state__label"
-                )[0]
-            ),
-        field: (title) => elements(root).find((node) => node.attributes["aria-label"] === title),
-        toggle: (title) =>
-            elements(root).find((node) => node.nodeName === "input" && node.attributes["aria-label"] === title),
+        // Auto Play's own switch, and what stands under it: what it is doing, or why the last press didn't work.
+        main: () => field("Sushi Station: Auto Play"),
+        status: () => text(byClass(root, "press-switch__note")[0]),
+        // A setting's own save state, on its line.
+        saveState(title) {
+            let row = field(title);
+            while (!byClass(row, "save-state__label").length) row = row.parentNode;
+            return text(byClass(row, "save-state__label")[0]);
+        },
+        open,
+        field,
+        toggle: (title) => field(`Auto Play: ${title}`),
     };
-    await until(() => tab.button("Enable Auto Play")?.attributes.disabled === false, "the tab to load");
+    await until(() => tab.main()?.attributes.disabled === false, "the tab to load");
     return tab;
 }
+const flip = (tab, on) => tab.main().listeners.change({ target: { checked: on } });
 async function setField(tab, title, value) {
+    await tab.open(title);
     const input = tab.field(title);
     input.value = String(value);
     input.listeners.input({ target: input });
-    let row = input;
+    let row = input.parentNode;
     while (!row.listeners.keydown) row = row.parentNode; // the settings' save-on-Enter
     row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
     await advance(200);
@@ -377,7 +402,7 @@ test("Tools tab: a target the board can't hold isn't saved, and Enable says the 
     assert.equal(tab.saveState("Empty slots"), "Empty slots: 5 at most on this board");
     await setField(tab, "Empty slots", 2);
 
-    tab.button("Enable Auto Play").listeners.click();
+    flip(tab, true);
     await advance(200);
     assert.equal(tab.status(), "Target quantity: 4 at most on this board", "said on Auto Play's line");
     assert.equal((await run("w7 sushitools status")).enabled, false);
@@ -416,6 +441,7 @@ test("Tools tab: Tab from a target the board can't hold to the next field says w
         row.listeners.focusout({ target: from, relatedTarget: to, currentTarget: row });
         await advance(200);
     };
+    await tab.open("Target quantity");
     const target = tab.field("Target quantity");
     target.value = "40";
     target.listeners.input({ target });
@@ -437,12 +463,13 @@ test("Tools tab: follows Auto Play started and stopped in the game, with its pro
     const tab = await openTools();
     const { startSushi, stopSushi } = await importRepo("src/cheats/helpers/sushi/autoPlay.js");
     startSushi(); // what the in-game Start button runs
-    await until(() => tab.button("Disable Auto Play"), "the tab to see Auto Play on");
+    await until(() => tab.main().attributes.checked, "the tab to see Auto Play on");
+    await tab.open("Target quantity");
     assert.equal(tab.field("Target quantity").attributes.disabled, true, "settings lock while it runs");
     await until(() => tab.status().startsWith("Finished"), "the tab to show its progress");
     assert.equal(tab.status(), "Finished: 2/2 tier 3+ sushi.");
     stopSushi();
-    await until(() => tab.button("Enable Auto Play"), "the tab to see Auto Play off");
+    await until(() => !tab.main().attributes.checked, "the tab to see Auto Play off");
     assert.equal(tab.status(), "Auto Play disabled.");
 });
 
@@ -451,6 +478,7 @@ test("Tools tab: Show in-game buttons reaches the game at once, even beside a se
     station();
     cheatConfig.w7.sushitools = { ...cheatConfig.w7.sushitools, targetCount: 2, reserveSlots: 2, ingameButtons: false };
     const tab = await openTools();
+    await tab.open("Target quantity");
     tab.field("Target quantity").value = "40";
     tab.field("Target quantity").listeners.input({ target: tab.field("Target quantity") });
     const toggle = tab.toggle("Show in-game buttons");
@@ -495,6 +523,7 @@ test("Tools tab: two settings saved at once both reach the file", async () => {
     cheatConfig.w7.sushitools = { ...cheatConfig.w7.sushitools, targetCount: 2, reserveSlots: 2, tier: 1 };
     const tab = await openTools();
     const saves = holdNext((url) => url.endsWith("/config/save"), "before");
+    await tab.open("Purchase tier");
     void setField(tab, "Purchase tier", 2);
     await until(() => saves.started, "the first save to reach the file");
     await setField(tab, "Target quantity", 3);
@@ -510,6 +539,7 @@ test("Tools tab: a setting saved behind another is checked against it, so the pa
     cheatConfig.w7.sushitools = { ...cheatConfig.w7.sushitools, targetCount: 2, reserveSlots: 2 };
     const tab = await openTools();
     const saves = holdNext((url) => url.endsWith("/config/save"), "before");
+    await tab.open("Target quantity");
     void setField(tab, "Target quantity", 4);
     await until(() => saves.started, "the first save to reach the file");
     await setField(tab, "Empty slots", 3);
@@ -549,16 +579,16 @@ test("Tools tab: a status poll from before a click doesn't undo the click's resu
     const isStatus = (url, body) => body.action === "w7 sushitools status";
     let poll = holdNext(isStatus, "after");
     await until(() => poll.started, "a status poll"); // it has read Auto Play off
-    tab.button("Enable Auto Play").listeners.click();
-    await until(() => tab.button("Disable Auto Play"), "the click to turn Auto Play on");
+    flip(tab, true);
+    await until(() => tab.main().attributes.checked, "the click to turn Auto Play on");
     poll.release();
     await advance(50);
-    assert.ok(tab.button("Disable Auto Play"), "the older poll left Auto Play on");
+    assert.ok(tab.main().attributes.checked, "the older poll left Auto Play on");
 
     poll = holdNext(isStatus, "after");
     await until(() => poll.started, "another status poll");
-    tab.button("Disable Auto Play").listeners.click();
-    await until(() => tab.button("Enable Auto Play"), "the click to turn Auto Play off");
+    flip(tab, false);
+    await until(() => !tab.main().attributes.checked, "the click to turn Auto Play off");
     poll.release({ ok: false, message: "Lost the game." });
     await advance(50);
     assert.equal(tab.status(), "Auto Play disabled.", "the older poll's failure didn't replace the click's message");

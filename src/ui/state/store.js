@@ -1,11 +1,12 @@
 import vanX from "../vendor/van-x-0.6.3.js";
 import * as API from "../services/api.js";
 import { VIEWS } from "./constants.js";
-import { getCheatConfigPath, configPathExists } from "../utils/index.js";
+import { revealFound } from "../utils/index.js";
 import { formatDisplayValue } from "../components/views/search/valueUtils.js";
 import { createLiveMonitor } from "./liveMonitor.js";
-import { findWorld, MOVED_PAGES } from "../menu/menuModel.js";
+import { findWorld, MOVED_PAGES, MOVED_TABS, worldOfPage } from "../menu/menuModel.js";
 import { tabRequest } from "../menu/pageRegistry.js";
+import { findPart } from "../menu/pageSearch.js";
 import {
     initWebSocket,
     onStateUpdate,
@@ -32,8 +33,15 @@ const safeParseJSON = (key, fallback = []) => {
 // The menu opens where the player left it; the very first start shows Home.
 const MENU_LAST_KEY = "menuLast";
 const savedMenu = safeParseJSON(MENU_LAST_KEY, null) || {};
-// A page that moved into the Automation section (#249) opens where it is now.
-if (MOVED_PAGES[savedMenu.page]) Object.assign(savedMenu, { world: "automation", page: MOVED_PAGES[savedMenu.page] });
+/** A place kept from before its page moved (the last one, a search's): where it is now, on the tab it became. */
+export const placeNow = (target) => {
+    const page = MOVED_PAGES[target.page];
+    return page ? { ...target, world: worldOfPage(page), page, tab: target.tab ?? MOVED_TABS[target.page] } : target;
+};
+// Its `tab` is the view (Home, Pages); the tab of a page isn't kept.
+const { tab: savedTab, ...savedPlace } = placeNow({ world: savedMenu.world, page: savedMenu.page });
+if (savedTab) tabRequest.val = { page: savedPlace.page, tab: savedTab };
+Object.assign(savedMenu, savedPlace);
 const isKnownView = (id) =>
     Object.values(VIEWS).some((view) => view.id === id) && (id !== VIEWS.PAGES.id || findWorld(savedMenu.world));
 
@@ -42,7 +50,6 @@ const appState = vanX.reactive({
     // Pages view: the world shown (1-7, "account", "classes") and the page id open in it ("" = its first page).
     menuWorld: savedMenu.world ?? null,
     menuPage: typeof savedMenu.page === "string" ? savedMenu.page : "",
-    configDrawerOpen: false,
     isLoading: false,
     heartbeat: false,
     appInfo: null,
@@ -51,8 +58,6 @@ const appState = vanX.reactive({
     updateApplying: false,
     // What the update modal's Accept said: null or { ok, text }.
     updateResult: null,
-    config: null,
-    configError: "",
     cheatsError: "",
     // System problems the sidebar's status line shows until they're fixed (#77).
     gameClosed: false,
@@ -60,9 +65,10 @@ const appState = vanX.reactive({
     // The account check found a break in the save (#411): the sidebar marks Support.
     saveBroken: false,
     sidebarCollapsed: localStorage.getItem("sidebarCollapsed") === "true",
-    configForcedPath: null,
-    // The cheat the menu search sent the player to: the Cheats page shows that row (and `setting` in the drawer).
+    // The cheat the menu search sent the player to: its page or the Cheats page shows that row (and `setting` in it).
     cheatFocus: { cheat: "", setting: "", focus: false, fill: "", n: 0 },
+    // The setting a link or the menu search sent the player to: the Settings page or Raw settings shows it.
+    settingFocus: { key: "", focus: false, n: 0 },
     // Counts every openMenu, so the sidebar shows the opened place's list even when the place didn't change.
     menuOpens: 0,
 });
@@ -206,68 +212,13 @@ const CheatService = {
     fetchCheats: async () => {
         appState.cheatsError = "";
         await Actions.withLoading(async () => {
-            const hasConfig = appState.config !== null;
-
-            const [cheats, config] = await Promise.all([
-                API.fetchCheatsData(),
-                hasConfig ? Promise.resolve(null) : API.fetchConfig(),
-            ]);
+            const cheats = await API.fetchCheatsData();
 
             // The list is replaced whole, never edited in place, so its ~9,500 cheats stay plain objects: as reactive
             // ones, every scan of the list read thousands of states and, in a binding, kept each one as a dependency
             // (Home froze for seconds on each menu open in 3.0.0).
             dataState.cheats = vanX.noreactive(cheats || []);
-
-            if (config) {
-                appState.config = config;
-            }
         }).catch((e) => (appState.cheatsError = e.message || "The cheat list didn't load"));
-    },
-
-    /**
-     * Check if a cheat has an associated config entry.
-     * @param {string} cheatValue
-     * @returns {boolean}
-     */
-    hasConfigEntry: (cheatValue) => {
-        if (!appState.config?.cheatConfig) return false;
-        const pathParts = getCheatConfigPath(cheatValue);
-        if (!pathParts) return false;
-        return configPathExists(pathParts, appState.config.cheatConfig);
-    },
-
-    /**
-     * Navigate to the Config tab with forced path display.
-     * @param {string} cheatValue
-     */
-    navigateToCheatConfig: (cheatValue) => {
-        const pathParts = getCheatConfigPath(cheatValue);
-        if (!pathParts || !configPathExists(pathParts, appState.config?.cheatConfig)) return;
-
-        appState.configForcedPath = pathParts;
-
-        if (appState.activeTab === VIEWS.CHEATS.id) {
-            appState.configDrawerOpen = true;
-            return;
-        }
-
-        appState.configDrawerOpen = false;
-        appState.activeTab = VIEWS.CONFIG.id;
-    },
-
-    /**
-     * Clear the forced config path (called when user interacts with Config filters).
-     */
-    clearForcedConfigPath: () => {
-        appState.configForcedPath = null;
-    },
-
-    openConfigDrawer: () => {
-        appState.configDrawerOpen = true;
-    },
-
-    closeConfigDrawer: () => {
-        appState.configDrawerOpen = false;
     },
 
     /**
@@ -344,22 +295,6 @@ const CheatStateService = {
     },
 };
 
-const ConfigService = {
-    loadConfig: async () => {
-        // Custom error message requirement prevents using generic withLoading wrapper
-        try {
-            appState.isLoading = true;
-            appState.configError = "";
-            const data = await API.fetchConfig();
-            appState.config = data;
-        } catch (e) {
-            appState.configError = e.message;
-        } finally {
-            appState.isLoading = false;
-        }
-    },
-};
-
 const AccountService = {
     loadAccountOptions: async () => {
         await Actions.withLoading(async () => {
@@ -368,7 +303,9 @@ const AccountService = {
             const [schemaRes, dataRes] = await Promise.all([
                 hasSchema
                     ? Promise.resolve(null)
-                    : fetch("/config/optionsAccountSchema.json").catch(() => ({ ok: false })),
+                    : fetch(new URL("../config/optionsAccountSchema.json", import.meta.url).href).catch(() => ({
+                          ok: false,
+                      })),
                 API.gga("OptionsListAccount"),
             ]);
 
@@ -406,6 +343,9 @@ const monitors = createLiveMonitor({
     unsubscribe: sendMonitorUnsubscribe,
 });
 
+// How often a line the search found is looked for, 50 ms apart, while its page loads.
+const LINE_TRIES = 120;
+
 const store = {
     app: appState,
     data: dataState,
@@ -419,17 +359,10 @@ const store = {
 
     loadCheats: CheatService.loadCheats,
     executeCheat: CheatService.executeCheat,
-    hasConfigEntry: CheatService.hasConfigEntry,
-    navigateToCheatConfig: CheatService.navigateToCheatConfig,
-    clearForcedConfigPath: CheatService.clearForcedConfigPath,
-    openConfigDrawer: CheatService.openConfigDrawer,
-    closeConfigDrawer: CheatService.closeConfigDrawer,
     loadCheatStates: CheatStateService.loadCheatStates,
     getActiveCheats: () => [...activeSet()],
     /** Whether a cheat is on, by its full command; in a binding, it follows each broadcast. */
     isCheatOn: (command) => activeSet().has(command),
-
-    loadConfig: ConfigService.loadConfig,
 
     loadAccountOptions: AccountService.loadAccountOptions,
 
@@ -446,31 +379,27 @@ const store = {
 
     /**
      * Go somewhere in the menu: `{ view }` (a VIEWS key) or `{ world, page }` (page "" or null = the world's first page;
-     * with `cheat`, its cheats panel shows that cheat's row, and with `setting` that setting in it). `fill` puts a value in a value command's field.
-     * `{ view: "CHEATS", cheat, setting, focus }` shows that cheat's row, and with `setting` opens its settings drawer;
-     * `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
+     * with `cheat`, its cheats panel shows that cheat's row, and with `setting` that setting in it; with `part`, the row,
+     * heading or button of that name is brought into view, a game line with its `bonus`, and with `pick` what the
+     * page's own picker shows). `fill` puts a value in a value command's field.
+     * `{ view: "CHEATS", cheat, setting, focus }` shows that cheat's row, and with `setting` that setting in it;
+     * `{ view: "CONFIG" or "RAW", setting }` shows that setting there; `focus` (picked by keyboard) also focuses the row or the setting's field. It never runs the cheat.
      */
-    openMenu: (target) => {
-        appState.menuOpens++;
-        if (target.view) {
-            appState.activeTab = VIEWS[target.view].id;
-            if (target.cheat) {
-                const setting = target.setting || "";
-                const focus = Boolean(target.focus);
-                appState.cheatFocus = {
-                    cheat: target.cheat,
-                    setting,
-                    focus,
-                    fill: target.fill || "",
-                    n: appState.cheatFocus.n + 1,
-                };
-                if (setting) CheatService.navigateToCheatConfig(target.cheat);
-            }
-            return;
-        }
-        appState.menuWorld = target.world;
-        appState.menuPage = target.page || "";
-        // A cheat found on a page: its cheats panel shows the row (SystemCheats), or the row's `setting`.
+    openMenu: (kept) => {
+        const target = placeNow(kept);
+        const opens = ++appState.menuOpens;
+        // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
+        const { page, tab, pick, part, bonus } = target;
+        tabRequest.val = tab ? { page, tab, pick } : null;
+        // A line the game names waits for its page to read the game, and is let go once another place opens.
+        const line = bonus === undefined ? null : { bonus, tab };
+        if (part)
+            revealFound(
+                () => (opens === appState.menuOpens ? findPart(page, part, line) : null),
+                Boolean(target.focus),
+                line ? LINE_TRIES : undefined
+            );
+        // A cheat's row: its page's cheats panel (SystemCheats) or the Cheats page shows it, or its `setting`.
         if (target.cheat)
             appState.cheatFocus = {
                 cheat: target.cheat,
@@ -479,8 +408,18 @@ const store = {
                 fill: target.fill || "",
                 n: appState.cheatFocus.n + 1,
             };
-        // A search hit on a page's own tab opens the page there; any other way in leaves the page as it was.
-        tabRequest.val = target.tab ? { page: target.page, tab: target.tab } : null;
+        else if (target.view && target.setting)
+            appState.settingFocus = {
+                key: target.setting,
+                focus: Boolean(target.focus),
+                n: appState.settingFocus.n + 1,
+            };
+        if (target.view) {
+            appState.activeTab = VIEWS[target.view].id;
+            return;
+        }
+        appState.menuWorld = target.world;
+        appState.menuPage = target.page || "";
         appState.activeTab = VIEWS.PAGES.id;
     },
 

@@ -6,13 +6,17 @@
  * - Unban (cleanMarkedFiles)
  * - Steam achievements (prevent duplicates)
  * - Save copies: keep each cloud save for the injector (#32)
+ * - Cloud save watch: when each save began
+ * - Map places changed for characters not in play go into the cloud save
  */
 
 import { cheatConfig, cheatState } from "../core/state.js";
 import { cList, firebase, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
+import { cloudSaveBegun } from "../core/cloudSave.js";
 import { captureSaveCopy } from "../core/saveCopy.js";
 import { cheatTier, showsCheatPets } from "../helpers/companionTiers.js";
+import { saveOthersPlaces } from "../helpers/mapPlaces.js";
 
 // W1 companions: the game's pet lists stay the player's own (the cheat's bonuses come through events579.js), unless
 // w1.companion.showInGame puts the cheat's pets in them (below). The pet that follows is whichever was picked last: the
@@ -127,4 +131,20 @@ defineHook({ id: "steamachieve", target: () => firebase, method: "areaCheck", ar
 defineHook({ id: "saveCopies", target: () => firebase, method: "commitSave" }, (base) => {
     captureSaveCopy();
     return base;
+});
+
+defineHook({ id: "cloudSave", target: () => firebase, method: "commitSave" }, (base) => {
+    cloudSaveBegun();
+    return base;
+});
+
+// Around: commitSave sends the entries added since beginSave, so these have to be added before it runs.
+defineHook({ id: "map.places", target: () => firebase, method: "commitSave", around: true }, (callOriginal) => {
+    try {
+        saveOthersPlaces();
+    } catch (error) {
+        // The game's own save goes on without them.
+        console.error("[map] The other characters' places weren't added to the cloud save:", error);
+    }
+    return callOriginal();
 });

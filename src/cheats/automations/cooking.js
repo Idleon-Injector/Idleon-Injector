@@ -3,7 +3,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { cookingStatus, runCooking, startCooking } from "../helpers/automation/cooking.js";
+import { cookingPicks, cookingStatus, cookingWaiting, runCooking } from "../helpers/automation/cooking.js";
 
 defineAutomation({
     id: "w4.automation.cooking",
@@ -12,5 +12,6 @@ defineAutomation({
     interval: 1000,
     tick: runCooking,
     status: cookingStatus,
-    start: startCooking,
+    waiting: cookingWaiting,
+    picks: cookingPicks,
 });

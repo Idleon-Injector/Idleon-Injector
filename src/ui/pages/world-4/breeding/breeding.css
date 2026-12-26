@@ -1,4 +1,62 @@
-/* Breeding › Pets: one pet per line with its DNA, Breedability and Shiny days, a table, so the wider measure. */
-.breeding-pets-tab {
-    --page-measure: 60rem;
+/* Eggs: the rarities to pick from in two lines, the empty place last and faint, as in the grid. */
+.egg-pick .press-choices {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 14px;
+}
+.egg-pick .press-choice[data-id="0"] .press-choice__art {
+    opacity: 0.25;
+}
+
+/* Mobs: "Breedability" on one line, with air before its field. */
+.viewport [data-page="w4.breeding.pets"] .press-values.press-field {
+    grid-template-columns: clamp(86px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr) auto;
+}
+
+/* Fenceyard: every mob stands on the ground of its box, and a Shiny one has its colour. */
+.yard-hue {
+    display: contents;
+}
+.yard-page .press-tile__art .monster-picture {
+    width: calc(var(--art-w) * 1px);
+    height: calc(var(--art-h) * 1px);
+    margin: 0;
+}
+.yard-hue img,
+.yard-hue canvas {
+    filter: hue-rotate(var(--mob-hue, 0deg));
+}
+.yard-empty {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin: calc((var(--art-h) * 1px - 48px) / 2) 0; /* as tall as a mob, so its word stands in line with their names */
+    border-radius: 12px;
+    background: var(--c-btn);
+    color: var(--c-text-muted);
+}
+.yard-empty svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* The pressed mob: its gene and what that does, then its power, then what can be done with the mob. */
+.yard-gene__now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.yard-gene__now .game-picture {
+    margin: 0;
+}
+.yard-gene .pick-in-place__opener {
+    padding-left: 12px;
+}
+.yard-does {
+    min-height: 40px;
+    margin: 4px 0 14px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
 }

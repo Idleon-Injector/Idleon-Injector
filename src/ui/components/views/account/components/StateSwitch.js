@@ -1,6 +1,6 @@
 import van from "../../../../vendor/van-1.6.0.js";
-import { captureGesture } from "../../../../services/changeLog.js";
-import { SUCCESS_MS, saveFailureReason } from "../autoSave.js";
+import { captureGesture, lastUndone } from "../../../../services/changeLog.js";
+import { SUCCESS_MS, isMaybeSaved, saveFailureReason } from "../autoSave.js";
 import { joinClasses, resolveValue } from "../accountShared.js";
 
 const { input, label, span } = van.tags;
@@ -13,7 +13,7 @@ const { input, label, span } = van.tags;
  * once the save ends, the switch saves the newest flip if the game doesn't already hold it.
  *
  * A failed save says why in place of the words (the reason is read out too) until the next flip, or until the game
- * first holds something else (a bulk action or a refresh changed it); `onFlip` reports one by throwing or by returning
+ * first holds something else (a bulk action or a refresh changed it) or that save is undone; `onFlip` reports one by throwing or by returning
  * `{ ok: false, error }` (what `useWriteStatus().run` and `useAutoSave` return). With `error.unread` (no answer, and the
  * game couldn't be read after it) what `checked` says may be old, so a flip made meanwhile is always saved.
  *
@@ -56,7 +56,8 @@ export const StateSwitch = ({
     const failure = () => {
         const record = failed.val;
         if (!record || record.gone) return "";
-        if (record.on !== isOn()) record.gone = true;
+        const isUndone = Boolean(record.action) && lastUndone.val?.id === record.action;
+        if (isUndone || record.on !== isOn()) record.gone = true;
         return record.gone ? "" : record.reason;
     };
     // The newest flip asked for while saves run (null once they settle): the box shows it, not the state in between.
@@ -93,7 +94,11 @@ export const StateSwitch = ({
                         outcome = { ok: false, error };
                     }
                     if (outcome?.ok === false && outcome.error)
-                        failed.val = { reason: saveFailureReason(outcome.error), on: isOn() };
+                        failed.val = {
+                            reason: saveFailureReason(outcome.error),
+                            action: outcome.error.action,
+                            on: isOn(),
+                        };
                     unread = Boolean(outcome?.error?.unread);
                     own.val = outcome?.ok ? "success" : null;
                     if (own.val === "success") ownTimer = setTimeout(() => (own.val = null), SUCCESS_MS);
@@ -115,15 +120,17 @@ export const StateSwitch = ({
                     "toggle-switch state-switch",
                     isOn() ? "is-on" : "",
                     failure() ? "is-failed" : "",
+                    pending.val !== null ? "is-saving" : "",
                     className
                 ),
             title: () => failure() || resolveValue(title) || "",
         },
-        span({ class: "state-switch__words" }, () =>
+        span({ class: "state-switch__words", "data-name": Array.isArray(words) ? words[0] : null }, () =>
             failure() ? failure() : typeof words === "function" ? words() : words[isOn() ? 0 : 1]
         ),
         span({ class: "account-write-feedback", role: "status" }, () => {
-            if (failure()) return `Not saved: ${failure()}`;
+            // "It may have saved." says on its own what isn't known.
+            if (failure()) return isMaybeSaved(failure()) ? failure() : `Not saved: ${failure()}`;
             const state = ownStatus ? own.val : resolveValue(status);
             return state === "loading" ? "Saving…" : state === "success" ? "Saved" : "";
         }),

@@ -2,7 +2,7 @@
 // focus. The real page modules on the fake game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, kitchenRow, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -20,6 +20,7 @@ const classes = (node) => String(typeof node.attributes.class === "function" ? "
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
 const inputs = (row) => elements(row).filter((node) => node.nodeName === "input");
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 
 async function openPage(file, label) {
@@ -27,6 +28,8 @@ async function openPage(file, label) {
     await until(() => Boolean(findRow(root, label)), `${file} to load`);
     return root;
 }
+
+const openKitchen = (k) => kitchenRow(game.gga.Cooking[k], k);
 
 // The game keeps the old value whatever is written there.
 const refuseWrites = (list, index) => {
@@ -70,7 +73,8 @@ const leave = (row, input, to = null) => {
 const stateOf = (row) => /save-state--(\w+)/.exec(classes(byClass(row, "save-state")[0]))?.[1] ?? null;
 const settled = (row) => until(() => ["success", "error"].includes(stateOf(row)), "the save to finish");
 // This field binds its text to the draft; the test DOM records that binding as the value attribute.
-const shown = (input) => String(input.attributes.value);
+// A field that writes its number out (Orion) sets the value itself.
+const shown = (input) => String(input.attributes.value ?? input.value);
 // VanJS draws state changes on its next tick.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const clickRefresh = (root) =>
@@ -82,7 +86,7 @@ const clickRefresh = (root) =>
 test("after a save the game took only part of, Escape and the next save start from what the game holds", async () => {
     const kitchen = game.gga.Cooking[0];
     [kitchen[6], kitchen[7], kitchen[8]] = [80, 27, 53];
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", "Kitchen 1");
+    const root = await openKitchen(0);
     const row = findRow(root, "Kitchen 1");
     const [speed, fire, luck] = inputs(row);
     const restore = refuseWrites(kitchen, 7);
@@ -121,16 +125,14 @@ test("after a save the game took only part of, Escape and the next save start fr
 test("a save the game took part of reads the game again even when History can't log it", async () => {
     const kitchen = game.gga.Cooking[0];
     [kitchen[6], kitchen[7], kitchen[8]] = [10, 27, 53];
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", "Kitchen 1");
+    const root = await openKitchen(0);
     await tick();
     const row = findRow(root, "Kitchen 1");
     const [speed, fire] = inputs(row);
     const restore = refuseWrites(kitchen, 7);
     const realFetch = globalThis.fetch;
     globalThis.fetch = (url, options) =>
-        options?.method === "POST" && String(url).endsWith("/changes")
-            ? Promise.reject(new TypeError("History is down"))
-            : realFetch(url, options);
+        String(url).includes("/changes/") ? Promise.reject(new TypeError("History is down")) : realFetch(url, options);
     const reread = readAfterWrite();
     try {
         focus(speed);
@@ -156,7 +158,11 @@ test("a save the game took part of reads the game again even when History can't 
 // A reload rebuilds the rows on some pages (Upgrade Vault), which took the reason and the typed value away.
 test("a save the game refused outright keeps its reason and the typed value, and reads nothing again", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage("src/ui/pages/account/upgrade-vault/upgrade-vault.js", "Natural Talent");
+    const root = (await importRepo("src/ui/pages/account/upgrade-vault/upgrade-vault.js")).default.component();
+    const tile = () => byClass(root, "press-tile").find((node) => text(node).startsWith("Natural Talent"));
+    await until(() => Boolean(tile()), "the vault to load");
+    tile().listeners.click({});
+    await until(() => Boolean(findRow(root, "Natural Talent")), "the right side");
     const row = findRow(root, "Natural Talent");
     const [input] = inputs(row);
     const restore = refuseWrites(game.gga.UpgVault, 1);
@@ -180,7 +186,7 @@ test("a save the game refused outright keeps its reason and the typed value, and
 // The reload of a save that never reached the game failed too, and opened the page's READ FAILED panel.
 test("a save that never reached the game doesn't read the page again", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", "Kitchen 2");
+    const root = await openKitchen(1);
     const row = findRow(root, "Kitchen 2");
     const [speed] = inputs(row);
     const before = reloadPlace.rawVal;
@@ -223,18 +229,13 @@ test("a focused choice shows the tier Set all gave it", async () => {
     const tiers = game.gga.CauldronP2W[4];
     tiers[1] = 0;
     const root = (await importRepo("src/ui/pages/world-2/alchemy/4-sigils.js")).default.component();
-    const attr = (node, name) =>
-        typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
-    const row = () =>
-        byClass(root, "account-row").find((node) => text(byClass(node, "account-row__index")[0]) === "#0");
-    const chosen = () =>
-        text(
-            elements(row()).find((node) => node.attributes.role === "radio" && attr(node, "aria-checked") === "true") ??
-                ""
-        );
-    await until(() => row() && chosen() === "Unlocked", "the sigils to load");
-    focus(elements(row()).find((node) => node.attributes.role === "radio" && attr(node, "aria-checked") === "true"));
-    const tray = byClass(root, "tabbed-list__tools")[0];
+    const name = () => text(byClass(root, "press-tile__name")[0] ?? "");
+    const choices = () => byClass(pressedRow(root, name()) ?? root, "press-choice");
+    const picked = () => choices().find((node) => node.attributes["aria-pressed"] === "true");
+    const chosen = () => text(byClass(picked() ?? root, "press-choice__name")[0] ?? "");
+    await until(() => name() && pressedRow(root, name()) && chosen() === "Unlocked", "the sigils to load");
+    focus(picked());
+    const tray = byClass(root, "press-values--all")[0];
     const eclectic = elements(tray).find((node) => node.nodeName === "button" && text(node).trim() === "Eclectic");
     await eclectic.listeners.click({ target: eclectic, preventDefault() {} });
     await until(() => tiers[1] === 4, "the tier for all to save");
@@ -245,15 +246,15 @@ test("a focused choice shows the tier Set all gave it", async () => {
 // a reload changed that value while the field had focus.
 test("leaving a rounded field the reload changed while it had focus saves nothing", async () => {
     const ola = game.gga.OptionsListAccount;
-    ola[253] = 1234567;
+    ola[253] = 1234567e12;
     const root = await openPage("src/ui/pages/account/clickers/1-orion.js", "Feathers");
     const row = findRow(root, "Feathers");
     const [input] = inputs(row);
-    await until(() => input.value === "1.23M", "the page to show the value");
+    await until(() => /^1\.23\D/.test(input.value), "the page to show the value");
     focus(input);
-    ola[253] = 2345678;
+    ola[253] = 2345678e12;
     clickRefresh(root);
-    await until(() => input.value === "2.35M", "the field to show the reloaded value");
+    await until(() => /^2\.35\D/.test(input.value), "the field to show the reloaded value");
     const start = requests.length;
     leave(row, input);
     await tick();
@@ -262,7 +263,7 @@ test("leaving a rounded field the reload changed while it had focus saves nothin
         [],
         "no rounded copy is written"
     );
-    assert.equal(ola[253], 2345678);
+    assert.equal(ola[253], 2345678e12);
 });
 
 // #117: save 2, queue 3, then type 2 without Enter: once 3 lands, the field keeps the 2 the player typed.
@@ -271,7 +272,7 @@ test("a value typed after a queued Enter stays in the field when the queued save
     const before = ola[188];
     ola[188] = 1;
     const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", "Trophies");
-    const row = findRow(root, "Trophies");
+    const row = byClass(findRow(root, "Trophies"), "press-field")[0];
     const [input] = inputs(row);
     await until(() => shown(input) === "1", "the field to show 1");
     const realFetch = globalThis.fetch;
@@ -375,4 +376,24 @@ test("Max on a whole-number row holding 198.82 saves the cap of 199, though the 
     await settled(row);
     assert.deepEqual(writes, [199]);
     assert.equal(valueState.val, 199);
+});
+
+// Review of #652: Done took the field and the "…" away, and the phone's highlight of an opened row stayed.
+test("a row opened on a phone isn't marked open any more once Done took its field away", async () => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { EditableNumberRow } = await importRepo("src/ui/components/views/account/EditableNumberRow.js");
+    const COMPLETE = -1;
+    const valueState = van.state(7);
+    const row = EditableNumberRow({
+        valueState,
+        normalize: Number,
+        write: async (next) => next,
+        unset: COMPLETE,
+        renderInfo: () => "Achievement",
+    });
+    byClass(row, "row-more")[0].listeners.click({ currentTarget: null, preventDefault() {}, stopPropagation() {} });
+    await until(() => classes(row).includes("is-more"), "the row to open");
+    valueState.val = COMPLETE;
+    await until(() => byClass(row, "account-row__controls--locked").length > 0, "the field to go");
+    assert.ok(!classes(row).includes("is-more"), classes(row));
 });

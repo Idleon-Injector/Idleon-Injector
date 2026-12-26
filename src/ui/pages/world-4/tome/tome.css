@@ -1,13 +1,46 @@
-/* Tome: a record only the game counts shows its value as plain text, ending where the fields' values end: the field's
-   width, less the cap's room and the − / + pair's (54px, measured in the list). */
-.viewport .tome-row__value {
-    width: var(--field-columns-width);
-    padding-right: calc(var(--field-columns-cap) + 2px + 54px);
-    box-sizing: border-box;
-    font-family: var(--font-display);
-    font-size: var(--size-value);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
+/* Tome: each record's picture in one column, then its name with its value under it, read down the columns. */
+.viewport .tome-page .press-tile--small {
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-content: start;
+    justify-content: stretch;
+    column-gap: 12px;
+    min-height: 60px;
+    padding: 9px 14px;
+}
+.viewport .tome-page .press-tile__art {
+    align-self: start;
+    width: 40px;
+    height: 40px;
+}
+.viewport .tome-page .press-tile__name {
+    -webkit-line-clamp: none; /* the end of a name says what it counts ("in Seconds") */
+}
+.tome-page .page-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+@media (max-width: 600px) {
+    .viewport .tome-page .press-tile--small {
+        column-gap: 9px;
+        padding-right: 7px;
+        padding-left: 7px;
+    }
+}
+
+/* A record only the game counts isn't pressed: quieter, and nothing happens under the pointer. */
+.viewport .press-tile.tome-counted,
+.viewport .press-tile.tome-counted:hover {
+    background: none;
+    cursor: default;
+}
+.tome-counted .press-tile__name {
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
+.tome-counted .press-tile__note {
     color: var(--c-text-muted);
 }

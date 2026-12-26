@@ -51,6 +51,8 @@ const MESSAGES = {
         `returns an "Error:" string. That's the pre-3.0 way; throw an Error and the cheat dispatcher turns it into { ok: false, message } ${SEE}.`,
     "old-page": (name) =>
         `lists the page ${name} in a shared tab list. That's the pre-3.0 way; move it to src/ui/pages/<world>/<page>/ with definePage, and the menu finds it ${SEE}.`,
+    "automation-parts": (missing) =>
+        `declares an automation without ${missing}. Home shows why each automation waits and how much is switched on in it: give defineAutomation \`waiting\` and \`picks\` (automations/_example.js has both), and note what it does with logDone ${SEE}.`,
     "around-comment": () =>
         `declares an around hook without an "// Around:" comment saying why base-first doesn't work. Add one right above the defineHook call, or make the hook base-first ${SEE}.`,
 };
@@ -188,6 +190,11 @@ export function check(file, source) {
                     String(route.value).startsWith("/")
                 )
                     add("route", node, route.value);
+                if (callee === "defineAutomation" && node.arguments[0]?.type === "ObjectExpression") {
+                    const given = node.arguments[0].properties.map(({ key }) => key?.name ?? key?.value);
+                    const missing = ["waiting", "picks"].filter((part) => !given.includes(part)).join(" and ");
+                    if (missing) add("automation-parts", node, missing);
+                }
                 if (callee === "defineHook" && isGameSide(file)) {
                     const target = node.arguments[0];
                     const around =

@@ -6,7 +6,7 @@ import { Loader } from "../../Loader.js";
 import { EmptyState } from "../../EmptyState.js";
 import { formatNumber, formattedStep, parseNumber } from "../../../utils/numberFormat.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { captureGesture, finishChange, startChange, withAction } from "../../../services/changeLog.js";
+import { captureGesture, finishChange, keepUnsure, startChange, withAction } from "../../../services/changeLog.js";
 
 const { div } = van.tags;
 
@@ -40,6 +40,47 @@ export const createIndexedStateGetter = (initial = 0) => {
     };
 };
 
+// Nodes a build returned: one that a later build returns again (a box every build keeps) stays the first one's, or it would
+// keep all the builds alive.
+const madeBefore = new WeakSet();
+
+/**
+ * Build nodes outside a binding (after a read, in a click) so that what they follow ends with them. VanJS keeps a derive
+ * made outside a binding for good, and each `class: () => ...` is one: every list built again would leave the old rows
+ * following the page's states for as long as the menu runs.
+ *
+ * @param {() => *} build returns the nodes; what it reads itself never builds them again
+ * @returns {Node[]}
+ */
+export const buildNodes = (build) => {
+    let nodes = null;
+    let own = [];
+    let failed = null;
+    // VanJS asks a derive's node only whether it's connected: this one is while any node first made here is.
+    const owner = {
+        nodeType: 1,
+        get isConnected() {
+            return own.some((node) => node.isConnected);
+        },
+    };
+    van.hydrate({ replaceWith() {} }, () => {
+        van.derive(() => {
+            if (nodes) return;
+            nodes = [];
+            try {
+                nodes = toNodes(build());
+                own = nodes.filter((node) => node?.nodeType && !madeBefore.has(node));
+                own.forEach((node) => madeBefore.add(node));
+            } catch (error) {
+                failed = { error }; // VanJS would only log it; the page says why its list didn't load
+            }
+        });
+        return owner;
+    });
+    if (failed) throw failed.error;
+    return nodes;
+};
+
 /** Rebuild a static row container only when the caller-provided signature changes. */
 export const createStaticRowReconciler = (container) => {
     let currentSignature = null;
@@ -48,7 +89,7 @@ export const createStaticRowReconciler = (container) => {
         if (signature === currentSignature) return false;
 
         currentSignature = signature;
-        container.replaceChildren(...toNodes(typeof rows === "function" ? rows() : rows));
+        container.replaceChildren(...(typeof rows === "function" ? buildNodes(rows) : toNodes(rows)));
         return true;
     };
 };
@@ -140,7 +181,11 @@ export const largeParser = (display) => {
 export const cleanName = (raw, fallback = "", { stripMarker = false } = {}) => {
     const base = String(raw ?? fallback);
     const normalized = stripMarker ? base.replace(/製.*$/, "") : base;
-    return normalized.replace(/[|_]/g, " ").trim();
+    // "Knockout!_(#)": the game puts a number of its own there.
+    return normalized
+        .replace(/_?\(#\)/g, "")
+        .replace(/[|_]/g, " ")
+        .trim();
 };
 
 export const cleanNameEffect = (raw, fallback = "") =>
@@ -154,15 +199,21 @@ export const cleanNameEffect = (raw, fallback = "") =>
     );
 
 /**
- * A name the game writes in capitals (ROID_RAGIN) in normal case ("Roid Ragin"), keeping EXP and a numbered tier's
+ * A name the game writes in capitals (ROID_RAGIN) in normal case ("Roid Ragin"), keeping EXP, XP, AFK and a numbered tier's
  * Roman numeral (SPROUTLUCK_III: "Sproutluck III") as the game writes them.
  */
 export const normalCase = (text) =>
     cleanName(text)
         .toLowerCase()
         .replace(/(^|\s)\S/g, (start) => start.toUpperCase())
-        .replace(/\bExp\b/g, "EXP")
+        .replace(/\b(Exp|Xp|Afk)\b/g, (short) => short.toUpperCase())
         .replace(/\s(Ii|Iii|Iv|Vi|Vii|Viii|Ix)$/, (numeral) => numeral.toUpperCase());
+
+/** What wearing an item gives, as the game names it: "%_DROP_RATE" and 2 is "+2% Drop Rate". */
+export const itemBonusText = ({ key, value }) => {
+    const name = String(key).replace(/^%_?/, "").replace("FISHIN_EFFICINCY", "FISHING_EFFICIENCY");
+    return `+${value}${String(key).startsWith("%") ? "%" : ""} ${normalCase(name)}`;
+};
 
 // The number's place in a game description: "+{", "{%", "+{%", "-{%", "}x".
 const BONUS_NUMBER = /[+-]?\{%?\}?%?/g;
@@ -172,13 +223,23 @@ const BONUS_NUMBER = /[+-]?\{%?\}?%?/g;
  * number's place goes, since the game works the number out with many multipliers, and only the sentence holding it
  * shows (the others are the game's jokes, before it or after it). A short bonus whose number leads or ends it as a
  * percent ends in "%": "Mining EXP gain %", "Boosts base STR".
+ *
+ * `number`: the one the game writes there, for a bonus that is always the same (a lab chip's): "+20% Mining EXP gain".
  */
-export const bonusText = (template = "") => {
+export const bonusText = (template = "", number = null) => {
     const sentences = String(template ?? "")
         .replace(/_/g, " ")
         .trim()
         .split(/(?<=[.!?:])\s+/);
-    const raw = sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0];
+    const said = (sentences.find((sentence) => /[{}]/.test(sentence)) ?? sentences[0])
+        // The Upgrade Vault's Drop Rate goes on "also known by the IdleOn community as DR".
+        .replace(/,? also known (?:by|as)\b.*$/i, "");
+    if (number !== null) {
+        const filled = said.replace(/[{}]/, number).replace(/\s+/g, " ").trim().replace(/[.:]$/, "");
+        return filled.charAt(0).toUpperCase() + filled.slice(1);
+    }
+    // A multiplier half written before its place ("gives 1.{x more", "by +0.{x more") is one whole number that goes.
+    const raw = said.replace(/[+-]?\d+\.[{}]x\b/g, "}x");
     // A multiplier ("}x_Sushi_Bucks") leads with the number's closing mark.
     const lead = /^(?:[+-]?\{%?\}?%?|\}x)/;
     const tail = /(?:\s+by)?\s*[+-]?\{%?\}?%?\s*$/i;
@@ -189,7 +250,7 @@ export const bonusText = (template = "") => {
         // A number in the middle goes with its "by" or "to" ("chance by +{% per rank": "chance per rank"), and a
         // multiplier's mark with it ("costs }x less": "costs less").
         .replace(/\s+(?:by|(?:up\s+)?to)\s+(?=[+-]?\{|\}x)/gi, " ")
-        .replace(/\}x\b/g, "")
+        .replace(/[}>]x\b/g, "")
         .replace(BONUS_NUMBER, "")
         // A second number's mark ("up to } monsters", "+$ Scurge EXP", "a unique ^x Fuel Cap bonus") goes the same way.
         .replace(/\+?[$^{}](?:x\b)?|\+?\||@/g, " ")
@@ -204,6 +265,16 @@ export const bonusText = (template = "") => {
     const text = words.charAt(0).toUpperCase() + words.slice(1);
     return percent && text && text.split(" ").length <= 5 ? `${text.replace(/!$/, "")} %` : text;
 };
+
+/** The sentences of a game description, its "Lv." kept in one piece. */
+export const sentencesOf = (raw) =>
+    String(raw ?? "")
+        .replace(/_/g, " ")
+        .replace(/\bLv\./g, "LV")
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(/(?<=[.!?])\s+/)
+        .filter(Boolean);
 
 /** An upgrade's max, null where the game writes a placeholder for none (9,999, 99,999): its level then shows alone. */
 export const realMax = (raw) => {
@@ -243,6 +314,19 @@ export const readLevelDefinitions = async ({
         .filter(Boolean);
 };
 
+/**
+ * A game list as the menu search's lines (definePage's `lines`): `line(entry, index, raw)` gives its [name, bonus], or
+ * nothing.
+ */
+export const linesOf = (raw, line) =>
+    toIndexedArray(raw ?? [])
+        .map((entry, index) => line(toIndexedArray(entry ?? []), index, entry))
+        .filter((found) => found?.[0]);
+
+// ponytail: the game numbers a kind's items from 1 without saying how many; 400 is over twice the longest run (hats).
+/** The ids a kind of item can have ("EquipmentHats1", ...), for a read that skips those the game doesn't know. */
+export const itemKeys = (kind) => Array.from({ length: 400 }, (_, n) => `${kind}${n + 1}`);
+
 export const sortPrefixedNumericCodes = (a, b) => {
     const keyDelta = a.charCodeAt(0) - b.charCodeAt(0);
     if (keyDelta !== 0) return keyDelta;
@@ -259,38 +343,55 @@ export const renderAccountError = (message) => EmptyState({ failed: true, title:
  * With `character`, the game writes it only while that character is in play (as writeManyVerified, so a lost answer
  * isn't read back: a read can't tell whose value it is).
  * A game write whose answer failed reads the value again (`readBack`, on by default): one the game holds counts as
- * landed (and is logged once); otherwise, or unread, the write's own error stands. A custom writer reads nothing back:
+ * landed; otherwise, or unread, the write's own error stands. A custom writer reads nothing back:
  * the page's own writeVerified inside it does.
  * With `still` ([{ path, value, undo }], what the page shows of the thing it edits, such as the cog in a spot), the game
  * writes only while it still holds all of that, checked as it writes; otherwise nothing is written and the error has
  * `changedSince`. Those marked `undo` are logged with the save, so its Undo checks them too.
+ * `undoUnless` ([{ path, value, reason }]) is for a thing only one place may hold: the save's Undo is refused with that
+ * `reason` once another place holds that value. `says`: what History says of it (changeWords' tellPath); `thing`: the id of
+ * its thing on a press page, where that isn't the one pressed.
  */
-export const writeVerified = (path, value, { write = gga, character, still = null, readBack = write === gga } = {}) => {
-    if (character !== undefined) return writeManyVerified([{ path, value }], { character }).then(() => value);
+export const writeVerified = (
+    path,
+    value,
+    { write = gga, character, still = null, undoUnless = null, readBack = write === gga, says, thing } = {}
+) => {
+    if (character !== undefined)
+        return writeManyVerified([{ path, value, says, thing }], { character }).then(() => value);
     // Claimed now, while the caller's code runs, so the save joins the user action that made it. A custom writer
     // (a row handing the write to its page) saves through writeVerified itself, so only the game write logs.
-    const change = write === gga ? startChange([path]) : null;
+    const change = write === gga ? startChange([path], [value], [{ says, thing }]) : null;
     return (async () => {
-        const before = change && (await change);
-        let ok;
-        try {
-            ok = await (still ? writeWhile(still, path, value) : write(path, value));
-        } catch (error) {
-            if (!readBack || error.changedSince) throw error;
-            const now = await gga(path).catch(() => {
-                throw error;
-            });
-            if (!matchesVerifiedValue(value, now)) throw error;
-            ok = true;
-        }
-        if (!ok) throw new Error(`Write mismatch at ${path}`);
-        countSave(path);
-        if (before) {
+        const logged = change && (await change);
+        if (logged) {
             const checks = still?.filter((entry) => entry.undo && entry.path !== path);
             if (checks?.length)
-                before.entries[0].still = checks.map((entry) => ({ path: entry.path, value: entry.value }));
-            await finishChange(before, [value]);
+                logged.entries[0].still = checks.map((entry) => ({ path: entry.path, value: entry.value }));
+            if (undoUnless?.length) logged.entries[0].unless = undoUnless;
         }
+        let ok;
+        let inLog = Boolean(logged);
+        try {
+            ok = await (still
+                ? writeWhile(still, path, value, logged)
+                : logged
+                  ? gga(path, value, { change: logged })
+                  : write(path, value));
+        } catch (error) {
+            const now = readBack && !error.changedSince ? await gga(path).catch(() => undefined) : undefined;
+            if (now === undefined || !matchesVerifiedValue(value, now)) {
+                if (inLog && error.unsure) keepUnsure(logged, error);
+                else if (inLog) finishChange(logged, 0);
+                throw error;
+            }
+            // The game holds it. A write that surely didn't land isn't what put it there, so it isn't in the log.
+            ok = true;
+            inLog = inLog && error.unsure === true;
+        }
+        if (inLog) finishChange(logged, ok ? 1 : 0);
+        if (!ok) throw new Error(`Write mismatch at ${path}`);
+        countSave(path);
         return value;
     })().catch((error) => {
         countFail(path);
@@ -299,11 +400,11 @@ export const writeVerified = (path, value, { write = gga, character, still = nul
 };
 
 /** One game write that lands only while the game still holds every `still` entry (see writeVerified). */
-const writeWhile = async (still, path, value) => {
+const writeWhile = async (still, path, value, change) => {
     const own = still.find((entry) => entry.path === path);
     const writes = [...stillWrites(still.filter((entry) => entry !== own)), { path, value, together: true }];
     if (own) writes[writes.length - 1].expect = own.value;
-    const { results } = await ggaMany(writes);
+    const { results } = await ggaMany(writes, { change });
     if (results.some((result) => result.error === "changed since"))
         throw Object.assign(new Error("changed since"), { changedSince: true });
     const { ok, error } = results[results.length - 1];
@@ -361,34 +462,54 @@ export const readCharacterInPlay = (expected) =>
 /**
  * Write many GGA paths and throw a consistent error for the first failed write.
  * Failed writes expose the original batch response on `error.results`.
- * The values that land go in the change log as one action, unless `log` is false (an undo's own writes).
+ * The values that land go in the change log as one action, unless `log` is false; an Undo's own writes (`undo`, see ggaMany) take theirs back.
  * `character`, the one the writes were planned for: when another one is in play by the time the game writes, nothing
  * is written and it rejects saying who is in play.
- * A lost answer isn't read back: callers read each entry's own result (`error.results`), which a read can't give.
+ * `after`: the steps that belong to this change, which the injector does once the values landed, so they are done also
+ * when the page's connection goes: `cheat`, its stat update, and `then`, a computed read ({ namespace, name, args }) that
+ * works out further writes from the new stats (an array, or `{ writes }`); those join the action, and the stat update runs
+ * again. The result's `after`, or that of an error with `results`, says how it went (see ggaMany). An Undo of the action
+ * runs its stat update by itself.
+ * A lost answer is asked for again (sendWrite). When nobody knows, the error is `unsure`: the values stay in the
+ * change log, and the page reads the game again.
  *
- * @param {Array<{ path: string, value: any }>} writes
- * @param {{ log?: boolean, character?: string }} [options]
+ * @param {Array<{ path: string, value: any, says?: object, thing?: string }>} writes - what History says of one: `says`
+ *   (tellPath's `about`), `thing` (the id of the press page's thing it is about)
+ * @param {{ log?: boolean, undo?: object, clear?: string[], after?: object, character?: string }} [options]
  * @returns {Promise<any>}
  */
-export const writeManyVerified = (writes, { log = true, character } = {}) => {
+export const writeManyVerified = (writes, { log = true, undo, clear, after, character } = {}) => {
     if (!writes.length) return Promise.resolve({ ok: true, results: [] });
-    const change = log ? startChange(writes.map((entry) => entry.path)) : null;
-    return writeManyLogged(writes, change, character);
+    const change =
+        undo || !log
+            ? null
+            : startChange(
+                  writes.map((entry) => entry.path),
+                  writes.map((entry) => entry.value),
+                  writes
+              );
+    return writeManyLogged(writes, change, { character, undo, clear, after });
 };
 
-const writeManyLogged = async (writes, change, character) => {
-    if (change) await change;
-    const result = await ggaMany(writes, { character }).catch((error) => {
+const writeManyLogged = async (writes, change, options) => {
+    const logged = change && (await change);
+    logged?.entries.forEach((entry, i) => {
+        // A `together` write is logged as one, so its Undo puts all of it back or none.
+        if (writes[i].together) entry.together = true;
+        // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
+        if (writes[i].runs) entry.runs = true;
+        // Nothing there yet and nothing counts as `missing` (a card from a later update as 0): Undo puts that back.
+        if (entry.absent && writes[i].missing !== undefined)
+            Object.assign(entry, { hasBefore: true, before: writes[i].missing });
+    });
+    const result = await ggaMany(writes, { ...options, change: logged }).catch((error) => {
         writes.forEach((entry) => countFail(entry.path));
+        if (logged && error.unsure) keepUnsure(logged, error);
+        else if (logged) finishChange(logged, 0);
         throw error;
     });
     result.results.forEach((entry, i) => (entry.ok ? countSave : countFail)(writes[i].path));
-    if (change)
-        await finishChange(
-            await change,
-            writes.map((entry) => entry.value),
-            result.results.map((entry) => entry.ok)
-        );
+    if (logged) finishChange(logged, result.results.filter((entry) => entry.ok).length + (result.after?.saved ?? 0));
     const failed = result.results.find((entry) => !entry.ok);
     if (!failed) return result;
 
@@ -400,13 +521,40 @@ const writeManyLogged = async (writes, change, character) => {
     const error = new Error(
         failed.error === "Write mismatch" ? `Write mismatch at ${failedPath}: expected ${expected}` : failed.error
     );
-    error.results = result.results;
-    throw error;
+    throw Object.assign(error, { results: result.results, after: result.after });
+};
+
+/**
+ * A failed save after which the page couldn't read the game either: why, and once that it may have saved, unless it
+ * surely never got there.
+ */
+export const mayHaveSaved = (error) => {
+    const why = error.noAnswer ? "Couldn't save." : error.message.replace(/\.?$/, ".");
+    return Object.assign(new Error(`${why}${error.unsure || error.noAnswer ? "" : " It may have saved."} Refresh.`), {
+        unsure: error.unsure,
+        action: error.action,
+    });
 };
 
 const toWriteEntries = (writeOrWrites) => {
     if (writeOrWrites === null || writeOrWrites === undefined) return [];
     return Array.isArray(writeOrWrites) ? writeOrWrites.filter(Boolean) : [writeOrWrites];
+};
+
+// The press page's thing an entry is about, for History (its tile's id).
+const idOf = (entry) => {
+    const all = [entry, ...Object.values(entry ?? {})]; // a plan's entry holds its line or its thing
+    const withId = all.find((each) => (each?.id ?? "") !== ""); // a row's node has the id ""
+    return withId?.id ?? entry?.key ?? all.find((each) => each?.index !== undefined)?.index;
+};
+// One of a thing's several fields ("Power · Speed"), a field alone, a row that says its own name, or the entry's own.
+const fieldNameOf = (entry) => {
+    const { thing, label, row, name: own } = entry?.line ?? entry ?? {};
+    const name =
+        typeof label === "string"
+            ? [thing?.name, label].filter(Boolean).join(" · ")
+            : (row?.getAttribute?.("data-change-label") ?? own);
+    return typeof name === "string" && name ? { says: { name } } : null;
 };
 
 /**
@@ -456,14 +604,14 @@ export const runBulkSet = async ({
                     before: resolveValue(valueState),
                     paths: entryWrites.map((write) => write.path),
                 });
-            writes.push(...entryWrites);
+            writes.push(...entryWrites.map((write) => ({ thing: idOf(entry), ...fieldNameOf(entry), ...write })));
             return;
         }
 
         if (!shouldWrite({ entry, index, currentValue, targetValue, valueState })) return;
         const path = getPath(entry, index, targetValue);
         targets.set(index, { targetValue, before: resolveValue(valueState), paths: [path] });
-        writes.push({ path, value: targetValue });
+        writes.push({ path, value: targetValue, thing: idOf(entry), ...fieldNameOf(entry) });
     });
 
     targets.forEach((target) => {
@@ -480,8 +628,9 @@ export const runBulkSet = async ({
         await writeManyVerified(writes, { character });
     } catch (error) {
         // Some writes landed (the batch has results): every row only this bulk wrote shows what the game holds now,
-        // landed or not; unread, it keeps what it shows. A batch that never reached the game wrote nothing.
-        if (error.results) {
+        // landed or not; unread, it keeps what it shows. So too when nobody knows what landed. A batch that never
+        // reached the game wrote nothing.
+        if (error.results || error.unsure) {
             // Only this bulk wrote it, and its value is as the bulk found it; checked again after the read, so a row
             // saved while the read ran keeps what its own save shows.
             const ownOnly = ([index, { before, paths, saves, fails }]) =>
@@ -543,8 +692,8 @@ export const oneAtATime = () => {
 };
 
 /**
- * The newest useWriteStatus run to start or fail: `{ run, anchor, reason }`, the run itself (an object of its own), the
- * control that ran it and, once it failed, why (null while it runs). A tray says its own tool's reason until that tool's
+ * The newest useWriteStatus run to start or fail: `{ run, anchor, action, reason }`, the run itself (an object of its
+ * own), the control that ran it, its action's id and, once it failed, why (null while it runs). A tray says its own tool's reason until that tool's
  * next try (ToolsTray).
  */
 export const lastRun = van.state(null);
@@ -581,7 +730,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
     };
 
     // Everything one run saves is one action (Undo all puts it back together).
-    const run = (task, options) => withAction({}, (action) => runTracked(task, options, action.anchor));
+    const run = (task, options) => withAction({}, (action) => runTracked(task, options, action));
 
     const runTracked = async (
         task,
@@ -592,7 +741,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
             onSuccess = null,
             onError = null,
         } = {},
-        anchor = null
+        { id: action, anchor = null }
     ) => {
         if (clearTimer) {
             clearTimeout(clearTimer);
@@ -601,7 +750,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
 
         status.val = loadingState;
         const thisRun = {};
-        lastRun.val = { run: thisRun, anchor, reason: null };
+        lastRun.val = { run: thisRun, anchor, action, reason: null };
         // A press's announcement (ActionButton) tells its own run from an earlier one's result by this count.
         const id = (status.runs = (status.runs ?? 0) + 1);
         const by = status.pressedBy;
@@ -627,7 +776,7 @@ export const useWriteStatus = ({ successMs = 1200, errorMs = 1200 } = {}) => {
         } catch (error) {
             const reason = error?.message || "Couldn't save. Try again.";
             end("error", reason);
-            lastRun.val = { run: thisRun, anchor, reason };
+            lastRun.val = { run: thisRun, anchor, action, reason };
             if (id === status.runs) status.val = errorState;
             if (typeof onError === "function") onError(error);
             if (errorMs > 0 && id === status.runs) scheduleClear(errorMs);

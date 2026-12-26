@@ -34,6 +34,8 @@ export const ClampedLevelRow = ({
     renderExtraActions = null,
     unset = null,
     inputProps = {},
+    more = true,
+    failure = null,
 }) => {
     const clamp = (value, fallback = null, { strict = false } = {}) => {
         const minValue = toBound(resolveValue(min), 0);
@@ -57,8 +59,13 @@ export const ClampedLevelRow = ({
     ];
 
     const resolvedMaxAction =
-        // No hover popup explains a row's button (DESIGN.md).
-        maxAction === true ? { value: () => resolveValue(max) } : maxAction;
+        // No hover popup explains a row's button (DESIGN.md). A max can depend on another field, and be none now.
+        maxAction === true
+            ? {
+                  value: () => resolveValue(max),
+                  hidden: () => !Number.isFinite(toBound(resolveValue(max), Infinity)),
+              }
+            : maxAction;
 
     // The value − last put in the field above the max: only that one saves above the max, once; a typed one is refused.
     let stepped = null;
@@ -102,6 +109,8 @@ export const ClampedLevelRow = ({
         renderExtraActions,
         unset,
         inputProps,
+        more,
+        failure,
         // A line its list's Set all acts on; a level that lives in one place saves with the others in one write.
         setAll: { min, path: typeof write === "function" ? null : writePath },
     });

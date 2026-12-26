@@ -1,11 +1,16 @@
 import van from "../vendor/van-1.6.0.js";
 import { Icons } from "../assets/icons.js";
+import { noCommas, parseNumber } from "../utils/numberFormat.js";
 
 const { div, input, button, span } = van.tags;
 const liveRawByState = new WeakMap();
 const focusedValueSetters = new WeakMap();
 // −/+ change the value without taking focus from the field being edited.
 const keepFocus = (e) => e.preventDefault();
+
+// How long the shown text is, for a field that can't grow: it gives a long number the room of its − and +, and which
+// length is long goes by its width (number-input.css, tabbed-list.css). Four signs, six, eight, more.
+const signs = (chars) => (chars > 8 ? "most" : chars > 6 ? "many" : chars > 4 ? "some" : "few");
 
 let capIds = 0;
 
@@ -28,6 +33,47 @@ const overCap = (value, cap) => {
     return max !== null && Number(value) > max;
 };
 
+// The digits of a list end on one line whatever cap comes after them, so each field keeps room for the longest cap of its
+// list (its open tab), or of its table's column: the lengths go on the list as --cap-0 (a row's own field) and --cap-1 on (a table's
+// columns), which number-input.css reads. Counted once a frame, for the lists whose caps changed.
+const capsChanged = new Set();
+const countCaps = () => {
+    const lists = new Set(
+        [...capsChanged]
+            .map(
+                (node) => node.closest(".tabbed-list__body > .account-page-pane") ?? node.closest(".tabbed-list__body")
+            )
+            .filter(Boolean)
+    );
+    capsChanged.clear();
+    for (const list of lists) {
+        const longest = [];
+        for (const cap of list.querySelectorAll(".number-input__cap:not([hidden]) > [aria-hidden]")) {
+            const cell = cap.closest(".value-cells > *, .statue-cells > *");
+            const column = cell ? [...cell.parentNode.children].indexOf(cell) + 1 : 0;
+            longest[column] = Math.max(longest[column] ?? 0, cap.textContent.length);
+        }
+        longest.forEach((signs, column) => list.style.setProperty(`--cap-${column}`, signs));
+    }
+};
+const capChanged = (node) => {
+    if (!capsChanged.size) requestAnimationFrame(countCaps);
+    capsChanged.add(node);
+};
+// Rows made outside their list (rowSlices.js) have no list to count for until they are put in it.
+export const capsAdded = (container) => {
+    const cap = container.querySelector(".number-input__cap > [aria-hidden]");
+    if (cap) capChanged(cap);
+};
+const CapText = (text) => {
+    const node = span({ "aria-hidden": "true" });
+    return van.add(node, () => {
+        const shown = text();
+        capChanged(node);
+        return `/ ${shown}`;
+    });
+};
+
 /**
  * The cap ("/ 15") sits inside the field's box after the value, muted, and is never part of the typed text: Enter or
  * leaving the field saves only the number. Pressing the cap puts the caret in the field. `cap` is a number, a
@@ -47,16 +93,15 @@ const Cap = (cap, formatter, inputRef, value) => {
                 inputRef().focus();
             },
         },
-        span({ "aria-hidden": "true" }, () => `/ ${text()}`),
+        CapText(text),
         span({ id, class: "sr-only" }, () => `of ${text()}`)
     );
     const over = () => overCap(value.val, cap);
+    // A cap of five digits or more takes the room of the − and + where a field is narrow (press-page.css).
     const wrapperClass = () =>
         !text()
             ? "number-input-wrapper"
-            : over()
-              ? "number-input-wrapper number-input-wrapper--capped number-input-wrapper--over-max"
-              : "number-input-wrapper number-input-wrapper--capped";
+            : `number-input-wrapper number-input-wrapper--capped${text().length > 4 ? " has-long-cap" : ""}${over() ? " number-input-wrapper--over-max" : ""}`;
     return { node, inputAttrs: { "aria-describedby": id, title: () => (over() ? "over max" : "") }, wrapperClass };
 };
 
@@ -71,17 +116,37 @@ export const CappedValue = ({ value, cap, formatter = null }) => {
     const over = () => overCap(current(), cap);
     return span(
         {
-            class: () => (over() ? "capped-value capped-value--over-max" : "capped-value"),
+            class: () =>
+                over()
+                    ? "capped-value capped-value--over-max"
+                    : text()
+                      ? "capped-value"
+                      : "capped-value capped-value--no-cap",
             title: () => (over() ? "over max" : ""),
         },
         span(shown),
         span(
             { class: "number-input__cap", hidden: () => !text() },
-            span({ "aria-hidden": "true" }, () => `/ ${text()}`),
+            CapText(text),
             span({ class: "sr-only" }, () => ` of ${text()}`)
         )
     );
 };
+
+// The − before the number and the + after it.
+const Step = (label, onclick, disabled) =>
+    button(
+        {
+            type: "button",
+            class: "btn-quiet btn-icon btn-sm number-input-btn",
+            disabled,
+            onclick,
+            tabindex: -1,
+            onmousedown: keepFocus,
+            "aria-label": label,
+        },
+        label === "Lower" ? Icons.Minus() : Icons.Plus()
+    );
 
 export const getNumberInputLiveRaw = (state) => liveRawByState.get(state);
 
@@ -135,8 +200,8 @@ function parseInput(raw, callerParser = null) {
  *
  * Props:
  *   value       {State}     VanJS state holding the current numeric value as a string.
- *   mode        {string}    "int" (default) | "float" — whether decimals are allowed | "any" — nothing is
- *                           dropped while typing, so short forms like 5e50 stay; the caller checks the text on save.
+ *   mode        {string}    "int" (default) | "float" — whether decimals are allowed | "any" — the text stays as
+ *                           typed on leaving it too, so short forms like 5e50 stay; the caller checks it on save.
  *   formatter   {Function}  (rawString) → displayString. Enables formatted mode.
  *   parser      {Function}  (displayString) → rawString | null. Required with formatter.
  *   onDecrement {Function}  Called when the − button is clicked.
@@ -153,10 +218,11 @@ function parseInput(raw, callerParser = null) {
  *   • value.val changes update the DOM when not focused; −/+ and setNumberInputValue also while focused.
  *
  * Standard mode behaviour:
- *   • type="text" with character filtering (digits, optional leading minus,
- *     optional decimal point in float mode).
+ *   • type="text"; nothing typed is dropped: without its point "1.2M" would be 12M, without its letters "abc" no number
+ *     at all. What isn't a number stays as typed, so its save says why.
  *   • Suffix notation (2b, 1.5k) is expanded immediately on each keystroke.
- *   • value.val is kept in sync on every input event.
+ *   • value.val is kept in sync on every input event; Enter, −/+ and leaving the field turn the other short forms
+ *     ("8.44Q", "12,345") into digits, and in "int" a fraction into the nearest whole number.
  */
 export const NumberInput = ({
     value,
@@ -188,8 +254,8 @@ export const NumberInput = ({
         // If we used a reactive `value:` VanJS prop, any state change would let
         // VanJS overwrite input.value mid-keystroke, resetting the cursor.
         const capped = Cap(cap, formatter, () => inputEl, value);
-        // The shown text's length, for the wrapper's --chars: a capped value is as wide as its text, so the value and
-        // its cap can sit in the middle of the field as one unit. Only this field's style reads it.
+        // The shown text's length, for the wrapper's --chars: in a list the − stands close before the number, and in a
+        // tile the value and its cap stand in the middle as one unit. Only this field's style reads it.
         const chars = van.state(1);
         const countChars = () => (chars.val = Math.max(inputEl.value.length, 1));
         const inputEl = input({
@@ -242,7 +308,8 @@ export const NumberInput = ({
                 shownOnFocus = inputEl.value;
             } else liveRawByState.delete(value);
         };
-        show(value.val);
+        // rawVal: a field made inside a reactive child doesn't rebuild that child with every new value.
+        show(value.rawVal);
         focusedValueSetters.set(value, show);
 
         // Outside changes show only when the field isn't focused, so typing is never clobbered;
@@ -257,39 +324,25 @@ export const NumberInput = ({
         };
 
         return div(
-            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}` },
+            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}`, "data-signs": () => signs(chars.val) },
+            Step("Lower", step(onDecrement), restInputProps.disabled),
             inputEl,
             capped.node,
-            button(
-                {
-                    type: "button",
-                    class: "btn-quiet btn-icon btn-sm number-input-btn",
-                    disabled: restInputProps.disabled,
-                    onclick: step(onDecrement),
-                    tabindex: -1,
-                    onmousedown: keepFocus,
-                    "aria-label": "Lower",
-                },
-                Icons.Minus()
-            ),
-            button(
-                {
-                    type: "button",
-                    class: "btn-quiet btn-icon btn-sm number-input-btn",
-                    disabled: restInputProps.disabled,
-                    onclick: step(onIncrement),
-                    tabindex: -1,
-                    onmousedown: keepFocus,
-                    "aria-label": "Raise",
-                },
-                Icons.Plus()
-            )
+            Step("Raise", step(onIncrement), restInputProps.disabled)
         );
     }
 
     // ── Standard mode ─────────────────────────────────────────────────────────
+    let typed = false;
+    const settle = () => {
+        if (!typed || mode === "any") return;
+        typed = false;
+        const n = parseNumber(noCommas(value.rawVal));
+        if (Number.isFinite(n)) value.val = inputEl.value = commit(n);
+    };
     const handleInput = (e) => {
         const raw = e.target.value;
+        typed = true;
 
         // Expand suffix notation as soon as the suffix letter is typed.
         const n = parseInput(raw);
@@ -301,19 +354,7 @@ export const NumberInput = ({
             return;
         }
 
-        // Strip characters that aren't valid for this mode.
-        const cleaned =
-            mode === "any"
-                ? raw
-                : allowDecimal
-                  ? raw
-                        .replace(/[^0-9.-]/g, "")
-                        .replace(/(?!^)-/g, "")
-                        .replace(/(\..*)\./g, "$1")
-                  : raw.replace(/[^0-9-]/g, "").replace(/(?!^)-/g, "");
-
-        if (e.target.value !== cleaned) e.target.value = cleaned;
-        value.val = e.target.value;
+        value.val = raw;
         if (userOninput) userOninput(e);
     };
 
@@ -323,38 +364,33 @@ export const NumberInput = ({
         value,
         oninput: handleInput,
         onfocus: userOnfocus,
-        onblur: userOnblur,
         ...capped.inputAttrs,
         ...restInputProps,
+        // Before the row they stand in saves.
+        onkeydown: (e) => {
+            if (e.key === "Enter") settle();
+            restInputProps.onkeydown?.(e);
+        },
+        onblur: (e) => {
+            settle();
+            userOnblur?.(e);
+        },
     });
+    const step = (handler) => () => {
+        settle();
+        handler?.();
+    };
 
+    const chars = () => Math.max(String(value.val ?? "").length, 1);
     return div(
-        { class: capped.wrapperClass, style: () => `--chars: ${Math.max(String(value.val ?? "").length, 1)}` },
+        {
+            class: capped.wrapperClass,
+            style: () => `--chars: ${chars()}`,
+            "data-signs": () => signs(chars()),
+        },
+        Step("Lower", step(onDecrement), restInputProps.disabled),
         inputEl,
         capped.node,
-        button(
-            {
-                type: "button",
-                class: "btn-quiet btn-icon btn-sm number-input-btn",
-                disabled: restInputProps.disabled,
-                onclick: onDecrement,
-                tabindex: -1,
-                onmousedown: keepFocus,
-                "aria-label": "Lower",
-            },
-            Icons.Minus()
-        ),
-        button(
-            {
-                type: "button",
-                class: "btn-quiet btn-icon btn-sm number-input-btn",
-                disabled: restInputProps.disabled,
-                onclick: onIncrement,
-                tabindex: -1,
-                onmousedown: keepFocus,
-                "aria-label": "Raise",
-            },
-            Icons.Plus()
-        )
+        Step("Raise", step(onIncrement), restInputProps.disabled)
     );
 };

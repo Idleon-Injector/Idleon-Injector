@@ -2,7 +2,7 @@
 // and a save the game doesn't keep shows as failed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, pressField, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -35,6 +35,7 @@ async function openPage(file, ready) {
 }
 
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 // The badge shows a dash until the page has read the value.
 // The page shows its rows once it has read the game; until then its body is hidden.
@@ -102,12 +103,10 @@ const tickBetweenCalls = (list, index, step) => {
 };
 
 test("1-orion.js: a save of a value the game keeps raising shows success", async () => {
-    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) =>
-        rowLoaded(r, "Feathers Made This Run")
-    );
+    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) => rowLoaded(r, "Feathers This Run"));
     const stop = tickBetweenCalls(ola, 263, 1e7);
     try {
-        assert.equal(await setRow(root, "Feathers Made This Run", 1.69e12), "success");
+        assert.equal(await setRow(root, "Feathers This Run", 1.69e12), "success");
         assert.ok(ola[263] >= 1.69e12, "the save landed and the game kept counting from it");
     } finally {
         stop();
@@ -115,13 +114,11 @@ test("1-orion.js: a save of a value the game keeps raising shows success", async
 });
 
 test("1-orion.js: a value the game keeps raising still shows failed when the game refuses the write", async () => {
-    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) =>
-        rowLoaded(r, "Feathers Made This Run")
-    );
+    const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) => rowLoaded(r, "Feathers This Run"));
     ola[263] = 5;
     const restore = refuseWrites(ola, 263);
     try {
-        assert.equal(await setRow(root, "Feathers Made This Run", 1.69e12), "error");
+        assert.equal(await setRow(root, "Feathers This Run", 1.69e12), "error");
         assert.equal(ola[263], 5);
     } finally {
         restore();
@@ -131,7 +128,7 @@ test("1-orion.js: a value the game keeps raising still shows failed when the gam
 // OptionsListAccount[263] is the feathers made this run: a whole number that gets huge, not a 0 to 1 bar.
 test("1-orion.js: Raise on a huge feathers-made count steps it by what shows and saves a whole number", async () => {
     ola[263] = 1.69e12;
-    const label = "Feathers Made This Run";
+    const label = "Feathers This Run";
     const root = await openPage("src/ui/pages/account/clickers/1-orion.js", (r) => rowLoaded(r, label));
     const row = findRow(root, label);
     const [input] = elements(row).filter((node) => node.nodeName === "input");
@@ -146,24 +143,28 @@ test("1-orion.js: Raise on a huge feathers-made count steps it by what shows and
 });
 
 // OptionsListAccount[100] is the spice claims used today; the daily reset takes 25 off for each Trasher pet.
-test("general.js: the spice claims field shows and saves a count below 0, and has no cap of 100", async () => {
+test("territory: the spice claims field shows and saves a count below 0, and has no cap of 100", async () => {
     ola[100] = -50;
-    const label = "Spice claims used today";
-    const root = await openPage("src/ui/pages/world-4/breeding/4-territory.js", (r) => rowLoaded(r, label));
-    const [input] = elements(findRow(root, label)).filter((node) => node.nodeName === "input");
-    assert.equal(String(input.attributes.value), "-50", "the game's value shows as it is");
-    assert.equal(await setRow(root, label, -75), "success");
-    assert.equal(ola[100], -75);
-    const again = await openPage("src/ui/pages/world-4/breeding/4-territory.js", (r) => rowLoaded(r, label));
-    assert.equal(await setRow(again, label, 150), "success");
-    assert.equal(ola[100], 150);
+    const root = (await importRepo("src/ui/pages/world-4/breeding/5-territory.js")).default.component();
+    const row = await pressField(root, "Spice claims today");
+    const [input] = elements(row).filter((node) => node.nodeName === "input");
+    const save = async (value) => {
+        input.listeners.focus?.({ target: input });
+        input.value = String(value);
+        input.listeners.input({ target: input });
+        row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => ola[100] === value, `${value} to save`);
+    };
+    assert.equal(String(input.value ?? input.attributes.value), "None", "below 0 none is used");
+    await save(-75);
+    await save(150);
     ola[100] = 0;
 });
 
-test("general.js: a spice claims value that isn't a number is refused, not shown as 0", async () => {
+test("territory: a spice claims value that isn't a number is refused, not shown as 0", async () => {
     ola[100] = "invalid";
     try {
-        const root = await openPage("src/ui/pages/world-4/breeding/4-territory.js", (r) =>
+        const root = await openPage("src/ui/pages/world-4/breeding/5-territory.js", (r) =>
             text(r).includes("Couldn't read the spice claims")
         );
         assert.ok(text(root).includes("Couldn't read the spice claims"));
@@ -173,17 +174,41 @@ test("general.js: a spice claims value that isn't a number is refused, not shown
 });
 
 // Pets: the token list in OptionsListAccount[606] and the missing token sources.
-const petRow = (root, id) =>
-    byClass(root, "pet-row").find((row) => String(row.attributes["data-pet-id"]) === String(id));
+const petName = (id) =>
+    game.gga.MonsterDefinitionsGET.h[game.gga.CustomLists.h.CompanionDB[id][0]].h.Name.replaceAll("_", " ");
+const petRow = (root, id) => pressedRow(root, petName(id));
 const petsLoaded = (root) => Boolean(petRow(root, 2));
-const alertText = (root) => text(elements(root).find((node) => node.attributes.role === "alert") ?? "");
-// A pet's token is the switch on its row.
+// A pressed pet's token is the switch on the right; why it failed stands under its word.
 const clickToken = (root, id) => {
-    const box = elements(petRow(root, id)).find((node) =>
-        String(node.attributes["aria-label"]).startsWith("Pet token for")
-    );
-    return box.listeners.change({ target: box });
+    const box = elements(petRow(root, id)).find((node) => node.attributes.role === "switch");
+    return box.listeners.change({ target: { checked: !box.attributes.checked } });
 };
+const tokenFailed = (root, id) =>
+    byClass(petRow(root, id), "press-switch__note")
+        .filter((node) => String(node.attributes.class).includes("is-failed"))
+        .map(text)
+        .join("");
+// Why granting tokens failed: with nothing pressed, over its button.
+const grantFailed = (root) =>
+    byClass(root, "press-pick__said")
+        .map(text)
+        .find((said) => /grant/.test(said)) ?? "";
+
+test("pets.js: the Other tab is there only while a pet is in it, for the arrow keys too", async () => {
+    const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
+    const tabs = elements(root).filter((node) => node.attributes.role === "tab");
+    const isHidden = (node) => Boolean(node.hidden ?? node.attributes.hidden);
+    const other = tabs.find((tab) => text(tab) === "Other");
+    assert.ok(other && isHidden(other), "none in it but pets the game doesn't have");
+    let at = null;
+    tabs.forEach((tab) => (tab.focus = () => (at = tab)));
+    tabs[0].parentNode.listeners.keydown({ key: "End", preventDefault() {} });
+    assert.notEqual(at, other);
+    const all = byClass(root, "press-switch").find((row) => /Show unavailable/.test(text(row)));
+    const box = elements(all).find((node) => node.attributes.role === "switch");
+    box.listeners.change({ target: { checked: true } });
+    await until(() => !isHidden(other), "the tab with its pets");
+});
 
 test("pets.js: removing a pet token saves the list without it", async () => {
     ola[606] = "2,5";
@@ -191,7 +216,7 @@ test("pets.js: removing a pet token saves the list without it", async () => {
     const since = requests.length;
     await clickToken(root, 2);
     await until(() => ola[606] === "5" && requests.slice(since).includes("POST /api/config/save"), "the token save");
-    assert.equal(alertText(root), "");
+    assert.equal(tokenFailed(root, 2), "");
 });
 
 test("pets.js: a token list the game doesn't keep shows the save failed", async () => {
@@ -201,8 +226,8 @@ test("pets.js: a token list the game doesn't keep shows the save failed", async 
     try {
         const saves = requests.filter((entry) => entry === "POST /api/config/save").length;
         await clickToken(root, 2);
-        await until(() => alertText(root), "the failure banner");
-        assert.equal(alertText(root), "Could not save pet token picks");
+        await until(() => tokenFailed(root, 2), "the reason");
+        assert.equal(tokenFailed(root, 2), "Could not save pet token picks");
         assert.equal(ola[606], "2,5");
         // The pet tiers aren't applied after a failed token save.
         assert.equal(requests.filter((entry) => entry === "POST /api/config/save").length, saves);
@@ -226,9 +251,9 @@ const grantButton = (root) =>
 test("pets.js: granting the missing tokens writes every source in one batch", async () => {
     grantFixture();
     const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
-    assert.equal(grantButton(root).attributes.hidden, false);
+    assert.equal(grantButton(root).parentNode.attributes.hidden, false);
     const writes = requests.length;
-    const outcome = await grantButton(root).listeners.click();
+    const outcome = await grantButton(root).listeners.click({ preventDefault() {} });
     assert.equal(outcome.ok, true);
     assert.equal(ola[605], 1);
     assert.equal(ola[615], 1);
@@ -236,7 +261,7 @@ test("pets.js: granting the missing tokens writes every source in one batch", as
         requests.slice(writes).filter((entry) => entry.includes("write")),
         ["POST /api/game/gga/write-many"]
     );
-    assert.equal(alertText(root), "");
+    assert.equal(grantFailed(root), "");
 });
 
 test("pets.js: a batch save of a value the game keeps raising shows success", async () => {
@@ -244,9 +269,9 @@ test("pets.js: a batch save of a value the game keeps raising shows success", as
     const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
     const stop = tickBetweenCalls(ola, 615, 1);
     try {
-        const outcome = await grantButton(root).listeners.click();
+        const outcome = await grantButton(root).listeners.click({ preventDefault() {} });
         assert.equal(outcome.ok, true);
-        assert.equal(alertText(root), "");
+        assert.equal(grantFailed(root), "");
     } finally {
         stop();
     }
@@ -257,10 +282,10 @@ test("pets.js: a grant the game doesn't keep shows as failed", async () => {
     const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
     const restore = refuseWrites(ola, 615);
     try {
-        const outcome = await grantButton(root).listeners.click();
+        const outcome = await grantButton(root).listeners.click({ preventDefault() {} });
         assert.equal(outcome.ok, false);
-        await until(() => alertText(root), "the failure banner");
-        assert.equal(alertText(root), "Could not grant the missing pet tokens");
+        await until(() => grantFailed(root), "the reason");
+        assert.equal(grantFailed(root), "Could not grant the missing pet tokens");
         assert.equal(ola[615], 0);
     } finally {
         restore();
@@ -270,12 +295,11 @@ test("pets.js: a grant the game doesn't keep shows as failed", async () => {
 // Fields stay enabled while a save runs, so focus stays where the player put it (and Enter again can answer
 // the question a lock asks in the field).
 test("prayers.js: the level field stays enabled while its save runs", async (t) => {
-    const firstRow = (root) => byClass(root, "prayer-row")[0];
     const root = await openPage(
         "src/ui/pages/world-3/prayers/prayers.js",
-        (root) => Boolean(firstRow(root)) && pageRead(root)
+        (root) => byClass(root, "press-tile").length > 0 && pageRead(root)
     );
-    const row = firstRow(root);
+    const row = await pressField(root, "Big Brain Time", "Level");
     const [input] = elements(row).filter((node) => node.nodeName === "input");
     const disabledDuringSave = [];
     const fetch = globalThis.fetch;
@@ -350,7 +374,7 @@ test("a switch after the change log read the old values, before the game writes,
         assert.equal(ola[OLA], before);
     }));
 
-test("a save that names no character lands whoever is in play, with the request it always sent", (t) =>
+test("a save that names no character lands whoever is in play, and the request names none", (t) =>
     playing("Lumi_Alt", async () => {
         const bodies = [];
         const fetch = globalThis.fetch;
@@ -360,7 +384,10 @@ test("a save that names no character lands whoever is in play, with the request 
         });
         await writeManyVerified([{ path: `OptionsListAccount[${OLA}]`, value: 64 }]);
         assert.equal(ola[OLA], 64);
-        assert.deepEqual(bodies, [{ writes: [{ path: `gga.OptionsListAccount[${OLA}]`, value: 64 }] }]);
+        assert.deepEqual(
+            bodies.map(({ writes, character }) => ({ writes, character })),
+            [{ writes: [{ path: `gga.OptionsListAccount[${OLA}]`, value: 64 }], character: undefined }]
+        );
     }));
 
 // A write that never reached the game says why, not that the game kept its old value.

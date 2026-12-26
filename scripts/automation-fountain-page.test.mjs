@@ -9,32 +9,32 @@ import { importRepo } from "./known-bugs/index.mjs";
 import { automationTabKit } from "./automation-tab-kit.mjs";
 
 const kit = await automationTabKit();
-const { text, byClass, byTag, sent, fileSent, status, until } = kit;
+const { text, byClass, note, sent, fileSent, status, until } = kit;
 const tab = (await importRepo("src/ui/pages/automation/fountain/fountain.js")).default.component();
-const sections = () => byClass(tab, "account-section");
-const section = (coin) =>
-    sections().find((node) => text(byClass(node, "account-section__title")[0]) === `${coin} coins`);
-const row = (name) => kit.row(tab, name);
-// A read-only value of a row, by its column ("Level", "Next level").
-const value = (node, column) =>
-    kit.shown(
-        byClass(node, "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === column)
-            ?.childNodes.at(-1)
+const sections = (coin, root = tab) =>
+    byClass(root, "press-part").filter((node) => text(byClass(node, "account-section__title")[0]) === `${coin} coins`);
+const row = (name) => kit.thing(tab, name);
+// What a coin's part says beside its name: what the automation does with it.
+const statusOf = (coin) =>
+    text(
+        byClass(
+            sections(coin).find((node) => !kit.isHidden(node)),
+            "auto-doing"
+        )[0]
     );
-// What a coin's group says beside its name: what it holds, then what it is doing.
-const meta = (coin) => text(byClass(section(coin), "automation-group__meta")[0]);
-const statusOf = (coin) => meta(coin).split(" · ")[1] ?? "";
-const savingRow = (coin) => byClass(section(coin), "automation-setting")[0];
 const UPGRADES = 60;
-await until(() => row("Fountain Filling"), "the Fountain page to load");
+await until(() => kit.tile(tab, "Fountain Filling"), "the Fountain page to load");
 
-test("the page shows the switch and the stacks, then a tab per water with a group per coin", () => {
+test("the page shows the switch and the stacks, then a tab per water with a group per coin", async () => {
     const head = byClass(tab, "tabbed-list__head").at(-1);
-    assert.deepEqual(byTag(head, "button").map(text), ["Blue Water", "Yellow Water", "Green Water"]);
+    assert.deepEqual(byClass(head, "tabbed-list__tab").map(text), ["Blue Water", "Yellow Water", "Green Water"]);
     const panes = byClass(tab, "tabbed-list__body").at(-1).childNodes;
     assert.deepEqual(
-        panes.map((pane) => byClass(pane, "account-section__title").map(text)),
+        panes.map((pane) =>
+            byClass(pane, "press-part")
+                .filter((node) => !kit.isHidden(node))
+                .map((node) => text(byClass(node, "account-section__title")[0]))
+        ),
         [
             ["Bronze coins", "Silver coins", "Gold coins"],
             ["Gold coins", "Dollar coins", "Credit coins", "Treasury coins"],
@@ -42,97 +42,100 @@ test("the page shows the switch and the stacks, then a tab per water with a grou
         ],
         "a water's own coins, and another water's coin where one of its upgrades costs that"
     );
-    const yellowGold = byClass(panes[1], "account-section")[0];
-    assert.ok(kit.row(yellowGold, "Marble Filling"), "Marble Filling costs gold");
-    assert.equal(kit.row(byClass(panes[0], "account-section")[2], "Marble Filling"), undefined);
-    assert.equal(text(byClass(tab, "account-section__title")[0]), "Settings");
+    assert.ok(kit.tile(sections("Gold", panes[1])[0], "Marble Filling"), "Marble Filling costs gold");
+    assert.equal(kit.tile(panes[0], "Marble Filling"), undefined);
     assert.equal(status(tab, "Fountain"), "Off");
     assert.match(text(tab), /1 \/ 6\s*stacks full/, "one stack holds 8 coins, the most one can");
-    assert.equal(byClass(tab, "automation-pick").length, UPGRADES);
-    assert.match(meta("Bronze"), /^[\d.,KMB]+ owned$/, "switched off, a coin says only what it holds");
-    assert.equal(String(kit.field(savingRow("Bronze")).attributes.value), "10");
-    assert.ok(kit.row(section("Bronze"), "Fountain Filling"), "an upgrade sits in its coin's group");
-    assert.equal(value(row("Fountain Filling"), "Level"), "10");
-    assert.equal(value(row("Fountain Filling"), "Next level"), "3", "1.1^10 rounds up, as the game shows it");
-    assert.match(text(row("Currency Booster I")), /\+\d+% more/, "the game's line with its bonus filled in");
+    const tiles = byClass(tab, "press-tile").length;
+    assert.equal(tiles - byClass(tab, "press-tile--small").length, UPGRADES);
+    assert.match(note(tab, "Bronze"), /^[\d.,KMB]+$/, "a coin says what it holds");
+    assert.equal(statusOf("Bronze"), "", "and nothing more while Fountain is off");
+    assert.equal(String(kit.field(await row("Bronze")).attributes.value), "10");
+    assert.match(text(await row("Bronze")), /Fountain is off\./);
+    assert.ok(kit.tile(sections("Bronze")[0], "Fountain Filling"), "an upgrade sits in its coin's part");
     assert.match(
-        text(row("Extra Space")),
+        text(await row("Fountain Filling")),
+        /Level 10Next level 3 bronze/,
+        "1.1^10 rounds up, as in the game"
+    );
+    assert.match(text(await row("Currency Booster I")), /\+\d+% more/, "the game's line with its bonus filled in");
+    assert.match(
+        text(await row("Extra Space")),
         /Coins can appear in 6 different areas on the ground\. This means your current max coin capacity is 48 coins/,
         "the line's $ and # filled in as the Fountain's menu does"
     );
-    assert.match(text(row("Yellow Water")), /Unlocks once .+ is level 10/);
-    assert.equal(value(row("Yellow Water"), "Next level"), "Locked");
-    assert.match(text(row("Red Water")), /Unlocks once Green Water has a level/, "Green Water waits for its unlock");
+    assert.match(text(await row("Yellow Water")), /Unlocks once .+ is level 10/);
+    assert.match(
+        text(await row("Red Water")),
+        /Unlocks once Green Water has a level/,
+        "Green Water waits for its unlock"
+    );
 });
 
 test("switching an upgrade on saves it, turns Fountain on now and at start, and its coin says what it does", async () => {
-    await kit.flip(row("Fountain Filling"), true);
+    await kit.flip(await row("Fountain Filling"), true);
     assert.deepEqual(sent("fountain"), [{ id: "9", on: true }]);
     assert.deepEqual(fileSent("fountain"), [{ id: "9", on: true }]);
     assert.equal(kit.running("automation fountain"), true);
     assert.deepEqual(kit.fake.startup, ["automation fountain"]);
     await until(
         () => statusOf("Bronze") === "Buying cheapest first",
-        () => `the bronze line, not "${meta("Bronze")}"`
+        () => `the bronze line, not "${statusOf("Bronze")}"`
     );
     assert.equal(statusOf("Silver"), "Nothing switched on");
 });
 
 test("Save for it saves with the upgrade, and the coin's line names the goal", async () => {
-    await kit.flipSave(row("Fountain Filling"), true);
+    await kit.flipSave(await row("Fountain Filling"), true);
     assert.deepEqual(sent("fountain"), [{ id: "9", on: true, save: true }]);
     await until(
-        () => statusOf("Bronze") === "Saving for Fountain Filling (3)",
-        () => meta("Bronze")
+        () => statusOf("Bronze") === "Saving for Fountain Filling, 3",
+        () => statusOf("Bronze")
     );
-    await kit.flipSave(row("Fountain Filling"), false);
+    await kit.flipSave(await row("Fountain Filling"), false);
     await until(
         () => statusOf("Bronze") === "Buying cheapest first",
-        () => meta("Bronze")
+        () => statusOf("Bronze")
     );
 });
 
 test("a stop-at saves with the upgrade's switch, and a locked upgrade can be switched on ahead", async () => {
-    await kit.type(row("Fountain Filling"), "25");
+    await kit.type(await row("Fountain Filling"), "25");
     assert.deepEqual(
         sent("fountain").find(({ id }) => id === "9"),
         { id: "9", on: true, stopAt: 25 }
     );
-    await kit.flip(row("Red Water"), true);
+    await kit.flip(await row("Red Water"), true);
     assert.ok(sent("fountain").some(({ id, on }) => id === "40" && on));
     assert.equal(statusOf("Greane"), "Waiting for an unlock", "a locked upgrade can't buy yet");
 });
 
 test("a coin whose switched-on upgrades are all at their stop-at says so, not that it buys", async () => {
-    await kit.type(row("Fountain Filling"), "10"); // its level
+    await kit.type(await row("Fountain Filling"), "10"); // its level
     await until(
         () => statusOf("Bronze") === "All at their stop-at",
-        () => meta("Bronze")
+        () => statusOf("Bronze")
     );
-    await kit.type(row("Fountain Filling"), "25");
+    await kit.type(await row("Fountain Filling"), "25");
     await until(
         () => statusOf("Bronze") === "Buying cheapest first",
-        () => meta("Bronze")
+        () => statusOf("Bronze")
     );
 });
 
 test("a coin's saving % saves its own place in the list and refuses what isn't 0 to 100", async () => {
-    await kit.type(savingRow("Silver"), "30");
+    await kit.type(await row("Silver"), "30");
     assert.deepEqual(sent("fountainSaving"), [10, 30, 10, 10, 10, 10, 10, 10, 10]);
-    // Gold's group shows in Blue Water and in Yellow Water (Marble Filling): one % behind both fields.
-    const golds = sections().filter((node) => text(byClass(node, "account-section__title")[0]) === "Gold coins");
-    await kit.type(byClass(golds[1], "automation-setting")[0], "40");
+    // Gold is in Blue Water and in Yellow Water (Marble Filling): one % behind both fields.
+    const [blue, yellow] = byClass(tab, "tabbed-list__body").at(-1).childNodes;
+    await kit.type(await kit.thing(tab, "Gold", yellow), "40");
     assert.deepEqual(sent("fountainSaving"), [10, 30, 40, 10, 10, 10, 10, 10, 10]);
-    await until(
-        () =>
-            String(kit.field(byClass(golds[0], "automation-setting")[0]).value ?? "") === "40" ||
-            String(kit.field(byClass(golds[0], "automation-setting")[0]).attributes.value) === "40",
-        "Blue Water's gold field to follow"
-    );
+    const gold = kit.field(await kit.thing(tab, "Gold", blue));
+    await until(() => String(gold.value ?? gold.attributes.value) === "40", "Blue Water's gold field to follow");
     const before = kit.updates.length;
-    await kit.type(savingRow("Bronze"), "101");
+    await kit.type(await row("Bronze"), "101");
     assert.equal(kit.updates.length, before);
-    assert.match(text(savingRow("Bronze")), /0 to 100/);
+    assert.match(text(await row("Bronze")), /0 to 100/);
 });
 
 test("Enable all switches every upgrade on in one save, keeping stop-ats; Disable all asks in the tray", async () => {
@@ -146,7 +149,7 @@ test("Enable all switches every upgrade on in one save, keeping stop-ats; Disabl
 });
 
 test("switched off, the switch row says Off", async () => {
-    await kit.flip(row("Fountain"), false);
+    await kit.flip(await row("Fountain"), false);
     await until(() => status(tab, "Fountain") === "Off", "the switch row to say Off");
     assert.equal(kit.running("automation fountain"), false);
 });

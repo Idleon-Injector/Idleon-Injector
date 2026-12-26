@@ -31,7 +31,8 @@ function readIdle(key) {
     const union = document.createElement("canvas");
     union.width = width;
     union.height = height;
-    const pen = union.getContext("2d");
+    // Kept off the graphics card: reading a canvas back from there makes the game wait about 2 ms a monster.
+    const pen = union.getContext("2d", { willReadFrequently: true });
     canvases.forEach((canvas) => pen.drawImage(canvas, 0, 0));
     const pixels = new Uint32Array(pen.getImageData(0, 0, width, height).data.buffer);
     const bounds = { left: width, top: height, right: 0, bottom: 0 };
@@ -98,6 +99,20 @@ export function getMonsterPicture(key, idle = false) {
     return monsterPicture(() => monsterSprite(String(key)), idle);
 }
 
+/**
+ * A monster standing still, as a place on its frame 0 (cut as getMonsterPicture cuts it), for a strip of several
+ * (getGamePictures). Null for a key without a picture, or while the game hasn't loaded its monsters yet.
+ *
+ * @param {string} key - a key of MonsterDefinitionsGET
+ * @returns {{ source: HTMLCanvasElement, x: number, y: number, width: number, height: number } | null}
+ */
+export function getMonsterStill(key) {
+    const sprite = monsterSprite(key);
+    if (!sprite) return null;
+    const { left, top, right, bottom } = sprite.bounds;
+    return { source: sprite.canvases[0], x: left, y: top, width: right - left, height: bottom - top };
+}
+
 function monsterPicture(spriteOf, idle) {
     try {
         const pet = spriteOf();
@@ -109,7 +124,7 @@ function monsterPicture(spriteOf, idle) {
         const strip = document.createElement("canvas");
         strip.width = width * frames.length;
         strip.height = height;
-        const draw = strip.getContext("2d");
+        const draw = strip.getContext("2d", { willReadFrequently: true });
         frames.forEach((canvas, index) =>
             draw.drawImage(canvas, left, top, width, height, index * width, 0, width, height)
         );

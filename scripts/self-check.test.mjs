@@ -57,22 +57,26 @@ for (const [what, files] of [
     });
 }
 
-test("the self-check fails when a file the menu names is missing", async (t) => {
-    const dir = useInstallDir(t);
-    fs.writeFileSync(join(dir, "cheats.js"), CHEATS);
-    const logger = captureLogger();
-    const { runSelfCheck } = loadCommonJs("src/modules/selfCheck.js", {
-        "./utils/logger": logger,
-        fs: {
-            ...fs,
-            readFileSync: (path, ...rest) => {
-                if (String(path).endsWith("van-1.6.0.js")) throw new Error(`ENOENT: ${path}`);
-                return fs.readFileSync(path, ...rest);
+// One per way the menu names a file: an import, and the addresses made with new URL (a fetch, a worker).
+for (const missing of ["van-1.6.0.js", "optionsAccountSchema.json", "landscapeWorker.js"])
+    test(`the self-check fails when a file the menu names is missing: ${missing}`, async (t) => {
+        const dir = useInstallDir(t);
+        fs.writeFileSync(join(dir, "cheats.js"), CHEATS);
+        const logger = captureLogger();
+        const { runSelfCheck } = loadCommonJs("src/modules/selfCheck.js", {
+            "./utils/logger": logger,
+            fs: {
+                ...fs,
+                readFileSync: (path, ...rest) => {
+                    if (String(path).endsWith(missing)) throw new Error(`ENOENT: ${path}`);
+                    return fs.readFileSync(path, ...rest);
+                },
             },
-        },
+        });
+        t.after(() => (process.exitCode = undefined));
+        await runSelfCheck();
+        assert.equal(process.exitCode, 1);
+        const said = logger.lines.join("\n");
+        assert.match(said, /error: Self-check failed: Error: ENOENT: /);
+        assert.ok(said.includes(missing), said);
     });
-    t.after(() => (process.exitCode = undefined));
-    await runSelfCheck();
-    assert.equal(process.exitCode, 1);
-    assert.match(logger.lines.join("\n"), /error: Self-check failed: Error: ENOENT: .*van-1\.6\.0\.js/);
-});

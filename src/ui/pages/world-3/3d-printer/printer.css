@@ -1,54 +1,201 @@
 /*
- * 3D Printer: a slot's item is its title, its amount in the number column, Stop or Clear at the end. The two buttons
- * keep one width, so the amounts of prints and samples end in one column.
+ * 3D Printer: every character on a line, as the game's printer screen shows them: five samples, what's printing, five
+ * samples (ItemSlot). The pictures stand on the page itself, each with its amount under it, and an empty place is a dot;
+ * a slot has a ground only while it's pointed at or pressed. How the line lies goes by the list's own width (data-fit, printer.js).
  */
-.printer-row__controls {
-    display: flex;
+.printer-list {
+    --sample: 52px;
+    --print: 60px;
+    --slot-gap: 6px;
+    --print-gap: 16px;
+    --part-gap: 28px;
+}
+/* More room goes between the slots, so a name stays near its line. */
+[data-fit="full"] .printer-list {
+    --slot-gap: 14px;
+    --print-gap: 22px;
+    --part-gap: 44px;
+}
+.printer-person__line,
+.viewport .printer-person__line.account-row--head {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr) calc(5 * var(--sample) + 4 * var(--slot-gap)) calc(2 * var(--print) + var(--print-gap))
+        calc(5 * var(--sample) + 4 * var(--slot-gap));
+    align-items: end;
+    gap: 0 var(--part-gap);
+    padding: 0 var(--row-pad);
+}
+.viewport .printer-person__line.account-row--head {
+    flex: none;
     align-items: center;
-    gap: 10px;
+    width: var(--people, 100%);
+    text-align: center;
 }
-.printer-row__controls .number-input-wrapper {
-    width: var(--field-columns-width, 9.5rem);
+.tabbed-list__body .printer-person,
+.tabbed-list__body .printer-person + .printer-person {
+    margin: 0;
+    padding: 4px 0;
 }
-.printer-row__controls[hidden] {
-    display: none;
+.printer-person__name {
+    align-self: end;
+    /* Level with the pictures beside it, not with the amounts under them. */
+    height: var(--print);
+    margin-bottom: 20px;
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 550;
+    line-height: var(--print);
+    letter-spacing: -0.012em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--c-text-main);
 }
-.printer-row__clear {
-    min-width: 4.5rem;
-    justify-content: center;
-}
-/* "Locked" stands where the amount and its button would, as wide as them, so the slot's title and its arrow stay in
-   the same place as in every other row. */
-.viewport .printer-row__locked {
-    box-sizing: border-box;
-    width: calc(var(--field-columns-width, 9.5rem) + 10px + 4.5rem);
-    text-align: right;
-    font-size: 0.8125rem;
-    font-weight: 500;
+.printer-person__none {
+    grid-column: 2 / -1;
+    font-size: var(--size-small);
+    line-height: 36px;
     color: var(--c-text-muted);
 }
-.printer-row__locked[hidden] {
+.printer-person.is-without .printer-slots {
     display: none;
 }
+.printer-person.is-without .printer-person__name {
+    height: 36px;
+    margin: 0;
+    line-height: 36px;
+    color: var(--c-text-muted);
+}
 
-/* On a phone the amount and the button go on the line under the slot's title; the save mark sits at its end. */
-@media (max-width: 760px) {
-    .viewport .tabbed-list .printer-row {
-        position: relative;
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 8px;
-    }
-    .viewport .printer-row .account-row__controls,
-    .printer-row__controls {
-        grid-column: 1 / -1;
-        width: 100%;
-    }
-    .printer-row__controls .number-input-wrapper {
-        flex: 1 1 auto;
-    }
-    .viewport .printer-row .save-state {
-        position: absolute;
-        top: 10px;
-        right: 14px;
-    }
+/* ---- The slots ---- */
+.printer-slots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--slot-gap);
+    padding-bottom: 20px;
+}
+.printer-slots--print {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--print-gap);
+}
+/* What prints stands out from the samples: they are a little darker, and a faint line runs down on both its sides. */
+.printer-slots--sample .item-slot:not(:hover):not(:focus-visible):not(.is-open) .game-picture {
+    opacity: 0.65;
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print {
+    position: relative;
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::before,
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 1px;
+    background: var(--c-border);
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::before {
+    left: calc(var(--part-gap) / -2);
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print::after {
+    right: calc(var(--part-gap) / -2);
+}
+/* The larger places stand on the same line; their dots and padlocks do too. */
+[data-fit]:not([data-fit="phone"]) .printer-slots--print .item-slot.is-closed:not(.is-filled) .item-slot__glyph {
+    transform: translateY(calc((var(--print) - var(--sample)) / 2));
+}
+[data-fit]:not([data-fit="phone"]) .printer-slots--print .item-slot::before {
+    top: calc(100% - var(--sample) / 2);
+}
+.printer-slots .item-slot__amount {
+    top: 100%;
+    right: -4px;
+    bottom: auto;
+    left: -4px;
+    padding-top: 3px;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    line-height: 17px;
+    text-align: center;
+    text-shadow: none;
+    white-space: nowrap;
+    color: var(--c-text-muted);
+}
+/* Without its picture an item's name stands on its amount, a little wider than its place. */
+.printer-slots .item-slot__name {
+    top: auto;
+    bottom: 3px;
+    margin: 0 -3px;
+    font-weight: 450;
+}
+/* What's printing leads its line. */
+.printer-slots--print .item-slot__amount {
+    font-weight: 550;
+    color: var(--c-text-main);
+}
+.printer-slots .item-slot.is-closed .item-slot__amount {
+    color: var(--c-text-muted);
+}
+.printer-slots .item-slot[data-failed="true"] .item-slot__amount {
+    color: var(--c-danger-soft-text);
+}
+
+/* ---- The right side ---- */
+/* ---- Narrower lists: smaller slots, then the name over its line, then a phone's three lines ---- */
+[data-fit="line"] .printer-list,
+[data-fit="fold"] .printer-list {
+    --sample: 44px;
+    --print: 52px;
+    --slot-gap: 4px;
+    --print-gap: 14px;
+    --part-gap: 18px;
+}
+[data-fit="fold"] .printer-person__line,
+.viewport [data-fit="fold"] .printer-person__line.account-row--head {
+    grid-template-columns: minmax(0, 1fr) calc(2 * var(--print) + var(--print-gap)) minmax(0, 1fr);
+    column-gap: 14px;
+}
+[data-fit="line"] .printer-slots .item-slot__amount,
+[data-fit="fold"] .printer-slots .item-slot__amount {
+    font-size: 0.75rem;
+}
+[data-fit="fold"] .printer-person__line.account-row--head > :first-child {
+    display: none;
+}
+[data-fit="fold"] .printer-person__name,
+[data-fit="phone"] .printer-person__name {
+    grid-column: 1 / -1;
+    height: auto;
+    margin: 0;
+    line-height: 30px;
+}
+[data-fit="fold"] .printer-person__none,
+[data-fit="phone"] .printer-person__none {
+    grid-column: 1 / -1;
+    line-height: 20px;
+}
+.viewport [data-fit="fold"] .printer-person,
+.viewport [data-fit="phone"] .printer-person {
+    padding-bottom: 14px;
+}
+
+[data-fit="phone"] .printer-person__line {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    row-gap: 6px;
+}
+[data-fit="phone"] .printer-slots--print {
+    justify-content: center;
+    grid-template-columns: repeat(2, var(--print));
+    gap: 20px;
+}
+/* The names of the parts are only for the menu's search, which leads to them, and for screen readers. */
+.viewport [data-fit="phone"] .printer-person__line.account-row--head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }

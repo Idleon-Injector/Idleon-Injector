@@ -83,9 +83,12 @@ export const EditableFieldsRow = ({
     controlsClass = "",
     renderControls,
     renderExtraActions = null,
+    rowProps = {},
+    failure = null,
 }) => {
     const editor = useFieldEditor({ fields, normalize, write });
     const { status, reason, undo, handlers } = editor;
+    if (failure) van.derive(() => (failure.val = status.val === "error" ? reason.val : ""));
     // The row's buttons stay enabled while it saves, so Tab onto one never loses focus (a save during a save
     // runs after it); the save state beside the fields shows how it went.
     const actions = { ...editor, status: null };
@@ -98,7 +101,7 @@ export const EditableFieldsRow = ({
             joinClasses(typeof rowClass === "function" ? rowClass() : rowClass, saveStateClass(status.val, undo)),
         badgeClass,
         controlsClass,
-        rowProps: handlers,
+        rowProps: { ...rowProps, ...handlers },
         controls: [SaveState({ status, reason, undo }), ...toNodes(renderControls(actions)), ...extraActions],
     });
 };
@@ -171,6 +174,8 @@ export const columnKind = (column) =>
  *   `{ applyValue }`, so a button that puts a value in the fields (Royal Armory's Clear) saves it as the line's save.
  * A `blank` field (`{ key, blank: true }`) keeps its column empty on a line that hasn't that value, so the columns after
  * it stay in line.
+ * @param {{val: string}} [opts.failure] a state that holds why the last save failed, "" when it didn't (EditableNumberRow)
+ * @param {object} [opts.rowProps] the line's own attributes (a mob's picture plays while the line is pointed at)
  * @param {string|{val: string}} [opts.setAll] the key of the column its list's Set all sets (Farming's plot Rank), or
  *   the state of the column picked in the tray (Cooking's Speed, Fire, Luck): the line then counts as one of that
  *   list's lines, and saves there like a typed value, through writeManyVerified
@@ -185,7 +190,9 @@ export const ValueTableRow = ({
     afterWrite = null,
     runWrite = (task) => task(),
     action = null,
+    rowProps = {},
     setAll = null,
+    failure = null,
 }) => {
     const fields = allFields.filter((field) => !field.blank);
     const maxOf = (field) => {
@@ -254,6 +261,8 @@ export const ValueTableRow = ({
         },
         write,
         rowClass: "value-row",
+        rowProps,
+        failure,
         info,
         badge,
         renderControls: ({ draftStates, getDraftValue, setFieldFocused, applyValue }) =>
@@ -308,6 +317,8 @@ export const ValueTableRow = ({
                                     },
                                     inputProps: {
                                         "aria-label": `${name} ${field.label.toLowerCase()}`,
+                                        // No number to show (an Empty node's amount), but one can be typed.
+                                        ...(field.toDraft ? { placeholder: "–" } : {}),
                                         ...(field.max !== undefined
                                             ? { cap: () => (maxOf(field) < Infinity ? maxOf(field) : null) }
                                             : {}),

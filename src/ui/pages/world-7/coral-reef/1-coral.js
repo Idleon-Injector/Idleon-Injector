@@ -1,103 +1,57 @@
-import van from "../../../vendor/van-1.6.0.js";
+/**
+ * World 7 - Coral Reef: Coral
+ *
+ * The reef's five corals (CoralReef[n]: [0] the game's text, [1] max), each with its level (Spelunk[13][n]).
+ */
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import {
-    bonusText,
-    createStaticRowReconciler,
-    getOrCreateState,
-    toInt,
-} from "../../../components/views/account/accountShared.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { bonusText, toInt } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
-
-const CORAL_LEVELS_PATH = "Spelunk[13]";
-const CORAL_FIELDS = [
-    { index: 0, name: "Brain Coral" },
-    { index: 1, name: "Carnation Coral" },
-    { index: 2, name: "Anemone Coral" },
-    { index: 3, name: "Pillar Coral" },
-    { index: 4, name: "Paragorgia Coral" },
+// The game letters its pictures of the corals Number2Letter[26 + index], from "z", and ends a grown one's in 1.
+const CORALS = [
+    { name: "Brain Coral", picture: "z1" },
+    { name: "Carnation Coral", picture: "A1" },
+    { name: "Anemone Coral", picture: "B1" },
+    { name: "Pillar Coral", picture: "C1" },
+    { name: "Paragorgia Coral", picture: "D1" },
 ];
+const PILLAR = 3;
 
-const CoralRow = ({ entry, levelState }) =>
-    ClampedLevelRow({
-        valueState: levelState,
-        writePath: `${CORAL_LEVELS_PATH}[${entry.index}]`,
-        max: entry.maxLevel,
-        integerMode: "round",
-        renderInfo: () => RowTitles({ bonus: entry.bonus, name: entry.name }),
-        maxAction: true,
+const read = async () => {
+    const [rawCorals, pillarRaised, rawLevels] = await Promise.all([
+        readCList("CoralReef"),
+        readComputed("menagerie", "UnlockOwned", [9, 0]),
+        gga("Spelunk[13]"),
+    ]);
+    const corals = toIndexedArray(rawCorals ?? []);
+    const levels = toIndexedArray(rawLevels ?? []);
+    const things = CORALS.map(({ name, picture }, index) => {
+        const coral = toIndexedArray(corals[index] ?? []);
+        const max = toInt(coral[1], { min: 0 });
+        return {
+            id: String(index),
+            name,
+            picture: `reef:${picture}`,
+            words: upgradeWords(coral[0]),
+            fields: [
+                {
+                    path: `Spelunk[13][${index}]`,
+                    value: toInt(levels[index], { min: 0 }),
+                    // The game raises this max only when its coral menu opens.
+                    max: index === PILLAR && Number(pillarRaised) === 1 && max === 12 ? 15 : max,
+                },
+            ],
+        };
     });
+    return [{ id: "corals", large: true, columns: [5, 3], things }];
+};
 
-const CoralTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Coral Reef" });
-    const entriesState = van.state([]);
-    const levelStates = new Map();
-    const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
-
-    const buildEntries = (rawDefinitions, pillarUpgradeOwned) => {
-        const definitions = toIndexedArray(rawDefinitions ?? []);
-
-        return CORAL_FIELDS.map((field) => {
-            const definition = toIndexedArray(definitions[field.index] ?? []);
-            const baseMax = toInt(definition[1], { min: 0 });
-
-            return {
-                ...field,
-                bonus: bonusText(definition[0]),
-                // The game updates this definition only when opening its coral menu.
-                maxLevel: field.index === 3 && Number(pillarUpgradeOwned) === 1 && baseMax === 12 ? 15 : baseMax,
-            };
-        });
-    };
-
-    const reconcileCoralRows = () => {
-        reconcileRows(entriesState.val.map((entry) => `${entry.index}:${entry.maxLevel}`).join("|"), () =>
-            entriesState.val.map((entry) =>
-                CoralRow({
-                    entry,
-                    levelState: getOrCreateState(levelStates, entry.index),
-                })
-            )
-        );
-    };
-
-    const load = async () =>
-        run(async () => {
-            const [definitions, pillarUpgradeOwned] = await Promise.all([
-                readCList("CoralReef"),
-                readComputed("menagerie", "UnlockOwned", [9, 0]),
-            ]);
-            entriesState.val = buildEntries(definitions, pillarUpgradeOwned);
-            reconcileCoralRows();
-
-            const levels = toIndexedArray((await gga(CORAL_LEVELS_PATH)) ?? []);
-            for (const entry of entriesState.val) {
-                getOrCreateState(levelStates, entry.index).val = toInt(levels[entry.index], { min: 0 });
-            }
-        });
-
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Coral",
-        description: "Coral levels. Menagerie upgrades raise their max.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading the coral reef",
-        errorTitle: "Couldn't read the coral reef",
-        initialWrapperClass: "account-list",
-        body: div({ class: "account-list account-list--tabbed" }, ListPanel({ body: listNode })),
-    });
+// Its lines, for the menu's search.
+const lines = async () => {
+    const corals = toIndexedArray((await readCList("CoralReef")) ?? []);
+    return CORALS.map(({ name }, index) => [name, bonusText(toIndexedArray(corals[index] ?? [])[0])]);
 };
 
 export default definePage({
@@ -107,5 +61,13 @@ export default definePage({
     tab: "Coral",
     description: "Coral Reef levels, with max levels that include Menagerie upgrades.",
     keywords: ["Coral", "Reef"],
-    component: CoralTab,
+    lines,
+    component: () =>
+        UpgradesPage({
+            title: "Coral",
+            description: "Coral levels. Menagerie upgrades raise their max.",
+            what: "Coral",
+            word: (n) => (n === 1 ? "coral" : "corals"),
+            read,
+        }),
 });

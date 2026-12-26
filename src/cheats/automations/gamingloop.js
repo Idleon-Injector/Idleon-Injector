@@ -4,7 +4,14 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { TICK, gamingLoopStatus, runGamingLoop, startGamingLoop } from "../helpers/automation/gamingloop.js";
+import {
+    TICK,
+    gamingLoopStatus,
+    noteHarvest,
+    gamingLoopWaiting,
+    runGamingLoop,
+    startGamingLoop,
+} from "../helpers/automation/gamingloop.js";
 
 defineAutomation({
     id: "w5.automation.gamingloop",
@@ -13,5 +20,8 @@ defineAutomation({
     interval: TICK,
     tick: runGamingLoop,
     start: startGamingLoop,
+    stop: noteHarvest,
     status: gamingLoopStatus,
+    waiting: gamingLoopWaiting,
+    picks: () => [],
 });

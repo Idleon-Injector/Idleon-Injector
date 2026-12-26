@@ -3,7 +3,7 @@
 // value kept; rows with several fields save them together.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, kitchenRow, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -36,6 +36,7 @@ async function openPage(file, ready) {
 }
 
 const findRow = (root, label) =>
+    pressedRow(root, label) ??
     byClass(root, "account-row").find((node) => text(byClass(node, "account-row__name")[0]) === label);
 // The page shows its rows once it has read the game; until then its body is hidden.
 const pageRead = (root) =>
@@ -147,8 +148,7 @@ test("Escape puts the stored value back and saves nothing", async () => {
     type(input, 999);
     press(row, input, "Escape");
     await tick();
-    // This field binds its text to the draft; the test DOM records that binding as the value attribute.
-    assert.equal(input.attributes.value, stored);
+    assert.equal(input.value, stored);
     leave(row, input);
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(writesSince(start), []);
@@ -219,9 +219,8 @@ test("a value out of range shows the bound and doesn't save", async () => {
 });
 
 test("a row with several fields saves them together, once, when you leave the row", async () => {
-    const kitchenRow = (root) => findRow(root, "Kitchen 1");
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", (node) => Boolean(kitchenRow(node)));
-    const row = kitchenRow(root);
+    const root = await kitchenRow(game.gga.Cooking[0], 0);
+    const row = findRow(root, "Kitchen 1");
     const [speed, fire] = inputs(row);
     const start = requests.length;
     focus(speed);
@@ -241,9 +240,8 @@ test("a row with several fields saves them together, once, when you leave the ro
 
 // CodeRabbit on #106: taking back the reason put the stored value back in the corrected field, so it never saved.
 test("a refused draft fixed before moving to the row's next field keeps the fix and saves it", async () => {
-    const kitchenRow = (root) => findRow(root, "Kitchen 2");
-    const root = await openPage("src/ui/pages/world-4/cooking/1-tables.js", (node) => Boolean(kitchenRow(node)));
-    const row = kitchenRow(root);
+    const root = await kitchenRow(game.gga.Cooking[1], 1);
+    const row = findRow(root, "Kitchen 2");
     const [speed, fire] = inputs(row);
     focus(speed);
     type(speed, "");
@@ -264,18 +262,18 @@ test("a refused draft fixed before moving to the row's next field keeps the fix 
 });
 
 test("passing through a field that shows a rounded value keeps the exact value", async () => {
-    ola[253] = 1234567;
+    ola[253] = 1234567890123456800;
     const root = await openPage(OWL, rowLoaded("Feathers"));
     const row = findRow(root, "Feathers");
     const [input] = inputs(row);
     const start = requests.length;
     focus(input);
-    assert.equal(input.value, "1.23M");
+    assert.match(input.value, /^1\.23\D/);
     press(row, input, "Enter");
     leave(row, input);
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(writesSince(start), []);
-    assert.equal(ola[253], 1234567);
+    assert.equal(ola[253], 1234567890123456800);
 });
 
 // Lumi's call (2026-11-20): Max all lowers a level above its max; − and + don't jump it there. On a level above its
@@ -284,10 +282,10 @@ test("on a level above its max, + leaves it and − takes one off", async () => 
     const cap = Number(game.gga.CustomLists.h.SaltLicks[0][4]);
     game.gga.SaltLick[0] = cap + 5;
     const root = await openPage("src/ui/pages/world-3/salt-lick/salt-lick.js", (page) => {
-        const row = byClass(page, "account-row")[0];
+        const row = pressedRow(page, "Printer Samples");
         return row && inputs(row)[0]?.attributes.value === String(cap + 5);
     });
-    const row = byClass(root, "account-row")[0];
+    const row = pressedRow(root, "Printer Samples");
     const [input] = inputs(row);
     const step = (label) =>
         elements(row)

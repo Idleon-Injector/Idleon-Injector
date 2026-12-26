@@ -4,7 +4,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { runGaming, startGaming, gamingStatus } from "../helpers/automation/gaming.js";
+import { runGaming, gamingPicks, gamingStatus, gamingWaiting } from "../helpers/automation/gaming.js";
 
 defineAutomation({
     id: "w5.automation.gaming",
@@ -12,6 +12,7 @@ defineAutomation({
     label: "Gaming",
     interval: 1000,
     tick: runGaming,
-    start: startGaming,
     status: gamingStatus,
+    waiting: gamingWaiting,
+    picks: gamingPicks,
 });

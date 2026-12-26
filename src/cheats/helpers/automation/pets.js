@@ -12,10 +12,11 @@
  * { id: "wish" }) are ignored.
  */
 
-import { cList, firebase, gga, monsterDefs } from "../../core/globals.js";
+import { logDone } from "../../core/automations.js";
+import { cList, firebase, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { getOwnedCompanions, showsCheatPets } from "../companionTiers.js";
-import { inMap } from "./engine.js";
+import { countOn, inMap } from "./engine.js";
 
 const PET_ROOM = 41;
 const HOUR = 3600e3;
@@ -24,7 +25,6 @@ const HOUR = 3600e3;
 const now = () => 1000 * Number(gga.TimeAway.h.GlobalTime);
 const pets = () => getOwnedCompanions();
 const room = () => pets().length < Math.max(120, Number(firebase.getStorage()));
-const petName = (id) => monsterDefs[cList.CompanionDB[id][0]].h.Name.replace(/_/g, " ");
 const minutes = (ms) => Math.ceil(ms / 60e3);
 const duration = (ms) => (ms >= HOUR ? `${Math.floor(minutes(ms) / 60)}h ${minutes(ms) % 60}m` : `${minutes(ms)}m`);
 const setting = (id) => cheatConfig.automation.pets.find((entry) => String(entry.id) === id);
@@ -35,7 +35,6 @@ const switchedOn = (id) => Boolean(setting(id)?.on);
 // second request or lose the answer to one.
 let sent = false;
 let pending = null; // { count, time }: the one request whose pet hasn't shown up in the list yet
-let last = null; // { id, time }: the last pet pulled
 
 /**
  * The game fills DNSM.CompanionBon and CompanionLVz only when ActorEvents_577 starts (each map change), so a pet pulled
@@ -58,8 +57,8 @@ function notePulled() {
     if (pending && now() - pending.time > 60e3) pending = null;
     if (!pending || list.length <= pending.count) return;
     const entry = list[list.length - 1];
-    last = { id: Number(String(entry).split(",")[0]), time: pending.time };
     pending = null;
+    logDone("Pulled", "the free pet");
     // Away from a map (character select) the tables wait for the next map, which fills them from the list.
     if (inMap()) addBonus(entry);
 }
@@ -79,13 +78,26 @@ export function runPets() {
         send(setting("daily").box === "legacy" ? 0 : 4);
 }
 
-export function petsStatus() {
-    if (last && now() - last.time < HOUR)
-        return `Pulled ${petName(last.id)} ${Math.floor((now() - last.time) / 60e3)}m ago.`;
-    if (!switchedOn("daily")) return "Free pet switched off.";
-    if (showsCheatPets()) return "Off while the game shows the cheat's pets.";
+function blocker() {
+    if (!switchedOn("daily")) return "Free pet switched off";
+    if (showsCheatPets()) return "Off while the game shows the cheat's pets";
     const left = firebase.getFreeCompanionRemainingTime(now());
     if (left < 0) return "Waiting for a character to be in game";
-    if (left > 0) return `Next free pull in ${duration(left)}.`;
-    return room() ? "Free pull ready." : "Pet storage is full.";
+    return left > 0 || room() ? null : "Pet storage is full";
+}
+
+export const petsWaiting = () => {
+    const wait = blocker();
+    if (wait || firebase.getFreeCompanionRemainingTime(now()) > 0) return wait;
+    if (!inMap()) return "Waiting for a character to be in game";
+    return gga.CurrentMap === PET_ROOM ? "Waiting for you to leave the pet room" : null;
+};
+
+export const petsPicks = () => [countOn("switch", ["daily"], cheatConfig.automation.pets)];
+
+export function petsStatus() {
+    const wait = blocker();
+    if (wait) return wait;
+    const left = firebase.getFreeCompanionRemainingTime(now());
+    return left > 0 ? `Next free pull in ${duration(left)}` : "Free pull ready";
 }

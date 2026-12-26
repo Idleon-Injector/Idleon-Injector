@@ -1,0 +1,13 @@
+/* Six upgrades, three beside each other. */
+.forge-grid.press-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 8px;
+}
+.forge-grid .press-tile__name {
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+}
+.forge-grid .press-tile__note {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+}

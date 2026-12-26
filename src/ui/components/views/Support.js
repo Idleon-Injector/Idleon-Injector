@@ -2,7 +2,7 @@
  * Support (#411): what the account check finds in the save, then three steps to get help from lumbot. The check is
  * read fresh each time the page opens and after each Fix; the help report reads the same check, so the two match.
  * Fix is offered only where the check says how (a single value: NaN, Infinity, an amount's fraction, a vial over 13),
- * and the server copies the save first ("Before fix"), so History > Save copies takes it back. Copy report builds the help report fresh on each press (the
+ * and the server copies the save first ("Before fix"), so History > Backups takes it back. Copy report builds the help report fresh on each press (the
  * server's /api/support-report) and puts it on the clipboard; Open Discord goes to #ask-lumbot; the player pastes it in
  * their thread. The report itself stays folded away under "See what's in it" (Lumi: shown in full it "makes the page
  * scary"), and opening it shows the exact text that gets pasted.
@@ -18,12 +18,22 @@ import { RowTitles } from "./account/components/AccountRow.js";
 import { Said, replay, useSaid } from "../inPlace.js";
 import { clearCaches } from "./account/undo.js";
 import { CHARACTER_CHANGED, NO_CHARACTER, cleanName, normalCase } from "./account/accountShared.js";
-import { keyName } from "./SaveCopies.js";
+import { keyName } from "./saveKeyNames.js";
 
-const { div, span, button, a, kbd, pre, h4 } = van.tags;
+const { div, span, button, a, kbd, pre, h4, dl, dt, dd } = van.tags;
 
 export const ASK_LUMBOT_URL = "https://discord.com/channels/1474771518071378127/1510616432675782697";
 const COPIED_MS = 2500;
+
+/** The menu's keys (App.js). */
+const KEYS = [
+    ["Search the menu", "Ctrl K"],
+    ["Search this page", "/"],
+    ["Cheats", "1"],
+    ["Settings", "3"],
+    ["Value search", "4"],
+    ["DevTools", "5"],
+];
 
 /** Copy from a press that waited for the server: the old way first (it works in the game's frame), then the new one. */
 const copyText = async (text) => {
@@ -78,6 +88,7 @@ const placeWords = ({ path, place }) => {
     } else if (place.kind === "vial") text = place.name ? normalCase(place.name) : `Vial${many} ${numbers}`;
     else if (place.kind === "stamp")
         text = place.name ? cleanName(place.name) : `Stamp${many} ${numbers} in ${STAMP_TABS[place.tab]}`;
+    else if (place.kind === "outpost") text = `The outpost on ${cleanName(place.name, `map ${place.n}`)}`;
     else text = `Account option ${numbers}`;
     return { text, kind: place.kind };
 };
@@ -89,17 +100,20 @@ const problemWords = (problem) => {
     const { what } = problem;
     const slot = Boolean(SLOT_WORDS[kind]);
     let line = `${text} ${what}`;
-    if (/^is (NaN|-?Infinity)$/.test(what)) {
+    if (/^is (NaN|-?Infinity|not a number)$/.test(what)) {
         if (slot) line = `${text}: the amount${many ? "s are" : " is"} broken`;
         else if (LEVELS.has(kind)) line = `${text}: the level${many ? "s are" : " is"} broken`;
         else if (kind) line = `${text} is broken`;
         else line = many ? `${text}: ${problem.count} values are broken` : `${text}: a value is broken`;
     } else if (what === "has a fraction") line = `${text}: the amount${many ? "s have fractions" : " has a fraction"}`;
     else if (kind === "vial" && /^is \d/.test(what)) line = `${text} ${many ? "are" : "is"} level ${what.slice(3)}`;
+    else if (what === "is below 0") line = `${text}: the amount${many ? "s are" : " is"} below 0`;
     else if (what === "is empty")
-        line = kind
-            ? `${text} ${many ? "are" : "is"} empty`
-            : `${text}: ${many ? `${problem.count} parts are` : "a part is"} empty`;
+        line = slot
+            ? `${text}: the amount${many ? "s are" : " is"} missing`
+            : kind
+              ? `${text} ${many ? "are" : "is"} empty`
+              : `${text}: ${many ? `${problem.count} parts are` : "a part is"} empty`;
     else if (/^has \d+ rows$/.test(what)) line = `${text}: ${what.split(" ")[1]} saved`;
     else if (what === "is a list") line = `${text}: saved the wrong way`;
     const limit = /^A filled one/.test(problem.limit) ? "" : (HINTS[problem.limit] ?? problem.limit);
@@ -160,7 +174,7 @@ const SaveCheck = () => {
             headSaid.say(
                 "done",
                 `${answer.before ? "Fixed." : "Already fixed."}${cleared ? "" : " Totals may be off. Refresh."}${
-                    answer.before ? " Undo it in History › Save copies." : ""
+                    answer.before ? " Undo it in History › Backups." : ""
                 }`
             );
         } catch (error) {
@@ -223,7 +237,7 @@ const SaveCheck = () => {
     };
 
     // Each opening reads the save again, and so does news of the check from elsewhere (the check at start, a report)
-    // while the page is open, so the list and the sidebar's mark agree.
+    // while the page is open, so the list is never an old one.
     van.derive(() => {
         void store.app.saveBroken;
         if (store.app.activeTab === VIEWS.SUPPORT.id) void read();
@@ -392,41 +406,60 @@ export const Support = () => {
             div(
                 { class: "account-sub-tab-pane active history-pane support-page" },
                 AccountTabHeader({ title: "Support", description: "Something broke? lumbot can look at it." }),
-                SaveCheck(),
                 div(
-                    { class: "tabbed-list no-tabs is-short support-steps" },
+                    { class: "support-parts" },
                     div(
-                        { class: "tabbed-list__body" },
-                        Step(
-                            1,
-                            "Copy the report",
-                            "Nothing private in it.",
-                            Said({ said: copySaid.said, className: "support-said" }),
-                            copyButton
+                        { class: "support-help" },
+                        SaveCheck(),
+                        div(
+                            { class: "tabbed-list no-tabs is-short support-steps" },
+                            div(
+                                { class: "tabbed-list__body" },
+                                Step(
+                                    1,
+                                    "Copy the report",
+                                    "Nothing private in it.",
+                                    Said({ said: copySaid.said, className: "support-said" }),
+                                    copyButton
+                                ),
+                                Step(
+                                    2,
+                                    "Open Discord",
+                                    "Go to #ask-lumbot.",
+                                    Said({ said: openSaid.said, className: "support-said" }),
+                                    discord
+                                ),
+                                Step(
+                                    3,
+                                    "Paste it in your lumbot thread",
+                                    "Add what went wrong.",
+                                    kbd({ class: "menu-bar__kbd support-kbd" }, "Ctrl V")
+                                )
+                            )
                         ),
-                        Step(
-                            2,
-                            "Open Discord",
-                            "Go to #ask-lumbot.",
-                            Said({ said: openSaid.said, className: "support-said" }),
-                            discord
-                        ),
-                        Step(
-                            3,
-                            "Paste it in your lumbot thread",
-                            "Add what went wrong.",
-                            kbd({ class: "menu-bar__kbd support-kbd" }, "Ctrl V")
+                        div({ class: "support-peek-line" }, toggle),
+                        div({ id: "support-report-text", class: "support-report", hidden: () => !open.val }, () =>
+                            text.val
+                                ? pre(
+                                      { class: "support-report__text", tabindex: "0", "aria-label": "The report" },
+                                      text.val
+                                  )
+                                : div(
+                                      { class: "support-report__wait", role: "status" },
+                                      building.val ? "Reading your save…" : "Couldn't make the report. Try again."
+                                  )
+                        )
+                    ),
+                    dl(
+                        { class: "support-keys" },
+                        ...KEYS.map(([what, key]) =>
+                            div(
+                                { class: "support-keys__row" },
+                                dt(what),
+                                dd(kbd({ class: "menu-bar__kbd support-kbd" }, key))
+                            )
                         )
                     )
-                ),
-                div({ class: "support-peek-line" }, toggle),
-                div({ id: "support-report-text", class: "support-report", hidden: () => !open.val }, () =>
-                    text.val
-                        ? pre({ class: "support-report__text", tabindex: "0", "aria-label": "The report" }, text.val)
-                        : div(
-                              { class: "support-report__wait", role: "status" },
-                              building.val ? "Reading your save…" : "Couldn't make the report. Try again."
-                          )
                 )
             )
         )

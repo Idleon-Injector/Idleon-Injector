@@ -1,7 +1,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { getNumberInputLiveRaw, NumberInput, setNumberInputValue } from "../../NumberInput.js";
 import { ActionButton } from "./components/ActionButton.js";
-import { watchOneLine } from "./components/AccountRow.js";
+import { RowMore, watchOneLine } from "./components/AccountRow.js";
 import { joinClasses, resolveValue, toNodes } from "./accountShared.js";
 import { SaveState, saveStateClass } from "./autoSave.js";
 import { useNumericEditor } from "./useNumericEditor.js";
@@ -20,16 +20,20 @@ const { div, span } = van.tags;
  *   value unchanged and resets the draft, without success feedback.
  * - `cap` (a number or a function returning one) shows muted inside the field after the value: "2 / 15". Only a
  *   real cap, the value Max fills up to; a number that isn't a limit never gets the slash. A row with a cap has Max
- *   (DESIGN.md's Page standards), filling up to the cap, unless `maxAction` names its own; a row with no button of
- *   its own keeps Max's room empty in a list of mixed fields (`field-columns`) where some line has Max, so the fields
- *   line up.
+ *   (DESIGN.md's Page standards), filling up to the cap, unless `maxAction` names its own.
  * - `renderBadge(value)` is a state (Equipped, Locked), a plain muted word just before the field.
- * - `unset` is a stored value that means "not set" (a locked talent's -1); the field shows it empty, and leaving the
- *   empty field untouched saves nothing.
+ * - `unset` is a stored value that means "no number here" (a locked talent's or a complete achievement's -1): the row
+ *   shows no field and no buttons, its badge says it, and only what the last save said (Undo) stays.
  * - `setAll` makes the row a line its list's Set all acts on (`linesIn`): `{ min, path }`, where `path` (the one place
  *   the value lives) lets many lines save in one write; without it each line saves through `write`. Only for a row
  *   whose `write` takes the value as the field shows it. `refuse(value)`, when given, names a value `write` can't take
  *   (Set all then writes nothing).
+ * - `failure`, a state, holds why the last save failed ("" when it didn't; the page sets it to "" once something else
+ *   saved the value), for a page that says it where the row was
+ *   opened from, once the row is closed.
+ * - `dropWhenOff` puts the stored value back when `disabled` turns the row off, with what it said: what was typed was for
+ *   something that's gone, and a field that's off can't take it back itself.
+ * - `more: false` leaves out the touch screen's "…" (RowMore): the row then shows its own buttons while it is in use.
  */
 
 // The rows a Set all can act on, by row (see `setAll` above). `linesMade` goes up as rows are made, so a tray that
@@ -40,7 +44,8 @@ const linesMade = van.state(0);
 /**
  * Make `row` a line its list's Set all acts on: `{ row, valueState, cap(), min(), path(), write, unset, disabled(),
  * refuse? }` (see `setAll` above; a table's line registers the one column Set all sets, ValueTableRow's `setAll`, and
- * names it in `column`). A getter is read when Set all takes its lines, so a column picked later doesn't change them.
+ * names it in `column`; one that has no other column adds `ownColumn: true`). A getter is read when Set all takes its
+ * lines, so a column picked later doesn't change them.
  */
 export const registerSetAllLine = (row, line) => {
     linesMade.val++;
@@ -90,6 +95,9 @@ export const EditableNumberRow = ({
     disabled = null,
     unset = null,
     setAll = null,
+    dropWhenOff = false,
+    more = true,
+    failure = null,
 }) => {
     const {
         onfocus: userOnfocus,
@@ -107,13 +115,23 @@ export const EditableNumberRow = ({
     };
     // A real cap is what Max fills up to, so a capped row has Max; it steps aside while the cap is unknown.
     const max = maxAction ?? (cap === null ? null : { value: capNow, hidden: () => capNow() === null });
+    const isUnset = (value) => unset !== null && value === unset;
     const formatCommittedValue = (value) =>
-        unset !== null && value === unset
-            ? ""
-            : typeof formatter === "function"
-              ? formatter(value ?? 0)
-              : String(value ?? 0);
-    const { inputValue, status, reason, undo, handlers, run, isDisabled, applyValue, focus, blur } = useNumericEditor({
+        isUnset(value) ? "" : typeof formatter === "function" ? formatter(value ?? 0) : String(value ?? 0);
+    const {
+        inputValue,
+        status,
+        reason,
+        undo,
+        handlers,
+        run,
+        isDisabled,
+        applyValue,
+        focus,
+        blur,
+        cancel,
+        failedBefore,
+    } = useNumericEditor({
         valueState,
         normalize,
         write,
@@ -122,8 +140,25 @@ export const EditableNumberRow = ({
         disabled: () => Boolean(resolveValue(disabled)) || Boolean(resolveValue(inputDisabled)),
     });
 
+    if (dropWhenOff) {
+        let off = false;
+        van.derive(() => {
+            const now = isDisabled();
+            if (now && !off) cancel();
+            off = now;
+        });
+    }
+    if (failure) {
+        // The row was made again after a save failed: it goes on saying why.
+        if (failure.rawVal) failedBefore(failure.rawVal);
+        // A refused undo isn't one: the value was saved, and the row says why it stays.
+        van.derive(() => (failure.val = status.val === "error" && !undo.refused.val ? reason.val : ""));
+        // The page took it back (All to saved it, a Refresh read it): the row lets go of it too.
+        van.derive(() => failure.val === "" && status.rawVal === "error" && cancel());
+    }
+
     // Buttons stay enabled while the row saves, so Tab onto one never loses focus; a click then saves after it.
-    const renderBuiltInAction = (action, fallbackLabel, fallbackValue, variant = "quiet", className = "") => {
+    const renderBuiltInAction = (action, fallbackLabel, fallbackValue, variant = "quiet") => {
         if (!action) return null;
 
         const actionValue = action.value ?? fallbackValue;
@@ -135,7 +170,6 @@ export const EditableNumberRow = ({
         return ActionButton({
             label: () => resolveValue(actionLabel),
             variant,
-            className,
             buttonProps: action.hidden ? { hidden: action.hidden } : {},
             disabled: actionDisabled,
             onClick: (e) => {
@@ -160,6 +194,7 @@ export const EditableNumberRow = ({
 
     const info = div({ class: "account-row__info" }, ...toNodes(renderInfo()));
     const oneLine = watchOneLine(info);
+    const rowMore = more ? RowMore(info) : null;
     const row = div(
         {
             class: () =>
@@ -167,9 +202,20 @@ export const EditableNumberRow = ({
                     "account-row account-row--value",
                     typeof rowClass === "function" ? rowClass() : rowClass,
                     saveStateClass(status.val, undo),
-                    oneLine.val && "account-row--one-line"
+                    oneLine.val && "account-row--one-line",
+                    // A row that just lost its field (Done) has nothing open any more, and no "…" to close it with.
+                    rowMore && (rowMore.open() && !isUnset(valueState.val) ? "has-more is-more" : "has-more"),
+                    // Only the field: a list's row then shows no "…", a tap on the number gives it its − and +.
+                    rowMore && !max && !resetAction && !extraActions.length && "has-more--field"
                 ),
             ...handlers,
+            // While the number, its − or its + has the focus: on a phone the + stands where the row's "…" is.
+            onfocusin: (e) =>
+                row.toggleAttribute("data-in-number", row.querySelector(".number-input-wrapper").contains(e.target)),
+            onfocusout: (e) => {
+                row.removeAttribute("data-in-number");
+                handlers.onfocusout?.(e);
+            },
         },
         info,
         // The badge only adds what the field doesn't say, a state; the value and its cap show once, in the field.
@@ -190,6 +236,8 @@ export const EditableNumberRow = ({
                 class: () =>
                     joinClasses(
                         "account-row__controls",
+                        isUnset(valueState.val) &&
+                            `account-row__controls--${status.val || undo.offer.val ? "said" : "locked"}`,
                         typeof controlsClass === "function" ? controlsClass() : controlsClass
                     ),
             },
@@ -213,18 +261,11 @@ export const EditableNumberRow = ({
                 onDecrement: step(-1, userOnDecrement),
                 onIncrement: step(1, userOnIncrement),
             }),
-            // Max's room, kept empty on a row with no button of its own (shown only in `field-columns`).
-            !resetAction && !extraActions.length
-                ? span({
-                      class: "account-row__max-slot",
-                      "aria-hidden": "true",
-                      hidden: () => Boolean(max) && !max.hidden?.(),
-                  })
-                : null,
-            ...toNodes(renderBuiltInAction(max, "Max", undefined, "quiet", "account-row__max")),
+            ...toNodes(renderBuiltInAction(max, "Max")),
             ...toNodes(renderBuiltInAction(resetAction, "Reset", 0, "danger")),
             ...extraActions
-        )
+        ),
+        rowMore?.button ?? null
     );
     if (setAll)
         registerSetAllLine(row, {
@@ -238,14 +279,5 @@ export const EditableNumberRow = ({
             disabled: isDisabled,
             refuse: setAll.refuse,
         });
-    // Max's room is kept only in a list where some line shows Max: the closest list of mixed fields says so (`has-max`)
-    // once this row is laid out, and again whenever its Max comes or goes.
-    van.derive(() => {
-        max?.hidden?.();
-        requestAnimationFrame(() => {
-            const list = row.closest?.(".field-columns");
-            list?.classList.toggle("has-max", Boolean(list.querySelector(".account-row__max:not([hidden])")));
-        });
-    });
     return row;
 };

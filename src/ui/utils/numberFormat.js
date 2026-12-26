@@ -32,6 +32,16 @@ export function formatNumber(value) {
 }
 
 /**
+ * A typed number without the commas between its thousands. Commas left askew by typing inside a number go too
+ * ("1,2345"), but one with one or two digits after it, or after a 0, may be a decimal comma ("1,5T", "0,5"): it stays, so
+ * the number is refused instead of saved ten times too big.
+ */
+export const noCommas = (raw) => {
+    const typed = String(raw ?? "");
+    return /^\s*(0+,|\d+,\d{0,2}(?![\d,]))/.test(typed) ? typed : typed.replace(/,/g, "");
+};
+
+/**
  * Parse a formatted number string back to a numeric value.
  * Handles suffixes: K, M, B, T, Q, QQ, QQQ and scientific Exx notation.
  * Returns null if the string cannot be parsed.
@@ -103,3 +113,13 @@ export function formatTimeLeft(hours) {
     if (days) return `${days}d ${Math.floor(rest / 60)}h`;
     return rest >= 60 ? `${Math.floor(rest / 60)}h ${rest % 60}m` : `${rest}m`;
 }
+
+/** How long ago a moment was: "just now", "5 min ago", "3 h ago", "2 days ago". */
+export const ago = (at) => {
+    const minutes = Math.floor((Date.now() - at) / 60e3);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+    const days = Math.floor(minutes / 1440);
+    return days === 1 ? "1 day ago" : `${days} days ago`;
+};

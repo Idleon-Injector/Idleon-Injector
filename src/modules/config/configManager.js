@@ -84,12 +84,118 @@ function migrateColliderRename(cheats) {
     delete cheats.w5.collider;
 }
 
+// Settings under another name now, the old one first: the game's own name for the weapon power chip is weppow, and the
+// sigil speed sat under the alchemy cheat, which doesn't read it.
+const RENAMED_SETTINGS = [
+    ["w4.chipbonuses.weappow", "w4.chipbonuses.weppow"],
+    ["w2.alchemy.sigilspeed", "w2.sigilspeed"],
+];
+// Settings that are gone: names the game never asks for, item numbers, bonuses any change turned off, and a picture's
+// place. OwlFeatherShinyGe isn't renamed to the game's OwlFeatherShinyGen: that always answers 0 and is added to the
+// feathers, so 2x would do nothing and a saved number would hand out feathers.
+const REMOVED_SETTINGS = [
+    "w1.owl.OwlFeatherShinyGe",
+    "w3.collider.AtomsUnlocked",
+    "w5.sailing.BoatUpgCostType",
+    "w6.farming.MarketCostType",
+    "w6.farming.StickersPerRow",
+    "w6.arcane.Arcane_HP",
+    "w6.arcane.ArcaneMultishotPCT",
+    "w7.gallery.InitializeTrophyBonuses",
+    "w7.gallery.InitializeNametagBonuses",
+];
+// Settings that are switches now: the game takes 1 as yes and anything else as no.
+const SWITCH_SETTINGS = ["w5.divinity.Bonus_MAJOR", "w6.farming.OGunlocked", "w6.farming.AttemptMegacropGrowth"];
+
+/**
+ * Whether a saved formula gives the game a yes or no for both of its own answers. One that also reads the game's
+ * arguments (hand-written: the menu's formulas take the value alone) can't be judged here, so it is kept.
+ */
+function answersYesOrNo(formula) {
+    if (formula.length > 1) return true;
+    try {
+        return [0, 1].every((own) => [0, 1].includes(Number(formula(own))));
+    } catch {
+        return true;
+    }
+}
+
+/**
+ * Bring a config file's cheat settings to today's names, in place: a renamed one takes its saved value along, one that is
+ * gone is dropped, and a switch saved as a multiplier (2x made the game's yes a no) goes back to the game's own answer.
+ */
+function migrateSettings(cheats) {
+    const holderOf = (path) => {
+        const holder = valueAt(cheats, path.slice(0, -1));
+        return holder && typeof holder === "object" ? holder : {};
+    };
+    for (const [from, to] of RENAMED_SETTINGS) {
+        const [oldPath, newPath] = [from.split("."), to.split(".")];
+        const [oldKey, newKey] = [oldPath.at(-1), newPath.at(-1)];
+        const [oldHolder, newHolder] = [holderOf(oldPath), holderOf(newPath)];
+        if (oldKey in oldHolder && !(newKey in newHolder)) newHolder[newKey] = oldHolder[oldKey];
+        delete oldHolder[oldKey];
+    }
+    for (const setting of REMOVED_SETTINGS) {
+        const path = setting.split(".");
+        delete holderOf(path)[path.at(-1)];
+    }
+    for (const setting of SWITCH_SETTINGS) {
+        const path = setting.split(".");
+        const holder = holderOf(path);
+        const saved = holder[path.at(-1)];
+        if (typeof saved === "function" && !answersYesOrNo(saved)) delete holder[path.at(-1)];
+    }
+}
+
 /** Its startup list can hold `w5 collider` too, or both names: they run as one `w3 collider`, so it isn't flipped off. */
 function migrateColliderStartup(list) {
     const renamed = list.map((command) =>
         typeof command === "string" ? command.replace(/^w5 collider(?= |$)/, "w3 collider") : command
     );
     return [...new Set(renamed)];
+}
+
+/** A list of commands with the Tar Pit's automation as Poppy's, which it is part of now, each command once. */
+const tarPitAsPoppy = (list) => [
+    ...new Set(list.map((command) => (command === "automation tarpit" ? "automation poppy" : command))),
+];
+
+/**
+ * The Tar Pit was an automation of its own in 3.0; now "automation poppy" buys its upgrades too. A file from then moves
+ * over as it is read, and any save writes it moved: "tarpit" becomes "poppyTarpit", so a file is only ever moved once.
+ * Nothing may be bought that wasn't before, so with only one of the two in the startup cheats, the other's upgrades are
+ * switched off (their stop-at and "Save for it" stay). In a file that was already moved, "automation tarpit" was typed
+ * in later and only means Poppy: the picks stay. Run on the file's own settings, before the defaults go under.
+ */
+function moveTarPitToPoppy(file) {
+    const automation = file.cheatConfig?.automation;
+    const startup = Array.isArray(file.startupCheats) ? file.startupCheats : [];
+    // The exact commands: with anything after its name ("automation poppy 1") the game refuses a switch.
+    const poppyRan = startup.includes("automation poppy");
+    const tarPitRan = startup.includes("automation tarpit");
+    const switchOff = (key) => {
+        if (!Array.isArray(automation?.[key])) return;
+        automation[key] = automation[key].map((item) => (item?.on ? { ...item, on: false } : item));
+    };
+    if (automation && typeof automation === "object") {
+        migrateAutomationShape(automation);
+        const has = (...keys) => keys.some((key) => automation[key] !== undefined);
+        const moved = has("poppyTarpit", "poppyTarpitSaving") && !has("tarpit", "tarpitSaving");
+        if (poppyRan && !tarPitRan) switchOff("tarpit");
+        if (tarPitRan && !poppyRan && !moved) switchOff("poppy");
+        // An older version that ran on a moved file wrote "tarpit" again: what it wrote is the newer one.
+        for (const [from, to] of [
+            ["tarpit", "poppyTarpit"],
+            ["tarpitSaving", "poppyTarpitSaving"],
+        ]) {
+            if (automation[from] !== undefined) automation[to] = automation[from];
+            delete automation[from];
+        }
+    }
+    if (tarPitRan) file.startupCheats = tarPitAsPoppy(startup);
+    const pins = file.injectorConfig?.pinnedCheats;
+    if (Array.isArray(pins)) file.injectorConfig.pinnedCheats = tarPitAsPoppy(pins);
 }
 
 /**
@@ -130,6 +236,7 @@ let startupMigration = null;
  * without its family switches when it had any, else null.
  */
 function applyCustomConfig(config, customConfig) {
+    if (customConfig) moveTarPitToPoppy(customConfig);
     if (customConfig?.injectorConfig) {
         validateConfig(config.injectorConfig, customConfig.injectorConfig, "injectorConfig");
         config.injectorConfig = deepMerge(config.injectorConfig, customConfig.injectorConfig);
@@ -145,6 +252,7 @@ function applyCustomConfig(config, customConfig) {
 
     if (customConfig?.cheatConfig) {
         migrateColliderRename(customConfig.cheatConfig);
+        migrateSettings(customConfig.cheatConfig);
         // The caps are gone (2026-12-02): a file from before still has them, so they'd show as settings that
         // do nothing. Dropped here; the next save writes the file without them.
         delete customConfig.cheatConfig.maxval;
@@ -523,6 +631,9 @@ exports.injectorConfig = ${objToString(injectorConfigDiff)};
     // The file holds what this save sent, so an earlier refused save's value there is no longer the one to keep.
     dropHeld(refusedByGame, parsedUiCheatConfig, sentAny);
     if (filteredInjectorConfig) deepMerge(injectorConfig, filteredInjectorConfig);
+    // The strip in the game's bar shows the pins too. A game that isn't there gets them when it's injected again.
+    if (gameBridge && receivedFullConfig.injectorConfig?.pinnedCheats)
+        await gameBridge.callHelper("setPinnedCheats", [injectorConfig.pinnedCheats]).catch(() => {});
     if (!gameBridge || !receivedFullConfig.cheatConfig) return { brokenFileKeptAs, copy };
     // The file is written, so a game that can't be reached doesn't fail the save. A closed or reloading game
     // throws instead of answering; like one that isn't attached, it gets the saved settings when injected again.

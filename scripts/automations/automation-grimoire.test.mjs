@@ -5,10 +5,11 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
-const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+const { getAutomations, inWords } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 
 const FEMUR = 330;
@@ -95,7 +96,9 @@ test("it buys switched-on upgrades cheapest first with their own bone, as the me
     assert.equal(gga.OptionsListAccount[RIBCAGE], 40);
     assert.equal(gga.OptionsListAccount[480], 7 + 6, "the masterclass level counter counts each level");
     assert.equal("GrimoireTotLV" in gga.DNSM.h, false, "the cached total level is dropped");
-    assert.equal(grimoire().status, "Buying 3 upgrades; 6 levels bought since it started");
+    assert.equal(grimoire().status, "Buying cheapest first");
+    assert.deepEqual(didOf("classes.automation.grimoire"), ["Bought 3 upgrades"]);
+    assert.deepEqual(standsOf("classes.automation.grimoire").picks, [{ what: "upgrade", on: 3, total: 4 }]);
 
     // Nothing more is affordable: the next tick buys nothing.
     mock.timers.tick(1000);
@@ -201,6 +204,12 @@ test("it waits outside a character's map and says why, and says when nothing is 
     context["com.stencyl.Engine"].engine.scene = { name: "Town" };
     mock.timers.tick(1000);
     assert.equal(gga.Grimoire[0] > 0, true);
-    assert.match(grimoire().status, /^Buying 1 upgrade; \d+ levels bought since it started$/);
+    assert.match(grimoire().status, /^Buying cheapest first$/);
     await cheat("automation grimoire", false);
+});
+
+test("a line names an upgrade without the game's marks", () => {
+    assert.equal(inWords("Knockout!_(#)_製"), "Knockout!");
+    assert.equal(inWords("Wraith_Damage_製_(Tap_for_more_info)"), "Wraith Damage");
+    assert.equal(inWords("ROID_RAGIN"), "Roid Ragin");
 });

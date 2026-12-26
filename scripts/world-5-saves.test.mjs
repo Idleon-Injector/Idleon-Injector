@@ -29,7 +29,6 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const open = (file) => importRepo(file).then((page) => page.default.component());
 
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
-const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
 const flip = (row, on) => switchOf(row).listeners.change({ target: { checked: on } });
 // Hold the game's writes until released, to act while a save runs.
 const holdWrites = () => {
@@ -51,19 +50,26 @@ test("superbits: two superbits flipped on while the first saves both stay unlock
     const root = await open("src/ui/pages/world-5/gaming/gaming.js");
     const tab = elements(root).find((node) => node.attributes.role === "tab" && text(node).trim() === "Superbits");
     tab.listeners.click({});
-    // The Superbits tab's own rows (the Rat King's crowns have switches too).
     const pane = elements(root).find((node) => node.attributes.id === tab.attributes["aria-controls"]);
-    const locked = () => byClass(pane, "account-row").filter((row) => switchOf(row) && wordsOf(row) === "");
+    const locked = () => byClass(pane, "press-tile").filter((tile) => text(tile).endsWith("Locked"));
     await until(() => locked().length >= 2, "two locked superbits");
     const [first, second] = locked();
+    // Its switch stands on the right once it is pressed.
+    const unlock = async (tile) => {
+        const name = text(byClass(tile, "press-tile__name")[0]);
+        tile.listeners.click({ preventDefault() {}, currentTarget: tile, target: tile, detail: 1 });
+        const own = () => byClass(root, "press-lines").find((side) => text(side).startsWith(name));
+        await until(own, name);
+        return flip(byClass(own(), "press-switch")[0], true);
+    };
     const release = holdWrites();
-    const saves = [flip(first, true)];
+    const saves = [unlock(first)];
     await tick();
-    saves.push(flip(second, true));
-    await tick();
+    saves.push(unlock(second));
+    await new Promise((resolve) => setTimeout(resolve, 60));
     release();
     await Promise.all(saves);
-    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to save");
+    await until(() => [first, second].every((tile) => text(tile).endsWith("Unlocked")), "both to save");
     assert.equal(String(gga.Gaming[12]).length, before.length + 2, "the game holds both new letters");
     gga.Gaming[12] = before;
 });

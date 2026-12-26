@@ -1,7 +1,7 @@
 /**
  * The Cheats area: every cheat that isn't on a system's own page, in the page's own pieces. Its groups are the tabs
  * of one list (`TabbedList`), each row the one a page's cheats panel has (`CheatRow`): the cheat's short name with its
- * command small under it, then its value field and its switch or Run, and its settings in the row it opens. The top
+ * command small under it, then its value field and its switch or Run; how strong it is opens at the row, over the page. The top
  * bar searches this page like any other. Dangerous comes last, says what it can do, and its
  * commands ask "Click again" before they run.
  */
@@ -15,13 +15,13 @@ import { EmptyState } from "../EmptyState.js";
 import { CheatRow, useCheatsConfig } from "../SystemCheats.js";
 import { TabbedList } from "./account/tabShared.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
-import { balanceFrame } from "./Pages.js";
 import { revealFound } from "../../utils/index.js";
 import { isPageCheat } from "../../menu/pageCheats.js";
 import { cheatOf, entriesOf } from "../../menu/cheatIndex.js";
 import { cheatName } from "../../menu/cheatNames.js";
 import { VALUE_COMMANDS, valueCommandOf } from "../../menu/valueCommands.js";
 import { disarm } from "../inPlace.js";
+import { useOpenSettings } from "../openSettings.js";
 
 const { button, div, p, span } = van.tags;
 
@@ -55,13 +55,15 @@ export const cheatGroups = (cheats) => {
 };
 
 export const Cheats = () => {
-    // The config holds the cheats' settings: read now, and again each time the area is shown (Settings may have
+    // The config holds how strong the cheats are: read now, and again each time the area is shown (Raw settings may have
     // changed it). Each save reads its own back.
     const { config, loadFailed, load } = useCheatsConfig();
     van.derive(() => {
         if (store.app.activeTab === VIEWS.CHEATS.id) load();
     });
-    const openId = van.state(null);
+    // A cheat's settings float at its row, as on Home: nothing in the list moves.
+    const rowOf = (cheat) => list.querySelector(`[data-cheat="${CSS.escape(cheat ?? "")}"]`);
+    const openId = useOpenSettings(rowOf);
     const activeId = van.state(CATEGORY_ORDER[0]);
 
     // Built again only when the list of cheats itself changes, so rows keep their state as cheats turn on and off.
@@ -80,7 +82,7 @@ export const Cheats = () => {
                 : null,
             ...rows.map((cheat) => CheatRow(cheat, { openId, config }))
         );
-    const list = div({ class: "cheats-list" }, () => {
+    const list = div({ class: "cheats-list", onkeydown: openId.onkeydown }, () => {
         if (shape.val === "loading") return div({ class: "account-loader" }, Loader({ text: "Loading cheats" }));
         if (shape.val === "failed")
             return EmptyState({ failed: true, title: "Couldn't load the cheats", subtitle: store.app.cheatsError });
@@ -113,32 +115,23 @@ export const Cheats = () => {
         const cheats = store.data.cheats;
         if (!n || n === shownFocus || !cheats.length) return;
         shownFocus = n;
-        // A page cheat's row is on its page, not here; its setting still opens in the drawer here, and is shown below.
-        if (!isPageCheat(value)) {
-            // A value command's row has no entry of its own in the list: its values carry its group.
-            const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
-            activeId.val = found?.category || "general";
-            revealFound(() => {
-                const row = list.querySelector(`[data-cheat="${CSS.escape(value)}"]`);
-                const choice = fill && row?.querySelector(".value-fields__choice");
-                if (choice) {
-                    choice.value = fill;
-                    choice.dispatchEvent(new Event("input"));
-                    return choice;
-                }
-                return row;
-            }, focus && !setting);
-        }
-        if (setting) revealFound(() => document.querySelector(`[data-config-key="${CSS.escape(setting)}"]`), focus);
+        // A value command's row has no entry of its own in the list: its values carry its group.
+        const found = cheatOf(cheats, value) ?? entriesOf(cheats, value)[0];
+        activeId.val = found?.category || "general";
+        // A setting is in its cheat's strength, which opens at the row.
+        if (setting) openId.open(value);
+        revealFound(() => {
+            const row = rowOf(value);
+            if (setting) return row?.querySelector(`[data-setting="${CSS.escape(setting)}"]`);
+            const choice = fill && row?.querySelector(".value-fields__choice");
+            if (!choice) return row;
+            choice.value = fill;
+            choice.dispatchEvent(new Event("input"));
+            return choice;
+        }, focus);
     });
 
-    const toggleConfig = () => {
-        store.clearForcedConfigPath();
-        if (store.app.configDrawerOpen) store.closeConfigDrawer();
-        else store.openConfigDrawer();
-    };
-
-    const root = div(
+    return div(
         { id: "cheats-tab", class: "tab-pane", "data-page": "cheats" },
         div(
             { class: "cheats-view" },
@@ -147,16 +140,6 @@ export const Cheats = () => {
                 AccountTabHeader({
                     title: "Cheats",
                     description: "Cheats not on a page, by kind. On until the injector restarts.",
-                    actions: button(
-                        {
-                            type: "button",
-                            class: () =>
-                                `btn-quiet btn-sm config-drawer-toggle ${store.app.configDrawerOpen ? "active" : ""}`,
-                            "aria-pressed": () => String(Boolean(store.app.configDrawerOpen)),
-                            onclick: toggleConfig,
-                        },
-                        "Config"
-                    ),
                 })
             ),
             // Without the config the settings aren't known: said here, with a way to read it again (a page's panel's way).
@@ -169,6 +152,4 @@ export const Cheats = () => {
             list
         )
     );
-    balanceFrame(root);
-    return root;
 };

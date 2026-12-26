@@ -77,6 +77,27 @@ export const wardrobeDefinitions = () => ({
     StonePremWIS: stone("Premium_Stone", "Main_Stat,3"),
 });
 
+/** Every item the ready-made loadouts name, for a page that shows all of them: the ones above, and a plain one for the rest. */
+export const everyLoadoutsItems = (presets) => {
+    const types = [
+        ...["aHelmet", "aWeapon", "aShirt", "aPendant", "aPants", "aRing", "aShoes", "aRing", "", "aKeychain", ""],
+        ...["aKeychain", "", "aChatRingMTX", "", "aGown"],
+    ];
+    const tools = ["aPick", "aHatchet", "aFishingRod", "aBugNet", "aTrap", "aSkull", "aDNAgun"];
+    const items = {};
+    const add = (id, make) => (items[id] ??= make(id.replace(/^Equipment/, "")));
+    for (const { weapons, equipment, tools: held, food: foods, obols } of presets) {
+        for (const [Class, id] of Object.entries(weapons))
+            add(id, (name) => item(name, "aWeapon", { Class: Class.toUpperCase() }));
+        equipment.forEach((id, slot) => add(id, (name) => item(name, types[slot])));
+        held.forEach((id, slot) => add(id, (name) => item(name, tools[slot])));
+        foods.forEach((id) => add(id, food));
+        for (const [shape, id] of Object.entries(obols)) add(id, (name) => obol(name, shape, 0));
+    }
+    for (const word of ["Weapon", "Keep", "BestTool", "PortalRing"]) delete items[word];
+    return { ...items, ...wardrobeDefinitions() };
+};
+
 const CARDS = ["w7b7", "babaMummy", "w7b9", "wolfB", "w6d2", "Boss6A", "mini6a", "w7a12", "frogP"];
 const CARD_NAMES = [
     "Ancient_Golem",
@@ -130,6 +151,7 @@ export const wardrobeGga = (name = "Lumi", other = "Lumi_Alt") => {
         "Blank",
     ];
     const cards = ["babaMummy", "frogP", ...list(6, () => "B")];
+    const inventory = { _ScrollCircleINFO: { 43: ["Weapon_Power", "STR"].map((stat) => [stat, 0, 0, 0]) } };
     return {
         UserInfo: [name],
         GetPlayersUsernames: [name, other],
@@ -157,7 +179,7 @@ export const wardrobeGga = (name = "Lumi", other = "Lumi_Alt") => {
         MonsterDefinitionsGET: h(Object.fromEntries(CARDS.map((id, i) => [id, h({ Name: CARD_NAMES[i] })]))),
         ObolEquippedOrder: [
             ["ObolBronzePop", "Blank", "Blank", "Blank"],
-            ["Blank", "Blank", "LockedHexagon", "LockedSparkle"],
+            ["Blank", "Blank", "ObolLocked3", "ObolLocked4"],
         ],
         ObolEquippedMap: [list(4, () => h({})), list(4, () => h({}))],
         PlayerDATABASE: h({
@@ -172,9 +194,13 @@ export const wardrobeGga = (name = "Lumi", other = "Lumi_Alt") => {
             [other]: h({ CharacterClass: 7, Lv0: lv0(100) }),
         }),
         DNSM: h({ TotStatMAP: h({}), BoxRewards: h({ OneSlot: 0.5 }), PrayNonEq: 1 }),
-        // The game's stat caches are ready once Cards was opened.
+        // The game's stat caches are ready once Cards was opened, and what the obols add up to since the map loaded.
         PixelHelperActor: list(7, (i) =>
-            i === 6 ? { behaviors: { getBehavior: () => ({ _GenINFO: { 45: h({}) } }) } } : {}
+            i === 6
+                ? { behaviors: { getBehavior: () => ({ _GenINFO: { 45: h({}) } }) } }
+                : i === 0
+                  ? { behaviors: { getBehavior: () => inventory } }
+                  : {}
         ),
     };
 };

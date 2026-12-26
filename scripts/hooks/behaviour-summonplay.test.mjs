@@ -3,6 +3,7 @@
 // and the AUTOPLAY switch on the screen turns it on and off.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { didOf, standsOf } from "../automations/did.mjs";
 import { importRepo } from "../known-bugs/index.mjs";
 import { loadHookGame } from "./game-double.mjs";
 
@@ -299,6 +300,36 @@ test("a lost Endless wave is played again until no attempts are left, a lost nor
     assert.deepEqual(lose(9, 2), [["click", 427, 32]], "Endless: Start again");
     assert.deepEqual(lose(9, 0), [], "no attempts left");
     assert.deepEqual(lose(0, 2), [], "a normal opponent waits for the player");
+});
+
+test("each fight that ends is noted by its opponent, once", async (t) => {
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const { switchAutomation } = await importRepo("src/cheats/core/automations.js");
+    const id = "w6.automation.summonplay";
+    const end = (to, fight, info) => {
+        setFight(fight);
+        Object.assign(ui._GenINFO, info);
+        gga.CustomLists.h.SummonEnemies[4] = ["Old_Stone"];
+        switchAutomation(id, true);
+        t.mock.timers.tick(150);
+        ui._GenINFO[114] = to;
+        t.mock.timers.tick(600);
+        switchAutomation(id, false);
+    };
+    end(2, { mode: 0 }, { 143: [5, 0] });
+    end(1, { mode: 9 }, { 174: 213 });
+    end(1, { mode: GAMBIT, challenge: KING });
+    assert.deepEqual(didOf("w6.automation.summonplay"), ["Played Gambit King", "Lost Endless wave 214", "Won White 6"]);
+    end(2, { mode: 11 }, { 132: 0 });
+    assert.equal(didOf("w6.automation.summonplay")[0], "Won Old Stone");
+    // Switched on once the fight is over already: nothing to note.
+    setFight({ state: 2, mode: 0 });
+    switchAutomation(id, true);
+    t.mock.timers.tick(600);
+    assert.equal(didOf("w6.automation.summonplay")[0], "Won Old Stone");
+    gga.MenuType2 = 61;
+    assert.equal(standsOf("w6.automation.summonplay").waiting, "Pick an opponent to play");
+    switchAutomation(id, false);
 });
 
 test("out of attempts after an Endless win, the opponent screen isn't opened again", (t) => {

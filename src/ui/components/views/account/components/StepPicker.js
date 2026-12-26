@@ -10,14 +10,16 @@ const { div, button } = van.tags;
  *
  * @param {object} opts
  * @param {string} opts.name what is picked, read out by assistive technology ("Power tier")
- * @param {{value: *, label: string, tone?: string}[]} opts.steps
+ * @param {{value: *, label: string, tone?: string, art?: () => Node}[]} opts.steps `art`: a picture in place of the
+ *   words, which then name the step for assistive technology (a plant's six pictures from seed to ripe)
  * @param {() => *} opts.picked the picked step's value (reactive)
  * @param {(value: *) => *} opts.onPick
  * @param {(value: *) => *} [opts.onPickedAgain] a press on the picked step, when that can do something (save it again)
+ * @param {() => boolean} [opts.disabled] nothing to pick for now (reactive)
  * @param {string} [opts.className]
  * @returns {HTMLElement}
  */
-export const StepPicker = ({ name, steps, picked, onPick, onPickedAgain = null, className = "" }) => {
+export const StepPicker = ({ name, steps, picked, onPick, onPickedAgain = null, disabled = null, className = "" }) => {
     const isPicked = (step) => picked() === step.value;
     const buttons = steps.map((step, index) =>
         button(
@@ -32,14 +34,16 @@ export const StepPicker = ({ name, steps, picked, onPick, onPickedAgain = null, 
                     ),
                 "aria-checked": () => String(isPicked(step)),
                 // The picked word's bold width, kept by every step, so picking one never moves its neighbours.
-                "data-label": step.label,
+                "data-label": step.art ? null : step.label,
+                ...(step.art && { "aria-label": step.label }),
+                ...(disabled && { disabled }),
                 tabindex: () => (isPicked(step) || (index === 0 && !steps.some(isPicked)) ? "0" : "-1"),
                 onclick: () => {
                     if (!isPicked(step)) onPick(step.value);
                     else onPickedAgain?.(step.value);
                 },
             },
-            step.label
+            step.art ?? step.label
         )
     );
     const onkeydown = (e) => {

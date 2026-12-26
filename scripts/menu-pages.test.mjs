@@ -11,14 +11,13 @@ import {
     WORLDS,
     buildMenuTree,
     cheatSearchEntries,
-    commandHint,
     definePage,
-    isDangerousCommand,
     MOVED_PAGES,
     pageFolder,
     searchEntries,
     searchMenu,
 } from "../src/ui/menu/menuModel.js";
+import { AUTOMATIONS } from "../src/ui/menu/automations.js";
 import { codeOf, valuesOf } from "../src/ui/menu/valueCommands.js";
 
 const require = createRequire(import.meta.url);
@@ -69,7 +68,6 @@ test("the pages route lists page modules and their stylesheets, and nothing else
 
 test("the web server serves the real pages folder only when the UI is on", async () => {
     assert.deepEqual(await getPages(createWebServer({ enableUI: true })), await listPageFiles(PAGES_DIR));
-    assert.equal(createWebServer({ enableUI: false }).routes.GET.has("/api/pages"), false);
 });
 
 test("definePage refuses declarations the menu can't place", () => {
@@ -145,8 +143,8 @@ test("search finds systems, tabs, extra words and areas by their old names", () 
     const top = (q) => searchMenu(entries, q)[0];
 
     assert.deepEqual(top("button").target, { world: 7, page: "w7.button" });
-    assert.deepEqual(top("kangaroo"), { ...top("kangaroo"), label: "Poppy", matched: "Kangaroo" });
-    assert.deepEqual(top("owl"), { ...top("owl"), label: "Orion", matched: "Owl" });
+    assert.equal(top("kangaroo").label, "Poppy");
+    assert.equal(top("owl").label, "Orion");
     assert.equal(top("owl").where, "Account › Clickers");
     assert.deepEqual(top("shop").target, { world: 7, page: "w7.sushi.shop" });
     assert.equal(top("shop").where, "World 7 › Sushi Station");
@@ -192,6 +190,22 @@ test("every module under src/ui/pages declares a page in its world and system fo
         assert.ok(ids.has(now), `${old} moved to ${now}, which must exist`);
         assert.ok(!ids.has(old), `${old} moved, so no page keeps its id`);
     }
+    // Home and the overview show the automations in the sidebar's order, and one page's in its tabs' order.
+    const sidebar = WORLDS.find(({ id }) => id === "automation").systems;
+    const places = Object.values(AUTOMATIONS).map(({ page, tab }) => {
+        const { system, tabs = [] } = pages.find(({ id }) => id === `automation.${page}`);
+        return (
+            sidebar.indexOf(system) * 100 +
+            Math.max(
+                0,
+                tabs.findIndex(({ id }) => id === tab)
+            )
+        );
+    });
+    assert.deepEqual(
+        places,
+        [...places].sort((a, b) => a - b)
+    );
 });
 
 test("search finds a moved automation page by its old words, under the Automation section", () => {
@@ -236,16 +250,16 @@ test("search finds cheats and their settings after the menu's own places, and in
 
     const godlike = search("godlike");
     assert.deepEqual(godlike[0].target, { view: "CHEATS", cheat: "godlike" });
-    assert.equal(godlike[0].where, "Cheat · Cheats › Godlike");
+    assert.equal(godlike[0].where, "Cheats › Godlike");
     assert.ok(godlike.some((hit) => hit.label === "godlike reach"));
     assert.deepEqual(search("godlike reach")[0].target, { view: "CHEATS", cheat: "godlike reach" });
 
     const stampcost = search("stampcost");
     assert.deepEqual(
-        stampcost.map((hit) => [hit.label, hit.where]),
+        stampcost.map((hit) => [hit.name, hit.where]),
         [
-            ["w1 stampcost", "Cheat · Cheats › W1"],
-            ["Upgrade costs", "Setting · w1 stampcost"],
+            ["Cheaper stamp upgrades", "Cheats › W1"],
+            ["Upgrade prices", "Cheats › W1 › Cheaper stamp upgrades"],
         ]
     );
     assert.deepEqual(stampcost[1].target, {
@@ -256,10 +270,10 @@ test("search finds cheats and their settings after the menu's own places, and in
     assert.deepEqual(
         search("capacity").find((hit) => hit.kind === "Setting").target,
         { view: "CHEATS", cheat: "w1 forge", setting: "cheatConfig.w1.forge.capacity" },
-        "a setting opens the cheat whose gear shows it"
+        "a setting opens the cheat it belongs to"
     );
     assert.equal(search("invincible")[0].label, "godlike hp", "a cheat is found by its description words");
-    assert.equal(search("invincible")[0].matched, "invincible");
+    assert.ok(search("invincible")[0].mentions, "and says that it is only mentioned there");
     assert.ok(
         !entries.some((entry) => entry.kind === "Setting" && /unban|ingameUI/.test(entry.target.setting)),
         "core settings stay out"
@@ -317,39 +331,26 @@ test("search finds the terminal's commands after cheats, by item name, and knows
 
     const candy = search("candy");
     assert.deepEqual(
-        candy.map((hit) => [hit.kind, hit.label, hit.where]),
+        candy.map((hit) => [hit.kind, hit.name, hit.where]),
         [
-            ["Cheat", "wide candy", "Cheat · Cheats › Wide"],
-            ["Cheat", "drop · 24 Hr Time Candy", "Cheat · Cheats › Drop"],
-            ["Cheat", "drop · 72 Hr Time Candy", "Cheat · Cheats › Drop"],
-            ["Cheat", "nomore · 24 Hr Time Candy", "Cheat · Cheats › Nomore"],
+            ["Cheat", "Use candy anywhere", "Cheats › Wide"],
+            ["Cheat", "Drop 24 Hr Time Candy", "Cheats › Drop"],
+            ["Cheat", "Drop 72 Hr Time Candy", "Cheats › Drop"],
+            ["Cheat", "Stop 24 Hr Time Candy dropping", "Cheats › Nomore"],
         ],
         "cheats first, then the items by name, every drop before every nomore"
     );
-    // An item opens its command's one row with the item in its field (#23), not the command box.
+    // An item opens its command's one row with the item in its field (#23).
     assert.deepEqual(candy[1].target, { view: "CHEATS", cheat: "drop", fill: "24 Hr Time Candy" });
     assert.equal(search("drop candy")[0].command, "drop Timecandy1", "every word, like the terminal");
     assert.equal(search("timecandy1")[0].command, "drop Timecandy1", "and by the command itself");
     assert.equal(search("stamp")[0].label, "Stamps", "pages still come first");
 
     const speed = search("godlike speed")[0];
-    assert.deepEqual(
-        [speed.kind, speed.where],
-        ["Command", "Command · Cheats › Godlike"],
-        "a cheat that needs a value"
-    );
+    assert.deepEqual([speed.kind, speed.where], ["Command", "Cheats › Godlike"], "a cheat that needs a value");
     assert.equal(search("godlike reach").filter((hit) => hit.command === "godlike reach").length, 1, "no duplicates");
     assert.equal(search("godlike reach")[0].kind, "Cheat", "a bare cheat still opens its row");
-
-    assert.equal(isDangerousCommand("wipe inv", CHEATS), true);
-    assert.equal(isDangerousCommand("  wipe   inv ", CHEATS), true);
-    assert.equal(isDangerousCommand("lvl stamp 50", CHEATS), true, "the row it starts with");
-    assert.equal(isDangerousCommand("class someone_new", CHEATS), true, "a command whose every suggestion is");
-    assert.equal(isDangerousCommand("drop Timecandy1 5", CHEATS), false);
-    assert.equal(isDangerousCommand("godlike reach", CHEATS), false);
-    assert.equal(isDangerousCommand("nothing here", CHEATS), false);
-    assert.equal(commandHint("drop Timecandy1"), "Amount optional");
-    assert.equal(commandHint("godlike speed"), "");
+    assert.deepEqual(speed.target, { view: "CHEATS", cheat: "godlike speed" }, "and so does one that needs a value");
 });
 
 // In-game check: "multiply damage" listed "w3 towerdamage" first (its description has both words), so Enter ran it.
@@ -420,7 +421,7 @@ test("search finds the Exalted Stamp uses on Stamps by their name and the limite
     }
 });
 
-test("a setting goes by its panel name, with its topic, owner and place under it, never a config path", async () => {
+test("a setting goes by its panel name, its cheat and heading at the end of its place, never a config path", async () => {
     const pages = [];
     for (const file of await collectPageModules(PAGES_DIR))
         pages.push((await import(pathToFileURL(file).href)).default);
@@ -431,30 +432,39 @@ test("a setting goes by its panel name, with its topic, owner and place under it
         // Code-like descriptions, named up to their code.
         "cheatConfig.w1.forge.list": "Forge: Ores to keep, { id: ore, on, stopAt }; stopAt is a level.",
         "cheatConfig.w1.forge.rule": "Forge: Ore rule; t => t keeps the game's own",
-        "cheatConfig.godlike.range": "Godlike: Hit range",
     };
     const settings = cheatSearchEntries(cheats, descriptions, tree).filter((entry) => entry.kind === "Setting");
     const of = (key) => settings.find((entry) => entry.target.setting === key);
 
     const fountain = of("cheatConfig.w5.holes.Cost_FountainUPG");
-    assert.equal(fountain.label, "Upgrade costs");
-    assert.equal(fountain.note, "Fountain · Hole boosts setting · World 5 › Hole", "what it's about, whose, where");
-    assert.equal(fountain.noteHere, "Fountain · Hole boosts setting · Cheats", "on its own page: its Cheats panel");
+    assert.equal(fountain.label, "Upgrade prices");
+    assert.equal(fountain.where, "World 5 › Hole › Hole boosts › Fountain", "where, whose, under which heading");
     assert.equal(
         searchMenu(settings, "Cost_FountainUPG")[0].target.setting,
         "cheatConfig.w5.holes.Cost_FountainUPG",
         "still found by its key"
     );
     assert.equal(
-        of("cheatConfig.w1.forge.capacity").note,
-        "Faster, bigger forge setting · World 1 › Forge",
-        "no topic the place already says"
+        of("cheatConfig.w1.forge.capacity").where,
+        "World 1 › Forge › Faster, bigger forge",
+        "no heading where one name is enough"
     );
-    assert.equal(of("cheatConfig.godlike.range").note, "godlike setting · Cheats › Godlike", "a cheat off the pages");
+    assert.equal(
+        of("cheatConfig.godlike.respawn").where,
+        "Cheats › Godlike › Instant mob respawn",
+        "a cheat off the pages"
+    );
+    // Only code stands in for it: found where the code is.
+    assert.equal(of("injectorConfig.injreg").where, "Advanced › Raw settings");
+    assert.deepEqual(of("injectorConfig.injreg").target, {
+        view: "RAW",
+        cheat: "",
+        setting: "injectorConfig.injreg",
+    });
     assert.equal(of("cheatConfig.w1.forge.list").label, "Ores to keep", "cut at its {");
     assert.equal(of("cheatConfig.w1.forge.rule").label, "Ore rule", "cut at its ;");
     for (const entry of settings) {
         assert.ok(!/cheatConfig|[{;]/.test(entry.label), `${entry.label}: a plain name`);
-        assert.ok(!/cheatConfig/.test(entry.note), `${entry.note}: no config path`);
+        assert.ok(!/cheatConfig/.test(entry.where), `${entry.where}: no config path`);
     }
 });

@@ -1,8 +1,125 @@
-/* On a phone, why a flip was refused wraps beside its switch instead of squeezing the name. */
-@media (max-width: 760px) {
-    .viewport .storage-row .state-switch.is-failed .state-switch__words {
-        max-width: 8.5em;
-        line-height: 1.3;
-        white-space: normal;
+/*
+ * Storage (components/PressPage.js lays the page out): the game's slots as they are drawn there, fifteen to a line on a
+ * full window, and the bags and storage chests as tiles, in colour while they are used.
+ */
+.storage-page .item-slots {
+    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+    /* The ring of a pressed one at the list's edges. */
+    padding: 4px 2px;
+}
+.storage-page .item-slot__amount {
+    font-size: 0.8125rem;
+}
+/* A change it didn't take: the right side says why once it is pressed. */
+.storage-page .item-slot.is-failed:not(.is-open) {
+    box-shadow: inset 0 0 0 2px var(--c-danger);
+}
+.storage-page .press-tile__art img {
+    width: 72px;
+    height: 72px;
+}
+/* Room between two long names beside each other. */
+.storage-page .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
+}
+/* Over the list where the right side is a sheet. */
+.storage-line {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.storage-line__words {
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.storage-page .picture-row {
+    margin-bottom: 14px;
+}
+
+/* ---- The right side ---- */
+.storage-slot:focus {
+    outline: none;
+}
+.storage-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.press-field .storage-buttons {
+    grid-row: 3;
+    grid-column: 1 / -1;
+}
+/* An amount has up to thirteen signs, so its word takes only what it needs. */
+.viewport .storage-page .press-values.press-field {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+/* Undo stands clear of Remove under it. */
+.viewport .press-values.press-field.has-buttons {
+    grid-template-rows: 40px 52px auto;
+}
+.viewport .press-values.press-field.has-buttons .save-state {
+    align-self: start;
+    margin-top: 13px;
+}
+.viewport .storage-page .storage-buttons > .account-btn {
+    height: 40px;
+    padding: 0 18px;
+}
+.viewport .storage-page .storage-buttons > .account-btn.btn-quiet {
+    background: var(--c-btn);
+}
+.storage-aside {
+    margin-left: 6px;
+    font-size: 0.9375rem;
+    color: var(--c-text-muted);
+}
+/* Kept free, so nothing under it moves. */
+.storage-said {
+    min-height: 1.25rem;
+    margin: 12px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
+}
+.storage-said.is-failure {
+    color: var(--c-danger-soft-text);
+}
+/* What the slot held before, with the way back. */
+.storage-before {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 40px;
+    margin-top: 12px;
+    font-size: 0.9375rem;
+    color: var(--c-text-muted);
+}
+.storage-before__words {
+    min-width: 0;
+}
+.storage-pick__list > .storage-before {
+    margin: 0 0 12px;
+}
+.storage-pick__list > .storage-buttons {
+    margin-top: 14px;
+}
+.storage-pick__list > .storage-said:empty {
+    display: none;
+}
+.storage-pick .press-head {
+    margin-bottom: 20px;
+}
+
+.viewport .press-items .pick-in-place__option:disabled {
+    background: none;
+    opacity: 0.5;
+}
+@media (max-width: 480px) {
+    .storage-page .item-slots {
+        grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
     }
 }

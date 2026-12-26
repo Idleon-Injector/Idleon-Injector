@@ -9,22 +9,40 @@
  * Eligible hats:
  *   Type === "PREMIUM_HELMET" && typeGen === "aHelmetMTX"
  *
- * One list of every premium hat, each with an On rack switch, then any other hat the rack holds. Add all sits in the
- * tray and puts the hats the top bar's search shows on the rack. Each hat shows its own icon from the running game
- * (assets/data/<ItemId>.png, the inventory's), never saved anywhere.
+ * Every premium hat as its picture (PressPage.js), then any other hat the rack holds: one off the rack is dim, and a
+ * pressed one has its On rack switch on the right. With nothing pressed Add all puts the hats the top bar's search shows
+ * on the rack. Each hat shows its own icon from the running game (assets/data/<ItemId>.png, the inventory's), never
+ * saved anywhere.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga } from "../../../services/api.js";
+import { gga, readGgaEntries } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import {
+    ACCOUNT,
+    failedFlip,
+    notSaved,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressSwitch,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressFrame,
+    PressList,
+    PressRest,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
 import {
     cleanName,
     normalCase,
@@ -33,20 +51,28 @@ import {
     useWriteStatus,
     writeManyVerified,
     writeVerified,
+    itemKeys,
 } from "../../../components/views/account/accountShared.js";
-import { art, artReady, forgetMissing, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { paintFrame, toIndexedArray } from "../../../utils/index.js";
+import { toIndexedArray } from "../../../utils/index.js";
 
-const { div, img, span } = van.tags;
+const { div } = van.tags;
 
 const RACK_PATH = "Spelunk[46]";
 const SLAB_HISTORY_PATH = "Cards[1]";
+// What History says of the rack; the Slab only goes along.
+const COUNTED = { word: (hats) => countWord(hats, "on the rack") };
 const ITEM_DEFS_PATH = "ItemDefinitionsGET.h";
 
 const normalizeRackIds = (rawRack) =>
     toIndexedArray(rawRack ?? [])
         .map((entry) => String(entry ?? "").trim())
         .filter((entry) => entry.length > 0);
+
+// Every premium hat is an EquipmentHats, by number or this one by name (game version 146). Read by these keys and fields:
+// the whole item list froze the game for about 80 ms.
+const HAT_KEYS = [...itemKeys("EquipmentHats"), "EquipmentHatsBeg1"];
+const readItemDefs = (itemIds) =>
+    readGgaEntries(ITEM_DEFS_PATH, itemIds, ["displayName", "UQ1txt", "UQ2txt", "Type", "typeGen", "ID"]);
 
 const isEligibleHat = (raw) => {
     const def = unwrapH(raw);
@@ -107,92 +133,9 @@ const buildHatRackState = (rawRack, rawItemDefs) => {
     };
 };
 
-// The pictures the game puts in one strip (see getGamePictures), so the first strip is the hats at the top.
-const STRIP = 40;
-// How big a hat looks: drawn with the area of a HAT_SIZE-px square (sqrt(width x height), from its trimmed icon), so a
-// flat cap looks as big as a tall hat; the longest side still fits the 56 px box (hat-rack.css). A dial set by eye,
-// like the pets page's PET_SIZE.
-const HAT_SIZE = 40;
-const BOX = 56;
-
-const painted = new Map();
-/**
- * A hat as { url, width, height } at its even size: cut to the part it fills (alpha above 8), then drawn as the pets
- * page draws its pets (paintFrame), crisp at any screen scale. Null while its picture is on its way or when there's none.
- */
-const paintHat = (itemId) => {
-    const pic = art.get(`item:${itemId}`);
-    if (!pic) return null;
-    const ratio = window.devicePixelRatio || 1;
-    const key = `${itemId}|${ratio}`;
-    if (painted.has(key)) return painted.get(key);
-    const cell = document.createElement("canvas");
-    cell.width = pic.width;
-    cell.height = pic.height;
-    const pen = cell.getContext("2d");
-    pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
-    const pixels = pen.getImageData(0, 0, pic.width, pic.height).data;
-    let [left, top, right, bottom] = [pic.width, pic.height, -1, -1];
-    for (let y = 0; y < pic.height; y++) {
-        for (let x = 0; x < pic.width; x++) {
-            if (pixels[(y * pic.width + x) * 4 + 3] <= 8) continue;
-            left = Math.min(left, x);
-            right = Math.max(right, x);
-            top = Math.min(top, y);
-            bottom = y;
-        }
-    }
-    if (right < 0) [left, top, right, bottom] = [0, 0, pic.width - 1, pic.height - 1];
-    const crop = document.createElement("canvas");
-    crop.width = right - left + 1;
-    crop.height = bottom - top + 1;
-    crop.getContext("2d").drawImage(cell, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
-    const scale = Math.min(HAT_SIZE / Math.sqrt(crop.width * crop.height), BOX / Math.max(crop.width, crop.height));
-    const out = document.createElement("canvas");
-    out.width = Math.max(1, Math.round(crop.width * scale * ratio));
-    out.height = Math.max(1, Math.round(crop.height * scale * ratio));
-    paintFrame(out, crop, 0, crop.width, crop.height);
-    const hat = { url: out.toDataURL("image/png"), width: out.width / ratio, height: out.height / ratio };
-    painted.set(key, hat);
-    return hat;
-};
-
-/**
- * The hat's icon before its name, in the pets page's 56 px box, with no frame. With no pictures from the game (or none
- * for this hat) the box goes and the row is as it always was.
- */
-const HatPicture = (itemId, pictures) => {
-    const hat = () => (artReady.val, paintHat(itemId));
-    return span(
-        {
-            class: "hat-picture",
-            "aria-hidden": "true",
-            hidden: () => !pictures.val || (artReady.val, art.get(`item:${itemId}`) === null),
-            style: () => (hat() ? `--hat-w: ${hat().width}px; --hat-h: ${hat().height}px` : ""),
-        },
-        img({ class: "hat-picture__art", alt: "", src: () => hat()?.url ?? NOTHING })
-    );
-};
-
-// One hat: its picture, its name with what it adds under it, and an On rack switch that puts it on the rack or takes
-// it off. The change log names the hat (data-change-label), not the line in the name's place.
-const HatRow = ({ hat, isOn, onFlip, pictures }) =>
-    AccountRow({
-        rowClass: "hat-rack-row",
-        rowProps: { "data-item": hat.itemId, "data-change-label": hat.name },
-        info: [
-            HatPicture(hat.itemId, pictures),
-            hat.bonus ? RowTitles({ bonus: hat.name, name: hat.bonus }) : RowTitles({ name: hat.name }),
-        ],
-        badge: hat.eligible ? null : "Not a premium hat",
-        controls: StateSwitch({
-            checked: isOn,
-            words: ["On rack", ""],
-            name: `${hat.name} on rack`,
-            ownStatus: true,
-            onFlip,
-        }),
-    });
+/** The picture's box, px: a hat's own 36 px twice as big. */
+const HAT = [72, 72];
+const hatWord = (n) => `hat${n === 1 ? "" : "s"}`;
 
 const HatRackTab = () => {
     // Changes run one at a time, each from the lists the game holds when its turn comes. A reload waits for them.
@@ -201,11 +144,50 @@ const HatRackTab = () => {
     const currentRackIds = van.state([]);
     const hats = van.state([]);
     const bulk = useWriteStatus();
-    const listNode = div({ class: "account-page-pane" });
-    const rowOf = new Map();
+    const tilesNode = div();
+    const flips = new Map(); // itemId -> why its last flip failed (StateSwitch's `failed`)
     let itemDefsCache = null;
-    // Whether the game hands hat pictures over; without them (no game yet, an image it won't share) rows show no box.
-    const pictures = van.state(false);
+    // Whether the game hands hat pictures over; without them (no game yet, an image it won't share) names stand alone.
+    const pictures = van.state(true);
+    const press = usePress({ want: (names) => loadArt("item", names), whose: ACCOUNT });
+    const isOn = (itemId) => currentRackIds.val.includes(itemId);
+    const flipOf = (itemId) => {
+        if (!flips.has(itemId)) flips.set(itemId, van.state(null));
+        return flips.get(itemId);
+    };
+    const words = ({ bonus, eligible }) => (eligible ? bonus : "Not a premium hat");
+    const tile = (hat) =>
+        PressTile({
+            press,
+            id: hat.itemId,
+            name: hat.name,
+            // The right side says it with its %; here a % would stand on a line of its own.
+            note: () => words(hat)?.replaceAll(" %", "") || "\u00a0",
+            picture: hat.itemId,
+            art: () => pictureIn(`item:${hat.itemId}`, HAT),
+            search: `${hat.bonus ?? ""} ${hat.itemId}`,
+            failed: () => notSaved(failedFlip(flipOf(hat.itemId), isOn(hat.itemId))),
+            bare: () => !isOn(hat.itemId),
+        });
+    const detail = (itemId) => {
+        const hat = hats.rawVal.find((each) => each.itemId === itemId);
+        return div(
+            { class: "press-lines" },
+            PressHead({
+                art: BigPicture(press, `item:${itemId}`),
+                name: hat.name,
+                lines: words(hat) ? [words(hat)] : [],
+            }),
+            PressSwitch({
+                label: "On rack",
+                thing: hat.name,
+                checked: () => isOn(itemId),
+                failed: flipOf(itemId),
+                onFlip: (on) => (on ? addHats([itemId]) : removeHat(itemId)),
+            })
+        );
+    };
+    const makeTiles = useTiles(press);
 
     const applyRackState = (rackIds) => {
         const result = buildHatRackState(rackIds, itemDefsCache);
@@ -223,53 +205,40 @@ const HatRackTab = () => {
                 .filter((entry) => !eligibleIds.has(entry.itemId))
                 .map((entry) => ({ itemId: entry.itemId, name: entry.name || entry.itemId, eligible: false })),
         ];
-        // Rows are kept by hat: a hat the game adds gets a new row, and the others stay put, so a switch keeps its
-        // focus and its save's state.
-        const ids = new Set(next.map((entry) => entry.itemId));
-        for (const [itemId, row] of rowOf) {
-            if (ids.has(itemId)) continue;
-            row.remove();
-            rowOf.delete(itemId);
-        }
-        let at = listNode.firstChild;
-        for (const entry of next) {
-            if (!rowOf.has(entry.itemId)) {
-                rowOf.set(
-                    entry.itemId,
-                    HatRow({
-                        hat: entry,
-                        isOn: () => currentRackIds.val.includes(entry.itemId),
-                        onFlip: (on) => (on ? addHats([entry.itemId]) : removeHat(entry.itemId)),
-                        pictures,
-                    })
-                );
-            }
-            const row = rowOf.get(entry.itemId);
-            if (row === at) at = at.nextSibling;
-            else listNode.insertBefore(row, at);
-        }
         hats.val = next;
+        // Made again only when the hats are others; what the player does on the right with one that stays, stays too.
+        makeTiles({
+            key: next.map(({ itemId, name }) => [itemId, name]),
+            side,
+            ids: next.map(({ itemId }) => itemId),
+            each: new Map(next.map(({ itemId, name }) => [itemId, name])),
+            make: () =>
+                tilesNode.replaceChildren(
+                    BoxGrid({ box: HAT, per: 7, atLeast: 96, longWords: true, wraps: true }, ...next.map(tile))
+                ),
+        });
+    };
+
+    // Anything on the rack that isn't one of the hats is read once by its own id, for its name.
+    const readOtherDefs = async (rackIds) => {
+        const others = normalizeRackIds(rackIds).filter((itemId) => !(itemId in itemDefsCache));
+        if (!others.length) return;
+        const defs = await readItemDefs(others);
+        // A picture drawn while this read failed shows the id; it is made again with the name.
+        for (const itemId of others) itemDefsCache[itemId] = defs[itemId];
     };
 
     const load = async () => {
         return run(async () => {
-            let nextItemDefs = itemDefsCache;
-            if (!nextItemDefs) {
-                const defs = await gga(ITEM_DEFS_PATH);
-                nextItemDefs = defs && typeof defs === "object" ? defs : {};
-            }
-
-            const rawRack = await gga(RACK_PATH);
-
-            itemDefsCache = nextItemDefs;
+            const [defs, rawRack] = await Promise.all([itemDefsCache ?? readItemDefs(HAT_KEYS), gga(RACK_PATH)]);
+            itemDefsCache = defs;
+            await readOtherDefs(rawRack);
             applyRackState(rawRack);
-            // The first strip comes in before the rows show, so a row never gains its box later and moves; the rest
-            // follow a strip at a time. A picture the game didn't have is asked again.
-            forgetMissing("item");
-            const ids = hats.val.map((entry) => entry.itemId);
-            await loadArt("item", ids.slice(0, STRIP));
-            pictures.val = ids.some((id) => art.get(`item:${id}`));
-            if (pictures.val) void loadArt("item", ids);
+            // The first screen's come with the page, the others as they come near (usePress).
+            const first = hats.val.slice(0, 40).map((entry) => entry.itemId);
+            await loadArt("item", first);
+            pictures.val = first.some((itemId) => art.get(`item:${itemId}`));
+            press.again();
         });
     };
 
@@ -280,14 +249,22 @@ const HatRackTab = () => {
         if (rawRack === null || rawRack === undefined || rawSlab === null || rawSlab === undefined) {
             throw new Error("Couldn't read the rack. Refresh.");
         }
-        return { rack: normalizeRackIds(rawRack), slab: normalizeRackIds(rawSlab), slabRead: rawSlab };
+        return {
+            rack: normalizeRackIds(rawRack),
+            rackRead: rawRack,
+            slab: normalizeRackIds(rawSlab),
+            slabRead: rawSlab,
+        };
     };
 
     // After any outcome the page shows what the game holds.
     const showGame = async () => {
         try {
             const { rack } = await readLists();
-            if (JSON.stringify(rack) !== JSON.stringify(currentRackIds.val)) applyRackState(rack);
+            if (JSON.stringify(rack) === JSON.stringify(currentRackIds.val)) return;
+            // Without its name an item shows by its id, until a later read gets the name.
+            await readOtherDefs(rack).catch(() => {});
+            applyRackState(rack);
         } catch {
             // ponytail: the picture stays as it was; the next change reads the game again before it writes.
         }
@@ -303,17 +280,10 @@ const HatRackTab = () => {
             }
         });
 
-    const appendToRack = async (baseRack, items) => {
-        for (let i = 0; i < items.length; i++) {
-            await writeVerified(`${RACK_PATH}[${baseRack.length + i}]`, items[i]);
-        }
-        await writeVerified(`${RACK_PATH}.length`, baseRack.length + items.length);
-    };
-
     // The game refuses the Slab write ("changed since") if it added to the Slab after the read, so nothing it added
     // is written over; the page reads the game again and the next flip starts from that.
     const writeSlab = (slabRead, next) =>
-        writeManyVerified([{ path: SLAB_HISTORY_PATH, value: next, expect: slabRead }]);
+        writeManyVerified([{ path: SLAB_HISTORY_PATH, value: next, expect: slabRead, says: { beside: true } }]);
     // Every eligible hat on the rack goes in the Slab, so one an earlier add placed but couldn't add there (it
     // failed between the two writes) is added by the next add.
     const addToSlab = async ({ slab, slabRead }, rack) => {
@@ -331,7 +301,8 @@ const HatRackTab = () => {
             if (rack.includes(itemId))
                 await writeVerified(
                     RACK_PATH,
-                    rack.filter((id) => id !== itemId)
+                    rack.filter((id) => id !== itemId),
+                    { says: COUNTED }
                 );
         });
 
@@ -339,54 +310,68 @@ const HatRackTab = () => {
         change(async (lists) => {
             const toAdd = itemIds.filter((id) => !lists.rack.includes(id));
             if (!toAdd.length) return { cancelled: true };
-            await appendToRack(lists.rack, toAdd);
-            await addToSlab(lists, [...lists.rack, ...toAdd]);
+            // The whole rack in one write: Undo all puts the old one back (a new place alone has no old value).
+            const rack = [...lists.rack, ...toAdd];
+            await writeManyVerified([{ path: RACK_PATH, value: rack, expect: lists.rackRead, says: COUNTED }]);
+            await addToSlab(lists, rack);
             return { ok: true };
         });
 
-    // The hats the tools act on: every one, or the ones the top bar's search shows.
-    const shown = () => hats.val.filter((entry) => shownBySearch(rowOf.get(entry.itemId)));
-    const offRack = () => shown().filter((entry) => entry.eligible && !currentRackIds.val.includes(entry.itemId));
-    const hatWord = (n) => `hat${n === 1 ? "" : "s"}`;
+    // ---- Nothing pressed: every hat, or the ones the top bar's search shows ----
+    const shown = () => hats.val.filter(({ itemId }) => shownBySearch(press.tiles.get(itemId)?.node));
+    const offRack = () => shown().filter(({ eligible, itemId }) => eligible && !isOn(itemId));
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: hatWord,
+        picture: ({ itemId }) => `item:${itemId}`,
+        where: () => `${shown().filter(({ itemId }) => isOn(itemId)).length} on the rack`,
+        busy: () => bulk.status.val === "loading",
+        // Adding only puts hats on, so it runs on one press.
+        tools: () => [
+            div(
+                { class: "press-buttons is-alone" },
+                ActionButton({
+                    label: "Add all",
+                    status: bulk.status,
+                    disabled: () => loading.val || !offRack().length,
+                    onClick: async (e) => {
+                        e.preventDefault();
+                        const ids = offRack().map(({ itemId }) => itemId);
+                        const result = await bulk.run(() => addHats(ids));
+                        if (result?.ok) for (const itemId of ids) flipOf(itemId).val = null;
+                    },
+                })
+            ),
+        ],
+    });
+    const list = PressList({ line: PressAllLine(press), body: tilesNode });
+    const side = PressSide({ press, list, name: "Hat", rest, detail });
+    // Only the player's own Refresh takes back what failed.
+    const refresh = () => {
+        rest.clear();
+        for (const flip of flips.values()) flip.val = null;
+        return load();
+    };
 
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Hat Rack",
         description: "Premium hats on the Hat Rack. A change here also updates the Slab.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        reads: "the hat rack",
+        load: refresh,
         state: { loading, error },
-        loadingText: "Reading the hat rack",
-        errorTitle: "Couldn't read the hat rack",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                body: listNode,
-                // Adding only puts hats on, so it runs on one press.
-                tools: () =>
-                    div(
-                        { class: "tabbed-list__tool-group" },
-                        ActionButton({
-                            label: "Add all",
-                            status: bulk.status,
-                            disabled: () => loading.val || !offRack().length,
-                            onClick: (e) => {
-                                e.preventDefault();
-                                const ids = offRack().map((entry) => entry.itemId);
-                                return bulk.run(() => addHats(ids));
-                            },
-                        })
-                    ),
-                toolsLabel: () => {
-                    const n = shown().length;
-                    const on = shown().filter((entry) => currentRackIds.val.includes(entry.itemId)).length;
-                    return `${isSearching() ? `${n} matching ${hatWord(n)}` : `All ${n} ${hatWord(n)}`} · ${on} on the rack`;
-                },
-            })
-        ),
+        pictures,
+        list,
+        side,
     });
+};
+
+// Its lines, for the menu's search.
+const lines = async () => {
+    const hats = await readItemDefs(HAT_KEYS);
+    return buildHatRackState([], hats).eligible.map((hat) => [hat.name, hat.bonus]);
 };
 
 export default definePage({
@@ -395,5 +380,6 @@ export default definePage({
     system: "Hat Rack",
     description: "Premium hats on the Hat Rack.",
     keywords: ["Hats"],
+    lines,
     component: HatRackTab,
 });

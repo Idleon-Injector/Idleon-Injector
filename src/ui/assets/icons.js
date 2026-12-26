@@ -76,6 +76,19 @@ export const Icons = {
     Plus: (props) =>
         SvgBase(path({ d: "M12 7.5v9M7.5 12h9", "stroke-width": "2.4" }), { "aria-hidden": "true", ...props }),
 
+    /** An item slot the player locked in the game, or doesn't own yet. */
+    Lock: (props) =>
+        SvgBase(
+            [
+                rect({ x: "5.5", y: "10.5", width: "13", height: "9", rx: "2.5" }),
+                path({ d: "M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" }),
+            ],
+            {
+                "aria-hidden": "true",
+                ...props,
+            }
+        ),
+
     /** Goes to another place (a system's page to its automation page): the plus's weight, a soft head. */
     Arrow: (props) =>
         SvgBase(path({ d: "M7 12h10M13 8l4 4-4 4", "stroke-width": "2.2" }), { "aria-hidden": "true", ...props }),
@@ -126,18 +139,20 @@ export const Icons = {
             { "aria-hidden": "true", ...props }
         ),
 
-    /** Key rows, for Keys: four keys over three, staggered, above a short space bar; the warning mark's dot and bar. */
-    Keys: (props) => {
-        const dot = (cx, cy) => circle({ cx, cy, r: "1.75", fill: "currentColor", stroke: "none" });
-        return SvgBase(
-            [
-                ...[4, 9.33, 14.67, 20].map((cx) => dot(cx, 6.6)),
-                ...[6.67, 12, 17.33].map((cx) => dot(cx, 12)),
-                path({ d: "M7.5 17.6h9", "stroke-width": "2.8" }),
-            ],
+    /** The sidebar, open or folded: a window with its bar on the left. */
+    Panel: (props) =>
+        SvgBase(path({ d: "M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9.5 4v16" }), {
+            "stroke-width": "1.7",
+            "aria-hidden": "true",
+            ...props,
+        }),
+
+    /** Three dots: a row's other controls, on a touch screen. */
+    More: (props) =>
+        SvgBase(
+            [5, 12, 19].map((cx) => circle({ cx, cy: 12, r: 1.7, fill: "currentColor", stroke: "none" })),
             { "aria-hidden": "true", ...props }
-        );
-    },
+        ),
 
     // The brand and the game's own marks (Crown on Rat King, CardTier on Cards) keep their drawings.
     GitHub: (props) =>
@@ -152,7 +167,7 @@ export const Icons = {
     Discord: (props) =>
         SvgBase(
             path({
-                d: "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z",
+                d: "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.54-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z",
             }),
             { fill: "currentColor", width: "18", height: "18", stroke: "none", "aria-hidden": "true", ...props }
         ),
@@ -194,6 +209,27 @@ export const Icons = {
      * than the controls' icons: these name a place, they aren't pressed.
      */
     System: ({ name, ...props } = {}) => {
+        // A world without the game's picture: its portal in lines, its number in it.
+        const world = /^World ([1-7])$/.exec(name)?.[1];
+        if (world)
+            return SvgBase(
+                [
+                    path({ d: "M5 21V11a7 7 0 0 1 14 0v10z" }),
+                    svgText(
+                        {
+                            x: 12,
+                            y: 17.2,
+                            "text-anchor": "middle",
+                            "font-size": 10,
+                            "font-weight": 600,
+                            fill: "currentColor",
+                            stroke: "none",
+                        },
+                        world
+                    ),
+                ],
+                { "stroke-width": "1.7", "aria-hidden": "true", ...props }
+            );
         const key = Object.keys(SYSTEM_ICONS).find((k) => k.toLowerCase() === String(name).toLowerCase());
         const parts = key && SYSTEM_ICONS[key];
         if (!parts) return null;
@@ -221,9 +257,59 @@ export const Icons = {
 // Drawn on the 24 grid: a string is a path, [cx, cy, r] a circle, { d, t } a turned path.
 const ELLIPSE = "M3 12a9 3.6 0 1 0 18 0 9 3.6 0 1 0-18 0z";
 const SYSTEM_ICONS = {
+    // The raw values: code's two brackets. What changed: a clock turning back.
+    Advanced: ["M8 7.5 3.5 12 8 16.5", "M16 7.5l4.5 4.5-4.5 4.5", "M13.6 5.5l-3.2 13"],
+    "Raw settings": [
+        "M9.5 4.5C7.4 4.5 7 5.6 7 7v2.2c0 1.5-.8 2.3-2.2 2.8C6.2 12.5 7 13.3 7 14.8V17c0 1.4.4 2.5 2.5 2.5",
+        "M14.5 4.5C16.6 4.5 17 5.6 17 7v2.2c0 1.5.8 2.3 2.2 2.8-1.4.5-2.2 1.3-2.2 2.8V17c0 1.4-.4 2.5-2.5 2.5",
+    ],
+    History: ["M4.6 12a7.5 7.5 0 1 0 2.3-5.4", "M4.6 4.4v4.1h4.1", "M12 8v4.3l2.8 1.7"],
+    // The groups' own marks where the game's pictures aren't there: a figure, an open book, a piggy bank.
+    Account: [[12, 7, 3.6], "M5 20.5v-1.6a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1.6"],
+    Classes: [
+        "M12 6.5C10 5 7 4.6 3.5 5v13.5c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5z",
+        "M12 6.5V20",
+    ],
     Home: ["M4 10.5 12 4l8 6.5", "M6 9v10.5h4.5V15h3v4.5H18V9"],
     // The settings: two sliders, each at its own place.
     Settings: ["M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9", [9.4, 8, 2.6], [15, 16, 2.6]],
+    // What a cheat does, where the game has no picture of the very thing (menu/cheatPictures.js): one drawing per meaning.
+    Drop: ["M12 4.5v9.2", "M8.2 10.2 12 14l3.8-3.8", "M4.5 15v2.7a2.3 2.3 0 0 0 2.3 2.3h10.4a2.3 2.3 0 0 0 2.3-2.3V15"],
+    Add: ["M12 5.5v13M5.5 12h13"],
+    More: ["M4 17l5.4-5.4 3.6 3.6 6.8-7.4", "M14.8 7.5h5.2v5.2"],
+    Faster: ["M5.5 6.5 11 12l-5.5 5.5", "M13 6.5l5.5 5.5-5.5 5.5"],
+    Sure: [
+        [12, 12, 7.8],
+        [12, 12, 3.6],
+        [12, 12, 0.4],
+    ],
+    "No limit": [
+        "M12 12c1.9-2.7 3.4-4.1 5.3-4.1a4.1 4.1 0 0 1 0 8.2c-1.9 0-3.4-1.4-5.3-4.1s-3.4-4.1-5.3-4.1a4.1 4.1 0 0 0 0 8.2c1.9 0 3.4-1.4 5.3-4.1z",
+    ],
+    Free: [
+        "M4.5 6.2v5.1a2.2 2.2 0 0 0 .65 1.55l6.4 6.4a2.2 2.2 0 0 0 3.1 0l4.6-4.6a2.2 2.2 0 0 0 0-3.1l-6.4-6.4a2.2 2.2 0 0 0-1.55-.65H6.2a1.7 1.7 0 0 0-1.7 1.7z",
+        [8.7, 8.7, 0.6],
+    ],
+    Unlock: [
+        "M8 11h8a2.5 2.5 0 0 1 2.5 2.5v4A2.5 2.5 0 0 1 16 20H8a2.5 2.5 0 0 1-2.5-2.5v-4A2.5 2.5 0 0 1 8 11z",
+        "M8.5 11V7.8a3.5 3.5 0 0 1 6.8-1.2",
+    ],
+    Again: ["M19.4 12a7.4 7.4 0 1 1-2.2-5.3", "M19.4 4.3v4.1h-4.1"],
+    Fix: [
+        "M19.6 7.4a4.8 4.8 0 0 1-6.3 5.9l-6 6a1.9 1.9 0 0 1-2.7-2.7l6-6a4.8 4.8 0 0 1 5.9-6.3L13.6 7.2l.5 2.7 2.7.5z",
+    ],
+    Wipe: [
+        "M4.5 7.2h15",
+        "M9.3 7.2V5.7A1.7 1.7 0 0 1 11 4h2a1.7 1.7 0 0 1 1.7 1.7v1.5",
+        "M6.6 7.2l.6 10.7A2.2 2.2 0 0 0 9.4 20h5.2a2.2 2.2 0 0 0 2.2-2.1l.6-10.7",
+        "M10.3 11v5M13.7 11v5",
+    ],
+    Stop: [[12, 12, 7.8], "M6.6 6.6l10.8 10.8"],
+    Hide: [
+        "M3.5 12c2-3.8 4.9-5.7 8.5-5.7s6.5 1.9 8.5 5.7c-2 3.8-4.9 5.7-8.5 5.7S5.5 15.8 3.5 12z",
+        [12, 12, 2.5],
+        "M5.5 19 18.5 5",
+    ],
     // Every cheat not on a page: a game controller, its cross and two buttons.
     Cheats: [
         "M8 7h8a5 5 0 0 1 4.9 4l.8 4.4a2.35 2.35 0 0 1-4.1 2L15.4 15H8.6l-2.2 2.4a2.35 2.35 0 0 1-4.1-2L3.1 11A5 5 0 0 1 8 7z",
@@ -231,9 +317,7 @@ const SYSTEM_ICONS = {
         "M14.4 12.1h.01M16.8 9.9h.01",
     ],
     // A copy of the save at each cloud save (History): a clock whose hand runs back.
-    "Save copies": ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M12 8v4.2l2.9 1.8"],
-    // A copy of the settings at each change (History): the same loop back, round one of Settings' sliders.
-    "Config history": ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M8.3 12h1.2M14.5 12h1.2", [12, 12, 2.1]],
+    Backups: ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M12 8v4.2l2.9 1.8"],
     // Work that repeats (the glossary's automation): two arrows chasing each other round a loop.
     Automation: [
         "M16.5 3.5 19.5 6.5l-3 3",
@@ -318,6 +402,8 @@ const SYSTEM_ICONS = {
     Clickers: ["M9 8.5v11l2.8-2.6 2 4.4 2-.9-2-4.4h3.9z", "M9 3.5v2M4.5 8.5h2M5.8 4.8l1.4 1.4M12.2 4.8l-1.4 1.4"],
     // A character: a head and shoulders.
     Player: [[12, 8, 3.5], "M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"],
+    // A map with its two folds.
+    Map: ["M4 6.5l5.5-2 5 2 5.5-2v13l-5.5 2-5-2-5.5 2z", "M9.5 4.5v13M14.5 6.5v13"],
     // A safe with its dial, on two feet.
     "Upgrade Vault": [
         "M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v11.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5z",
@@ -568,6 +654,8 @@ const SYSTEM_ICONS = {
     Compass: [[12, 12, 8.5], "M16 8 13.4 13.4 8 16l2.6-5.4z"],
     // The Tesseract: a cube in a cube, the corners joined.
     Tesseract: ["M4.5 4.5h15v15h-15z", "M9 9h6v6H9z", "M4.5 4.5 9 9M19.5 4.5 15 9M4.5 19.5 9 15M19.5 19.5 15 15"],
+    // Outposts: a small fort with its gate.
+    Outposts: ["M5 20.5V7h3.5v2.5h2V7h3v2.5h2V7H19v13.5z", "M10 20.5v-4a2 2 0 0 1 4 0v4"],
     // The Royal Armory: a knight's helm with its visor and crest.
     "Royal Armory": ["M6 20.5v-7.5a6 6 0 0 1 12 0v7.5z", "M6 13.5h12", "M9.5 16.5h5", "M12 7V3.5"],
     // Automation's own pages (3.0).
@@ -601,7 +689,7 @@ const SYSTEM_ICONS = {
         "M8.5 9.3h7M8.5 12.7h4.2",
     ],
     // History's Changes: a timeline, each change a dot with its line.
-    Changes: [
+    Game: [
         [6.5, 6.5, 1.8],
         [6.5, 12, 1.8],
         [6.5, 17.5, 1.8],
@@ -611,3 +699,5 @@ const SYSTEM_ICONS = {
 };
 // Automation › Critter Traps shows its system's drawing.
 SYSTEM_ICONS["Critter Traps"] = SYSTEM_ICONS.Traps;
+// The sidebar's entry for Stamps, Bribes and Resource Fund has the stamp.
+SYSTEM_ICONS["Stamps & Bribes"] = SYSTEM_ICONS.Stamps;

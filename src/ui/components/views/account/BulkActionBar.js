@@ -1,9 +1,11 @@
 import van from "../../../vendor/van-1.6.0.js";
+import { tellTurns } from "../../../services/changeLog.js";
 import { NumberInput } from "../../NumberInput.js";
 import { ActionButton } from "./components/ActionButton.js";
 import { RefreshButton } from "./components/AccountPageChrome.js";
 import {
     CHARACTER_CHANGED,
+    largeFormatter,
     resolveNumberInput,
     resolveValue,
     runBulkSet,
@@ -14,6 +16,7 @@ import { linesIn } from "./EditableNumberRow.js";
 import { announce, replay } from "../../inPlace.js";
 import { hideTooltip, showTooltip } from "../../Tooltip.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { noCommas } from "../../../utils/numberFormat.js";
 
 const { div, span } = van.tags;
 
@@ -63,7 +66,10 @@ export const BulkActionBar = ({ leading = null, actions = [], refresh = null }) 
 
 // The field each Set all value is typed in, so a press with no number there can point at it (refuseSetAll).
 const fieldByValue = new WeakMap();
-const isNumber = (value) => resolveNumberInput(value.val, { fallback: null }) !== null;
+// Its button is pressed with the caret still in the field, so what was typed is read as it stands ("8.44Q").
+const numberIn = (value, opts = {}) =>
+    resolveNumberInput(noCommas(value.val), { formatted: true, fallback: null, ...opts });
+const isNumber = (value) => numberIn(value) !== null;
 
 /** A Set all pressed with no number in its field: nothing is written, and the field pulses and says why. */
 export const refuseSetAll = (value) => {
@@ -74,6 +80,7 @@ export const refuseSetAll = (value) => {
     replay(field, "refused");
     showTooltip(field, why);
     setTimeout(() => hideTooltip(field), 4000);
+    field.addEventListener("input", () => hideTooltip(field), { once: true });
 };
 
 /**
@@ -93,25 +100,26 @@ export const SetAllNumberControl = ({
     max = Infinity,
     placeholder = null,
 }) => {
+    const typedNow = () => numberIn(value) ?? NaN;
     const field = NumberInput({
         ...(placeholder ? { placeholder, "aria-label": placeholder } : {}),
-        mode: "int",
         value,
         oninput: (e) => (value.val = e.target.value),
         onDecrement: () => {
-            const n = Number(value.val);
-            const base = Number.isFinite(n) ? n : min;
-            value.val = String(Math.max(min, base - 1));
+            const n = typedNow();
+            const least = resolveValue(min);
+            const base = Number.isFinite(n) ? n : Math.max(0, least);
+            value.val = String(Math.max(least, base - 1));
         },
         onIncrement: () => {
-            const n = Number(value.val);
-            const base = Number.isFinite(n) ? n : min;
+            const n = typedNow();
+            const base = Number.isFinite(n) ? n : Math.max(0, resolveValue(min));
             value.val = String(Math.min(max, base + 1));
         },
     });
     fieldByValue.set(value, field);
     return div(
-        { class: "account-setall-row" },
+        { class: () => `account-setall-row${isNumber(value) ? " is-typed" : ""}` },
         label ? span({ class: "account-setall-row__label" }, label) : null,
         div({ class: "account-setall-row__input" }, field),
         SetAllApplyButton({
@@ -125,7 +133,10 @@ export const SetAllNumberControl = ({
 };
 
 /** What a list's tray says it acts on: "All 30 combat stamps", or "3 matching combat stamps" while the top bar searches. */
-export const trayLabel = (n, word) => (isSearching() ? `${n} matching ${word(n)}` : `All ${n} ${word(n)}`);
+export const trayLabel = (n, word) => {
+    const many = n.toLocaleString("en-US");
+    return isSearching() ? `${many} matching ${word(n)}` : `All ${many} ${word(n)}`;
+};
 
 /** The lines in a list (a tab's pane, a ListPanel's rows) that Set all acts on: the ones the top bar's search shows. */
 export const setAllLines = (container) => linesIn(container, shownBySearch);
@@ -147,11 +158,15 @@ export const setAllLines = (container) => linesIn(container, shownBySearch);
  * @param {object} [opts.bulk] the page's useWriteStatus, when its other tools share it (a bulk write runs alone)
  * @param {(line: *) => {val: *}} [opts.stateOf] a line's value state
  * @param {(line: *) => number|null} [opts.maxOf] a line's max, null for none
+ * @param {(line: *) => number} [opts.minOf] a line's lowest number; a number under 0 can be typed where a line has one
  * @param {string|(() => string)} [opts.placeholder] the field's label ("Level"), or what gives it for the open tab
+ * @param {() => boolean} [opts.isLevel] whether the number is a level, for the question ("to level 5"): by default when
+ *   the field says so
+ * @param {boolean} [opts.big] the lines' amounts can be huge: from a million on the question says them short
  * @param {(result: object, lines: Array) => void} [opts.onDone] called with how the write went (useWriteStatus' run
  *   result) and the lines it was for
  * @param {() => *} [opts.askedFor] what else the question is about (the character in play): when it differs at the
- *   answer, the tool asks again
+ *   answer, the tool asks again, and a number typed for it goes with it
  */
 export const SetAllTool = ({
     ask,
@@ -160,18 +175,32 @@ export const SetAllTool = ({
     write = null,
     bulk = useWriteStatus(),
     placeholder = "Level",
+    isLevel = () => resolveValue(placeholder) === "Level",
     disabled = false,
     stateOf = (line) => line.valueState,
     maxOf = (line) => line.max,
     minOf = (line) => line.min ?? 0,
     askedFor = () => null,
     onDone = null,
+    big = false,
 }) => {
     const typed = van.state("");
+    let typedFor;
+    van.derive(() => {
+        let now = null;
+        try {
+            now = askedFor();
+        } catch {
+            // Nobody in play: writing says so.
+        }
+        if (now !== typedFor) typed.val = "";
+        typedFor = now;
+    });
     const maxUnder = (line, n) => {
         const max = maxOf(line);
         return max !== null && max !== undefined && Number.isFinite(Number(max)) && Number(max) < n;
     };
+    const least = () => Math.min(0, ...lines().map(minOf));
     const targetOf = (line, n, stop) => Math.max(minOf(line), stop && maxUnder(line, n) ? Number(maxOf(line)) : n);
 
     // Each line's path in one write; a line without one saves through its own row's write, one after another, and
@@ -220,7 +249,7 @@ export const SetAllTool = ({
         const o = over().length;
         const l = lowered().length;
         if (!o && !l) return run(all, n, false)();
-        const number = n.toLocaleString("en-US");
+        const number = big && n >= 1e6 ? largeFormatter(n) : n.toLocaleString("en-US");
         const asked = {
             from: button(),
             lowers: () => [askedFor(), ...over().map(keyOf), ...lowered().map(keyOf)],
@@ -229,7 +258,7 @@ export const SetAllTool = ({
         if (!o)
             return ask({
                 ...asked,
-                question: `Lower ${l} ${word(l)} to ${resolveValue(placeholder) === "Level" ? `level ${number}` : number}?`,
+                question: `Lower ${l} ${word(l)} to ${isLevel() ? `level ${number}` : number}?`,
                 confirmLabel: l === 1 ? "Lower it" : "Lower them",
                 onConfirm: run(all, n, false),
             });
@@ -252,8 +281,9 @@ export const SetAllTool = ({
         value: typed,
         status: bulk.status,
         disabled,
+        min: least,
         onApply: () => {
-            const n = resolveNumberInput(typed.val, { min: 0, fallback: null });
+            const n = numberIn(typed, { min: least() });
             return n === null ? refuseSetAll(typed) : askOrWrite(n);
         },
     });
@@ -269,7 +299,8 @@ export const SetAllTool = ({
  *
  * @param {object} opts
  * @param {Function} opts.ask the tray's question (TabbedList, ListPanel)
- * @param {{value: *, label: string}[]} opts.steps the same steps as the lines' pickers
+ * @param {{value: *, label: string, verb?: string, art?: Node}[]} opts.steps the same steps as the lines' pickers; `art`: a picture
+ *   over the step's word (a card in a tier's frame); `verb`: what its question says when "Lower" isn't it ("Lock")
  * @param {() => Array} opts.lines the lines it acts on now (the ones the top bar's search shows)
  * @param {(line: *) => *} opts.pickedOf a line's step now
  * @param {(lines: Array, value: *) => Promise} opts.write gives `lines` the step `value`
@@ -303,15 +334,23 @@ export const AllToTool = ({
         const changing = () => lines().filter((line) => pickedOf(line) !== step.value);
         // What a press would lower; a line changed while it asks can change that, and then it asks again.
         const lowered = () => (ordered ? changing().filter((line) => rank(pickedOf(line)) > rank(step.value)) : []);
-        const press = () => run(() => write(changing(), step.value));
+        const nameOf = (value) => (steps[rank(value)] ? stepName(steps[rank(value)]) : "");
+        const press = () =>
+            run(() => {
+                const all = changing();
+                tellTurns(new Map(all.map((line) => [line.id, [nameOf(pickedOf(line)), stepName(step)]])));
+                return write(all, step.value);
+            });
         const askOrRun = () => {
             const n = lowered().length;
             if (!n) return press();
+            const { verb = "Lower" } = step;
             return ask({
-                question: `Lower ${n} ${word(n)} to ${stepName(step)}?`,
-                confirmLabel: n === 1 ? "Lower it" : "Lower them",
+                question: `${verb} ${n} ${word(n)}${step.verb ? "" : ` to ${stepName(step)}`}?`,
+                confirmLabel: `${verb} ${n === 1 ? "it" : "them"}`,
                 from: stepButton,
-                lowers: lowered,
+                // The same lines by their rows: a page may make its lines anew each time.
+                lowers: () => lowered().map((line) => line.row ?? line),
                 again: askOrRun,
                 onConfirm: press,
             });
@@ -320,11 +359,20 @@ export const AllToTool = ({
             label: step.label,
             status: bulk.status,
             disabled: () => disabled() || (!changing().length && !behind()),
+            buttonProps: {
+                "data-change-label": `All to ${stepName(step)}`,
+                ...(step.art && { "aria-label": stepName(step) }),
+            },
+            ...(step.art && {
+                // As a picture it is a pick (PressPage.js): the step every line has is the picked one.
+                className: () => (lines().length && !changing().length ? "is-picked" : ""),
+            }),
             onClick: (e) => {
                 e.preventDefault();
                 return askOrRun();
             },
         });
+        if (step.art) stepButton.prepend(step.art);
         return stepButton;
     });
     return div({ class: "tabbed-list__tool-group" }, span({ class: "tabbed-list__tool-label" }, "All to"), ...buttons);

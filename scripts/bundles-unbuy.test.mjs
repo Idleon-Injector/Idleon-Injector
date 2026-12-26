@@ -19,7 +19,7 @@ fixture.computed._customBlock_Thingies = {
 };
 const game = await createFakeGame(fixture);
 const gga = game.gga;
-const { bEngine } = await importRepo("src/cheats/core/globals.js");
+const { bEngine, gameContext } = await importRepo("src/cheats/core/globals.js");
 const { getBundleCatalog, unbuyBundle } = await importRepo("src/cheats/helpers/bundles.js");
 
 const LOCKED = "LockedInvSpace";
@@ -248,5 +248,191 @@ test("unbuy: a failure while it works the new sizes out leaves the pack bought",
     } finally {
         fixture.computed._customBlock_Thingies.ExtraStorage = sizes;
         restore();
+    }
+});
+
+// A pack switched off and on again hands nothing out twice. unbuyBundle leaves a 0 where one never received has no mark
+// (seen in the test account's save, 2026-12-23: 32 packs, "bon_y": 0, and none of the others in it).
+test("buy: a pack un-bought before comes back without its items, one never received is bought", async () => {
+    await importRepo("src/cheats/cheats/standalone.js");
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const restore = account({ packs: { bun_b: 1 }, me: full(0, 60) });
+    const sent = [];
+    game.firebase.addToMessageQueue = (...message) => sent.push(message);
+    const pack = (code) => getBundleCatalog().find((bundle) => bundle.code === code);
+    try {
+        assert.deepEqual([pack("bun_b").returns, pack("bun_a").returns, pack("bun_b").slots], [false, false, 3]);
+        unbuyBundle("bun_b");
+        assert.deepEqual([pack("bun_b").owned, pack("bun_b").returns, pack("bun_b").slots], [0, true, 0]);
+        assert.deepEqual(
+            runCheat("buy bun_b", {}),
+            { ok: true, message: "bun_b is back. Its items were given before." },
+            "though the inventory is full"
+        );
+        assert.equal(gga.BundlesReceived.h.bun_b, 1);
+        assert.deepEqual(sent, [], "the game isn't asked for its items again");
+        assert.equal(runCheat("buy bun_i", {}).ok, true);
+        assert.deepEqual(sent, [["SERVER_CODE", "SERVER_ITEM_BUNDLE", "bun_i"]]);
+    } finally {
+        delete game.firebase.addToMessageQueue;
+        restore();
+    }
+});
+
+test("unbuy: a pack paid for stays, as the game would hand its items out again at the next start", () => {
+    const restore = account({ packs: { bun_a: 1, bun_b: 1 } });
+    fixture.server = { bun_a: 1 };
+    try {
+        assert.deepEqual(
+            getBundleCatalog()
+                .filter(({ locked }) => locked)
+                .map(({ code, locked }) => [code, locked]),
+            [["bun_a", "Paid for. The game would hand its items out again."]]
+        );
+        assert.throws(() => unbuyBundle("bun_a"), {
+            message: "Paid for. The game would hand its items out again.",
+        });
+        assert.equal(gga.BundlesReceived.h.bun_a, 1);
+        unbuyBundle("bun_b");
+        assert.equal(gga.BundlesReceived.h.bun_b, 0);
+    } finally {
+        delete fixture.server;
+        restore();
+    }
+});
+
+// Review of #693: the server's answer is from the last load, so it doesn't know a pack paid for since.
+test("unbuy: a pack the game got since the load stays, as it may be paid for", async () => {
+    await importRepo("src/cheats/cheats/standalone.js");
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const SINCE = "New since the game started, so it may be paid for. Restart the game first.";
+    const restore = account({ packs: { bun_a: 1, bun_b: 1 } });
+    fixture.loaded = { BundlesReceived: map({ bun_a: 1, bun_c: 0 }) };
+    game.firebase.addToMessageQueue = () => {};
+    const locked = (code) => getBundleCatalog().find((bundle) => bundle.code === code).locked;
+    try {
+        assert.equal(locked("bun_b"), SINCE);
+        assert.throws(() => unbuyBundle("bun_b"), { message: SINCE });
+        assert.equal(gga.BundlesReceived.h.bun_b, 1);
+
+        // The menu's own packs are known to be free: sent by it, or put back by it.
+        assert.equal(runCheat("buy bun_d", {}).ok, true);
+        gga.BundlesReceived.h.bun_d = 1;
+        assert.equal(locked("bun_d"), "");
+        unbuyBundle("bun_d");
+        unbuyBundle("bun_a");
+        assert.equal(runCheat("buy bun_a", {}).ok, true);
+        assert.equal(locked("bun_a"), "", "put back by the menu");
+
+        // A starter pack brings bun_i's mark with it.
+        gga.EquipmentOrder[0][15] = "Blank";
+        assert.equal(runCheat("buy bon_x", {}).ok, true);
+        gga.BundlesReceived.h.bun_i = 1;
+        assert.equal(locked("bun_i"), "");
+
+        // Un-bought here, then marked by the game: bought in the gem shop since.
+        unbuyBundle("bun_a");
+        gga.BundlesReceived.h.bun_a = 1;
+        gga.BundlesReceived.h.bun_d = 1;
+        assert.deepEqual([locked("bun_a"), locked("bun_d")], [SINCE, SINCE]);
+    } finally {
+        delete fixture.loaded;
+        delete game.firebase.addToMessageQueue;
+        restore();
+    }
+});
+
+test("unbuy: without the server's save every pack stays, as nothing says which were paid for", () => {
+    const restore = account({ packs: { bun_a: 1 } });
+    try {
+        for (const status of [0, 2, 3]) {
+            fixture.loadStatus = status;
+            const message = "The game didn't load its server save. Restart the game first.";
+            assert.throws(() => unbuyBundle("bun_a"), { message });
+            const catalog = getBundleCatalog();
+            assert.equal(catalog.find(({ code }) => code === "bun_a").locked, message);
+            assert.equal(catalog.find(({ code }) => code === "bun_b").locked, "", "one not owned can be bought");
+        }
+        assert.equal(gga.BundlesReceived.h.bun_a, 1);
+    } finally {
+        delete fixture.loadStatus;
+        restore();
+    }
+});
+
+test("catalog: a pack from a newer game is marked, and so are the packs that put an outfit on", () => {
+    const messages = gameContext["scripts.CustomMapsREAL"].GemPopupBundleMessages().h;
+    messages.bzz_z = "New";
+    const pack = (code) => getBundleCatalog().find((bundle) => bundle.code === code);
+    try {
+        assert.deepEqual([pack("bzz_z").unknown, pack("bun_a").unknown], [true, false]);
+        assert.deepEqual([pack("bon_w").outfit, pack("bon_x").outfit, pack("bun_a").outfit], [false, true, false]);
+    } finally {
+        delete messages.bzz_z;
+    }
+});
+
+// Seen in the game: Lava Supporter Pack with a full inventory never came, and the page couldn't say why.
+test("catalog: every pack that gives items needs a slot for each of them", () => {
+    const short = getBundleCatalog()
+        .filter(({ slots, items, outfit }) => !outfit && slots < items.length) // a starter pack's go on the character
+        .map(({ code, slots, items }) => [code, slots, items.length]);
+    assert.deepEqual(short, []);
+});
+
+test("buy: Lava Supporter Pack asks for its slots before it is sent", async () => {
+    await importRepo("src/cheats/cheats/standalone.js");
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const restore = account({ packs: { bon_x: 1, bon_y: 1 }, me: full(0, 59) });
+    try {
+        assert.deepEqual(runCheat("buy bun_a", {}), { ok: false, message: "Needs 2 free inventory slots." });
+    } finally {
+        restore();
+    }
+});
+
+test("catalog: a pack lists the items the game gives with it, and none where it gives only bonuses", () => {
+    const items = (code) =>
+        getBundleCatalog()
+            .find((bundle) => bundle.code === code)
+            .items.map(({ item, amount }) => [item, amount]);
+    assert.deepEqual(items("bun_h"), [
+        ["EquipmentHats69", 3],
+        ["Quest64", 250],
+    ]);
+    assert.deepEqual(items("bun_i"), []);
+    assert.deepEqual(items("ban_r"), [
+        ["EquipmentNametag46", 1],
+        ["Quest113", 500],
+    ]);
+    assert.deepEqual(items("bon_x"), [
+        ["EquipmentCape14", 1],
+        ["EquipmentGown5", 1],
+    ]);
+});
+
+test("catalog: an item says what wearing it gives, by the game's own definition of it", () => {
+    const { h } = gga.ItemDefinitionsGET;
+    const had = h.EquipmentCape18;
+    h.EquipmentCape18 = {
+        h: {
+            displayName: "Chains",
+            UQ1txt: "%_CLASS_EXP_MULTI",
+            UQ1val: 100,
+            UQ2txt: "%_DROP_RATE_MULTI",
+            UQ2val: "40",
+        },
+    };
+    try {
+        const [item] = getBundleCatalog().find(({ code }) => code === "bon_g").items;
+        assert.deepEqual(item.bonuses, [
+            { key: "%_CLASS_EXP_MULTI", value: 100 },
+            { key: "%_DROP_RATE_MULTI", value: 40 },
+        ]);
+        h.EquipmentCape18 = { h: { displayName: "Chains", UQ1txt: "0", UQ1val: 0 } };
+        assert.deepEqual(getBundleCatalog().find(({ code }) => code === "bon_g").items[0].bonuses, []);
+    } finally {
+        if (had) h.EquipmentCape18 = had;
+        else delete h.EquipmentCape18;
     }
 });

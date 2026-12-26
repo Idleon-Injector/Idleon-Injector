@@ -34,12 +34,7 @@ export const ON_STANDARDS = [
 export const KNOWN_BREAKS = {};
 
 /** Pages of unrelated single numbers, which aren't a list (DESIGN.md's Set all), so they need no Set all. */
-export const NOT_LISTS = new Set([
-    // Emperor tries, Showdowns won and Entries: three different things, no one number fits them all.
-    "world-6/emperor/emperor.js",
-    // The Button's presses done and insta skips.
-    "world-7/the-button/button.js",
-]);
+export const NOT_LISTS = new Set();
 
 const root = new URL("../../", import.meta.url);
 
@@ -111,7 +106,9 @@ const settle = async () => {
 export async function renderPage(page) {
     const node = page.component();
     let last = -1;
-    for (let i = 0, still = 0; i < 400 && still < 15; i++) {
+    // A page that still reads can wait behind the pictures of the one before it: the server pauses between their strips.
+    const enough = () => (byClass(node, "is-hidden-until-ready").length ? 100 : 15);
+    for (let i = 0, still = 0; i < 400 && still < enough(); i++) {
         await settle();
         const count = elements(node).length;
         still = count === last ? still + 1 : 0;
@@ -220,7 +217,8 @@ export function pageBreaks(node, page, title) {
         ...tabsOf(node),
         ...byClass(node, "account-section__title"),
         ...elements(node).filter((el) => el.nodeName === "button"),
-    ].map(words);
+        // A picture's name and the line under it are two texts ("TV", "DNA 25").
+    ].map((el) => (has(el, "press-tile") ? el.childNodes.map(words).join(" ") : words(el)));
     for (const label of new Set(labels))
         if (shouts(label)) breaks.push(`Names: "${label}" is in capitals; write it in normal case`);
 
@@ -229,14 +227,9 @@ export function pageBreaks(node, page, title) {
     if (heading && words(heading) !== title)
         breaks.push(`Title: the page says "${words(heading)}", its sidebar entry "${title}"`);
 
-    // Search: a page's declared tabs are its real tabs (or its pick's parts: Caverns); a limited gem shop buy is found by
+    // Search: a page's declared tabs are its real tabs (or its row of pictures: Caverns, the Map); a limited gem shop buy is found by
     // the shop's words.
-    const tabLabels = [
-        ...tabsOf(node),
-        ...elements(node)
-            .filter((el) => classes(el).includes("tabbed-list__pick"))
-            .flatMap((pick) => elements(pick).filter((el) => attr(el, "role") === "option")),
-    ].map(words);
+    const tabLabels = [...tabsOf(node), ...byClass(node, "picture-row__name")].map(words);
     for (const tab of page.tabs ?? [])
         if (!tabLabels.some((label) => label.startsWith(tab.label)))
             breaks.push(`Search: definePage names a tab "${tab.label}" the page doesn't have`);
@@ -261,10 +254,15 @@ export function pageBreaks(node, page, title) {
         if (/^(set|save|apply|ok|submit)$/i.test(words(button)))
             breaks.push(`Saving: a "${words(button)}" button; values save on Enter or on leaving the field`);
 
-    // Buttons: no hover popup explains a row's button.
+    // Buttons: no hover popup explains a row's button. A thing in its slot (an owned chip) says what it is under the
+    // pointer, as in the game.
     for (const row of rows)
         for (const button of elements(row).filter(
-            (el) => el.nodeName === "button" && el.handlers?.mouseenter?.length && !has(el, "save-state__undo")
+            (el) =>
+                el.nodeName === "button" &&
+                el.handlers?.mouseenter?.length &&
+                !has(el, "save-state__undo") &&
+                !has(el, "item-slot")
         ))
             breaks.push(`Buttons: "${words(button)}" on "${rowName(row)}" explains itself in a hover popup`);
 
@@ -308,24 +306,24 @@ function fieldAndPickBreaks(node, rows, where = "the page has") {
 
 /**
  * What opens, opened: on every tab, each opener (a button with `aria-expanded`: a row that holds a list, a pick in
- * place, a cog on the board) is pressed and what it shows is held to Fields and Picks, then it is closed again. An
+ * place, a cog on the board; the first picture of a page of pictures) is pressed and what it shows is held to Fields and Picks, then it is closed again. An
  * opener that only shows once another is open (a pick inside an opened row) is pressed while that one stays open.
  * `hosts` are the nodes the page put outside itself (the cog board's editor), checked with it.
  */
 export async function openedBreaks(node, hosts = []) {
     const breaks = [];
     const tabs = tabsOf(node);
-    const expanded = (el) => attr(el, "aria-expanded") === "true";
+    // A page of pictures (PressPage.js): its first one is an opener too; the others show the same kind of thing.
+    const isTile = (el) => has(el, "press-tile");
+    const expanded = (el) => String(attr(el, isTile(el) ? "aria-pressed" : "aria-expanded")) === "true";
     const openersIn = (roots) =>
-        roots.flatMap((root) =>
-            elements(root).filter(
-                (el) =>
-                    el.nodeName === "button" &&
-                    attr(el, "aria-expanded") !== undefined &&
-                    !attr(el, "disabled") &&
-                    shown(el)
-            )
-        );
+        roots.flatMap((root) => {
+            const buttons = elements(root).filter(
+                (el) => el.nodeName === "button" && !attr(el, "disabled") && shown(el)
+            );
+            const tile = buttons.find(isTile);
+            return buttons.filter((el) => el === tile || attr(el, "aria-expanded") !== undefined);
+        });
     // `seen`: the openers already showing before this one opened. ponytail: three levels deep, as deep as pages go.
     const press = async (opener, seen, depth) => {
         if (!expanded(opener)) click(opener);
@@ -375,12 +373,17 @@ export async function bulkBreaks(node, writes) {
         const linesOf = (list) =>
             rowsIn(list)
                 .filter(shown)
+                // What a clicker has (feathers, fish) are unrelated single numbers over its upgrades, not a list.
+                .filter((row) => !has(row.parentNode, "clicker-values"))
                 .map((row) => ({ row, field: lineField(row) }))
                 .filter(({ field }) => field);
         const setAllsOf = (list) => {
             let scope = list;
             while (scope.parentNode && !has(scope, "tabbed-list")) scope = scope.parentNode;
-            return byClass(has(scope, "tabbed-list") ? scope : node, "account-setall-row").filter(shown);
+            // Beside the list too: with nothing pressed the right side changes everything at once (PressRest).
+            return [has(scope, "tabbed-list") ? scope : node, ...byClass(node, "press-side")]
+                .flatMap((place) => byClass(place, "account-setall-row"))
+                .filter(shown);
         };
         // A table's column (its fields under one column name, ValueTableRow's cells) is a list of lines too.
         const columnsOf = (list) => {

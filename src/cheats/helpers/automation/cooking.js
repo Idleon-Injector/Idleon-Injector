@@ -15,9 +15,10 @@
  * .meals [{ id, on, stopAt }].
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, inMap, nextGoal } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 const cooking = (...args) => events(345)._customBlock_CookingR(...args);
 const spiceOf = (id) => cooking("CookingUpgSpiceCostType", Math.floor(id / 3), id % 3);
@@ -25,13 +26,12 @@ const kitchenLevel = (id) => gga.Cooking[Math.floor(id / 3)][6 + (id % 3)];
 const kitchenCost = (id) => cooking("CookingUpgSpiceCostQty", Math.floor(id / 3), id % 3);
 // Cooking[k][0] is 0 until the kitchen is bought with coins.
 const kitchenOwned = (id) => Number(gga.Cooking[Math.floor(id / 3)]?.[0] ?? 0) !== 0;
+const kitchenName = (id) => `Kitchen ${Math.floor(id / 3) + 1} ${["Speed", "Fire", "Luck"][id % 3]}`;
 const maxMeal = () => cooking("CookingMealMaxLVlol", 0, 0);
 const mealCost = (i) => cooking("CookingMenuMealCosts", i, 0);
 // The stacks CookingMenuMealCosts applies: OLA[193], capped by Equinox Food Lust's level.
 const foodLust = () => Math.min(gga.OptionsListAccount[193], gga.Dream[11]);
 // A level may be bought while the next one stays within the stop-at (a fraction from config.custom.js included).
-
-let bought = 0; // levels bought since the automation turned on
 
 // The kitchen click (Cooking2 "q") without its level bar art; the caller checked the spice covers it.
 function buyKitchen(id) {
@@ -40,7 +40,7 @@ function buyKitchen(id) {
     gga.Meals[3][spiceOf(id)] -= kitchenCost(id);
     gga.Cooking[k][6 + slot] = Math.round(gga.Cooking[k][6 + slot] + 1);
     if (gga.Cooking[k][6 + slot] >= 300) events(345)._customBlock_Reg_ach_add_status(226, 10);
-    bought++;
+    logDone("Raised", kitchenName(id), { to: gga.Cooking[k][6 + slot], many: "kitchen upgrades" });
 }
 
 // The meal menu click without its "j" menu art redraw; affordableMeals checked the quantity and the max.
@@ -58,7 +58,7 @@ function buyMeal(i) {
     else if (level >= 11) events(345)._customBlock_Reg_ach_add_status(231, 2);
     if (i === Number(cList.RANDOlist[63][gga.Tasks[1][3][1]]))
         events(266)._customBlock_TaskProgress(3, 1, "total", level);
-    bought++;
+    logDone("Raised", cList.MealINFO[i][0], { to: level, many: "meals" });
 }
 
 /** The switched-on kitchen upgrades spice `spice` may buy now: owned kitchens below their stop-at. */
@@ -88,10 +88,6 @@ const savingOf = (spice) => cheatConfig.automation.kitchenSaving[spice] ?? 10;
 const spicesInUse = () =>
     new Set(cheatConfig.automation.kitchens.filter(({ on }) => on).map(({ id }) => spiceOf(Number(id))));
 
-export const startCooking = () => {
-    bought = 0;
-};
-
 export function runCooking() {
     if (!inMap()) return;
     for (const spice of spicesInUse())
@@ -111,19 +107,28 @@ export function runCooking() {
     }
 }
 
+export function cookingWaiting() {
+    if (![...cheatConfig.automation.kitchens, ...cheatConfig.automation.meals].some((entry) => entry.on))
+        return "No kitchen upgrade or meal is switched on";
+    return inMap() ? null : "Waiting for a character to be in game";
+}
+
+export const cookingPicks = () => [
+    countOn("kitchen upgrade", [...Array(3 * gga.Cooking.length).keys()], cheatConfig.automation.kitchens),
+    countOn("meal", [...cList.MealINFO.keys()], cheatConfig.automation.meals),
+];
+
 export function cookingStatus() {
-    const count = (list, one) => {
-        const on = list.filter((entry) => entry.on).length;
-        return on ? [`${on} ${one}${on === 1 ? "" : "s"}`] : [];
-    };
-    const levelling = [
-        ...count(cheatConfig.automation.kitchens, "kitchen upgrade"),
-        ...count(cheatConfig.automation.meals, "meal"),
-    ].join(" and ");
-    if (!levelling) return "No kitchen upgrade or meal is switched on";
-    if (!inMap()) return "Waiting for a character to be in game";
-    if (!bought) return `Levelling ${levelling}`;
-    return `Levelling ${levelling}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;
+    const wait = cookingWaiting();
+    if (wait) return wait;
+    const meals = cheatConfig.automation.meals.some(({ on }) => on);
+    const upgrades = [...spicesInUse()].map(kitchenItems);
+    if (meals && !upgrades.flat().length) return "Levelling meals";
+    const goals = upgrades.flatMap((items) => {
+        const goal = nextGoal(items);
+        return goal ? [{ name: kitchenName(goal.id), cost: `${notate(goal.cost)} spice` }] : [];
+    });
+    return `${buyingLine(goals)}${meals ? "; levelling meals" : ""}`;
 }
 
 /** Every kitchen upgrade and meal with what the Cooking › Automation tab shows, and each spice's goal. */

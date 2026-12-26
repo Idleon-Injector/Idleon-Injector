@@ -28,8 +28,13 @@ export const VIEWS = {
     },
     CONFIG: {
         id: "config-tab",
-        label: "CONFIGURATION",
-        sidebarLabel: "CONFIG",
+        label: "SETTINGS",
+        sidebarLabel: "SETTINGS",
+    },
+    RAW: {
+        id: "raw-settings-tab",
+        label: "RAW SETTINGS",
+        sidebarLabel: "RAW SETTINGS",
     },
     SEARCH: {
         id: "search-tab",

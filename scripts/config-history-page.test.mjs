@@ -1,6 +1,6 @@
-// History › Config history on the real page, routes and config module, in a temporary install. Done when the page shows
+// History › Settings on the real page, routes and config module, in a temporary install. Done when the page shows
 // nothing while it reads and then what will show up, a failed read says so, each change reads in the menu's words
-// ("Pets: Pets+ on for 10 pets", "Startup: Pets+ turned on"), Undo all puts the Pets page's change back end to end
+// ("Pets: Pets+ on for 10 pets", "Autostart: Pets+ turned on"), Undo all puts the Pets page's change back end to end
 // (companions, the startup cheat and the running cheat), an undo is a line of its own that undoes too, one setting
 // undoes from the opened line, a setting changed since is named with its value now, a failed undo says so, and "Your
 // settings before 3.0" is put back whole.
@@ -166,7 +166,7 @@ test("the Pets page turning every pet to Pets+ reads in words; Undo all puts it 
     await until(() => lines().length === 1, "the change to list");
     const [line] = lines();
     assert.equal(title(line), "Pets: Pets+ on for 10 pets");
-    assert.equal(under(line), "Startup: Pets+ turned on");
+    assert.equal(under(line), "Autostart: Pets+ turned on");
     assert.match(time(line), /^\d\d:\d\d$/);
     assert.equal(text(undoButton(line)), "Undo all");
 
@@ -175,7 +175,7 @@ test("the Pets page turning every pet to Pets+ reads in words; Undo all puts it 
     assert.equal(String(byClass(line, "change-group__head")[0].attributes["aria-expanded"]), "true");
     assert.deepEqual(entries(line).map(text), [
         "Pets: Pets+ on for 10 petsall Pets+→10 Pets+Undo",
-        "Startup: Pets+ turned onOff→OnUndo",
+        "Autostart: Pets+ turned onOff→OnUndo",
     ]);
 
     await undoButton(line).listeners.click({});
@@ -275,13 +275,37 @@ test("Your settings before 3.0 is the last line, and Put back makes the settings
     await until(() => title(lines().at(-1)) === "Your settings before 3.0", "the old file's line");
     const before3 = lines().at(-1);
     assert.match(under(before3), /^\d+ settings differ from now$/);
+    // Its settings say what they are beside the list too; a plain change's one setting is the head over it.
+    const openPart = (line) => classes(byClass(line, "change-group__open")[0]);
+    assert.doesNotMatch(openPart(before3), /is-named/);
+    assert.match(openPart(lines().find((line) => /: /.test(title(line)))), /is-named/);
     assert.equal(text(undoButton(before3)), "Put back");
-    await undoButton(before3).listeners.click({});
+
+    // It asks first, in the button's place; Cancel changes nothing, and two presses on the answer put it back once.
+    const question = () => text(byClass(before3, "tabbed-list__tools-label")[0]);
+    const undos = () => requests.filter((request) => request.endsWith("/api/config-history/undo")).length;
+    const start = undos();
+    const asks = async () => {
+        undoButton(before3).listeners.click({});
+        await until(() => question() === "Put back your settings from before 3.0?", "the question");
+        assert.ok(isHidden(undoButton(before3)));
+    };
+    await asks();
+    const cancel = elements(before3).find((node) => node.listeners?.click && text(node) === "Cancel");
+    cancel.listeners.click({});
+    await until(() => question() === "" && !isHidden(undoButton(before3)), "the question gone");
+    assert.equal(undos(), start);
+    assert.equal(live.cheatConfig.unlock.islands, "then");
+    await asks();
+    const yes = byClass(before3, "tabbed-list__yes")[0];
+    yes.listeners.click({});
+    yes.listeners.click({});
     await until(() => title(lines()[0]) === "Put back your settings before 3.0", "the put back's own line");
     assert.equal(live.cheatConfig.unlock.islands, "old");
     assert.deepEqual([...live.startupCheats], ["a"]);
     await until(() => under(lines().at(-1)) === "Same as your settings now", "nothing left to put back");
     assert.ok(isHidden(undoButton(lines().at(-1))));
+    assert.equal(undos(), start + 1);
 });
 
 test("a setting's own Undo keeps focus: on its button when refused, on the line once undone", async () => {
@@ -310,6 +334,25 @@ test("a setting's own Undo keeps focus: on its button when refused, on the line 
         () => globalThis.document.activeElement === byClass(later, "change-group__head")[0],
         "focus on the line's opener"
     );
+});
+
+test("what the Wardrobe writes down by itself isn't shown, and Undo all beside it leaves it alone", async () => {
+    await openTab();
+    const before = lines().length;
+    const golden = (n) => ({ wide: { wardrobe: { goldenfood: { "1_Fiona": n } } } });
+    age();
+    await api.saveConfigPart(async () => ({ cheatConfig: golden(5) }));
+    age();
+    await api.saveConfigPart(async () => ({ cheatConfig: { ...golden(9), unlock: { islands: "again" } } }));
+    await openTab();
+    await until(() => lines().length === before + 1, "only the change somebody made to list");
+    const [line] = lines();
+    assert.match(title(line), /^Unlocks: /);
+    assert.equal(under(line), "", "the golden food isn't mentioned");
+    await undoButton(line).listeners.click({});
+    await until(() => live.cheatConfig.unlock.islands !== "again", "the islands to go back");
+    assert.equal(live.cheatConfig.wide.wardrobe.goldenfood["1_Fiona"], 9, "undone only what the line showed");
+    assert.match(text(byClass(root, "save-copies__day-name")[0]), /^(Today|Yesterday)$/, "under its day");
 });
 
 test("a list of switches says entries added or taken away while off, not an order change", async () => {
@@ -343,4 +386,17 @@ test("a list of switches says entries added or taken away while off, not an orde
         { id: 2, on: true },
     ];
     assert.match(whatChanged({ path: fountain, before: order, after: [...order].reverse() }), /order changed/);
+});
+
+test("what the Wardrobe, the Attire Rack and the automations keep reads in words, not the file's keys", async () => {
+    const { whatChanged, valueText } = await importRepo("src/ui/components/views/ConfigHistory.js");
+    const wide = (...keys) => ["cheatConfig", "wide", ...keys];
+    assert.equal(whatChanged({ path: wide("wardrobe", "goldenfood", "1_Fiona"), after: 5 }), "Fiona's golden food");
+    assert.equal(whatChanged({ path: wide("wardrobe", "parts", "gear"), after: true }), "gear with Equip");
+    const outfits = wide("attire", "outfits");
+    assert.equal(whatChanged({ path: outfits, before: "all", after: "" }), "outfit bonuses");
+    assert.equal(valueText("", outfits), "none");
+    assert.equal(valueText("EquipmentGown1,EquipmentGown3", outfits), "2 outfits");
+    const daily = { path: ["startupCheats", "automation dailygifts"], before: false, after: true };
+    assert.equal(whatChanged(daily), "Daily Gifts automation turned on");
 });

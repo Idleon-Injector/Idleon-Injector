@@ -16,7 +16,9 @@ const { runSetupWizard } = require("./modules/config/setupWizard");
 const { attachToTarget, releaseMenuFrame, gameIsOpen, closeGame } = require("./modules/game/gameAttachment");
 
 const { setupIntercept, createCheatContext } = require("./modules/game/cheatInjection");
+const { watchForCrash } = require("./modules/game/crashRescue");
 const { createWebServer, startServer, stopServer } = require("./modules/server/webServer");
+const { broadcastCheatStates, connectGame } = require("./modules/server/wsServer");
 const { setupApiRoutes } = require("./modules/server/apiRoutes");
 const { startCliInterface } = require("./modules/cli/cliInterface");
 const { createUpdater } = require("./modules/updateService");
@@ -143,29 +145,22 @@ async function initializeCheatContext(Runtime, context) {
 
 const listNames = (names) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-/** The board's Cheats part: how many startup cheats run, and the ones that didn't start, named under the block. */
+/** The board's Cheats part: whether they loaded, and the startup cheats that didn't start, named under the block. */
 function showCheats({ startup = [], failed, hooksFailed }) {
-    if (failed) return board.part(2, "fail", { word: "Didn't load", detail: "see the line below" });
+    if (failed) return board.part(2, "fail", { word: "Didn't load" });
     const missed = startup.filter((run) => !run.ok);
     // The board names them below; the reasons go in the log, kept at the warn level too.
     for (const run of missed) log.file("warn", `Startup cheat ${run.cheat} didn't start: ${run.message}`);
-    const on = `${startup.length - missed.length} on`;
     if (missed.length) {
-        const { paint } = board;
-        const names = missed.map((run) => paint("x", run.cheat));
+        const names = missed.map((run) => run.cheat);
         const count = `${missed.length} ${missed.length === 1 ? "cheat" : "cheats"}`;
         const rest = missed.length < startup.length ? " The rest work." : "";
-        board.print(
-            `   ${paint("w", "!")}  ${paint("body", `${count} didn't start: `)}${listNames(names)}${paint("body", `.${rest}`)}`
-        );
-        return board.part(2, "warn", { word: on, detail: `${missed.length} didn't start`, dfg: "w" });
+        board.log("warn", `${count} didn't start: ${listNames(names)}.${rest}`);
+        return board.part(2, "warn", { word: `${missed.length} didn't start` });
     }
-    if (hooksFailed) return board.part(2, "warn", { word: on, detail: `${hooksFailed} hooks failed`, dfg: "w" });
-    board.part(
-        2,
-        "done",
-        startup.length ? { word: on, detail: "all started" } : { word: "Ready", detail: "no startup cheats" }
-    );
+    if (hooksFailed)
+        return board.part(2, "warn", { word: `${hooksFailed} ${hooksFailed === 1 ? "hook" : "hooks"} failed` });
+    board.part(2, "done", { word: "Loaded" });
 }
 
 /** @returns {Promise<string|null>} why the menu didn't start (startServer logged it), or null */
@@ -174,7 +169,7 @@ async function startWebServer(app, webPort, wsConfig, options) {
         menuServer = await startServer(app, webPort, wsConfig, options);
         return null;
     } catch (err) {
-        return err.code === "EADDRINUSE" ? `port ${webPort} is busy` : "see the line below";
+        return err.code === "EADDRINUSE" ? `Port ${webPort} is busy` : "Didn't start";
     }
 }
 
@@ -209,17 +204,20 @@ async function handlePageLoad(gameContext, config, app) {
 
     const cheats = await initializeCheatContext(Runtime, context);
     if (cheats === null) return false;
+    // Every load starts from the startup cheats, with the menu on or off.
+    connectGame(Runtime, context);
+    void broadcastCheatStates();
 
     if (!servicesStarted) {
         if (stopShown) return true;
         servicesStarted = true;
         if (cheats.ready) log.info("Cheats ready!");
         showCheats(cheats);
-        if (!config.injectorConfig.enableUI) board.part(3, "done", { word: "Off", detail: "turned off in the config" });
-        else if (menuFailed) board.part(3, "fail", { word: "Didn't start", detail: menuFailed });
+        if (!config.injectorConfig.enableUI) board.part(3, "off", { word: "Off" });
+        else if (menuFailed) board.part(3, "fail", { word: menuFailed });
         else {
             const url = `http://localhost:${config.webPort}`;
-            board.part(3, "done", { word: url, detail: "Ctrl+click to open", link: true });
+            board.part(3, "done", { word: url, link: true });
         }
         board.ready();
 
@@ -283,7 +281,6 @@ async function letGo() {
         Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 2000))]).catch((error) =>
             log.debug("Couldn't let go of everything at the stop:", error)
         );
-    gameClient?.removeAllListeners("disconnect");
     if (stopApi) await capped(stopApi());
     if (menuStart) await capped(menuStart);
     await Promise.all([
@@ -385,7 +382,7 @@ async function main() {
         gameClient = client;
         // Something crashed while this start was still attaching: the stop screen shows, so it goes no further.
         if (stopShown) return await letGo();
-        board.part(1, "done", { word: "Attached", detail: target === "web" ? "Web version" : "Steam version" });
+        board.part(1, "done", { word: "Connected" });
 
         const { Runtime, Page } = client;
         // Closing the game closes the injector too: without the game there's nothing left for it to do. An update
@@ -407,13 +404,17 @@ async function main() {
                 const afterReload = reloadArrived;
                 const context = createCheatContext();
                 const hasCheats = await handlePageLoad({ Runtime, Page, context, client }, config, app);
-                if (!hasCheats && afterReload && !servicesStarted) {
-                    handleError(new Error("The game loaded without the cheats."));
+                if (!hasCheats && afterReload) {
+                    if (servicesStarted)
+                        log.warn("The game loaded without the cheats. Close the game and start again.");
+                    else handleError(new Error("The game loaded without the cheats."));
                 }
             } catch (loadEventError) {
                 log.error("Page load handler failed:", loadEventError);
             }
         });
+        await watchForCrash(client, config.injectorConfig, async () => stopApi?.pullSaveCopy());
+
         // add small delay to fix ERR_CERT_VERIFIER_CHANGED
         if (target === "web") {
             await new Promise((resolve) => setTimeout(resolve, 250));

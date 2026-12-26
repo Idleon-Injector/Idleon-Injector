@@ -2,25 +2,29 @@
  * Automation › Sushi Station: Auto Play and Sort on the in-game sushi board, with Auto Play's settings. Knowledge XP
  * isn't automation (it adds XP from nothing), so it stays on Sushi Station's own Tools page.
  *
- * The automation pages' look (AutomationPage's parts): the page's buttons by the title (Auto Play, Sort, Refresh), then
- * one list whose Settings group holds Auto Play's line (what it is doing) and its settings, each saved on its own: a
- * number on Enter or on leaving its field, a switch on flip.
+ * On the left what it buys and what it makes, each a sushi with its numbers when pressed, and under them what lies on
+ * the board while it is open in the game. On the right, where every automation page has them: Auto Play's switch with
+ * what it is doing, its other settings and Sort. Each setting saves on its own: a number on Enter or on leaving its
+ * field, a switch on flip.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { executeCheatAction, fetchConfig, saveConfigPart } from "../../../services/api.js";
-import { NumberInput } from "../../../components/NumberInput.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import { PressSwitch } from "../../../components/views/account/components/PressPage.js";
+import { useAutoSave } from "../../../components/views/account/autoSave.js";
+import { useStillWaiting } from "../../../components/views/account/automation.js";
+import {
+    AutomationPress,
+    FieldLine,
+    GroupPart,
+    factThing,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
 import { announce } from "../../../components/inPlace.js";
-import { joinClasses } from "../../../components/views/account/accountShared.js";
+import { formatNumber } from "../../../utils/numberFormat.js";
 import { onScreen } from "../../../state/onScreen.js";
-const { div, label, input, span } = van.tags;
+const { div, span } = van.tags;
 
 // The numbers Auto Play needs, with their names in a reason and their lowest value; the highest comes from the board.
 const NUMBERS = {
@@ -30,12 +34,17 @@ const NUMBERS = {
     reserveSlots: ["Empty slots", 0],
 };
 const SWITCHES = {
-    extendChain: "Extended East Wind chain",
-    higherTier: "Higher East Wind tier limit",
-    ingameButtons: "Show in-game buttons",
+    extendChain: ["Extended East Wind chain", "Past the game's 25 tiles"],
+    higherTier: ["Higher East Wind tier limit", "Up to one tier below the highest"],
+    ingameButtons: ["Show in-game buttons", "Sort and Auto Play on the Sushi board"],
 };
+// A tier's sushi: tier 1 is the game's first, 0.
+const sushiOf = (tier) => `sushi:${Math.max(1, Number(tier) || 1) - 1}`;
 
 function SushiAutomation() {
+    const page = useAutomationPress();
+    const goals = page.group("goals");
+    const board = page.group("board");
     const enabled = van.state(false);
     const state = van.state({});
     const pending = van.state(false);
@@ -63,6 +72,13 @@ function SushiAutomation() {
         saved = { ...config.cheatConfig.w7.sushitools };
         return saved;
     };
+    // How many of each sushi lie on the board now, the highest tier first; none while it is closed.
+    const showBoard = () => {
+        const counts = new Map();
+        for (const tier of state.val.board ?? []) if (tier >= 0) counts.set(tier, (counts.get(tier) ?? 0) + 1);
+        board.show([...counts.keys()].sort((a, b) => b - a).map(boardThing));
+    };
+    const onBoard = (tier) => (state.val.board ?? []).filter((other) => other === tier).length;
 
     let actions = 0; // counts refreshes and clicks, so a status poll that started before one doesn't undo it
     async function refresh() {
@@ -78,6 +94,9 @@ function SushiAutomation() {
                 Object.keys(settings).forEach(show);
             }
             state.val = await command("status");
+            await page.ready([sushiOf(settings.tier.val), sushiOf(settings.targetTier.val)]);
+            goals.show([buys, makes]);
+            showBoard();
             settingsLoaded.val = true;
             enabled.val = state.val.enabled;
             say("");
@@ -85,7 +104,10 @@ function SushiAutomation() {
         } catch (caught) {
             // Before the first read the page has nothing to show: the shared failure says it. After it, the line does.
             if (!saved) error.val = caught.message;
-            else say(caught.message, true);
+            else {
+                goals.show([buys, makes]);
+                say(caught.message, true);
+            }
         } finally {
             pending.val = false;
             loading.val = false;
@@ -168,9 +190,7 @@ function SushiAutomation() {
     const locked = () => enabled.val || !settingsLoaded.val;
     const busy = () => pending.val || loading.val;
 
-    /** A number of Auto Play's: its own row, saved on Enter or on leaving the field. */
-    const NumberRow = (key) => {
-        const [name, min] = NUMBERS[key];
+    const saveNumber = (key) => {
         const value = settings[key];
         const save = useAutoSave({
             prepare: () => {
@@ -191,139 +211,148 @@ function SushiAutomation() {
             revert: () => saved && show(key),
         });
         saves.push(save);
+        return save;
+    };
+    // One save for each number, however often its line is made (each press makes its own).
+    const numberSaves = Object.fromEntries(Object.keys(NUMBERS).map((key) => [key, saveNumber(key)]));
+
+    /** A number of Auto Play's on its own line, saved on Enter or on leaving the field. */
+    const NumberLine = (key, word, note = "") => {
+        const [name, min] = NUMBERS[key];
+        const [value, save] = [settings[key], numberSaves[key]];
         const step = (delta) => () => {
             if (locked()) return;
             const now = Number.parseInt(value.val, 10);
             value.val = String(Math.max(min, (Number.isNaN(now) ? min : now) + delta));
         };
-        return AccountRow({
-            rowClass: "value-row automation-setting",
-            info: span({ class: "account-row__name" }, name),
-            controls: [
-                SaveState(save),
-                div(
-                    { class: "value-cells" },
-                    div(
-                        {
-                            class: () =>
-                                `value-cell column--field account-field-metric ${saveStateClass(save.status.val, save.undo)}`,
-                            ...save.handlers,
-                        },
-                        span({ class: "value-cell__label" }, name),
-                        NumberInput({
-                            value,
-                            mode: "int",
-                            "aria-label": name,
-                            disabled: locked,
-                            onDecrement: step(-1),
-                            onIncrement: step(1),
-                        })
-                    )
-                ),
-            ],
+        return FieldLine({
+            field: { status: save.status, reason: save.reason, save },
+            draft: value,
+            word,
+            thing: "Auto Play",
+            note,
+            "aria-label": name,
+            disabled: locked,
+            onDecrement: step(-1),
+            onIncrement: step(1),
         });
     };
 
     /** A switch of Auto Play's, saved on flip; it goes back when the save fails. In-game buttons save on their own. */
-    const SwitchRow = (key) => {
-        const name = SWITCHES[key];
+    const SwitchLine = (key) => {
         const save = useAutoSave({ prepare: () => ({ unchanged: true }) });
         saves.push(save);
         let flips = 0;
-        const flip = async (on) => {
-            const mine = ++flips;
-            settings[key].val = on;
-            // Each flip saves only its own state, in the order flipped, so the last one wins.
-            const { ok } = await save.run(() => saveSettings({ [key]: on }), "toggle");
-            // A refused flip shows what the config holds, unless a newer flip is still to say its own.
-            if (!ok && saved && mine === flips) show(key);
-        };
-        return AccountRow({
-            rowClass: "value-row automation-setting",
-            info: span({ class: "account-row__name" }, name),
-            controls: [
-                SaveState(save),
-                div(
-                    { class: "value-cells" },
-                    div(
-                        { class: "value-cell column--switch" },
-                        span({ class: "value-cell__label" }, name),
-                        label(
-                            { class: "toggle-switch" },
-                            input({
-                                type: "checkbox",
-                                role: "switch",
-                                "aria-label": name,
-                                checked: settings[key],
-                                disabled: locked,
-                                onchange: (e) => void flip(e.target.checked),
-                            }),
-                            span({ class: "slider", "aria-hidden": "true" })
-                        )
-                    )
-                ),
-            ],
+        return PressSwitch({
+            label: SWITCHES[key][0],
+            note: () => SWITCHES[key][1],
+            thing: "Auto Play",
+            checked: () => settings[key].val,
+            disabled: locked,
+            onFlip: async (on) => {
+                const mine = ++flips;
+                settings[key].val = on;
+                // Each flip saves only its own state, in the order flipped, so the last one wins.
+                const outcome = await save.run(() => saveSettings({ [key]: on }), "toggle");
+                // A refused flip shows what the config holds, unless a newer flip is still to say its own.
+                if (!outcome.ok && saved && mine === flips) show(key);
+                return outcome;
+            },
         });
     };
 
-    // Auto Play's own line: what it is doing now (the game's words), and the goal it idles at.
-    const autoPlayRow = AccountRow({
-        rowClass: "automation-row",
-        info: div(
-            { class: "account-row__name-group" },
-            span({ class: "account-row__name" }, "Auto Play"),
-            // Not a live region: it follows the game every two seconds. A press's outcome is announced (run).
-            span(
-                { class: () => joinClasses("automation-row__status", failed.val && !pending.val && "is-failed") },
-                () =>
-                    pending.val
-                        ? "Working…"
-                        : feedback.val || state.val.error || state.val.message || "Reading the board…"
-            ),
-            span({ class: "automation-pick__detail" }, () =>
-                settingsLoaded.val
-                    ? `Goal ${settings.targetCount.val || "…"} × tier ${settings.targetTier.val || "…"}+. Idles there; disable and enable to run again.`
-                    : ""
-            )
-        ),
+    const num = (key) => formatNumber(Number(settings[key].val));
+    const paused = () => (enabled.val ? "Switch Auto Play off to change it" : "");
+    const buys = factThing({
+        id: "buys",
+        name: "Buys",
+        label: "What it buys",
+        picture: () => sushiOf(settings.tier.val),
+        search: "purchase tier",
+        bare: () => !enabled.val,
+        note: () => span(`Tier ${num("tier")}`),
+        facts: [() => `Sushi of tier ${num("tier")}`, paused],
+        lines: () => [NumberLine("tier", "Tier", "What it buys, over and over")],
+    });
+    const makes = factThing({
+        id: "makes",
+        name: "Makes",
+        label: "What it makes",
+        picture: () => sushiOf(settings.targetTier.val),
+        search: "target tier quantity",
+        bare: () => !enabled.val,
+        note: () => span(`${num("targetCount")} of tier ${num("targetTier")}`),
+        facts: [() => `${num("targetCount")} sushi of tier ${num("targetTier")} or higher`, paused],
+        lines: () => [
+            NumberLine("targetTier", "Tier", "It merges up to this tier, or higher"),
+            NumberLine("targetCount", "How many", "It stops there: switch it off and on to run again"),
+        ],
+    });
+    const boardThing = (tier) =>
+        factThing({
+            id: String(tier),
+            name: `Tier ${tier + 1}`,
+            picture: `sushi:${tier}`,
+            note: () => span(`${onBoard(tier)} on it`),
+            facts: [() => `${onBoard(tier)} on the board`],
+        });
+
+    // Auto Play's own switch: what it is doing now, in the game's words, or what the last press said.
+    const main = PressSwitch({
+        label: "Auto Play",
+        thing: "Sushi Station",
+        note: () =>
+            pending.val ? "Working…" : feedback.val || state.val.error || state.val.message || "Reading the board…",
+        checked: () => enabled.val,
+        disabled: () => busy() || (!enabled.val && !settingsLoaded.val),
+        onFlip: async (on) => {
+            if (on !== enabled.val) await run("");
+            return { ok: enabled.val === on, cancelled: enabled.val !== on };
+        },
     });
 
-    const root = PersistentAccountListPage({
-        rootClass: "tab-container scroll-container automation-page",
+    const root = AutomationPress({
+        page,
         title: "Sushi Station",
-        description: "Keep the in-game Sushi board open in sushi-move mode for Sort and Auto Play.",
-        actions: [
-            ActionButton({
-                label: () => (enabled.val ? "Disable Auto Play" : "Enable Auto Play"),
-                // The page's one main button; turning it off is the danger kind.
-                variant: () => (enabled.val ? "danger" : "main"),
-                disabled: () => busy() || (!enabled.val && !settingsLoaded.val),
-                onClick: () => run(""),
-            }),
-            ActionButton({ label: "Sort", disabled: () => busy() || locked(), onClick: () => run("sort") }),
-            RefreshButton({ onRefresh: refresh, disabled: busy }),
+        description: "Buys sushi and merges it on the board, up to the tier you pick.",
+        what: "Sushi Station",
+        name: "Sushi",
+        views: [
+            {
+                tab: {
+                    entries: [],
+                    switches: div({ class: () => (failed.val && !pending.val ? "is-said-failed" : "") }, main),
+                    waiting: useStillWaiting(),
+                },
+                title: "Sushi board",
+                where: () =>
+                    state.val.board
+                        ? `${state.val.board.filter((tier) => tier >= 0).length} sushi on it`
+                        : "Closed in the game",
+                things: goals.things,
+                settings: [
+                    NumberLine("reserveSlots", "Empty slots", "Slots it leaves free on the board"),
+                    ...Object.keys(SWITCHES).map(SwitchLine),
+                ],
+                bulk: {
+                    said: van.state(null),
+                    tools: () => [
+                        div(
+                            { class: "tabbed-list__tool-group" },
+                            ActionButton({
+                                label: "Sort the board",
+                                disabled: () => busy() || locked(),
+                                onClick: () => run("sort"),
+                            })
+                        ),
+                    ],
+                },
+            },
         ],
+        body: div(goals.node, GroupPart({ title: "On the board", hidden: () => !board.ids.val.length }, board.node)),
         state: { loading, error },
-        loadingText: "Reading Sushi Station",
-        errorTitle: "Couldn't read Sushi Station",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed", "aria-busy": () => String(pending.val) },
-            ListPanel({
-                className: "automation-list",
-                body: div(
-                    { class: "automation-rows sushi-settings", style: "--value-columns: 9.5rem" },
-                    AccountSection({
-                        title: "Settings",
-                        body: [
-                            autoPlayRow,
-                            ...Object.keys(NUMBERS).map(NumberRow),
-                            ...Object.keys(SWITCHES).map(SwitchRow),
-                        ],
-                    })
-                ),
-            })
-        ),
+        load: refresh,
+        busy,
     });
     refresh();
     // Follow Auto Play started, stopped or progressing elsewhere (the in-game buttons) while this page is on screen.
@@ -340,6 +369,7 @@ function SushiAutomation() {
             pollFailed = false;
             state.val = status;
             enabled.val = status.enabled;
+            showBoard();
         } catch (caught) {
             if (started !== actions) return;
             pollFailed = true;

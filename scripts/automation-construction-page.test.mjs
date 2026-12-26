@@ -10,42 +10,29 @@ import { automationTabKit } from "./automation-tab-kit.mjs";
 const kit = await automationTabKit();
 const { text, byClass, sent, fileSent, status, until } = kit;
 const tab = (await importRepo("src/ui/pages/automation/construction/construction.js")).default.component();
-const row = (name) => kit.row(tab, name);
-const byName = (index) =>
-    byClass(tab, "automation-pick").map((node) => text(byClass(node, "account-row__name")[0]))[index];
-await until(() => row("Talent Book Library"), "the tab to load");
-// A read-only value of a row, by its column ("Level", "Next level").
-const value = (node, column) =>
-    kit.shown(
-        byClass(node, "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === column)
-            ?.childNodes.at(-1)
-    );
-const saved = (name) => kit.saveSwitch(row(name)).attributes.checked;
+const row = (name) => kit.thing(tab, name);
+await until(() => kit.tile(tab, "Talent Book Library"), "the tab to load");
+const saved = async (name) => kit.saveSwitch(await kit.thing(tab, name)).attributes.checked;
 
-test("the tab shows the switch, the build queue and a row per building in the menu's three rows", () => {
+test("the tab shows the switch, the build queue and a row per building in the menu's three rows", async () => {
     assert.equal(status(tab, "Construction"), "Off");
     assert.match(text(tab), /5 of 8 slots building · Slot 8 kept for the jelly · 420 build\/hr/, "beside the title");
     // The Buildings tab's own; the Cogs tab beside it has its test in cogs-arrange-page.test.mjs.
     const buildings = kit.elements(tab).find((node) => node.attributes?.role === "tabpanel");
     const titles = byClass(buildings, "account-section__title").map(text);
-    assert.deepEqual(titles, ["Settings", "Buildings", "Towers", "Shrines"]);
+    assert.deepEqual(titles, ["Buildings", "Towers", "Shrines"]);
     assert.deepEqual(
-        byClass(buildings, "account-section")
-            .slice(1)
-            .map((section) => byClass(section, "automation-pick").length),
+        byClass(buildings, "account-section").map((section) => byClass(section, "press-tile").length),
         [9, 9, 9]
     );
-    const library = row("Talent Book Library");
-    assert.match(text(library), /\+65% Checkout Refresh Speed/, "the panel's bonus line");
-    assert.equal(value(library, "Level"), "14 / 101");
-    assert.equal(value(library, "Next level"), "80");
-    assert.match(text(library), /Paid with Redox Salts · in slot 1 · 29% · 42m left/);
-    assert.match(text(row("Chest Space")), /Build Salt Lick first/);
-    assert.equal(value(row("Chest Space"), "Next level"), "Locked");
-    assert.equal(value(row("Cost Cruncher"), "Next level"), "Max");
-    assert.match(text(row(byName(6))), /built, waiting for salt/);
-    assert.equal(saved("Talent Book Library"), false);
+    const library = text(await row("Talent Book Library"));
+    assert.match(library, /\+65% Checkout Refresh Speed/, "the panel's bonus line");
+    assert.match(library, /Level 14 of 101Next level 80 Redox SaltsIn slot 1, 29%, 42m left/);
+    assert.match(text(await row("Chest Space")), /Build Salt Lick first/);
+    assert.match(text(await row("Cost Cruncher")), /Level 60 of 60/);
+    assert.doesNotMatch(text(await row("Cost Cruncher")), /Next level/);
+    assert.match(text(await row("Trapper Drone")), /[Ww]aiting for salt/);
+    assert.equal(await saved("Talent Book Library"), false);
 });
 
 test("a small salt cost shows whole, rounded up like the game", async () => {
@@ -55,8 +42,8 @@ test("a small salt cost shows whole, rounded up like the game", async () => {
     try {
         await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
         await kit.idle();
-        assert.equal(value(row("Talent Book Library"), "Next level"), "80");
-        assert.doesNotMatch(text(row("Talent Book Library")), /79\.4/);
+        assert.match(text(await row("Talent Book Library")), /Next level 80 Redox Salts/);
+        assert.doesNotMatch(text(await row("Talent Book Library")), /79\.4/);
     } finally {
         block.TowerSaltCost = cost;
         await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
@@ -65,7 +52,7 @@ test("a small salt cost shows whole, rounded up like the game", async () => {
 });
 
 test("switching a building on saves it and turns Construction on, now and at start", async () => {
-    await kit.flip(row("Talent Book Library"), true);
+    await kit.flip(await row("Talent Book Library"), true);
     assert.deepEqual(sent("construction"), [{ id: "1", on: true }]);
     assert.deepEqual(fileSent("construction"), [{ id: "1", on: true }]);
     assert.equal(kit.running("automation construction"), true);
@@ -73,25 +60,25 @@ test("switching a building on saves it and turns Construction on, now and at sta
 });
 
 test("Save for it saves with the building, and off saves none", async () => {
-    await kit.flipSave(row("Talent Book Library"), true);
+    await kit.flipSave(await row("Talent Book Library"), true);
     assert.deepEqual(sent("construction"), [{ id: "1", on: true, save: true }]);
-    assert.equal(saved("Talent Book Library"), true);
-    await kit.flipSave(row("Talent Book Library"), false);
+    assert.equal(await saved("Talent Book Library"), true);
+    await kit.flipSave(await row("Talent Book Library"), false);
     assert.deepEqual(sent("construction"), [{ id: "1", on: true }]);
 });
 
 test("a Save for it the game refuses goes back to the saved one and says why; the next save clears it", async () => {
     kit.fake.refuseNextUpdates = 1;
-    await kit.flipSave(row("Talent Book Library"), true);
-    assert.equal(saved("Talent Book Library"), false);
-    assert.match(text(row("Talent Book Library")), /the game is busy/);
-    await kit.flipSave(row("Talent Book Library"), true);
-    assert.equal(saved("Talent Book Library"), true);
-    assert.doesNotMatch(text(row("Talent Book Library")), /the game is busy/);
+    await kit.flipSave(await row("Talent Book Library"), true);
+    assert.equal(await saved("Talent Book Library"), false);
+    assert.match(text(await row("Talent Book Library")), /the game is busy/);
+    await kit.flipSave(await row("Talent Book Library"), true);
+    assert.equal(await saved("Talent Book Library"), true);
+    assert.doesNotMatch(text(await row("Talent Book Library")), /the game is busy/);
 });
 
 test("a stop-at saves on Enter beside Save for it", async () => {
-    await kit.type(row("Talent Book Library"), "30");
+    await kit.type(await row("Talent Book Library"), "30");
     assert.deepEqual(sent("construction"), [{ id: "1", on: true, stopAt: 30, save: true }]);
 });
 

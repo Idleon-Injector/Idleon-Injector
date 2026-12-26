@@ -21,8 +21,39 @@ export const CHEAT_NAMES = {
     "wide giant": { label: "Always giant mobs" },
     "wide plunderous": { label: "Always plunderous mobs" },
     "wide autoboss": { label: "Reload beaten boss maps" },
-    // Run by the Attire Rack page (no row in the Cheats area); Home lists it while it is on.
+    // Run by their pages (no row in the Cheats area); Home lists them while they are on.
     "wide attire": { label: "Attire Rack bonuses" },
+    "wide votebonus": { label: "Weekly bonuses" },
+    "w7 sushitools": { label: "Sushi automation" },
+    "w7 sushitools knowledge": { label: "Add Knowledge XP" },
+    "w1 companion": { label: "Pets+" },
+    "wide attirestats": { label: "Recount stats for new attire" },
+    "wide wardrobestats": { label: "Recount stats for new gear" },
+    "map open": { label: "Open a place" },
+    "map way": { label: "Open the way to a place" },
+    "map lock": { label: "Lock a place" },
+    "map openall": { label: "Open a whole world" },
+    "map lockall": { label: "Lock a whole world" },
+    "map undo": { label: "Put the kill counts back" },
+    "map status": { label: "List a world's places" },
+    "bags all": { label: "Use all inventory bags" },
+    "bags on": { label: "Use an inventory bag" },
+    "bags off": { label: "Un-use an inventory bag" },
+    "bags add": { label: "Add an inventory item" },
+    "bags remove": { label: "Take out an inventory item" },
+    "bags undo": { label: "Put back an inventory item" },
+    "bags fill": { label: "Fill an inventory slot" },
+    "bags change": { label: "Change an inventory item" },
+    "bags status": { label: "List the used inventory bags" },
+    "chests all": { label: "Use all storage chests" },
+    "chests on": { label: "Use a storage chest" },
+    "chests off": { label: "Un-use a storage chest" },
+    "chests add": { label: "Add a chest item" },
+    "chests remove": { label: "Take out a chest item" },
+    "chests undo": { label: "Put back a chest item" },
+    "chests fill": { label: "Fill a chest slot" },
+    "chests change": { label: "Change a chest item" },
+    "chests status": { label: "List the used storage chests" },
 
     // Multipliers
     "multiply damage": { label: "Damage", hint: "times" },
@@ -38,12 +69,14 @@ export const CHEAT_NAMES = {
     "multiply carrycap": { label: "Carry capacity", hint: "times" },
 
     // Items & drops
-    "qnty inv": { label: "First inventory slot's amount", hint: "amount" },
-    "qnty chest": { label: "First chest slot's amount", hint: "amount" },
+    "qnty inv": { label: "First inventory slot", hint: "amount" },
+    "qnty chest": { label: "First chest slot", hint: "amount" },
     "upstones rng": { label: "Upgrade stones always work" },
     "upstones use": { label: "Upgrade stones use no slot" },
     "upstones misc": { label: "Mystery stones hit misc" },
     "wide autoloot": { label: "Loot straight to chest" },
+    "w6 bestdrops": { label: "Best class gear drops" },
+    "wide fastballoons": { label: "Faster EXP balloons" },
     "wide perfectobols": { label: "Perfect obols for your class" },
 
     // Costs & limits
@@ -55,6 +88,7 @@ export const CHEAT_NAMES = {
     "unlock revive": { label: "Unlimited revives" },
     "wide storagecap": { label: "No storage stack cap" },
     "wide gembuylimit": { label: "Gem shop buy limit", hint: "number" },
+    "wide dungeonx20": { label: "Dungeon runs ×20" },
     "wide mtx": { label: "Free gem shop" },
     "wide guild": { label: "Free guild upgrades" },
     "wide quest": { label: "Quests need no items" },
@@ -100,6 +134,8 @@ export const CHEAT_NAMES = {
     "wide bigmodel": { label: "Player model size", hint: "size" },
 
     // Tools
+    cogs: { label: "Arrange cogs", hint: "build, flaggy or exp" },
+    giftmissed: { label: "Missed Daily Gifts" },
     noob: { label: "Kill your character" },
     update: { label: "Update the injector" },
     "wide autoparty": { label: "Party with players nearby" },
@@ -138,6 +174,10 @@ export const cheatName = ({ value, message = "" }) => {
         .replace(/^!danger!\s*/i, "")
         .split(/\.\s|\s\(|;/)[0]
         .replace(/\.$/, "")
+        .replace(/\|/g, " ") // the game's line break in an item's name
         .trim();
+    // "Inventory Bag A (1 slot)" is what is used, or no longer.
+    const [, use] = value.match(/^(?:bags|chests) (on|off) /) ?? [];
+    if (use) return { label: `${use === "on" ? "Use" : "Un-use"} ${words}` };
     return { label: words ? words.charAt(0).toUpperCase() + words.slice(1) : value };
 };

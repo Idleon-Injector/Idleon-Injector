@@ -61,6 +61,18 @@ test("the stop it returns ends the save copy timer and waits for the copy the ga
     assert.equal(asked, 1, "and no other one is taken");
 });
 
+test("the app's info has its version and what it started with, whatever is saved since", async () => {
+    const router = new TinyRouter();
+    const config = { injectorConfig: { webPort: 8080, target: "steam" } };
+    setupApiRoutes(router, "window.fixture", Object.assign(new EventEmitter(), { Runtime: {} }), config);
+    config.injectorConfig.webPort = 9000;
+    let info;
+    router.routes.GET.get("/api/app-info")({}, { json: (data) => (info = data) });
+    assert.deepEqual(info.startedWith, { webPort: 8080, target: "steam" });
+    assert.match(info.version, /^\d+\.\d+/);
+    assert.ok(info.address === null || /^\d+(\.\d+){3}$/.test(info.address), String(info.address));
+});
+
 test("API setup retains every endpoint and does not evaluate the game during registration", () => {
     const router = new TinyRouter();
     setupApiRoutes(router, "window.fixture", Object.assign(new EventEmitter(), { Runtime: {} }), {});
@@ -73,6 +85,7 @@ test("API setup retains every endpoint and does not evaluate the game during reg
             "GET /api/account-check",
             "GET /api/app-info",
             "GET /api/changes",
+            "GET /api/changes/answer",
             "GET /api/cheat-states",
             "GET /api/cheats",
             "GET /api/config",
@@ -91,7 +104,7 @@ test("API setup retains every endpoint and does not evaluate the game during reg
             "GET /api/support-report",
             "GET /api/update/check",
             "POST /api/account-check/fix",
-            "POST /api/changes",
+
             "POST /api/changes/undone",
             "POST /api/config-history/undo",
             "POST /api/config/save",
@@ -395,11 +408,31 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     });
     const get = (url) => request(router, "GET", url);
     const forty = Array.from({ length: 40 }, (_, i) => `A${i}`).join(",");
+    const worldFour = ["meal", "spice", "egg", "breeding-upgrade", "chip", "jewel", "mob"];
+    const account = (
+        "vault event-shop ballot meritocracy task class bubba poppy clicker grimoire bone compass dust tesseract tachyon " +
+        "armory royal-statue"
+    ).split(" ");
+    const worldsThreeAndSix =
+        "atom prayer building crop land-rank sticker ninja-upgrade jade-upgrade charm summon-upgrade essence".split(
+            " "
+        );
+    const worldsOneAndTwo = "statue bubble liquid sigil post-box arcade island arcade-ball main-bar".split(" ");
     const answers = await Promise.all([
         get("/api/game/pictures?kind=card&names=A0,ZZ9"),
         get("/api/game/pictures?kind=card-frame&names=2,3"),
+        get("/api/game/pictures?kind=card-set&names=0,26"),
         get("/api/game/pictures?kind=skull&names=0,7"),
         get("/api/game/pictures?kind=item&names=EquipmentHats38,EquipmentNametagReplica10"),
+        get("/api/game/pictures?kind=talent&names=10,639"),
+        get("/api/game/pictures?kind=royal&names=0,30"),
+        get("/api/game/pictures?kind=page&names=ClassIcons49,DG_Gift0"),
+        get("/api/game/pictures?kind=town&names=Postboy_Pablob"),
+        get("/api/game/pictures?kind=background&names=6bg"),
+        get("/api/game/pictures?kind=dot&names=here,townopen"),
+        ...[...worldFour, ...account, ...worldsThreeAndSix, ...worldsOneAndTwo].map((kind) =>
+            get(`/api/game/pictures?kind=${kind}&names=3`)
+        ),
         get("/api/game/pictures?kind=card&names=Closed"),
         get("/api/game/pictures?kind=card&names=Old"),
         get(`/api/game/pictures?kind=card&names=A0,${forty}`), // 41 names
@@ -416,17 +449,52 @@ test("small pictures come from the game in strips, one ask at a time; only a kno
     // Everything else answers null (200, so the browser logs no error) and the page shows the rows without pictures.
     assert.deepEqual(
         answers.slice(1).map((answer) => [answer.statusCode, answer.body]),
-        Array(14).fill([200, null])
+        answers.slice(1).map(() => [200, null])
     );
     assert.deepEqual(calls, [
         ["getGamePictures", "card", ["A0", "ZZ9"]],
         ["getGamePictures", "card-frame", ["2", "3"]],
+        ["getGamePictures", "card-set", ["0", "26"]],
         ["getGamePictures", "skull", ["0", "7"]],
         ["getGamePictures", "item", ["EquipmentHats38", "EquipmentNametagReplica10"]],
+        ["getGamePictures", "talent", ["10", "639"]],
+        ["getGamePictures", "royal", ["0", "30"]],
+        ["getGamePictures", "page", ["ClassIcons49", "DG_Gift0"]],
+        ["getGamePictures", "town", ["Postboy_Pablob"]],
+        ["getGamePictures", "background", ["6bg"]],
+        ["getGamePictures", "dot", ["here", "townopen"]],
+        ...[...worldFour, ...account, ...worldsThreeAndSix, ...worldsOneAndTwo].map((kind) => [
+            "getGamePictures",
+            kind,
+            ["3"],
+        ]),
         ["getGamePictures", "card", ["Closed"]],
         ["getGamePictures", "card", ["Old"]],
     ]);
     assert.equal(overlap, false);
+});
+
+test("the menu may ask for each kind of world 5's and 7's pictures, and the Rift's", async () => {
+    const router = new TinyRouter();
+    const asked = [];
+    setupGameRoutes(router, {
+        callHelper: async (helper, [kind]) => {
+            asked.push(kind);
+            return { value: null };
+        },
+    });
+    const kinds = ["god", "artifact", "treasure", "import", "plant", "hole", "captain", "boat", "cave"].concat([
+        "legend-talent",
+        "reef",
+        "minehead",
+        "observation",
+        "sushi",
+        "jelly",
+        "menagerie",
+        "rift-bonus",
+    ]);
+    await Promise.all(kinds.map((kind) => request(router, "GET", `/api/game/pictures?kind=${kind}&names=3`)));
+    assert.deepEqual(asked, kinds);
 });
 
 test("write-many hands the game the character a write is for, and answers its refusal with 409", async () => {

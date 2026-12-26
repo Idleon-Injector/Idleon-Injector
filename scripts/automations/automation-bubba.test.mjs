@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -137,7 +138,9 @@ test("it buys switched-on upgrades cheapest first, each up to its stop-at and ma
     assert.ok(gga.Bubba[0][0] >= 0, "never spends meat it doesn't have");
     assert.equal(game.totals, 6, "the cached level total is refreshed after every buy");
     assert.equal(ui._TRIGGEREDtext, "Z1");
-    assert.equal(bubba().status, "Buying cheapest first; 6 levels bought since it started");
+    assert.equal(bubba().status, "Buying cheapest first");
+    assert.equal(didOf("w7.automation.bubba")[0], "Bought 3 upgrades");
+    assert.deepEqual(standsOf("w7.automation.bubba").picks, [{ what: "upgrade", on: 4, total: 5 }]);
 
     // A max level stops it even with meat to spare.
     gga.Bubba[0][0] = 1e6;
@@ -176,7 +179,7 @@ test("Open Gift with Bubba's menu closed gives every gift and leaves the menu's 
     assert.deepEqual(effects, [2, 6], "the gift after the happiness one runs too");
     assert.equal(bubba().error, null);
     assert.equal(ui._GenINFO[153], 0, "closing the menu later recycles what's in the slot: no stand-in left there");
-    assert.equal(bubba().status, "Buying cheapest first; 1 level bought since it started");
+    assert.equal(bubba().status, "Buying cheapest first");
     await cheat("automation bubba", false);
 });
 
@@ -222,11 +225,13 @@ test("a buy Bubba's event refuses isn't counted as bought", async () => {
     gga.Bubba[0][0] = 15;
     // The event takes nothing and levels nothing (as when the meat moved since the price was read).
     ui.buy = () => {};
+    const did = didOf("w7.automation.bubba");
     setBubba([{ id: "0", on: true }]);
     await cheat("automation bubba", true);
     mock.timers.tick(1000);
     assert.deepEqual(levels(), [0, 0, 0, 0, 0]);
     assert.equal(bubba().status, "Buying cheapest first");
+    assert.deepEqual(didOf("w7.automation.bubba"), did, "nor noted");
     await cheat("automation bubba", false);
 });
 
@@ -251,7 +256,7 @@ test("while saving for an upgrade, the others go first up to saving% of its pric
     setBubba(items, 10);
     mock.timers.tick(1000);
     assert.deepEqual(levels(), [0, 0, 0, 1, 0], "70 saves for the 80 goal");
-    assert.equal(bubba().status, "Saving for Smoker; 1 level bought since it started");
+    assert.equal(bubba().status, "Saving for Smoker, 80 meat");
 
     // At 50% the cap is 40: Meat Slicer's 10, 20 and 30 buy; its 40 waits for the money.
     setBubba(items, 50);

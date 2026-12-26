@@ -21,6 +21,24 @@ export function getCharCords() {
 }
 
 /**
+ * The amount typed after a drop command: 1 when there is none, and "1,000" is 1000. Anything the game can't use as an
+ * amount is refused, since a drop of NaN breaks what it's added to. For a recipe (SmithingRecipes…) the number is its
+ * place in the tab, from 0.
+ *
+ * @param {string} [text] - The amount as typed
+ * @param {string} [item] - The item ID it's for
+ * @returns {number} The amount
+ */
+export function dropAmount(text, item) {
+    if (!text) return 1;
+    const amount = Number(/^\d{1,3}(,\d{3})+$/.test(text) ? text.replace(/,/g, "") : text);
+    const least = item?.includes("SmithingRecipes") ? 0 : 1;
+    if (!Number.isInteger(amount) || amount < least)
+        throw new Error(`Give a whole number, ${least} or more, e.g. drop Copper 100`);
+    return amount;
+}
+
+/**
  * Drop an item on the current character, bypassing the 2E9 cap.
  *
  * @param {string} item - The item ID to drop

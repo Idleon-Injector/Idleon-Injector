@@ -112,6 +112,56 @@ test("a cloud save makes one copy on disk, and nothing more until the next save"
     assert.equal(copy.save.CustomLists, undefined, "nor are its static lists");
 });
 
+test("a copy leaves out the fields Haxe adds to the game's objects, wherever they sit, and keeps text like them", async () => {
+    const { readSave } = await importRepo("src/cheats/core/saveCopy.js");
+    const { Cards, Tasks } = gga;
+    const closures = { 7: () => {} };
+    const text = 'a "__id__":5, text';
+    gga.Cards = { h: { Bat: 3, inner: { __id__: 4 } }, __id__: 12, hx__closures__: closures };
+    gga.Tasks = [
+        { __id__: 1, a: 1 },
+        { hx__closures__: closures, b: 2 },
+        { c: text, __id__: 3, d: NaN },
+    ];
+    try {
+        const { save } = JSON.parse(readSave());
+        assert.deepEqual(save.Cards, { h: { Bat: 3, inner: {} } });
+        assert.deepEqual(save.Tasks, [{ a: 1 }, { b: 2 }, { c: text, d: null }]);
+    } finally {
+        Object.assign(gga, { Cards, Tasks });
+    }
+});
+
+test("a copy stays valid JSON with Haxe's fields side by side at the start, the middle or the end, or alone", async () => {
+    const { readSave } = await importRepo("src/cheats/core/saveCopy.js");
+    const { Cards } = gga;
+    const fields = { __id__: 5, hx__closures__: { 7: () => {} }, a: 1, b: "x", inner: null };
+    // Every order of every choice of those fields; `inner` ends with both markers.
+    const orders = (left) => [
+        [],
+        ...left.flatMap((key) => orders(left.filter((k) => k !== key)).map((o) => [key, ...o])),
+    ];
+    const make = (keys) =>
+        Object.fromEntries(
+            keys.map((key) => [key, key === "inner" ? { c: 2, __id__: 6, hx__closures__: {} } : fields[key]])
+        );
+    const clean = (keys) =>
+        Object.fromEntries(
+            keys
+                .filter((key) => key !== "__id__" && key !== "hx__closures__")
+                .map((key) => [key, key === "inner" ? { c: 2 } : fields[key]])
+        );
+    const shapes = orders(Object.keys(fields));
+    try {
+        gga.Cards = shapes.map(make);
+        assert.deepEqual(JSON.parse(readSave()).save.Cards, shapes.map(clean));
+        gga.Cards = { __id__: 1.5, a: 1 };
+        assert.deepEqual(JSON.parse(readSave()).save.Cards, gga.Cards, "a number Haxe never writes stays whole");
+    } finally {
+        gga.Cards = Cards;
+    }
+});
+
 // Game version 145 saves Daily Gifts and the Resource Fund; the copy keeps them by their game names, as the rest
 // (the cloud save calls DailyGifts "DailyGift").
 test("a copy has the save parts game version 145 added: Daily Gifts, its plushies and the Resource Fund", async () => {
@@ -200,19 +250,21 @@ test("retention: over the size cap the oldest copies go first, the newest always
 test("retention runs on each new copy and deletes the copies it doesn't keep", async () => {
     const app = server();
     const json = JSON.stringify({ character: "Ann", players: [], save: {} });
-    const old = Date.now() - 40 * 24 * 3600e3;
+    // At noon, so the copies a minute apart are from the same day whenever the test runs.
+    const daysAgo = (days) => new Date().setHours(12, 0, 0, 0) - days * 24 * 3600e3;
+    const old = daysAgo(40);
     await writeCopy(app.dir, old, json);
     await writeCopy(app.dir, old + 60e3, json);
-    const yesterday = Date.now() - 2 * 24 * 3600e3;
-    await writeCopy(app.dir, yesterday, json);
-    await writeCopy(app.dir, yesterday - 60e3, json);
+    const twoDaysAgo = daysAgo(2);
+    await writeCopy(app.dir, twoDaysAgo, json);
+    await writeCopy(app.dir, twoDaysAgo - 60e3, json);
     fs.writeFileSync(path.join(app.dir, "notes.txt"), "not a copy");
     assert.equal((await listCopies(app.dir)).length, 4);
     await cloudSave(app);
     const left = await listCopies(app.dir);
     assert.deepEqual(
         left.map((c) => c.time),
-        [left[0].time, yesterday],
+        [left[0].time, twoDaysAgo],
         "the new copy and the newest of two days ago"
     );
     assert.ok(fs.existsSync(path.join(app.dir, "notes.txt")), "other files are left alone");
@@ -357,6 +409,37 @@ test("Restore all writes everything restorable, the game's own progress too, and
     }
     assert.deepEqual(protectedNow(), before, "the never-rolled-back values are as they were");
     assert.equal((await listCopies(app.dir))[0].label.what, "all");
+});
+
+// #649: the restore took the item and its balls back, and the game side still held them as given.
+test("a restore that takes an Event Shop item and its gift back lets the item give again, and going back doesn't", async () => {
+    const { readComputed, writePaths } = await importRepo("src/cheats/api/stateAccessors.js");
+    gga.CustomLists.h.NinjaInfo = Object.assign([], { 39: ["Omega_Balls_@_Gives_Omega_Balls", "200"] });
+    gga.Number2Letter = ["_"];
+    gga.OptionsListAccount[311] = "";
+    gga.OptionsListAccount[625] = 7;
+    const own = () => {
+        const { writes } = readComputed("eventShop", "plan", [[0]]).value;
+        writePaths(writes.map((write) => ({ ...write, path: `gga.${write.path}` })));
+    };
+    const app = server();
+    const id = await cloudSave(app);
+    own();
+    assert.equal(gga.OptionsListAccount[625], 17);
+    const res = await restore(app, id, ["OptionsListAccount"]);
+    assert.equal(res.body.ok, true, JSON.stringify(res.body));
+    assert.deepEqual([gga.OptionsListAccount[311], gga.OptionsListAccount[625]], ["", 7]);
+
+    // Back again with "Before restore": the item returns with its balls, so off and on gives no more.
+    assert.equal((await restore(app, res.body.before, ["OptionsListAccount"])).body.ok, true);
+    assert.deepEqual([gga.OptionsListAccount[311], gga.OptionsListAccount[625]], ["_", 17]);
+    gga.OptionsListAccount[311] = "";
+    own();
+    assert.deepEqual([gga.OptionsListAccount[311], gga.OptionsListAccount[625]], ["_", 17]);
+
+    await restore(app, id, ["OptionsListAccount"]);
+    own();
+    assert.equal(gga.OptionsListAccount[625], 17, "taken back once more, it gives again");
 });
 
 test("a selection matching only protected values has nothing to restore", async () => {

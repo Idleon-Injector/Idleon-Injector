@@ -3,6 +3,7 @@
 // defineHook (#15): the combat, skill and world lookups on ActorEvents_12, 124, 189, 345 and 579.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { importRepo } from "../known-bugs/index.mjs";
 import { loadHookGame } from "./game-double.mjs";
 
 const { game, events, set, setup, state, gga, context } = await loadHookGame();
@@ -64,6 +65,7 @@ const lookups = [
     ["w2.alchemy", 189, "_customBlock_CauldronStats", ["CauldronCosts", 1, 2], lookup("w2.alchemy")],
     ["w2.alchemy", 189, "_customBlock_CauldronStats", ["NotConfigured"], BASE],
     ["w4.chipbonuses", 189, "_customBlock_chipBonuses", ["resp"], lookup("w4.chipbonuses")],
+    ["w4.chipbonuses", 189, "_customBlock_chipBonuses", ["weppow"], 100], // the game's name for weapon power
     ["w4.meals", 189, "_customBlock_MealBonus", ["TotDmg"], lookup("w4.meals")],
     ["w7.menagerie", 189, "_customBlock_MenagerieStuff", ["LumiGainRate"], lookup("w7.menagerie")],
     ["w7.jelly", 189, "_customBlock_JellyOperation", ["UpgCost"], lookup("w7.jelly")],
@@ -72,7 +74,7 @@ const lookups = [
     ["w3.refineryspeed", 345, "_customBlock_Refinery", ["CycleInitialTime"], (b) => cheatConfig.w3.refineryspeed(b)],
     ["w4.labpx", 345, "_customBlock_Labb", ["Dist"], 1000],
     ["w4.labpx", 345, "_customBlock_Labb", ["BonusLineWidth"], 1000],
-    ["w2.sigilspeed", 345, "_customBlock_Labb", ["SigilBonusSpeed"], (b) => cheatConfig.w2.alchemy.sigilspeed(b)],
+    ["w2.sigilspeed", 345, "_customBlock_Labb", ["SigilBonusSpeed"], (b) => cheatConfig.w2.sigilspeed(b)],
     ["w4.fastforaging", 345, "_customBlock_PetStuff", ["TotalTrekkingHR"], (b) => cheatConfig.w4.fastforaging(b)],
     ["w4.superpets", 345, "_customBlock_PetStuff", ["BlockChance"], lookup("w4.superpets")],
     ["w4.mealspeed", 345, "_customBlock_CookingR", ["CookingReqToCook"], (b) => cheatConfig.w4.mealspeed(b)],
@@ -84,6 +86,10 @@ const lookups = [
     ["wide.arcade", 345, "_customBlock_DungeonCalc", ["ArcadeCost"], lookup("wide.arcade")],
     ["w1.owl", 579, "_customBlock_Summoning", ["OwlCost"], lookup("w1.owl")],
     ["w2.roo", 579, "_customBlock_Summoning", ["RooCost"], lookup("w2.roo")],
+    ["w2.roo", 579, "_customBlock_Summoning", ["RooShinyMulti", -1, 0], (b) => b * 2],
+    // The six parts the game multiplies into that total stay the game's: 2x on each would make it 128x.
+    ["w2.roo", 579, "_customBlock_Summoning", ["RooShinyMulti", 0, 0], BASE],
+    ["w2.roo", 579, "_customBlock_Summoning", ["RooShinyMulti", 5, 0], BASE],
     ["w6.endless", 579, "_customBlock_Summoning", ["EndlessModifierID"], 1],
     ["w6.summoning", 579, "_customBlock_Summoning", ["ManaStart"], lookup("w6.summoning")],
     ["w6.grimoire", 579, "_customBlock_Summoning", ["GrimoireUpgCost"], lookup("w6.grimoire")],
@@ -118,7 +124,7 @@ const lookups = [
     ["w6.farming", 579, "_customBlock_FarmingStuffs", ["GrowthReq"], lookup("w6.farming")],
     ["w6.ninja", 579, "_customBlock_Ninja", ["KOtime"], lookup("w6.ninja")],
     ["w6.windwalker", 579, "_customBlock_Windwalker", ["Compass_HP"], lookup("w6.windwalker")],
-    ["w6.arcane", 579, "_customBlock_ArcaneType", ["Arcane_HP"], lookup("w6.arcane")],
+    ["w6.arcane", 579, "_customBlock_ArcaneType", ["Arcane_DMG"], lookup("w6.arcane")],
     ["w6.royal", 579, "_customBlock_RoyalG", ["RatDMG"], lookup("w6.royal")],
     ["w7.bubba", 579, "_customBlock_Bubbastuff", ["UpgCost"], lookup("w7.bubba")],
     ["w7.minehead", 579, "_customBlock_Minehead", ["BaseDMG"], lookup("w7.minehead")],
@@ -257,4 +263,27 @@ test("trapping: online seconds and away time add the multiplied progress to ever
         5 + cheatConfig.w3.trapping(1) - 1 + cheatConfig.w3.trapping(100) - 100
     );
     set("w3.trapping", false);
+});
+
+test("a multiplier set to something that isn't a number in a hand-edited config counts as off", async () => {
+    const { getMultiplyValue } = await importRepo("src/cheats/helpers/values.js");
+    const { carrycap } = cheatConfig.multiply;
+    try {
+        for (const [value, times] of [
+            ["abc", 1],
+            ["", 1],
+            [null, 1],
+            [undefined, 1],
+            [NaN, 1],
+            [Infinity, 1],
+            ["5", 5],
+            [2.5, 2.5],
+            [0, 0],
+        ]) {
+            cheatConfig.multiply.carrycap = value;
+            assert.equal(getMultiplyValue("carrycap"), times, String(value));
+        }
+    } finally {
+        cheatConfig.multiply.carrycap = carrycap;
+    }
 });

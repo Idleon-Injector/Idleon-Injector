@@ -79,6 +79,11 @@ export async function createFakeGame(fixture = fakeGameData()) {
                     setTimeout(() => (fixture.follower = entry ?? fixture.follower), 20);
                 },
                 messageQueue: [],
+                // What the server has of the account: 1 for a pack bought with money.
+                getLoad: (key) => fixture.server?.[key] ?? -1,
+                // Its copy of the save, as the account is unless a test says what it was at the load. 1: it loaded.
+                getLoadMap: (key) => fixture.loaded?.[key] ?? fixture.gga[key],
+                loadStatus: () => fixture.loadStatus ?? 1,
             },
         },
         {
@@ -130,9 +135,9 @@ export async function createFakeGame(fixture = fakeGameData()) {
                 state.cheatState.w1.companion = Boolean(fixture.cheatStates?.w1?.companion);
                 return runCheat(action, {});
             }
-            // A gift code runs the real command: its rewards are writes to the fake game's lists. So do the bags and
-            // chests Storage switches.
-            if (/^(giftcode|bags|chests) /.test(action)) return runCheat(action, {});
+            // A gift code runs the real command: its rewards are writes to the fake game's lists. So do the bags,
+            // chests and places the pages switch.
+            if (/^(giftcode|bags|chests|map) /.test(action)) return runCheat(action, {});
             // Un-buy a pack as the game does: its received mark goes (the game also tidies the slots it gave).
             if (action.startsWith("unbuy ")) {
                 const code = action.slice("unbuy ".length);

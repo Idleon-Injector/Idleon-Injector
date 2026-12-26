@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
+import { didOf } from "./did.mjs";
 
 test("the example automation works as a copy would, but the build leaves it out", async () => {
     mock.timers.enable({ apis: ["setInterval"] });
@@ -21,6 +22,7 @@ test("the example automation works as a copy would, but the build leaves it out"
     gga.PlayerHP = 40;
     mock.timers.tick(1000);
     assert.equal(example().status, "Healed 2 times");
+    assert.deepEqual(didOf("example.autoheal"), ["Healed you to 100", "Healed you to 100"]);
 
     await cheat("example autoheal");
     gga.PlayerHP = 5;

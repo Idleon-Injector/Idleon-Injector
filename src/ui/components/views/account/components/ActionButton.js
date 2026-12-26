@@ -41,14 +41,12 @@ const sayResult = async (name, pending, status, before, runsBefore, pressed) => 
     return undefined;
 };
 
-// The three kinds (DESIGN.md): main is an area's one blue button; quiet is any other action, Max included; danger
-// is anything that removes or lowers. A switch (an on/off toggle) keeps its own look until the layout pass.
+// The three kinds (DESIGN.md): main is an area's one lavender button; quiet is any other action, Max included; danger
+// is anything that removes or lowers.
 const VARIANT_CLASS = {
     main: "account-btn btn-main btn-sm",
     quiet: "account-btn btn-quiet btn-sm",
     danger: "account-btn btn-danger btn-sm",
-    switch: "account-btn account-btn--switch",
-    "switch-filled": "account-btn account-btn--switch account-btn--apply",
 };
 
 // Buttons that share one status (a page's bulk actions) show it only on the one pressed last (`status.pressedBy`); the
@@ -118,7 +116,9 @@ export const ActionButton = ({
                           const question = typeof confirm === "function" ? confirm() : confirm;
                           // A question that went away (Set count raised after it asked) takes "Click again" with it.
                           if (!question) disarm(buttonNode);
-                          else if (!clickAgain(buttonNode, question, { targets: resolveValue(confirmTargets) }))
+                          else if (
+                              !clickAgain(buttonNode, question, { targets: resolveValue(confirmTargets), event: e })
+                          )
                               return undefined;
                       }
                       if (shared) status.pressedBy = buttonNode;

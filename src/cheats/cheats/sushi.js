@@ -1,6 +1,17 @@
 import { defineCheat } from "../core/registration.js";
 import { defineAutomation } from "../core/automations.js";
-import { busy, enabled, getSushiStatus, sortSushi, start, stop, switchSushi, tick } from "../helpers/sushi/autoPlay.js";
+import {
+    busy,
+    enabled,
+    getSushiStatus,
+    sortSushi,
+    start,
+    stop,
+    sushiFailed,
+    sushiWaiting,
+    switchSushi,
+    tick,
+} from "../helpers/sushi/autoPlay.js";
 import { simulateSushiKnowledge } from "./sushi/knowledge.js";
 
 defineAutomation({
@@ -13,6 +24,9 @@ defineAutomation({
     interval: 50,
     tick,
     status: () => getSushiStatus().message,
+    waiting: sushiWaiting,
+    failed: sushiFailed,
+    picks: () => [],
     start,
     stop,
 });
@@ -39,6 +53,7 @@ for (const [action, { fn, message, needsParam = false }] of Object.entries(comma
     defineCheat({
         name: action ? "w7 sushitools " + action : "w7 sushitools",
         needsParam,
+        toggle: !action,
         message,
         fn: (params, on) => {
             if (!needsParam && params.length)

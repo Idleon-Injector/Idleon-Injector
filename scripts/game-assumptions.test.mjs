@@ -9,13 +9,15 @@ import { ASSUMPTIONS, PINS_PATH, checkAssumptions, indexedRows, rowPin } from ".
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// A tiny game: two cList lists, the cloud save and two gem packs' free slot checks, as the minified code has them.
+// A tiny game: two cList lists, the cloud save and two gem packs (free slots, items, and a starter pack's cape), as the minified code has them.
 const GAME = [
     'a.CardStuff=function(){return[[["Copper","A0"]],[["Iron","X0"]]]};',
     'a.Research=function(){return[["r0"],["r1","x","y"],["r2"]]};',
     'k._customBlock_CloudSAVE=function(){var b=a.engine.getGameAttribute("Cards");b=a.engine.getGameAttribute("DummyList");',
     'b=a.engine.getGameAttribute("ResFund")};',
-    'c="ban_p"==b[2]?1!=a.engine.getGameAttribute("BundlesReceived").h.ban_p&&2<=\nq._customBlock_OpenInvSpace():',
+    'c="ban_p"==b[2]?1!=a.engine.getGameAttribute("BundlesReceived").h.ban_p&&2<=\nq._customBlock_OpenInvSpace()&&',
+    '(v._customBlock_GiveItem("CardPack1", 4,new l),v._customBlock_GiveItem("CardPack1",2,new l),a.engine.getGameAttribute("BundlesReceived").h.ban_p=1):',
+    '"bon_w"==b[2]?1!=a.engine.getGameAttribute("BundlesReceived").h.bon_w&&(a.engine.getGameAttribute("EquipmentOrder")[0][12]="EquipmentCape10",a.engine.getGameAttribute("BundlesReceived").h.bon_w= 1):',
     '"bun_a"==b[2]?1!=a.engine.getGameAttribute("BundlesReceived").h.bun_a&&0;',
 ].join("\n");
 const none = { pins: {}, rows: new Map() };
@@ -54,12 +56,14 @@ test("assumptions: a long list and a map name only what changed", () => {
 test("assumptions: save keys and gem pack slots are read from the game's code and the injector's files", () => {
     const files = {
         "src/cheats/core/saveCopy.js": 'const SAVE_KEYS = [\n    "Cards", "Money",\n];',
-        "src/cheats/helpers/bundles.js": "export const bundleSlots = {\n    ban_p: 1,\n    bon_w: 1,\n};",
+        "src/cheats/helpers/bundles.js":
+            "export const bundleSlots = {\n    ban_p: 1,\n    bon_w: 1,\n};\nconst bundleItems = {\n    ban_p: { CardPack1: 4 },\n    bon_w: { EquipmentCape10: 1 },\n};",
     };
     const assumptions = ASSUMPTIONS.filter((a) => /saveCopy|bundles\.js/.test(a.where));
     assert.deepEqual(checkAssumptions(GAME, { assumptions, ...none, src: (file) => files[file] }), [
         "- src/cheats/core/saveCopy.js (SAVE_KEYS): save keys a save copy keeps: the injector expects [Cards, Money], the game has [Cards, ResFund]",
         "- src/cheats/helpers/bundles.js (bundleSlots): free inventory slots each gem pack needs: ban_p: the injector has 1, the game 2",
+        "- src/cheats/helpers/bundles.js (bundleItems): items each gem pack gives: ban_p: the injector has 4 CardPack1, the game 6 CardPack1",
     ]);
 });
 
@@ -73,6 +77,21 @@ test("assumptions: the bags the game gives are read from Steam's code and the we
     assert.equal(assumptions.length, 2);
     for (const game of [steam, steam.replace(/\.h\[(\d+)\]/g, '.h["$1"]')])
         assert.deepEqual(checkAssumptions(game, { assumptions, ...none, src: (file) => files[file] }), []);
+});
+
+test("assumptions: a page's picture whose file or town name the game renamed is named", () => {
+    const pictures = ASSUMPTIONS.filter((a) => /PAGE_FILES|TOWN\b/.test(a.where));
+    assert.equal(pictures.length, 2);
+    const src = () =>
+        'const PAGE_FILES = ("Pigbank " + "DG_Gift0").split(" ");\nconst BACKGROUNDS = ["6bg"];\nconst TOWN = {\n A: "Doggy Weekly1",\n B: "bs",\n};';
+    const files = "y5:assets%2Fdata%2FPigbank.pngR1y6:assets%2Fdata%\n2FDG_Gift0.pngR1y3:assets%2Fdata%2F6bg.png";
+    const code = 'if("Doggy"==a)b="Weekly"+c;d("bs")';
+    const check = (game) => checkAssumptions(game, { assumptions: pictures, pins: {}, rows: new Map(), src });
+    assert.deepEqual(check(files + code), []);
+    const renamed = check((files + code).replace("6bg", "66bg").replace('"bs"', '"bsNew"'));
+    assert.equal(renamed.length, 2);
+    assert.match(renamed[0], /the game has \[Pigbank, DG_Gift0\]/);
+    assert.match(renamed[1], /the game has \[Doggy, Weekly1\]/);
 });
 
 test("assumptions: a list row read by place is flagged when a row put in before it moves it", () => {

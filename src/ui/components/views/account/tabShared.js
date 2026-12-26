@@ -1,25 +1,29 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { joinClasses, lastRun, toNodes } from "./accountShared.js";
 import { announce, replay } from "../../inPlace.js";
-import { labelOf, withAction } from "../../../services/changeLog.js";
+import { restHeads, standHeads } from "../../standingHeads.js";
+import { captureGesture, labelOf, lastUndone, withAction } from "../../../services/changeLog.js";
+import { onOpenPage } from "../../../menu/openPage.js";
 import { searchHits } from "../../../menu/pageSearch.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
 import { SetAllTool, setAllLines, trayLabel } from "./BulkActionBar.js";
 import { StepPicker } from "./components/StepPicker.js";
-import { PickInPlace } from "./components/PickInPlace.js";
+import { PictureRow } from "./components/PictureRow.js";
+import { slidingRow } from "./components/slidingRow.js";
 import { EmptyState } from "../../EmptyState.js";
-import { saveFailureReason } from "./autoSave.js";
+import { ignoreHeldKey, isSecondPress, saveFailureReason } from "./autoSave.js";
 
 const { div, button, span } = van.tags;
 
 /**
  * A row of tabs. Read out as tabs; Left and Right (Home, End) move to a tab and open it, and Tab reaches only the open
  * one, so the keyboard goes from the tabs straight into what they show.
- * `label` names what the tabs choose between, for assistive technology.
+ * `label` names what the tabs choose between, for assistive technology. A tab's own `hidden()` leaves it out while it is
+ * true (Pets' "Other" with no pet in it).
  */
 export const renderTabNav = (opts) => buildTabNav(opts).nav;
 
-// The row and its buttons, for a caller that also places things by the buttons (TabbedList's pill).
+// The row and its buttons, for a caller that also places things by the buttons (TabbedList).
 const buildTabNav = ({
     tabs,
     activeId,
@@ -36,6 +40,7 @@ const buildTabNav = ({
                 ...(typeof getButtonProps === "function" ? getButtonProps(tab) : {}),
                 type: "button",
                 role: "tab",
+                ...(tab.hidden && { hidden: tab.hidden }),
                 "aria-selected": () => String(activeId.val === tab.id),
                 tabindex: () => (activeId.val === tab.id ? "0" : "-1"),
                 // class and onclick are owned by renderTabNav so active-state wiring stays consistent.
@@ -51,13 +56,14 @@ const buildTabNav = ({
         )
     );
     const onkeydown = (e) => {
-        const at = tabs.findIndex((tab) => tab.id === activeId.val);
-        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        const there = tabs.filter((tab) => !tab.hidden?.());
+        const at = there.findIndex((tab) => tab.id === activeId.val);
+        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: there.length - 1 }[e.key];
         if (to === undefined) return;
         e.preventDefault();
-        const next = (to + tabs.length) % tabs.length;
-        activeId.val = tabs[next].id;
-        buttons[next].focus();
+        const next = there[(to + there.length) % there.length];
+        activeId.val = next.id;
+        buttons[tabs.indexOf(next)].focus();
     };
     const nav = div(
         {
@@ -71,6 +77,25 @@ const buildTabNav = ({
     return { nav, buttons };
 };
 
+/** A page's tabs where they don't stand on a list (the Map's worlds): TabbedList's row, sliding and all. */
+export const SlidingTabs = ({ tabs, activeId, label }) => {
+    const { nav, buttons } = buildTabNav({
+        tabs,
+        activeId,
+        label,
+        navClass: "tabbed-list__tabs",
+        buttonClass: "tabbed-list__tab",
+    });
+    const reveal = slidingRow(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
+    let first = true;
+    van.derive(() => {
+        void activeId.val;
+        if (first) return (first = false);
+        requestAnimationFrame(() => reveal(true));
+    });
+    return nav;
+};
+
 // The tab each tabbed list was left on, by its name: a page opened again comes back on that tab.
 const pickedTabs = new Map();
 let listCount = 0;
@@ -80,9 +105,8 @@ let listCount = 0;
  * top of one panel and only the panel's rows scroll, so the page's title and the tabs stay where they are. Every tab's
  * rows stay mounted (they keep their saves and Undo); a newly opened tab starts at its top.
  *
- * Switching glides the open tab's pill to the new tab and lets the new list fade in (both off when the player asks
- * for less motion). `tools`, when given, is a tray under the tabs for what acts on the open tab (Set all, Exalt all),
- * set into the panel so it never reads as more tabs; `toolsLabel` is its first line, saying what the tools act on
+ * The new tab's list fades in (not when the player asks for less motion). `tools`, when given, is a line under the tabs
+ * for what acts on the open tab (Set all, Exalt all); `toolsLabel` stands before it, saying what the tools act on
  * ("All 30 combat stamps"). Both are functions of the open tab's id state; `tools` also gets `ask`, which puts a
  * question in the tray before a risky change runs.
  *
@@ -93,16 +117,19 @@ let listCount = 0;
  *   onConfirm: () => *, lowers?: () => Array, again?: () => *}) => void) => *} [opts.tools]
  * @param {(activeId: {val: string}) => string} [opts.toolsLabel]
  * @param {(tabId: string) => boolean} [opts.toolsOn] which tabs have tools (all, when not given): a tab without them
- *   shows no tray, and its open tab runs down into its rows like a list without tools
+ *   shows no tray
  * @param {(tabId: string) => void} [opts.onTab] called with the tab the player opens (a pane closes what it had open)
  * @param {() => boolean} [opts.busy] true while the page saves: a question's Yes waits, so it can't start a second save
  * @param {string} [opts.page] the page id whose `tabs` (definePage) these are: a search hit on one opens it
  * @param {boolean} [opts.wrap] more tabs than a row holds (six on a phone): the tabs wrap onto rows instead of
  *   scrolling sideways
- * @param {string} [opts.pick] far more parts than a tab row holds (Hole's 18 caverns): one pick named for them
+ * @param {string} [opts.pick] far more parts than a tab row holds (Hole's 18 caverns): a row of pictures named for them
  *   ("Cavern") in place of the tabs; while the top bar searches, each part says how many of its rows match
  * @param {{val: string}} [opts.activeId] the open tab's id, when the page shows something of it outside the list (the
  *   stats beside its title)
+ * @param {(tab: object) => *} [opts.renderLabel] what a tab's button shows, when it is more than its word (the Sushi
+ *   Station's pictures over theirs)
+ * @param {string} [opts.className]
  * @param {object} [opts.setAll] the open tab's Set all on its rows (see withSetAll): SetAllTool's options, `word` at
  *   least; the tray then shows on a tab whose rows need it, and says what it acts on unless `toolsLabel` does
  * @returns {HTMLElement}
@@ -131,20 +158,38 @@ export const toolsPerTab = (byTab) => (activeId, ask) =>
  * picked column, and Set all acts on that column's lines only.
  */
 const hasSetAll = (lines) => lines.length >= 2 && lines.some((line) => line.max === null);
-const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
+const withSetAll = (setAll, paneOf, activeId, tools, toolsLabel) => {
+    // The open tab's lines, counted once for all that shows them; a press takes them fresh.
+    let counted = [];
+    const openLines = van.derive(() => {
+        const pane = paneOf(activeId.val);
+        return onOpenPage(pane) ? (counted = setAllLines(pane)) : counted;
+    });
     const columnsOf = (tab) => (typeof setAll.columns === "function" ? setAll.columns(tab) : setAll.columns) ?? null;
-    const linesOf = (tab) =>
-        columnsOf(tab) ? allLinesOf(tab).filter((line) => line.column === setAll.column.val) : allLinesOf(tab);
+    // The columns with a line now, and the one Set all acts on: the picked one, or where the search leaves none of its
+    // lines, the first that has some. A table's line has every column; one with `ownColumn` only its own (Farming's plots
+    // and upgrades are lines of their own).
+    const filled = (tab) => {
+        const lines = openLines.val;
+        return (columnsOf(tab) ?? []).filter(({ value }) => lines.some((l) => !l.ownColumn || l.column === value));
+    };
+    const columnOf = (tab) => {
+        const picked = setAll.column?.val;
+        const columns = filled(tab);
+        return columns.some(({ value }) => value === picked) ? picked : (columns[0]?.value ?? picked);
+    };
+    const linesOf = (tab, lines = openLines.val) =>
+        columnsOf(tab) ? lines.filter((line) => line.column === columnOf(tab)) : lines;
+    const wordOf = (n, tab) => setAll.word(n, tab, columnOf(tab));
     // With a pick of columns the tool stays while the list has lines, so a player can pick another column
     // (Bubba's free levels have no max where every level has one). The tray shows by the same rule.
     const shown = (tab) => (columnsOf(tab) ? linesOf(tab).length >= 2 : hasSetAll(linesOf(tab)));
     return {
-        linesOf,
         shown,
-        tools: (activeId, ask) => {
-            const word = (n) => setAll.word(n, activeId.val);
+        tools: (_, ask) => {
+            const word = (n) => wordOf(n, activeId.val);
             const { placeholder } = setAll;
-            const picked = () => columnsOf(activeId.val)?.find((step) => step.value === setAll.column.val);
+            const picked = () => columnsOf(activeId.val)?.find((step) => step.value === columnOf(activeId.val));
             const tool = SetAllTool({
                 ...setAll,
                 ask,
@@ -153,7 +198,7 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
                 placeholder: () =>
                     picked()?.label ??
                     (typeof placeholder === "function" ? placeholder(activeId.val) : (placeholder ?? "Level")),
-                lines: () => linesOf(activeId.val),
+                lines: () => linesOf(activeId.val, setAllLines(paneOf(activeId.val))),
             });
             // The column pick, rebuilt only when the open tab's columns change (a tab without them shows none).
             const pick = div({ class: "tabbed-list__column-pick" }, () => {
@@ -162,20 +207,20 @@ const withSetAll = (setAll, allLinesOf, tools, toolsLabel) => {
                     ? StepPicker({
                           name: "Column",
                           steps: columns,
-                          picked: () => setAll.column.val,
+                          picked: () => columnOf(activeId.val),
                           onPick: (value) => (setAll.column.val = value),
                       })
                     : span();
             });
             van.derive(() => {
                 tool.hidden = !shown(activeId.val);
-                pick.hidden = tool.hidden || !columnsOf(activeId.val);
+                pick.hidden = tool.hidden || filled(activeId.val).length < 2;
             });
             return [pick, tool, ...toNodes(tools?.(activeId, ask))];
         },
         // The page's own words where it has them for the open tab; else what Set all acts on.
-        toolsLabel: (activeId) =>
-            toolsLabel?.(activeId) || trayLabel(linesOf(activeId.val).length, (n) => setAll.word(n, activeId.val)),
+        toolsLabel: () =>
+            toolsLabel?.(activeId) || trayLabel(linesOf(activeId.val).length, (n) => wordOf(n, activeId.val)),
     };
 };
 
@@ -204,6 +249,8 @@ export const TabbedList = ({
     pick = null,
     page = null,
     setAll = null,
+    renderLabel,
+    className = "",
 }) => {
     const activeId = sharedId ?? van.state(tabs[0].id);
     activeId.val = pickedTabs.get(name) ?? activeId.val;
@@ -238,114 +285,57 @@ export const TabbedList = ({
         navClass: "tabbed-list__tabs",
         buttonClass: "tabbed-list__tab",
         label: name,
+        renderLabel,
         getButtonProps: (tab) => ({ id: tabId(tab), "aria-controls": paneId(tab) }),
     });
     if (wrap) nav.classList.add("tabbed-list__tabs--wrap");
 
-    // The pick in place of the tabs: "Cavern [The Well]", the parts opening over the page like a character's names.
-    let picker = null;
-    if (pick) {
-        const matching = (tab) => {
-            if (!searchHits.val) return "";
-            const pane = body.childNodes[tabs.indexOf(tab)];
-            return `${[...searchHits.val].filter((row) => pane.contains(row)).length} matching`;
-        };
-        const labelNow = () => tabs.find((tab) => tab.id === activeId.val)?.label ?? "";
-        const choice = PickInPlace({
-            name: pick,
-            opener: () => {
-                const tab = tabs.find((t) => t.id === activeId.val);
-                return tab && matching(tab) ? `${tab.label} · ${matching(tab)}` : labelNow();
-            },
-            label: labelNow,
-            options: () => tabs.map((tab) => ({ id: tab.id, label: tab.label, note: matching(tab) })),
-            picked: () => activeId.val,
-            onPick: (id) => (activeId.val = id),
-        });
-        // A click on the list's own ground keeps it open; anywhere else (or Tab past the end) closes it.
-        choice.panel.tabIndex = -1;
-        picker = div(
-            {
-                class: "character-picker tabbed-list__pick",
-                onfocusout: (e) => {
-                    if (choice.isOpen() && !picker.contains(e.relatedTarget)) choice.close();
-                },
-            },
-            div({ class: "character-picker__line" }, span({ class: "character-picker__label" }, pick), choice.opener),
-            choice.panel
-        );
-    }
+    // The pick in place of the tabs: the parts as a row of pictures (the Hole's caverns), each tab's own `art`.
+    const matching = (tab) => {
+        if (!searchHits.val) return "";
+        const pane = body.childNodes[tabs.indexOf(tab)];
+        return `${[...searchHits.val].filter((row) => pane.contains(row)).length} matching`;
+    };
+    const picker = pick
+        ? PictureRow({
+              name: pick,
+              options: () =>
+                  tabs.map((tab) => ({ id: tab.id, label: tab.label, art: tab.art, note: () => matching(tab) })),
+              picked: () => activeId.val,
+              onPick: (id) => (activeId.val = id),
+              className: "tabbed-list__pick",
+          })
+        : null;
 
-    // The pill under the open tab (the tabs sit above it): placed from the tab's own box, so it fits any label and
-    // follows a resize.
-    const pill = span({ class: "tabbed-list__pill", "aria-hidden": "true" });
-    nav.append(pill);
-    const placePill = () => {
-        const tab = buttons[tabs.findIndex((t) => t.id === activeId.val)];
-        if (!tab || !tab.offsetWidth) return; // not laid out yet (the page still loading); the resize places it
-        pill.style.setProperty("--pill-x", `${tab.offsetLeft}px`);
-        pill.style.setProperty("--pill-w", `${tab.offsetWidth}px`);
-        // Wrapped rows: the pill follows its tab's row. On a row above the last, the rows of tabs under it stand on the
-        // ground it opens (--band, their height), so the open tab is joined to its list from any row.
-        nav.style.setProperty("--pill-y", `${tab.offsetTop - buttons[0].offsetTop}px`);
-        const band = Math.max(...buttons.map((b) => b.offsetTop)) - tab.offsetTop;
-        nav.style.setProperty("--band", `${band}px`);
-        nav.classList.toggle("has-band", band > 0);
-        // A tab at its row's end has no room for a foot on that side. A sliding row ends with its last tab, not at the
-        // edge that cuts it.
-        const lastTab = buttons[buttons.length - 1];
-        const rowEnd = Math.max(nav.clientWidth, lastTab.offsetLeft + lastTab.offsetWidth);
-        nav.classList.toggle("pill-at-start", tab.offsetLeft === buttons[0].offsetLeft);
-        nav.classList.toggle("pill-at-end", tab.offsetLeft + tab.offsetWidth > rowEnd - 12);
-        markCuts();
-        if (nav.classList.contains("has-pill")) return;
-        // The first place is taken without a glide; from the next frame on, a move glides.
-        nav.classList.add("has-pill");
-        requestAnimationFrame(() => nav.classList.add("pill-glides"));
-        reveal(false);
-    };
-    // A row of tabs that slides (a phone, tabbed-list.css): a fade at each edge that cuts tabs off, and the open tab
-    // brought to the middle, at once when the list first shows and gliding when another one opens.
-    const markCuts = () => {
-        const slides = nav.scrollWidth > nav.clientWidth + 2;
-        nav.classList.toggle("is-cut-start", slides && nav.scrollLeft > 2);
-        nav.classList.toggle("is-cut-end", slides && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
-    };
-    const reveal = (glide) => {
-        const tab = buttons[tabs.findIndex((t) => t.id === activeId.val)];
-        if (!tab || !tab.offsetWidth) return; // not laid out (a hidden page): its first placing brings it in
-        const left = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
-        const glides = glide && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        nav.scrollTo({ left: Math.max(0, left), behavior: glides ? "smooth" : "auto" });
-    };
-    nav.addEventListener("scroll", markCuts, { passive: true });
-    // The row and each tab: a tab whose label changes (a count while searching) moves the pill with it.
-    const resized = new ResizeObserver(placePill);
-    [nav, ...buttons].forEach((node) => resized.observe(node));
+    const reveal = slidingRow(nav, () => buttons[tabs.findIndex((tab) => tab.id === activeId.val)]);
 
-    // A tab's lines, for its Set all: the rows in its pane.
-    const linesOf = (id) => setAllLines(body.childNodes[tabs.findIndex((tab) => tab.id === id)]);
-    const trayTools = setAll ? withSetAll(setAll, linesOf, tools, toolsLabel) : { tools, toolsLabel };
+    // A tab's pane holds the rows its Set all acts on.
+    const paneNow = (id) => body.childNodes[tabs.findIndex((tab) => tab.id === id)];
+    const trayTools = setAll ? withSetAll(setAll, paneNow, activeId, tools, toolsLabel) : { tools, toolsLabel };
     const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId, busy }) : null;
     if (tray) van.derive(() => (tray.node.hidden = !showsTools()));
 
     let first = true;
     van.derive(() => {
         pickedTabs.set(name, activeId.val);
-        const opened = !first;
-        requestAnimationFrame(() => {
-            placePill();
-            if (opened) reveal(true);
-        });
         if (first) return (first = false);
+        requestAnimationFrame(() => reveal(true));
         tray?.drop(); // a question is about the tab it was asked on
         onTab?.(activeId.val);
         body.scrollTop = 0;
+        // Where the list scrolls with a panel over it (PageFrame.js), its first row comes back under the tabs.
+        const stack = body.closest("[data-stack]");
+        if (stack) {
+            restHeads(stack);
+            const past = stack.getBoundingClientRect().top - body.parentElement.getBoundingClientRect().top;
+            if (past > 0) stack.scrollTop -= past;
+            standHeads(stack);
+        }
         replay(body, "switched");
     });
 
     return div(
-        { class: () => joinClasses("tabbed-list", showsTools() && "has-tools") },
+        { class: () => joinClasses("tabbed-list", showsTools() && "has-tools", className) },
         div({ class: "tabbed-list__head" }, picker ?? nav, tray?.node),
         body
     );
@@ -362,16 +352,18 @@ const trayReason = (run) => {
 /**
  * The tray of tools under a list's head (TabbedList, ListPanel), and the question a tool can ask in it before a risky
  * change (lowering, taking away). The question takes the tray's place, in its words and shapes, and waits for an
- * answer: no popup and no timer. Cancel or Escape drop it unanswered; `drop` does too (another tab), and so does a
- * change in the page search, since the question counted the rows the search showed when it was asked.
+ * answer: no popup and no timer (a press in its first moment is a double press and no answer). Cancel or Escape drop it unanswered; `drop` does too (another tab), and so does a
+ * change in the page search, since the question counted the rows the search showed when it was asked. `asking` holds the
+ * open question, or null.
  */
-const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
+export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     const asking = van.state(null);
     const questionId = `tabbed-list-question-${++listCount}`;
     // `pick`: the answer's run (onConfirm, or the second answer's), or null for Cancel.
-    const answer = (pick) => {
+    const answer = (pick, event) => {
         const question = asking.val;
         if (!question) return;
+        if (pick && isSecondPress(event, question.askedAt)) return;
         asking.val = null;
         // A keyboard player goes back to the button that asked, once it shows again (the next frame).
         if (question.byKeyboard) requestAnimationFrame(() => question.from?.focus({ preventScroll: true }));
@@ -380,9 +372,11 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         const now = question.lowers?.();
         const changed =
             now && (now.length !== question.lowered.length || now.some((item, i) => item !== question.lowered[i]));
-        // The change is the asking button's: its Undo all comes up beside it.
-        withAction({ label: labelOf(question.from), anchor: question.from }, () =>
-            changed ? question.again() : pick(question)()
+        // The change is the asking button's: its Undo all comes up beside it, and it is named after the press that asked.
+        question.inGesture(() =>
+            withAction({ label: labelOf(question.from), anchor: question.from }, () =>
+                changed ? question.again() : pick(question)()
+            )
         );
     };
     // An answer that only raises (Set all's "Stop at max", "Go past") is quiet; one that lowers or takes away is red.
@@ -393,7 +387,8 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             class: answerClass("tabbed-list__yes"),
             "aria-describedby": questionId,
             disabled: () => Boolean(busy?.()),
-            onclick: () => answer((q) => q.onConfirm),
+            onkeydown: ignoreHeldKey,
+            onclick: (e) => answer((q) => q.onConfirm, e),
         },
         () => asking.val?.confirmLabel ?? ""
     );
@@ -404,7 +399,8 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             "aria-describedby": questionId,
             hidden: () => !asking.val?.other,
             disabled: () => Boolean(busy?.()),
-            onclick: () => answer((q) => q.other.onConfirm),
+            onkeydown: ignoreHeldKey,
+            onclick: (e) => answer((q) => q.other.onConfirm, e),
         },
         () => asking.val?.other?.label ?? ""
     );
@@ -429,7 +425,7 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         // Pressed from the keyboard, the asking button holds focus: the answer takes it. A click leaves focus alone,
         // so nothing is ringed that the pointer didn't touch.
         const byKeyboard = document.activeElement === from;
-        asking.val = {
+        const asked = {
             question,
             confirmLabel,
             from,
@@ -439,9 +435,15 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             other,
             quiet,
             lowered: lowers?.(),
+            inGesture: captureGesture(),
             byKeyboard,
+            askedAt: performance.now(),
         };
-        if (byKeyboard) requestAnimationFrame(() => yesButton.focus({ preventScroll: true }));
+        asking.val = asked;
+        requestAnimationFrame(() => {
+            asked.askedAt = performance.now(); // on screen from this frame on
+            if (byKeyboard) yesButton.focus({ preventScroll: true });
+        });
     };
     van.derive(() => {
         searchHits.val;
@@ -485,14 +487,23 @@ const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         failed.val = { ...run, tab: pressedOn.get(run.run) ?? activeId.rawVal };
         announce(`${labelOf(run.anchor)}: ${trayReason(run)}`);
     });
+    // Once what it did is undone, why it stopped is over too ("It may have saved.").
+    van.derive(() => {
+        const undone = lastUndone.val;
+        if (undone && failed.rawVal?.action === undone.id) failed.val = null;
+    });
     // Escape drops the question wherever focus is (a click on a tool left it outside the tray), but only on the page
     // showing: a page left open in the background keeps its question, and leaves Escape to the one on screen.
-    document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || !asking.val || e.defaultPrevented || !node.getClientRects().length) return;
+    const onEscape = (e) => {
+        if (e.key !== "Escape" || !asking.val || e.defaultPrevented) return;
+        // Its line too: a tray laid out with its page (`display: contents`) has no box of its own.
+        if (![node, node.children[0]].some((part) => part.getClientRects().length)) return;
         e.preventDefault();
         answer(false);
-    });
-    return { node, drop: () => (asking.val = null) };
+    };
+    van.derive(() => document[asking.val ? "addEventListener" : "removeEventListener"]("keydown", onEscape));
+    // `clear`: the player's own Refresh takes back why a tool stopped, as it does on the switches and the page's lines.
+    return { node, asking, drop: () => (asking.val = null), clear: () => (failed.val = null) };
 };
 
 /**
@@ -522,8 +533,9 @@ export const ListPanel = ({
 }) => {
     const isEmpty = () => Boolean(empty?.());
     const rows = div({ class: "tabbed-list__body", hidden: isEmpty }, ...toNodes(body));
-    const trayTools = setAll ? withSetAll(setAll, () => setAllLines(rows), tools, toolsLabel) : { tools, toolsLabel };
-    const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId: van.state("") }) : null;
+    const activeId = van.state("");
+    const trayTools = setAll ? withSetAll(setAll, () => rows, activeId, tools, toolsLabel) : { tools, toolsLabel };
+    const tray = trayTools.tools ? ToolsTray({ ...trayTools, activeId }) : null;
     return div(
         {
             class: () =>

@@ -28,7 +28,7 @@ const everyInterval = globalThis.setInterval;
 globalThis.setInterval = (...args) => everyInterval(...args).unref();
 
 const { router } = await createFakeApi(fakeGameData());
-const { requests } = await loadUi(router);
+const { requests } = await loadUi(router, { pagesEnd: true });
 const { buildMenuTree, pageTitle } = await importRepo("src/ui/menu/menuModel.js");
 
 const files = pageFiles();

@@ -62,7 +62,7 @@ const new229 = gameClass(229, ["init", "_customEvent_MiningGameOver"], {
         this._GenInfo[33] = [1, 2, 3, 4, 5];
     },
 });
-const new116 = gameClass(116, ["init", "_event_STORAGECHEST", "_event_AttacksPage"], {
+const new116 = gameClass(116, ["init", "_event_STORAGECHEST", "_event_AttacksPage", "_event_QuestLISTS"], {
     init() {
         this._GeneralINFO = indexes(10);
     },
@@ -77,7 +77,16 @@ const new510 = gameClass(510, ["init", "_event_Pachi"], {
 });
 const new670 = gameClass(
     670,
-    ["init", "_event_OwlEvent", "_event_Events", "_event_7", "_customEvent_CavernStuffz3", "_event_monumentgameplay"],
+    [
+        "init",
+        "_event_OwlEvent",
+        "_event_Events",
+        "_event_7",
+        "_customEvent_CavernStuffz2",
+        "_customEvent_CavernStuffz3",
+        "_event_monumentgameplay",
+        "_event_caverns617",
+    ],
     {
         _event_OwlEvent() {
             return this.duringOwl?.();

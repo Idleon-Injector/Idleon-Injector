@@ -1,0 +1,393 @@
+/*
+ * Sushi Station: the game's own screen. The slots on the left, on their plates and over their fires; the tabs, Bucks,
+ * shakers and Fuel lead the right side, and what is pressed shows under them (press-page.css). Pictures stand on the page
+ * itself, each with its number under it, and an empty slot is a dot, as on the 3D Printer. Where the window has less room
+ * (data-fit, sushi.js) the game's part is one line over the slots, on a phone two.
+ */
+.sushi-list .tabbed-list__head {
+    display: block;
+}
+/* The cross belongs to what is pressed, which starts under the game's part. */
+.viewport .sushi-side + .press-side__close {
+    position: relative;
+    margin: 0 0 -32px auto;
+}
+
+/* ---- Slots: a picture on its plate, its number under it ---- */
+.sushi-board {
+    display: grid;
+    grid-template-columns: repeat(var(--across), var(--cell));
+    padding: 6px calc(var(--row-pad) - (var(--cell) - var(--picture)) / 2) 0;
+}
+.sushi-board > .item-slot,
+.sushi-fire {
+    grid-area: var(--at);
+}
+.sushi-list .item-slot {
+    width: 100%;
+    height: calc(var(--picture) + 28px);
+    padding: 0;
+}
+.sushi-list .item-slot.is-closed {
+    visibility: hidden;
+}
+.sushi-list .item-slot > .game-picture,
+.sushi-plate > .game-picture {
+    top: 5px;
+    bottom: auto;
+    height: var(--picture);
+}
+.sushi-plate > .game-picture {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    left: 0;
+    width: auto;
+    height: calc(var(--picture) + 6px);
+    margin: 0;
+}
+/* An empty slot's dot (item-slots.css, bare-slots) stands where its picture would. */
+.sushi-list.bare-slots .item-slot:not(.is-filled):not(.is-closed)::before {
+    top: calc(5px + var(--picture) / 2);
+}
+.sushi-list .item-slot__glyph {
+    bottom: 18px;
+}
+.sushi-list .item-slot__amount {
+    top: auto;
+    right: 0;
+    bottom: 3px;
+    left: 0;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    line-height: 17px;
+    text-align: center;
+    text-shadow: none;
+    white-space: nowrap;
+    color: var(--c-text-muted);
+}
+.sushi-list .item-slot.is-open .item-slot__amount,
+.sushi-list .item-slot:hover .item-slot__amount {
+    color: var(--c-text-main);
+}
+/* A save that failed, once another is pressed: the number in red, or a red dot where there is none (an empty slot's own). */
+.sushi-list .item-slot[data-failed="true"] .item-slot__amount {
+    color: var(--c-danger-soft-text);
+}
+.sushi-list.bare-slots .item-slot[data-failed="true"]:not(.is-filled):not(.is-closed)::before {
+    width: 8px;
+    height: 8px;
+    margin: -4px;
+    background: var(--c-danger-soft-text);
+}
+/* While the page's search runs, what it leaves out stays, dimmed, as the slots do (bare-slots). */
+.sushi-side .account-row[data-search-miss] {
+    display: grid !important;
+    opacity: 0.18;
+}
+
+/* A Perfect one's mark, on its picture's corner. */
+.sushi-collection .press-tile__art {
+    position: relative;
+}
+.sushi-perfect {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 18px);
+}
+.sushi-perfect .game-picture {
+    margin: 0;
+}
+
+/* ---- Fires ---- */
+.sushi-fire {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: calc(var(--picture) + 12px);
+}
+.sushi-fire .game-picture {
+    margin: 0;
+}
+.sushi-fire__word {
+    font-size: 0.75rem;
+    line-height: 28px;
+    color: var(--c-text-muted);
+}
+.sushi-board[data-turned="true"] {
+    grid-template-columns: repeat(var(--across), var(--cell)) auto;
+}
+.sushi-board[data-turned="true"] .sushi-fire {
+    align-items: center;
+    height: calc(var(--picture) + 8px);
+}
+
+/* ---- The side: the game's tabs, each with its picture ---- */
+.sushi-side .tabbed-list__tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0 0 14px;
+    padding: 0;
+    overflow: visible;
+}
+.sushi-side .tabbed-list__tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: auto;
+    padding: 6px 0 8px;
+}
+.sushi-side .tabbed-list__tab .game-picture {
+    width: 100%;
+    margin: 0;
+    opacity: 0.45;
+    transition: opacity var(--dur-hover) var(--ease-soft);
+}
+.sushi-side .tabbed-list__tab:hover .game-picture,
+.sushi-side .tabbed-list__tab.active .game-picture {
+    opacity: 1;
+}
+/* How many of its rows match a search: over the corner, so the word keeps its place. */
+.sushi-side .tabbed-list__tab[data-search-count]::after {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+}
+
+/* ---- Bucks, the shakers and Fuel beside each other: each its picture, what it is and does, how much ---- */
+.sushi-side {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: 4px;
+    margin-bottom: 14px;
+}
+.sushi-side .tabbed-list__tabs {
+    grid-column: 1 / -1;
+}
+/* Over the slots there is room for all of it in one line. */
+.sushi-side[data-fit="strip"] {
+    grid-template-columns: minmax(0, 16.5rem) repeat(5, minmax(0, 1fr));
+}
+.sushi-side[data-fit="strip"] .tabbed-list__tabs {
+    grid-column: 1;
+    align-self: start;
+    margin: 0 8px 0 0;
+    font-size: 0.875rem;
+}
+.sushi-shakers {
+    --fits: 5.5rem;
+
+    display: contents;
+}
+.viewport .sushi-resource {
+    position: relative;
+    display: flex !important;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 2px;
+    min-width: 0;
+    min-height: 0;
+    padding: 6px 0;
+}
+.viewport .sushi-resource .account-row__info {
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+}
+.sushi-resource .account-row__info > .game-picture {
+    margin: 0;
+}
+.sushi-resource .account-row__name-group {
+    align-items: center;
+}
+.viewport .sushi-resource .account-row__name {
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+.sushi-resource .account-row__sub-label {
+    font-size: 0.75rem;
+}
+.viewport .sushi-resource .account-row__controls {
+    justify-content: center;
+    width: 100%;
+    margin-top: auto;
+}
+.viewport .sushi-resource .number-input-wrapper.number-input-wrapper {
+    width: 100%;
+    max-width: 5.5rem;
+    min-width: 0;
+}
+@media (hover: none) {
+    .viewport .sushi-resource .number-input-wrapper:not(:focus-within) {
+        background: transparent;
+    }
+}
+.viewport .sushi-resource .number-input-wrapper input {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    font-size: 0.9375rem;
+}
+/* No room for - and +: typed. */
+.viewport .sushi-resource .number-input-btn,
+.viewport .sushi-resource .row-more {
+    display: none;
+}
+/* How its save went stands where the line under its name does, which steps aside meanwhile. */
+.viewport .sushi-resource .save-state.save-state {
+    --save-state-bg: transparent !important;
+
+    position: absolute;
+    top: auto;
+    right: 0;
+    bottom: 44px;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: center;
+    gap: 2px;
+    width: auto;
+    height: 18px;
+    transform: none;
+    pointer-events: none;
+}
+.viewport .sushi-resource .save-state .save-state__undo {
+    position: relative;
+    top: auto;
+    right: auto;
+    height: 18px;
+    min-height: 0;
+    padding: 0 4px;
+    font-size: 0.75rem;
+    transform: none;
+    pointer-events: auto;
+}
+.sushi-resource .save-state .save-state__undo::after {
+    content: "";
+    position: absolute;
+    top: -12px;
+    right: -14px;
+    bottom: -4px;
+    left: -4px;
+}
+/* Centred over the number: a long reason takes the name's line and the picture's too. */
+.viewport .sushi-resource .save-state .save-state__label.save-state__label {
+    top: auto;
+    right: -2px;
+    bottom: 1px;
+    left: -2px;
+    justify-content: center;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    font-size: 0.75rem;
+    line-height: 1.1;
+    text-align: center;
+    transform: none;
+    -webkit-line-clamp: 4;
+}
+.sushi-resource.is-undo-offered .account-row__sub-label,
+.sushi-resource.is-save-failed .account-row__sub-label,
+.sushi-resource.is-save-failed .account-row__name {
+    visibility: hidden;
+}
+.sushi-resource.is-save-failed .account-row__info > .game-picture {
+    opacity: 0.2;
+}
+.sushi-resource.is-saving .account-row__sub-label {
+    animation: save-state-hide 0.3s steps(1, end) forwards;
+}
+.viewport .sushi-resource.is-save-failed .save-state__mark {
+    display: none;
+}
+/* On a phone the name says it alone, and how a save went stands in its line. */
+[data-fit="phone"] .sushi-resource .account-row__sub-label {
+    display: none;
+}
+.viewport [data-fit="phone"] .sushi-resource .account-row__name {
+    font-size: 0.8125rem;
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
+.viewport [data-fit="phone"] .sushi-resource .number-input-wrapper input {
+    font-size: 0.8125rem;
+}
+.viewport [data-fit="phone"] .sushi-resource .save-state.save-state {
+    bottom: 52px;
+}
+[data-fit="phone"] .sushi-resource.is-undo-offered .account-row__name {
+    visibility: hidden;
+}
+[data-fit="phone"] .sushi-resource.is-undo-offered .save-state__mark {
+    display: none;
+}
+[data-fit="phone"] .sushi-shakers {
+    --fits: 3.4rem;
+    --fits-text: 0.8125rem;
+}
+
+/* ---- What is pressed ---- */
+/* Under the number, where a save's line leaves room at its start. */
+.viewport .press-values > .account-row__controls > .account-btn.sushi-empty {
+    grid-row: 4;
+    grid-column: 2;
+    justify-self: start;
+    height: 36px;
+    margin: 8px 0 0;
+}
+/* Max all beside the number for all, as on the pages of upgrades (upgrades-page.css). */
+.viewport .sushi-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn {
+    grid-column: 3;
+    margin-left: 8px;
+    padding: 0 12px;
+}
+.sushi-page .press-values--all .account-setall-row input::placeholder {
+    font-size: 0.875rem;
+}
+/* The three states beside each other on a narrow side too. */
+.viewport .press-page .sushi-states.press-steps-all .tabbed-list__tool-group {
+    gap: 6px;
+}
+.viewport .press-page .sushi-states.press-steps-all .tabbed-list__tool-group .account-btn {
+    padding: 0 clamp(8px, calc(var(--press-side, 400px) * 0.03), 16px);
+}
+/* The game's part stands over it here: a lower box, cut from the room around the picture. */
+.sushi-page:not([data-press-sheet]) .press-boxed {
+    --art-h: min(var(--press-box-h, 190), 150);
+}
+.sushi-page .press-head__art img {
+    object-fit: cover;
+}
+/* Its word is the longest of the four. */
+.viewport .press-values.sushi-make {
+    grid-template-rows: 40px auto;
+}
+.sushi-make__said {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-height: 1.25rem;
+    margin: 6px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
+}
+.sushi-make__said.is-failed {
+    color: var(--c-danger-soft-text);
+}
+
+@media (max-width: 640px) {
+    .sushi-board {
+        justify-content: center;
+        padding: 6px 0 0;
+    }
+    .sushi-fire__word {
+        font-size: 0.6875rem;
+        letter-spacing: -0.02em;
+    }
+}

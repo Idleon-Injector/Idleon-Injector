@@ -11,14 +11,18 @@ async function listPageFiles(pagesDir) {
     const modules = [];
     const styles = [];
     const walk = async (dir, prefix) => {
-        for (const name of await fs.readdir(dir)) {
-            if (name.startsWith(".")) continue;
-            const full = path.join(dir, name);
-            const rel = prefix ? `${prefix}/${name}` : name;
-            if ((await fs.stat(full)).isDirectory()) await walk(full, rel);
-            else if (name.endsWith(".js")) modules.push(rel);
-            else if (name.endsWith(".css")) styles.push(rel);
-        }
+        // The folders at once and no stat per file: every menu open waits for this list before it loads a page.
+        const entries = await fs.readdir(dir, { withFileTypes: true });
+        await Promise.all(
+            entries.map(async (entry) => {
+                const { name } = entry;
+                if (name.startsWith(".")) return;
+                const rel = prefix ? `${prefix}/${name}` : name;
+                if (entry.isDirectory()) await walk(path.join(dir, name), rel);
+                else if (name.endsWith(".js")) modules.push(rel);
+                else if (name.endsWith(".css")) styles.push(rel);
+            })
+        );
     };
     await walk(pagesDir, "");
     return { modules: modules.sort(), styles: styles.sort() };

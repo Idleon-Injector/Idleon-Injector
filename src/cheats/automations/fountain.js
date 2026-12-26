@@ -4,7 +4,13 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { fountainStatus, runFountain, startFountain } from "../helpers/automation/fountain.js";
+import {
+    fountain,
+    fountainStatus,
+    fountainWaiting,
+    runFountain,
+    startFountain,
+} from "../helpers/automation/fountain.js";
 
 defineAutomation({
     id: "w5.automation.fountain",
@@ -13,5 +19,7 @@ defineAutomation({
     interval: 1000,
     tick: runFountain,
     status: fountainStatus,
+    waiting: fountainWaiting,
+    picks: fountain.picks,
     start: startFountain,
 });

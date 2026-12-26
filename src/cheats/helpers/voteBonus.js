@@ -29,14 +29,21 @@ export const voteAmount = (summoning, kind, index) =>
 /**
  * Both lists for the page: each bonus's id and its text with the amount in it, as the Ballot and Meritocracy menus
  * write it ("{" the amount, "}" it as a multiplier), and the week's bonus (the Ballot's null before its menu loads).
+ * The Ballot's `standIn`: its second bonus counts too, as the winner needs a world the character in play hasn't reached
+ * (Summoning's "VotingBonusz"); null while that isn't known.
  */
 export const voteBonusStatus = () => {
     // The menu actors are 0 until the game makes them (loading, character select): the Ballot's week is unknown then.
-    const ballotMenu = gga.PixelHelperActor[25] && gga.PixelHelperActor[25].behaviors.getBehavior("ActorEvents_670");
+    const made = (actor, behavior) =>
+        gga.PixelHelperActor[actor] && gga.PixelHelperActor[actor].behaviors.getBehavior(behavior);
+    const ballotMenu = made(25, "ActorEvents_670");
+    const player = made(3, "ActorEvents_201"); // _GenINFO[58]: the furthest world it reached
     const active = {
         ballot: ballotMenu ? Number(ballotMenu._GenINFO[36]) : null,
         meritocracy: Number(gga.OptionsListAccount[453]),
     };
+    const needs = (index) => Number(cList.NinjaInfo[LISTS.ballot.list][2 + 3 * index]);
+    const standIn = ballotMenu && player ? Number(player._GenINFO[58]) < needs(Math.max(1, active.ballot)) : null;
     const notate = (amount) => events(124)._customBlock_NotateNumber(1 + amount / 100, "MultiplierInfo");
     return Object.fromEntries(
         Object.entries(LISTS).map(([kind, { list }]) => {
@@ -53,7 +60,7 @@ export const voteBonusStatus = () => {
                     .join(" ");
                 bonuses.push({ id: `${kind}${index}`, text });
             }
-            return [kind, { active: active[kind], bonuses }];
+            return [kind, { active: active[kind], ...(kind === "ballot" && { standIn }), bonuses }];
         })
     );
 };

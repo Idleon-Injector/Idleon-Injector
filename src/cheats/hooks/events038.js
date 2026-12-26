@@ -3,11 +3,13 @@
  *
  * - Item move (candy use anywhere, divinity pearl unlock)
  * - Item misc (mystery stone stat targeting)
+ * - EveryNsecs, a 30 ms timer (wide fastballoons: held EXP balloons go 50 at a time)
  */
 
 import { cheatState } from "../core/state.js";
 import { itemDefs, events, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
+import { useExtra } from "../helpers/fastBalloons.js";
 import { timeCandy } from "../helpers/timeCandy.js";
 
 // Around: candy changes the map the game reads while it runs; the divinity pearl skips the game's use.
@@ -112,5 +114,34 @@ defineHook(
         }
 
         return callOriginal();
+    }
+);
+
+const BALLOONS = 50;
+
+// Holding the mouse on an item uses one each time _PersonalNum has counted up to -1, and counts them in _PersonalNum2.
+// When that used an EXP balloon, the game's method runs again with the count full. Only balloons: gift boxes share the
+// timer, but each drops its gift on the ground, and thousands there bring the game to a stop; an EXP pearl pays a share
+// of the level's requirement, so a batch would pay for the wrong level.
+// Around: the game's method has to run more than once.
+defineHook(
+    { id: "wide.fastballoons", target: () => events(38).prototype, method: "_event_EveryNsecs", around: true },
+    function (callOriginal) {
+        const isBalloon =
+            cheatState.wide.fastballoons && itemDefs[gga.InventoryOrder[this._ItemDragID]]?.h.Type === "EXP_BALLOON";
+        let used = this._PersonalNum2;
+        const base = callOriginal();
+        if (!isBalloon || this._PersonalNum2 === used) return base;
+        useExtra(() => {
+            for (let i = 1; i < BALLOONS; i++) {
+                // A balloon pays by the skill's level (DummyNumber3 is the skill): the game levels it up first.
+                if (Number(gga.Exp0[gga.DummyNumber3]) >= Number(gga.ExpReq0[gga.DummyNumber3])) break;
+                used = this._PersonalNum2;
+                this._PersonalNum = -1.05;
+                callOriginal();
+                if (this._PersonalNum2 === used) break; // none left, or the mouse moved off
+            }
+        });
+        return base;
     }
 );

@@ -8,16 +8,15 @@
  * chest holds.
  */
 
+import { logDone } from "../../core/automations.js";
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
-import { buyCheapestFirst, inMap } from "./engine.js";
-
-let bought = 0; // items bought since the automation turned on
+import { buyCheapestFirst, buyingLine, countOn, inMap } from "./engine.js";
 
 const worldOf = (shop) => Math.floor(Number(cList.ShopLocations[shop]) / 50) + 1;
 // The game's world map: world w is reached once the town portal of the world before it is open, map 50 * (w - 2)
 // portal 0 (W2 checks map 0, W7 map 250). Its portals call one open below 1 kill left.
-const reached = (world) => world === 1 || Number(gga.KillsLeft2Advance[50 * (world - 2)][0]) < 1;
+export const reached = (world) => world === 1 || Number(gga.KillsLeft2Advance[50 * (world - 2)][0]) < 1;
 
 /** Every shop with today's stock, for the Shops tab. */
 export function getAutomationShops() {
@@ -37,10 +36,6 @@ export function getAutomationShops() {
     });
 }
 
-export const startShops = () => {
-    bought = 0;
-};
-
 /**
  * One tick: buy what qualifies, paying with chest coins and delivering into the chest.
  * The shop's own buy (ShopTap) only fills the inventory, so each buy mirrors its Money/ShopStock changes and hands
@@ -51,16 +46,22 @@ export function runShops() {
     if (inMap()) buyCheapestFirst(shopItems, () => gga.MoneyBANK);
 }
 
+export function shopsWaiting() {
+    if (!cheatConfig.automation.shops.some((entry) => entry.on)) return "No shop item is switched on";
+    return inMap() ? null : "Waiting for a character to be in game";
+}
+
+export const shopsPicks = () => {
+    const ids = cList.ShopNames.flatMap((items, shop) => items.map((item) => `${shop}:${item}`));
+    return [countOn("item", ids, cheatConfig.automation.shops)];
+};
+
 export function shopsStatus() {
-    const on = cheatConfig.automation.shops.filter((entry) => entry.on).length;
-    if (!on) return "No shop item is switched on";
-    if (!inMap()) return "Waiting for a character to be in game";
-    const items = on === 1 ? "1 item" : `${on} items`;
-    return bought ? `Buying ${items}; ${bought} bought since it started` : `Buying ${items}`;
+    return shopsWaiting() ?? buyingLine();
 }
 
 function shopItems() {
-    const owned = gga.ChestOrder.slice(0, gga.ChestSlotsOwned);
+    const chest = readChest();
 
     return cheatConfig.automation.shops.flatMap(({ id, on, stopAt }) => {
         if (!on) return [];
@@ -72,11 +73,8 @@ function shopItems() {
 
         const price = events(12)._customBlock_RunCodeOfTypeXforThingY("BuyPrice", item);
         // Stop-at counts what the chest already holds.
-        const held = owned.reduce(
-            (sum, name, index) => (name === item ? sum + Number(gga.ChestQuantity[index]) : sum),
-            0
-        );
-        let amount = Math.min(stock, (stopAt ?? Infinity) - held, chestRoom(item));
+        const held = chest.held.get(item)?.total ?? 0;
+        let amount = Math.min(stock, (stopAt ?? Infinity) - held, chestRoom(item, chest));
         if (price > 0) amount = Math.min(amount, Math.floor(gga.MoneyBANK / price));
         // Whole items only: a stop-at typed into config.custom.js can carry a fraction.
         amount = Math.floor(amount);
@@ -89,7 +87,7 @@ function shopItems() {
                     gga.MoneyBANK -= amount * price;
                     gga.ShopStock[shop][slot] -= amount;
                     giveToChest(item, amount);
-                    bought += amount;
+                    logDone("Bought", itemDefs[item].h.displayName, { count: amount, many: "items" });
                 },
             },
         ];
@@ -98,18 +96,29 @@ function shopItems() {
 
 const stackable = (item) => itemDefs[item].h.typeGen[0] !== "a";
 
+/** The chest in one walk: its blank slots, and of each item the total and the amount in its first stack. */
+function readChest() {
+    const held = new Map();
+    let blanks = 0;
+    gga.ChestOrder.slice(0, gga.ChestSlotsOwned).forEach((name, index) => {
+        if (name === "Blank") blanks++;
+        const amount = Number(gga.ChestQuantity[index]);
+        const seen = held.get(name);
+        if (seen) seen.total += amount;
+        else held.set(name, { total: amount, first: amount });
+    });
+    return { blanks, held };
+}
+
 /**
  * How many of an item the storage chest can take now. GiveItem silently drops whatever does not fit, so buys stay
  * within this. A stack merges into the first matching stack (up to 2e9 unless storagecap lifts it) or takes one blank
  * slot; equipment, bags and stamps hold one per slot.
  */
-export function chestRoom(item) {
-    const owned = gga.ChestOrder.slice(0, gga.ChestSlotsOwned);
-    const blanks = owned.filter((name) => name === "Blank").length;
+export function chestRoom(item, { blanks, held } = readChest()) {
     if (!stackable(item)) return blanks;
-    const index = owned.indexOf(item);
-    if (index < 0) return blanks ? Infinity : 0;
-    return cheatState.wide.storagecap ? Infinity : 2e9 - gga.ChestQuantity[index];
+    if (!held.has(item)) return blanks ? Infinity : 0;
+    return cheatState.wide.storagecap ? Infinity : 2e9 - held.get(item).first;
 }
 
 /** Hand items to the chest, the way the refinery and printer do; "nocap" would merge equipment, so it gets the capped flag. */

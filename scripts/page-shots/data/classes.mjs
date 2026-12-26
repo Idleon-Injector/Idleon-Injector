@@ -7,6 +7,7 @@ import {
     ARCANE_UPG,
     ARMORY_ORDER,
     ARMORY_UPG,
+    COMPASS_PICTURES,
     COMPASS_UPG,
     GRIMOIRE_UPG,
     MEDALLION_MONSTERS,
@@ -65,6 +66,13 @@ const COMPUTED = {
         MapWorldsUnlocked: 2,
         OutpostKillsReq: (map) => 150.4 + 10 * map,
         MapButtonsUnlock: (b) => (b === 1 ? 1 : 0),
+        // The built outposts: how far they reach, their points left and what an upgrade costs.
+        HasOutpost: (map) => ([1, 2, 51, 52].includes(map) ? 1 : 0),
+        OutpostRange: 150.5,
+        OutpostPTSleft: 1,
+        OutpostCost: (_, id) => [12, 2, 1][id],
+        GEDunlocked: 0,
+        ResNodeQTYmax: 600,
         StatueUpgOdds: (s) => 1 / (10 * Math.ceil(((25 + 15 * s ** 2) * Math.max(1, 1 + (STATUES[s] - 1) / 4)) / 10)),
     },
 };
@@ -112,6 +120,11 @@ const data = (grimoire, arcane, compass, armory, statues) => ({
         392: 640,
         393: 9,
         394: 1010849,
+    },
+    CustomMaps: {
+        h: {
+            CompassIconz: { h: Object.fromEntries(COMPASS_PICTURES.map((picture, i) => [106 + i, String(picture)])) },
+        },
     },
     CustomLists: {
         h: {

@@ -11,6 +11,12 @@ const STATS = ["Weapon_Power", "STR", "AGI", "WIS", "LUK", "Defence"];
 // ponytail: keyed by the definitions object, which the game builds once per load; a game update brings a new one.
 const catalogs = new WeakMap();
 
+/** What wearing an item gives besides its stats, by its definition: up to two bonuses ("%_DROP_RATE": 40). */
+export const itemBonuses = (item) =>
+    [1, 2]
+        .map((n) => ({ key: String(item?.[`UQ${n}txt`] ?? "0"), value: Number(item?.[`UQ${n}val`]) }))
+        .filter(({ key, value }) => key !== "0" && value);
+
 /**
  * Every outfit in the item definitions: id, name, its base stats and its two bonuses. EquipmentGown0 is not an
  * outfit.
@@ -30,9 +36,7 @@ export function attireCatalog(definitions) {
                     id,
                     name: String(item.displayName ?? id).replace(/[_|]/g, " "),
                     stats: Object.fromEntries(STATS.map((key) => [key, Number(item[key]) || 0])),
-                    bonuses: [1, 2]
-                        .filter((n) => item[`UQ${n}txt`] !== "0" && Number(item[`UQ${n}val`]))
-                        .map((n) => ({ key: item[`UQ${n}txt`], value: Number(item[`UQ${n}val`]) })),
+                    bonuses: itemBonuses(item),
                 }))
         );
     return catalogs.get(definitions);
