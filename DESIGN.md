@@ -868,21 +868,20 @@ stays as it was (Lumi: keep the structure until she decides on on-page tabs): Sp
 Reef keep their parts as sidebar entries; Jelly Operator and Menagerie keep theirs as tabs, now `TabbedList` tabs found
 by search, and Sushi Station is one page like the game's (below). Menagerie's first tab is "Overview" (Lumi's pick).
 
-- **Its lists are pages of pictures** (2026-12-24, `UpgradesPage`; Sushi Station stays "like the game", Lumi's pick):
+- **Its lists are pages of pictures** (2026-12-24, `UpgradesPage`; Sushi Station stays "like the game", Lumi's
+  pick, with its upgrades as the same pictures):
   the Zenith Market, Clam Work, Coral Reef, Glimbo, Legend Talents, Minehead, Jelly Operator, Menagerie, Advice Fish,
   Gallery, Research, Spelunking and The Button. Research's grid keeps the game's board: a square has no picture, so it
   shows its level, filled as far as it goes. _test (world-7-saves, world-7a-pages, game-picture-rows)_
-- **A board picks, a row edits** (the cog board's way, #251): picking a square opens its row under the board in the same
-  panel (`createBoardEditor`). The same one again or Escape closes it, and Escape gives focus back to the square; a press
-  from the keyboard takes focus into the row. On a phone the row comes into view, as it opens below the screen there.
-- **The Fenceyard is the game's yard** (Lumi, 2026-12-22): 9 slots by 3, the mobs standing on
-  the page's black with their name under them, the gene and power when pointed at, no tiles; an empty slot is a faint +. A slot opens its mob, gene and
-  power under the yard, side by side. Every change writes the slot's four values as one, and a move writes both its
-  places in one go or neither. _test (fenceyard-page)_
+- **The Fenceyard is the game's yard** (Lumi, 2026-12-22): the mobs standing on the page's black, nine to a line, their
+  gene under their name; an empty slot is a faint +, one the game has closed a padlock. A slot opens on the right side
+  (2026-12-26): its mob big, its gene and what that does, its power, Change mob and Move to storage; with nothing pressed
+  the gene and the power of all. Every change writes a slot's four values as one, and a move writes both its places in
+  one go or neither. _test (fenceyard-page)_
 - **Has or hasn't is a clear or a dim picture**: Gallery's trophies ("In gallery"), Menagerie's unlocks and Caves'
   destroyed objects ("Discovered", grouped by cave), its switch on the right, and Add all or Unlock all with none pressed.
 - **A doubler is a switch under the level** ("Doubled", with "1 of 3 used"), and a doubled one says ×2 after its level.
-  "2 of 3 doubled" sits on the upgrades' heading. The Sushi Station's rows keep theirs after Max ("2×", `doublerRow`).
+  "2 of 3 doubled" sits on the upgrades' heading. The Sushi Station's too.
 - **A placeholder max is no max:** where the game writes 9,999 or 99,999 for "none" (Minehead, the Sushi and Spelunking
   shops, the Jelly Operator), the level shows alone, without a slash or Max (`realMax`), and the list has Set all.
 - **A sushi's state is a step picker** (Not made | Made | Perfect) where it is pressed, and All to them stands
@@ -986,18 +985,21 @@ and Wardrobe and the three Clickers stay sidebar entries.
   _test (sushi-page)_
 - **Chips shows the lab as the game's lab screen does** (Lumi picked "like the game", 2026-12-22): a column for each
   character, however many the game has, their seven slots from top to bottom, and the chips the account owns under them in
-  the same columns, each with its amount. The slots stand on the page like the printer's. A press opens a slot: its line
-  (what the chip does, Take out) lies over the owned chips' head, so nothing moves, and pressing a chip puts it in. One the
-  character may only have once is dimmed. A slot of a higher lab level has a padlock and can still be filled. Names break
-  between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
-  slot's line and the chips to pick right under it.
-- **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
-  beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
-  each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
-  picture row lying flat, no taller than words: as tall as the characters' it took a tenth of the map. The game's dots are the places, yellow open and grey locked. The
-  hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
-  there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
-  Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.
+  pictures of their own. The slots stand on the page like the printer's. A pressed slot has its chip on the right side
+  (2026-12-26), with Change chip (one the character may only have once says so) and Take out, and a pressed chip how many
+  of it there are; with nothing pressed one amount for all. A slot of a higher lab level has a padlock and can still be
+  filled. Names break between their words, never cut. A lower window gets smaller slots; a narrower one a line per
+  character. _test (chip-saves)_
+- **The Tome's records are words** (2026-12-26): the game has no pictures for them, so each is its name with its value
+  under it, four to a line. The ones that can be changed come first and open on the right; the ones the game only counts
+  follow under their own heading, quieter, and aren't pressed. _test (world-4-pages)_
+    - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
+      beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
+      each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
+      picture row lying flat, no taller than words: as tall as the characters' it took a tenth of the map. The game's dots are the places, yellow open and grey locked. The
+      hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
+      there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
+      Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.
 - **Account's systems have drawings:** a head and shoulders for Player, a folded map for the Map, a safe with its
   dial for the Upgrade Vault, a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for
   Storage, a board with two ticks for the Task Board and a torn ticket for the Event Shop.

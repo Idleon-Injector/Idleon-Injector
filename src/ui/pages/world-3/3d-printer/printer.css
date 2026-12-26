@@ -141,61 +141,6 @@
 }
 
 /* ---- The right side ---- */
-.printer-slot__buttons {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-.viewport .printer-slot__buttons > .account-btn {
-    height: 40px;
-    padding: 0 18px;
-}
-.viewport .printer-slot__buttons > .account-btn.btn-quiet,
-.viewport .printer-slot__buttons > .pick-in-place__opener {
-    background: var(--c-btn);
-}
-/* The items stand in the amount's place while one is picked, each with its picture. */
-.viewport .printer-items {
-    margin: 0;
-    padding: 0;
-    background: none;
-}
-.printer-items .pick-in-place__search {
-    box-sizing: border-box;
-    width: 100%;
-    height: 40px;
-    border-radius: 10px;
-}
-/* The caret shows where the typing goes; the ring is for the keyboard only. */
-html:not([data-keyboard]) .viewport .printer-items .pick-in-place__search:focus {
-    outline: none;
-    box-shadow: none;
-}
-.viewport .printer-items .pick-in-place__options {
-    /* Half of the next row shows, so it's seen to scroll. */
-    height: 242px;
-    max-height: none;
-    margin: 8px -4px 0;
-    overflow-y: auto;
-}
-/* On a sheet the pressed slot stays in sight over it. */
-.viewport [data-press-sheet] .printer-items .pick-in-place__options {
-    height: 154px;
-}
-.viewport .printer-items .pick-in-place__option {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 12px;
-    height: 44px;
-    padding: 0 10px 0 4px;
-    font-size: 0.9375rem;
-}
-.viewport .printer-items .pick-in-place__option .game-picture {
-    margin: 0;
-}
-
 /* ---- Narrower lists: smaller slots, then the name over its line, then a phone's three lines ---- */
 [data-fit="line"] .printer-list,
 [data-fit="fold"] .printer-list {

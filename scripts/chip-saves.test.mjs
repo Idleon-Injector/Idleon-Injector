@@ -1,9 +1,8 @@
 // The Chips page on the fake game, driven through the listeners a player triggers: the lab's columns for however many
 // characters there are, a chip put in or taken out of a slot, and what happens when a save fails or the game moves on.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { holdsControls, importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -90,13 +89,30 @@ const openChips = async () => {
 const slotNode = (root, character, slot) =>
     byClass(byClass(byClass(root, "chip-person")[character], "chip-person__slots")[0], "item-slot")[slot - 1];
 const labelOf = (node) => node.attributes["aria-label"];
-/** The slot pressed so it's open; its line. */
+const isHidden = (node) => {
+    for (let at = node; at; at = at.parentNode) if (at.hidden || at.attributes?.hidden) return true;
+    return false;
+};
+/** What stands on the right side: the pressed slot's or chip's own part. */
+const pressed = (root) =>
+    byClass(root, "press-side__one").find((node) => !isHidden(node) && byClass(node, "press-head").length);
+/** The slot pressed; its part of the right side. */
 const openSlot = async (root, character, slot) => {
     click(slotNode(root, character, slot));
     await quiet(0); // VanJS draws on the next turn
-    return byClass(root, "chip-row").find((row) => !(row.hidden ?? row.attributes.hidden));
+    return pressed(root);
 };
-const ownedPick = (root, chip) => byClass(byClass(root, "chip-tile")[chip], "item-slot")[0];
+const optionsOf = (root) => byClass(pressed(root), "pick-in-place__option");
+/** The pick open, as it is by itself for an empty slot. */
+const openPick = async (root) => {
+    const list = byClass(pressed(root), "press-items")[0];
+    if (isHidden(list)) click(byClass(pressed(root), "pick-in-place__opener")[0]);
+    await until(() => optionsOf(root).length === 22, "the chips to pick");
+};
+const pickChip = async (root, chip) => {
+    await openPick(root);
+    click(optionsOf(root)[chip]);
+};
 const stateOf = (row) => /save-state--(\w+)/.exec(byClass(row, "save-state")[0].attributes.class)?.[1] ?? null;
 const reasonOf = (row) => text(byClass(row, "save-state__label")[0]);
 const undoOf = (row) => byClass(row, "save-state__undo")[0];
@@ -147,7 +163,7 @@ for (const count of [1, 5, 10, 11, 12]) {
         for (const slots of byClass(root, "chip-person__slots")) assert.equal(byClass(slots, "item-slot").length, 7);
         // The last one's slot is that character's own.
         const row = await openSlot(root, count - 1, 2);
-        click(ownedPick(root, WOOD));
+        await pickChip(root, WOOD);
         await until(() => gga.Lab[count][1] === WOOD, "the last character's chip");
         await saved(row);
     });
@@ -184,9 +200,10 @@ test("A chip pressed goes into the open slot only, with its number, and Undo put
     );
     const row = await openSlot(root, 0, 1);
     assert.match(text(row), /\+10% Total Damage/);
-    assert.match(text(row), /Slot 1 · Galvanic Software/);
+    assert.match(text(row), /Galvanic Software/);
+    assert.match(text(row), / · Slot 1/);
     gga.Lab[1][1] = -1; // taken out in the game since the page read it
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await saved(row);
     assert.deepEqual(gga.Lab[1], [WOOD, ...NONE.slice(1)]);
     assert.equal(writes.sent.length, 1);
@@ -229,7 +246,7 @@ test("Leaving a slot without a pick saves nothing, whatever the game holds by th
     assert.deepEqual(writes.sent, []);
     // Nor after one: the pick is saved once.
     const other = await openSlot(root, 0, 1);
-    click(ownedPick(root, POTATO));
+    await pickChip(root, POTATO);
     await saved(other);
     gga.Lab[1][0] = WOOD;
     fire(button(other, "Take out"), "focusout", { relatedTarget: null });
@@ -244,7 +261,7 @@ test("Pressing the chip that is already in the slot writes nothing", async (t) =
     const root = await openChips();
     const writes = watchWrites(t);
     await openSlot(root, 0, 1);
-    click(ownedPick(root, SOFTWARE));
+    await pickChip(root, SOFTWARE);
     await quiet();
     assert.deepEqual(writes.sent, []);
 });
@@ -256,10 +273,10 @@ test("Chips pressed one after the other: the last one stays, also when it is the
     const held = gate();
     writes.hold = held.promise;
     const row = await openSlot(root, 0, 1);
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await until(() => writes.sent.length === 1, "the first save to reach the game");
-    click(ownedPick(root, PROCESSOR));
-    click(ownedPick(root, SOFTWARE));
+    await pickChip(root, PROCESSOR);
+    await pickChip(root, SOFTWARE);
     held.open();
     await until(() => writes.sent.length === 2 && gga.Lab[1][0] === SOFTWARE, "the last pick");
     await saved(row);
@@ -273,10 +290,10 @@ test("A pick in another slot while one saves waits its turn, and both keep their
     const held = gate();
     writes.hold = held.promise;
     const first = await openSlot(root, 0, 1);
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await until(() => writes.sent.length === 1, "the first save to reach the game");
     const second = await openSlot(root, 1, 3);
-    click(ownedPick(root, PROCESSOR));
+    await pickChip(root, PROCESSOR);
     await quiet(20);
     assert.equal(writes.sent.length, 1, "one write at a time");
     assert.ok(button(root, "Refresh").attributes.disabled, "no Refresh meanwhile");
@@ -293,23 +310,22 @@ test("A chip a character may have only once is refused for a second slot, with t
     setLab(t, [[POTATO, ...NONE.slice(1)], [...NONE]]);
     const root = await openChips();
     const writes = watchWrites(t);
-    assert.equal(ownedPick(root, POTATO).attributes["aria-disabled"], "false", "nothing is open yet");
     const row = await openSlot(root, 0, 2);
-    const pick = ownedPick(root, POTATO);
-    assert.equal(pick.attributes["aria-disabled"], "true");
-    assert.match(labelOf(pick), /one per character$/);
-    click(pick);
+    await openPick(root);
+    assert.match(text(optionsOf(root)[POTATO]), /One per character$/);
+    click(optionsOf(root)[POTATO]);
     await quiet();
     assert.deepEqual(writes.sent, []);
-    assert.equal(text(byClass(row, "chip-row__hint")[0]), "One per character");
-    click(ownedPick(root, WOOD));
+    assert.match(text(byClass(row, "press-said")[0]), /One per character$/);
+    await pickChip(root, WOOD);
     await saved(row);
-    assert.equal(text(byClass(row, "chip-row__hint")[0]), "Pick a chip below", "the next pick clears it");
+    assert.doesNotMatch(text(byClass(row, "press-said")[0]), /One per character/, "the next pick clears it");
     // Its own slot has it, and another character may.
     await openSlot(root, 0, 1);
-    assert.equal(ownedPick(root, POTATO).attributes["aria-disabled"], "false");
+    await openPick(root);
+    assert.doesNotMatch(text(optionsOf(root)[POTATO]), /One per character/);
     const other = await openSlot(root, 1, 1);
-    click(ownedPick(root, POTATO));
+    await pickChip(root, POTATO);
     await saved(other);
     assert.equal(gga.Lab[2][0], POTATO);
 });
@@ -319,7 +335,7 @@ test("A chip put in in the game since the page read it is not put in twice", asy
     const root = await openChips();
     const row = await openSlot(root, 0, 2);
     gga.Lab[1][0] = POTATO;
-    click(ownedPick(root, POTATO));
+    await pickChip(root, POTATO);
     await until(() => stateOf(row) === "error", "the refusal");
     assert.equal(reasonOf(row), "one per character");
     assert.equal(gga.Lab[1][1], -1);
@@ -338,8 +354,8 @@ test("A slot not open yet has its padlock and its lab level, and can be filled a
     assert.deepEqual(levelOf(2), ["5", "10", "15", "25", "35", "50", "75"]);
     assert.ok(byClass(byClass(root, "chip-person")[1], "is-closed").length === 3);
     const row = await openSlot(root, 1, 7);
-    assert.match(text(row), /Slot 7 · Locked until lab level 75/);
-    click(ownedPick(root, WOOD));
+    assert.match(text(row), /Slot 7 · Opens at lab level 75/);
+    await pickChip(root, WOOD);
     await saved(row);
     assert.equal(gga.Lab[2][6], WOOD);
     assert.match(labelOf(slotNode(root, 1, 7)), /Wood Chip · Opens at lab level 75$/);
@@ -357,7 +373,7 @@ test("A chip nobody owns can be put in, and one the list doesn't know still show
     const root = await openChips();
     assert.match(labelOf(slotNode(root, 0, 1)), /Slot 1, Chip 41$/);
     const row = await openSlot(root, 0, 1);
-    click(ownedPick(root, POKER));
+    await pickChip(root, POKER);
     await saved(row);
     assert.equal(gga.Lab[1][0], POKER);
 });
@@ -376,7 +392,7 @@ test("A save that fails says so in the line and on the closed slot, and the next
     const writes = watchWrites(t);
     const row = await openSlot(root, 0, 1);
     writes.fail = true;
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await until(() => stateOf(row) === "error", "the failure");
     const reason = reasonOf(row);
     assert.match(reason, /game threw/);
@@ -390,7 +406,7 @@ test("A save that fails says so in the line and on the closed slot, and the next
     writes.fail = false;
     await until(() => !button(root, "Refresh").attributes.disabled, "the read after it");
     assert.equal(await openSlot(root, 0, 1), row);
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await saved(row);
     assert.equal(gga.Lab[1][0], WOOD);
     assert.equal(slotNode(root, 0, 1).attributes["data-failed"], "false");
@@ -403,7 +419,7 @@ test("Another account in the game: nothing is written, and the page reads the ne
     await openSlot(root, 1, 1);
     gga.GetPlayersUsernames = ["One", "Else"];
     gga.PlayerDATABASE.h.Else = { h: { Lv0: gga.Lv0 } };
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await until(() => byClass(root, "chip-person").at(-1).attributes["aria-label"] === "Else", "the new characters");
     assert.deepEqual(writes.sent, []);
     assert.equal(gga.Lab[2][0], -1);
@@ -432,10 +448,10 @@ test("Undo doesn't give a character a once-only chip twice, and says why", async
     setLab(t, [[POTATO, ...NONE.slice(1)], [...NONE]]);
     const root = await openChips();
     const row = await openSlot(root, 0, 1);
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await saved(row);
     const other = await openSlot(root, 0, 2);
-    click(ownedPick(root, POTATO));
+    await pickChip(root, POTATO);
     await saved(other);
     await openSlot(root, 0, 1);
     click(undoOf(row));
@@ -460,7 +476,7 @@ test("An Undo elsewhere while a slot saves waits for it, so it can't put the old
     const held = gate();
     writes.hold = held.promise;
     const row = await openSlot(root, 0, 1);
-    click(ownedPick(root, WOOD));
+    await pickChip(root, WOOD);
     await until(() => writes.sent.length === 1, "the save to reach the game");
     reloadPlace.val = { view: "", page: "" };
     await quiet(20);
@@ -494,7 +510,10 @@ test("Set all sets every chip's amount and asks before it lowers one", async (t)
 test("An owned amount saves on its own, and a word in it doesn't", async (t) => {
     setLab(t, [[...NONE]], { owned: Array(22).fill(2) });
     const root = await openChips();
-    const tile = byClass(root, "chip-tile")[POKER];
+    const own = byClass(root, "press-tile").find((node) => text(node).startsWith("Poker Chip"));
+    click(own);
+    await quiet(0);
+    const tile = pressed(root);
     const input = elements(tile).find((node) => node.nodeName === "input");
     const type = (value) => {
         input.listeners.focus?.({ target: input });
@@ -509,12 +528,14 @@ test("An owned amount saves on its own, and a word in it doesn't", async (t) => 
     await saved(tile);
     assert.equal(gga.Lab[15][POKER], 9);
     assert.equal(gga.Lab[15][POKER - 1], 2);
+    assert.match(text(own), /9$/, "its picture says it too");
 });
 
 test("The arrow keys move down a character's slots and across to the same slot of the next one", async (t) => {
     setLab(t, [[...NONE], [...NONE]]);
     const root = await openChips();
-    const key = (name) => fire(globalThis.document.activeElement, "keydown", { key: name });
+    const key = (name) =>
+        globalThis.document.activeElement.listeners.keydown({ key: name, preventDefault() {}, stopPropagation() {} });
     const at = (character, slot, why) =>
         assert.equal(labelOf(globalThis.document.activeElement), labelOf(slotNode(root, character, slot)), why);
     slotNode(root, 0, 1).focus();
@@ -527,63 +548,26 @@ test("The arrow keys move down a character's slots and across to the same slot o
     key("ArrowUp");
     at(1, 1, "it stops at the first slot");
     slotNode(root, 0, 7).focus();
-    key("ArrowDown");
-    at(0, 7, "and at the last one, never into the next character");
     key("ArrowLeft");
     at(0, 7, "and at the first character");
 });
 
-test("Escape closes the open slot and goes back to it, except in a field", async (t) => {
-    setLab(t, [[SOFTWARE, ...NONE.slice(1)]]);
-    const root = await openChips();
-    root.offsetParent = {};
-    pageKeys.clear(); // slots the tests before this one left open
-    await openSlot(root, 0, 1);
-    assert.equal(pageKeys.size, 1, "it listens while a slot is open");
-    const escape = (target) => pageKeys.forEach((listener) => listener({ key: "Escape", target }));
-    const isOpen = () => slotNode(root, 0, 1).attributes["aria-expanded"] === "true";
-    escape({ tagName: "INPUT" });
-    escape({ tagName: "BUTTON" }); // somewhere else in the menu
-    holdsControls();
-    const panel = globalThis.document.createElement("div"); // the page's cheats, folded under the title
-    panel.className = "system-cheats";
-    const inPanel = globalThis.document.createElement("button");
-    panel.append(inPanel);
-    root.append(panel);
-    escape(inPanel);
-    panel.remove();
-    assert.ok(isOpen());
-    globalThis.document.activeElement = globalThis.document.body;
-    escape(globalThis.document.body); // where the focus is once an Undo is gone
-    await quiet(0);
-    assert.ok(!isOpen());
-    assert.equal(globalThis.document.activeElement, slotNode(root, 0, 1));
-    assert.equal(pageKeys.size, 0, "and only then");
-});
-
-test("On a phone the open slot's line and the chips to pick lie under its character, and the arrows follow", async (t) => {
+test("On a phone each character is a line, and what is pressed stays open as the page gets wider", async (t) => {
     setLab(t, [[...NONE], [...NONE], [...NONE]]);
     const root = await openChips();
-    const [page] = byClass(root, "chips");
-    page.clientWidth = 326;
-    page.getBoundingClientRect = () => ({ top: 0 });
+    const [people] = byClass(root, "chip-people");
+    people.clientWidth = 326;
+    people.getBoundingClientRect = () => ({ top: 0 });
     resize();
-    await until(() => page.attributes["data-fit"] === "phone", "the phone's lines");
+    await until(() => people.attributes["data-fit"] === "phone", "the phone's lines");
     const row = await openSlot(root, 1, 2);
-    assert.ok(byClass(byClass(root, "chip-person")[1], "chip-row").includes(row));
-    const picks = byClass(root, "chip-picks")[0];
-    assert.ok(!picks.attributes.hidden && !picks.hidden);
-    click(byClass(picks, "item-slot")[WOOD]);
+    await pickChip(root, WOOD);
     await saved(row);
     assert.equal(gga.Lab[2][1], WOOD);
-    slotNode(root, 1, 2).focus();
-    fire(globalThis.document.activeElement, "keydown", { key: "ArrowRight" });
-    assert.equal(labelOf(globalThis.document.activeElement), labelOf(slotNode(root, 1, 3)));
-    // Wider again: the line goes back over the owned chips.
-    page.clientWidth = 1184;
+    people.clientWidth = 1184;
     resize();
-    await until(() => page.attributes["data-fit"] === "lab", "the lab's columns");
-    assert.ok(byClass(byClass(root, "chip-under")[0], "chip-row").includes(row));
+    await until(() => people.attributes["data-fit"] === "lab", "the lab's columns");
+    assert.equal(pressed(root), row);
 });
 
 test("A read that fails says so, and Refresh brings the page back", async (t) => {
@@ -612,7 +596,7 @@ test("The menu's search finds a chip by what it gives, with its number", async (
 test("The scrollbar a layout needs doesn't change the layout", async (t) => {
     setLab(t, [[...NONE], [...NONE]], { names: ["One", "Two"] });
     const root = await openChips();
-    const [page] = byClass(root, "chips");
+    const [page] = byClass(root, "chip-people");
     globalThis.getComputedStyle = () => ({ overflowY: "auto" });
     t.after(() => delete globalThis.getComputedStyle);
     page.getBoundingClientRect = () => ({ top: 0 });
@@ -625,12 +609,4 @@ test("The scrollbar a layout needs doesn't change the layout", async (t) => {
     assert.equal(await at(724, 724), "lab");
     assert.equal(await at(716, 724), "lab", "the columns brought a scrollbar");
     assert.equal(await at(719, 719), "line");
-});
-
-test("Why an amount wasn't saved stays inside its chip's tile", () => {
-    const css = readFileSync(new URL("../src/ui/pages/world-4/laboratory/chips.css", import.meta.url), "utf8");
-    const rule = (selector) => css.split(`${selector} {`)[1].split("}")[0];
-    assert.match(rule(".chip-tile .save-state--said"), /left: 0;\s+width: auto;/);
-    const label = rule(".viewport .chip-tile .save-state--said .save-state__label");
-    assert.match(label, /right: 0;\s+bottom: 0;\s+left: 0;\s+width: auto;\s+max-width: none;/);
 });

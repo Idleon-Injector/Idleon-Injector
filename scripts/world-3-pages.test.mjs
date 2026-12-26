@@ -1192,7 +1192,7 @@ test("Death Note: All to is the opener's change, so Undo all is offered and its 
     await pickAll("2");
     await until(() => liveKills() === 250_000, "Iron's kills");
     await until(() => !failure(), "the failure to go");
-    const [opener] = byClass(root, "dn-all-opener");
+    const [opener] = byClass(root, "press-pick-opener");
     await until(() => lastBulkAction.val?.action.anchor === opener, "Undo all to be offered beside the opener");
     clicks.listeners.pointerdown({ target: clicks });
 });

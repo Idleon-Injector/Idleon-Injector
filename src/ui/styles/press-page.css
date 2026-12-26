@@ -1003,6 +1003,120 @@
     padding-left: 0;
 }
 
+/* ---- A pick in the right side ---- */
+/* A word and what it is now, which opens the pick under it (a mob's skull, its gene). */
+.press-pick-line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+}
+.press-pick-line > .press-field__word {
+    width: clamp(76px, calc(var(--press-side, 400px) * 0.25), 104px);
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.viewport .press-pick-line > .save-state {
+    margin-left: auto;
+}
+.viewport .pick-in-place__opener.press-pick-opener {
+    height: 40px;
+    padding: 0 14px 0 16px;
+    border-radius: 10px;
+    background: var(--c-btn);
+}
+/* The same for all, over a number for all. */
+.press-all-pick {
+    margin-bottom: 14px;
+}
+.press-values--all.has-pick .press-values__label {
+    align-self: start;
+    min-width: 52px;
+    margin: 0;
+    line-height: 40px;
+}
+/* On the line of the number under the pick. */
+.press-values--all.has-pick .press-all-pick ~ .press-values__label {
+    margin-top: 22px;
+}
+/* The pressed thing's own buttons, and the list one of them opens in their place. */
+.press-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.viewport .press-acts .account-btn {
+    height: 40px;
+    padding: 0 18px;
+}
+.viewport .press-acts .account-btn.btn-quiet,
+.viewport .press-acts > .pick-in-place__opener {
+    background: var(--c-btn);
+}
+/* The items stand in the amount's place while one is picked, each with its picture. */
+.viewport .press-items {
+    margin: 0;
+    padding: 0;
+    background: none;
+}
+.press-items .pick-in-place__search {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    border-radius: 10px;
+}
+/* The caret shows where the typing goes; the ring is for the keyboard only. */
+html:not([data-keyboard]) .viewport .press-items .pick-in-place__search:focus {
+    outline: none;
+    box-shadow: none;
+}
+.viewport .press-items .pick-in-place__options {
+    /* Half of the next row shows, so it's seen to scroll. */
+    height: 242px;
+    max-height: none;
+    margin: 8px -4px 0;
+    overflow-y: auto;
+}
+/* On a sheet the pressed slot stays in sight over it. */
+.viewport [data-press-sheet] .press-items .pick-in-place__options {
+    height: 154px;
+}
+.viewport .press-items .pick-in-place__option {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    padding: 0 10px 0 4px;
+    font-size: 0.9375rem;
+}
+.viewport .press-items.pick-in-place--notes .pick-in-place__option {
+    display: block;
+    height: auto;
+    padding: 8px 4px;
+}
+.press-items.pick-in-place--notes .pick-in-place__option.is-picked::before {
+    display: none;
+}
+.viewport .press-items .pick-in-place__option .game-picture {
+    margin: 0;
+}
+
+/* What such a list stands in: as tall as with it open, so the cheats under it stay where they are. */
+.press-page:not([data-press-sheet]) .press-room {
+    min-height: 286px;
+}
+.viewport .press-page:not([data-press-sheet]) .press-room > .press-items .pick-in-place__options {
+    height: 230px;
+}
+.press-said {
+    min-height: 20px;
+    margin-top: 8px;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+
 /* ---- Without pictures from the game: names, numbers and nothing kept for a picture. ---- */
 .no-pictures .press-tile__art,
 .no-pictures .press-head__art,
