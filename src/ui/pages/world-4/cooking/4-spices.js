@@ -11,10 +11,15 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { toNum } from "../../../components/views/account/accountShared.js";
-import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
+import { amountText, UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
+import { fullText } from "../../../components/views/account/components/PressParts.js";
 import { SPICE_NAMES } from "../../../components/views/account/spiceNames.js";
 
 const SPICE_AMOUNTS_PATH = "Meals[3]";
+
+// The game holds -1 of a spice until the first one of it is claimed, and draws its jar empty.
+const LOCKED = -1;
+const inWords = (words) => (amount) => (Number(amount) < 0 ? "Locked" : words(amount));
 
 const read = async () => {
     const amounts = toIndexedArray((await gga(SPICE_AMOUNTS_PATH)) ?? []);
@@ -28,12 +33,15 @@ const read = async () => {
                 name: name.replace(/ Spice$/, ""),
                 full: name,
                 picture: `spice:${index}`,
+                note: inWords(amountText),
                 fields: [
                     {
                         label: "Amount",
                         path: `${SPICE_AMOUNTS_PATH}[${index}]`,
                         value: toNum(amounts[index], 0),
                         running: true,
+                        locked: LOCKED,
+                        says: inWords(fullText),
                     },
                 ],
             })),

@@ -12,6 +12,7 @@
 import { definePage } from "../../../menu/menuModel.js";
 import { readGgaEntries } from "../../../services/api.js";
 import { openedBy, UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
+import { fullText } from "../../../components/views/account/components/PressParts.js";
 import { SPICE_NAMES } from "../../../components/views/account/spiceNames.js";
 
 const UNLOCKED_PATH = "OptionsListAccount[85]";
@@ -35,7 +36,11 @@ const optionCount = (raw, what, min = 0) => {
     return Math.trunc(value);
 };
 
+// The daily reset sets the claims used to 25 below 0 per Trasher mob: none used, and that many more than usual left.
+const claimWords = (used) => (Number(used) < 0 ? "None" : fullText(used));
+
 const read = async (ctx) => {
+    const claims = () => ctx.held("claims", "used");
     const options = await readGgaEntries("OptionsListAccount", ["85", "100"]);
     const opened = openedBy(ctx, { id: "unlocked", path: UNLOCKED_PATH, needOf: ({ need }) => need });
     return [
@@ -61,16 +66,21 @@ const read = async (ctx) => {
                     id: "claims",
                     name: "Spice claims today",
                     picture: "spice:0",
-                    lines: ["The game sets it back every day."],
-                    note: (n) => n.toLocaleString("en-US"),
+                    lines: [
+                        "The game sets it back every day.",
+                        () => (claims() < 0 ? `${fullText(-claims())} more than usual left today.` : ""),
+                    ],
+                    note: claimWords,
                     fields: [
                         {
+                            key: "used",
                             label: "Claims",
                             path: SPICE_CLAIMS_PATH,
-                            // The daily reset takes 25 off per Trasher mob, so the claims can be below 0. No max: the game
-                            // works out the daily limit on the breeding screen, and a value past it only stops claims.
+                            // No max: the game works out the daily limit on the breeding screen, and a value past it only
+                            // stops claims.
                             value: optionCount(options["100"], "the spice claims", -Infinity),
                             min: () => -Infinity,
+                            says: claimWords,
                         },
                     ],
                 },

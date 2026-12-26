@@ -206,7 +206,7 @@ const SneakingPage = () => {
                     id: "items",
                     tab: "items",
                     things: slots,
-                    word: word("slot", "slots"),
+                    word: word("item with a level", "items with a level"), // what a number for all changes, of all that show
                     sets: [{ field: "level", label: "Level", word: word("item", "items") }],
                 },
                 {

@@ -35,10 +35,12 @@ const whatItDoes = (raw, index) => {
     return [short && !/[.!?]$/.test(short) ? `${short}.` : short, more].filter(Boolean).join(" ");
 };
 
+// The first one is the game's own for none picked ("No_Upgrade_Selected", "Filler").
+const isUpgrade = (rawName) => !/^\s*(No_Upgrade_Selected\s*)?$/.test(rawName ?? "");
 const readDefs = async () =>
     toIndexedArray((await readCList("PetUpgradeINFO")) ?? [])
         .map((raw, index) => ({ index, def: toIndexedArray(raw ?? []) }))
-        .filter(({ def }) => String(def[0] ?? "").trim());
+        .filter(({ def }) => isUpgrade(def[0]));
 
 const readUpgrades = async () => {
     const [rawLevels, defs, deadCells] = await Promise.all([gga(UPGRADES_PATH), readDefs(), gga(DEAD_CELLS_PATH)]);
@@ -118,7 +120,7 @@ const UpgradesTab = () =>
 const lines = async () =>
     linesOf(
         await readCList("PetUpgradeINFO"),
-        (upgrade, i) => String(upgrade[0] ?? "").trim() && [upgradeName(upgrade[0], i), upgradeBonus(upgrade[10], i)]
+        (upgrade, i) => isUpgrade(upgrade[0]) && [upgradeName(upgrade[0], i), upgradeBonus(upgrade[10], i)]
     );
 
 export default definePage({

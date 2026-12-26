@@ -341,27 +341,27 @@ test("a switch flipped while the cogs are being arranged waits for them", async 
 
 test("the rate pick saves to the game and the file; a refused one goes back, says why and blocks nothing", async () => {
     const page = await openCogs();
-    assert.equal(page.picked(), "Build rate", "the default");
-    await press(page.pick("Flaggy rate"));
-    assert.equal(page.picked(), "Flaggy rate");
+    assert.equal(page.picked(), "Build", "the default");
+    await press(page.pick("Flaggy"));
+    assert.equal(page.picked(), "Flaggy");
     assert.equal(kit.sent("cogsRate"), "flaggy");
     assert.equal(kit.fileSent("cogsRate"), "flaggy");
 
     fake.refuseNextUpdates = 1;
-    await quietly(() => press(page.pick("Construction EXP")));
-    assert.equal(page.picked(), "Flaggy rate", "what the game holds");
+    await quietly(() => press(page.pick("EXP")));
+    assert.equal(page.picked(), "Flaggy", "what the game holds");
     assert.match(text(page.settings), /the game is busy/);
     await press(page.arrange("Build rate"));
     assert.match(page.said(), /^Build rate: \S+ to /, "a refused save doesn't hold the cogs up");
 
-    await press(page.pick("Construction EXP"));
-    assert.equal(page.picked(), "Construction EXP");
+    await press(page.pick("EXP"));
+    assert.equal(page.picked(), "EXP");
     assert.doesNotMatch(text(page.settings), /the game is busy/);
 
     // Two quick picks: the newest stays.
-    void page.pick("Build rate").listeners.click({});
-    await press(page.pick("Flaggy rate"));
-    assert.equal(page.picked(), "Flaggy rate");
+    void page.pick("Build").listeners.click({});
+    await press(page.pick("Flaggy"));
+    assert.equal(page.picked(), "Flaggy");
     assert.equal(kit.sent("cogsRate"), "flaggy");
 });
 
@@ -371,14 +371,14 @@ test("going back to a rate while the first save runs wins, by pointer and by arr
     const hold = gate();
     fake.holdUpdates = hold.opened;
     try {
-        void page.pick("Flaggy rate").listeners.click({});
+        void page.pick("Flaggy").listeners.click({});
         await settle(5);
-        void page.pick("Construction EXP").listeners.click({});
+        void page.pick("EXP").listeners.click({});
         await settle(5);
-        assert.equal(page.picked(), "Construction EXP", "the last press shows at once");
-        void page.pick("Flaggy rate").listeners.click({});
+        assert.equal(page.picked(), "EXP", "the last press shows at once");
+        void page.pick("Flaggy").listeners.click({});
         await settle(5);
-        assert.equal(page.picked(), "Flaggy rate");
+        assert.equal(page.picked(), "Flaggy");
     } finally {
         fake.holdUpdates = null;
         hold.open();
@@ -386,10 +386,10 @@ test("going back to a rate while the first save runs wins, by pointer and by arr
     await until(() => kit.fileSent("cogsRate") === "flaggy", "the save");
     await idle();
     await settle(20);
-    assert.equal(page.picked(), "Flaggy rate");
+    assert.equal(page.picked(), "Flaggy");
     assert.equal(kit.sent("cogsRate"), "flaggy");
 
-    await press(page.pick("Build rate"));
+    await press(page.pick("Build"));
     const again = gate();
     fake.holdUpdates = again.opened;
     const keys = byClass(page.settings, "step-picker")[0].listeners.keydown;
@@ -404,7 +404,7 @@ test("going back to a rate while the first save runs wins, by pointer and by arr
     }
     await idle();
     await settle(20);
-    assert.equal(page.picked(), "Flaggy rate", "Right, Right, Left from the first");
+    assert.equal(page.picked(), "Flaggy", "Right, Right, Left from the first");
     assert.equal(kit.sent("cogsRate"), "flaggy");
 });
 
@@ -420,25 +420,25 @@ test("a rate the file didn't take says so until a press on it saves it, also aft
     const saves = () => kit.saves.length;
     fake.failSave = true;
     try {
-        await quietly(() => press(page.pick("Flaggy rate")));
-        assert.equal(page.picked(), "Flaggy rate", "the game took it");
+        await quietly(() => press(page.pick("Flaggy")));
+        assert.equal(page.picked(), "Flaggy", "the game took it");
         assert.match(text(page.settings), /not saved to the file/i);
         assert.match(notice(page.root), /Not saved to the config file\. It's lost at the next start\./);
 
         const reloaded = await openCogs();
         assert.match(notice(reloaded.root), /Not saved to the config file/, "after a reload");
-        await quietly(() => press(reloaded.pick("Flaggy rate")));
+        await quietly(() => press(reloaded.pick("Flaggy")));
         assert.match(notice(reloaded.root), /Not saved to the config file/, "a retry that fails keeps it");
     } finally {
         fake.failSave = false;
     }
     const before = saves();
-    await press(page.pick("Flaggy rate"));
+    await press(page.pick("Flaggy"));
     assert.equal(saves(), before + 1);
     assert.equal(kit.fileSent("cogsRate"), "flaggy");
     assert.equal(notice(page.root), "");
     assert.doesNotMatch(text(page.settings), /not saved/);
-    await press(page.pick("Flaggy rate"));
+    await press(page.pick("Flaggy"));
     assert.equal(saves(), before + 1, "saved, a press on the picked rate does nothing");
 });
 
@@ -446,7 +446,7 @@ test("a pick that saves doesn't flash the file's notice", async () => {
     const page = await openCogs();
     const hold = gate();
     fake.holdUpdates = hold.opened;
-    void page.pick("Flaggy rate").listeners.click({});
+    void page.pick("Flaggy").listeners.click({});
     await settle(20);
     const during = notice(page.root);
     fake.holdUpdates = null;
@@ -458,7 +458,7 @@ test("a pick that saves doesn't flash the file's notice", async () => {
 test("a rate typed into the config that isn't one shows as the default, as the game takes it", async () => {
     updateCheatConfig({ automation: { cogsRate: "fastest" } });
     const page = await openCogs();
-    assert.equal(page.picked(), "Build rate");
+    assert.equal(page.picked(), "Build");
 });
 
 test("without cogs or a character the rates give way to why, and come back by themselves", async () => {
@@ -543,7 +543,7 @@ test("from the keyboard, focus goes from Undo to the picked rate when Undo goes"
     await press(page.arrange("Build rate"));
     page.undo.focus();
     await press(page.undo);
-    await until(() => globalThis.document.activeElement === page.pick("Build rate"), "focus on the picked rate");
+    await until(() => globalThis.document.activeElement === page.pick("Build"), "focus on the picked rate");
 });
 
 test("search finds the tab by what it does and opens the page on it", () => {

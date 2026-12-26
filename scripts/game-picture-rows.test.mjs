@@ -495,22 +495,26 @@ test("Sigils: a tile is in its tier's colour", async () => {
     assert.equal(locked, tiers.filter((tier) => tier < 0).length, "a locked one stands back");
 });
 
-test("Arcade: balls and upgrades show their own; the game's unused places keep the room, with nothing in it", async () => {
+test("Arcade: balls and upgrades show their own; the game's unused places aren't there", async () => {
     const asked = askGame({});
     const root = await openTiles(`${W2}/arcade-shop/arcade-shop.js`);
     await tilesDraw(root, [
         ["Golden balls", "arcade-ball:gold"],
         ["Omega balls dropped", "arcade-ball:omega"],
     ]);
-    const unused = byClass(root, "press-tile__name")
-        .map(text)
-        .find((name) => /who knows/i.test(name));
-    await until(() => pressedRow(root, unused), "an unused place pressed");
-    assert.ok(tileDrawn(root, unused).startsWith("data:image/gif"));
-    const names = asked.filter(([kind]) => kind === "arcade").flatMap(([, ...batch]) => batch);
-    assert.equal(names[0], "0");
-    const place = game.gga.CustomLists.h.ArcadeShopInfo.findIndex(([name]) => /who_knows/.test(name));
-    assert.ok(!names.includes(String(place)));
+    const unused = ([name]) => /who_knows/.test(name);
+    const places = game.gga.CustomLists.h.ArcadeShopInfo;
+    assert.ok(places.some(unused));
+    const names = byClass(root, "press-tile__name").map(text);
+    assert.ok(!names.some((name) => /who knows/i.test(name)));
+    assert.match(
+        text(root),
+        new RegExp(`All ${places.filter((place) => !unused(place)).length} upgrades`),
+        "nor counted"
+    );
+    const pictures = asked.filter(([kind]) => kind === "arcade").flatMap(([, ...batch]) => batch);
+    assert.equal(pictures[0], "0");
+    assert.ok(!pictures.includes(String(places.findIndex(unused))));
 });
 
 // Review of #619: with the pictures asked again on each Refresh, the page kept the last character's levels meanwhile.

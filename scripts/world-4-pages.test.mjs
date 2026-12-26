@@ -655,20 +655,22 @@ test("an egg picked while Max all is answered keeps the rarity picked for it (#2
     assert.equal(noteOf(root, "Egg 1"), "Rarity 5");
 });
 
-test("Upgrades: the filler slot isn't named as a pick, and Max all brings one above its max down", async (t) => {
+test("Upgrades: the game's own \"No Upgrade Selected\" isn't there, and Max all brings one above its max down", async (t) => {
     const before = [...gga.Breeding[2]];
     t.after(() => (gga.Breeding[2] = before));
     gga.Breeding[2][1] = 999;
     const root = await openPage("src/ui/pages/world-4/breeding/2-upgrades.js");
     const cells = [...gga.Breeding[3]];
+    assert.ok(!text(root).includes("No Upgrade Selected"));
     click(buttonNamed(root, "Max all"));
     await until(() => gga.Breeding[2][1] === 50, "the upgrade above its max at 50");
     assert.equal(gga.Breeding[2][2], 100);
     click(buttonNamed(root, "Reset all"));
-    await until(() => trayLine(root) === "Reset 13 upgrades to 0?", "the question");
+    await until(() => trayLine(root) === "Reset 12 upgrades to 0?", "the question");
     assert.equal(gga.Breeding[2][2], 100, "nothing written yet");
     yes(root);
-    await until(() => gga.Breeding[2].every((level) => level === 0), "the upgrades at 0");
+    await until(() => gga.Breeding[2].slice(1).every((level) => level === 0), "the upgrades at 0");
+    assert.equal(gga.Breeding[2][0], before[0], "the game's own entry is left alone");
     assert.deepEqual([...gga.Breeding[3]], cells, "no tool for all touches the dead cells");
 });
 
@@ -739,6 +741,31 @@ test("Spices: a jar's name leaves out what the page says, and its right side has
     assert.match(text(one), /Jungle Spice/);
     typeAndEnter(rows[0], byTag(rows[0], "input")[0], 500);
     await until(() => gga.Meals[3][1] === 500, "the amount to save");
+});
+
+// Live test of the new pages: the game's own -1 and -25 stood there as numbers.
+test("Spices: one never claimed says Locked, and a number for all leaves it out", async (t) => {
+    const before = [...gga.Meals[3]];
+    t.after(() => (gga.Meals[3] = before));
+    gga.Meals[3][2] = -1;
+    const root = await openPage("src/ui/pages/world-4/cooking/4-spices.js");
+    assert.match(text(byClass(root, "press-tile")[2]), /Locked$/);
+    const { rows } = await pressOne(root, "Encroaching Forest");
+    const field = byTag(rows[0], "input")[0];
+    assert.equal(field.value, "Locked");
+    typeAndEnter(rows[0], field, 5);
+    await until(() => gga.Meals[3][2] === 5, "it opens with an amount");
+});
+
+test("Spice claims: below 0 is none used, and how many more are left", async (t) => {
+    const before = gga.OptionsListAccount[100];
+    t.after(() => (gga.OptionsListAccount[100] = before));
+    gga.OptionsListAccount[100] = -25;
+    const root = await openPage("src/ui/pages/world-4/breeding/5-territory.js");
+    const { one, rows } = await pressOne(root, "Spice claims today");
+    assert.match(text(one), /25 more than usual left today\./);
+    assert.equal(byTag(rows[0], "input")[0].value, "None");
+    assert.doesNotMatch(text(root), /-25/);
 });
 
 test("the territories unlocked refuse a count over the game's 26", async () => {

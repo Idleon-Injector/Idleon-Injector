@@ -78,8 +78,8 @@ const ALL_TO = [
 const BOX = [64, 64];
 const BALL_BOX = [40, 40];
 const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
-// The game's places for later upgrades ("Who knows") have an empty picture.
-const pictureOf = ({ index, name }) => (/who knows/i.test(name) ? "" : `arcade:${index}`);
+// The game's places for later upgrades ("+{%_who_knows") aren't shown, counted or written.
+const isUnused = (rawName) => /^BLANK$|who_knows/i.test(rawName);
 const levelWords = (level) => (level >= 102 ? "Omega" : level >= 101 ? "Cosmic" : level.toLocaleString("en-US"));
 
 const ArcadeTab = () => {
@@ -236,7 +236,7 @@ const ArcadeTab = () => {
                     definitionsPath: "ArcadeShopInfo",
                     mapEntry: ({ definition, rawLevel, index }) => {
                         const rawName = String(definition[0] ?? "").trim();
-                        if (!rawName || rawName.toUpperCase() === "BLANK") return null;
+                        if (!rawName || isUnused(rawName)) return null;
                         return { index, name: bonusText(rawName), level: Number(rawLevel ?? 0) };
                     },
                 }),
@@ -245,10 +245,10 @@ const ArcadeTab = () => {
                     BALLS.map(({ picture }) => picture)
                 ),
             ]);
-            const all = read.filter(Boolean).map((each) => ({ ...each, picture: pictureOf(each) }));
+            const all = read.filter(Boolean).map((each) => ({ ...each, picture: `arcade:${each.index}` }));
             await loadArt(
                 "arcade",
-                all.filter(({ picture }) => picture).map(({ index }) => String(index))
+                all.map(({ index }) => String(index))
             );
             pictures.val = all.some(({ picture }) => art.get(picture));
             for (const { index, count } of balls) count.val = Number(counts[String(index)] ?? 0);
@@ -293,7 +293,7 @@ const ArcadeTab = () => {
 
 // Its lines, for the menu's search.
 const lines = async () =>
-    linesOf(await readCList("ArcadeShopInfo"), ([name]) => String(name).toUpperCase() !== "BLANK" && [bonusText(name)]);
+    linesOf(await readCList("ArcadeShopInfo"), ([name]) => !isUnused(String(name)) && [bonusText(name)]);
 
 export default definePage({
     id: "w2.arcade",

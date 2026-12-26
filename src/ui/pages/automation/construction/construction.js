@@ -150,9 +150,9 @@ const useBuildings = (page) => {
 const COGS_CHEAT = "automation cogs";
 // The rates the board can be arranged for, as the cogs command and the setting name them.
 const RATES = [
-    { value: "build", label: "Build rate", picture: "cog:1A1" },
-    { value: "flaggy", label: "Flaggy rate", picture: "cog:FLflag" },
-    { value: "exp", label: "Construction EXP", picture: "class:49" },
+    { value: "build", label: "Build rate", short: "Build", picture: "cog:1A1" },
+    { value: "flaggy", label: "Flaggy rate", short: "Flaggy", picture: "cog:FLflag" },
+    { value: "exp", label: "Construction EXP", short: "EXP", picture: "class:49" },
 ];
 // A request that failed on the way, not in the game: its own words say nothing to a player.
 const NO_ANSWER = /^(Couldn't save\.|Internal server error|HTTP Error|Failed to fetch|NetworkError)/;
@@ -218,7 +218,9 @@ const useCogs = (page) => {
         );
     };
 
-    const pickRate = SettingPick({ setting: rate, word: "Arrange for", thing: "Cogs", options: RATES });
+    // In short, so the three stand on one line: their pictures beside it have the whole names.
+    const options = RATES.map(({ value, short }) => ({ value, label: short }));
+    const pickRate = SettingPick({ setting: rate, word: "Arrange for", thing: "Cogs", options });
 
     /** Undo, and what the newest arrangement came to: under a pressed rate's button (`first`), and with none pressed. */
     const LastArranged = (first = null) => {

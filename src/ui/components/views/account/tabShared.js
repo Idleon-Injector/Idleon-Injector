@@ -18,7 +18,8 @@ const { div, button, span } = van.tags;
 /**
  * A row of tabs. Read out as tabs; Left and Right (Home, End) move to a tab and open it, and Tab reaches only the open
  * one, so the keyboard goes from the tabs straight into what they show.
- * `label` names what the tabs choose between, for assistive technology.
+ * `label` names what the tabs choose between, for assistive technology. A tab's own `hidden()` leaves it out while it is
+ * true (Pets' "Other" with no pet in it).
  */
 export const renderTabNav = (opts) => buildTabNav(opts).nav;
 
@@ -39,6 +40,7 @@ const buildTabNav = ({
                 ...(typeof getButtonProps === "function" ? getButtonProps(tab) : {}),
                 type: "button",
                 role: "tab",
+                ...(tab.hidden && { hidden: tab.hidden }),
                 "aria-selected": () => String(activeId.val === tab.id),
                 tabindex: () => (activeId.val === tab.id ? "0" : "-1"),
                 // class and onclick are owned by renderTabNav so active-state wiring stays consistent.
@@ -54,13 +56,14 @@ const buildTabNav = ({
         )
     );
     const onkeydown = (e) => {
-        const at = tabs.findIndex((tab) => tab.id === activeId.val);
-        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        const there = tabs.filter((tab) => !tab.hidden?.());
+        const at = there.findIndex((tab) => tab.id === activeId.val);
+        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: there.length - 1 }[e.key];
         if (to === undefined) return;
         e.preventDefault();
-        const next = (to + tabs.length) % tabs.length;
-        activeId.val = tabs[next].id;
-        buttons[next].focus();
+        const next = there[(to + there.length) % there.length];
+        activeId.val = next.id;
+        buttons[tabs.indexOf(next)].focus();
     };
     const nav = div(
         {

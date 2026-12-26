@@ -164,6 +164,8 @@ const readCompanions = async () => {
     return [rawCompanionDb, monsterDefs];
 };
 
+// The pets in none of the game's groups: mostly ones it doesn't have yet, so its tab shows only while one is in it.
+const OTHER = "Other";
 const buildSections = (pets, rawSetsInfo) => {
     const fallbackIds = pets.map((pet) => pet.id);
     const validIds = new Set(fallbackIds);
@@ -197,7 +199,7 @@ const buildSections = (pets, rawSetsInfo) => {
     });
 
     const leftoverIds = fallbackIds.filter((id) => !seenIds.has(id));
-    if (leftoverIds.length) pushSection(sections.length ? "Other" : "All pets", leftoverIds);
+    if (leftoverIds.length) pushSection(sections.length ? OTHER : "All pets", leftoverIds);
 
     return sections;
 };
@@ -672,6 +674,7 @@ const CompanionsTab = () => {
     // The pets everything at once acts on: the open tab's it shows (and the top bar's search leaves), without token
     // pets (a token is the game's, and bulk tiers never touch it).
     const sectionOf = (tab) => sections.val.find((section) => section.label === tab);
+    const isEmptyOther = (tab) => tab === OTHER && !companionsIn(sectionOf(OTHER)).some(isShown);
     const companionsIn = (section) =>
         (section?.ids ?? []).map((id) => companions.val.find((companion) => companion.id === id)).filter(Boolean);
     const pictureOf = new Map();
@@ -860,6 +863,7 @@ const CompanionsTab = () => {
             checked: () => showUnavailable.val,
             onFlip: (on) => {
                 showUnavailable.val = on;
+                if (isEmptyOther(activeTab.val)) activeTab.val = sections.val[0].label;
                 renderPanel();
                 return { ok: true };
             },
@@ -879,7 +883,7 @@ const CompanionsTab = () => {
             panelKey = key;
             grids.clear();
             for (const { label } of sections.val) grids.set(label, PressGrid({ className: "pets-grid" }));
-            if (!sectionOf(activeTab.val)) activeTab.val = sections.val[0]?.label ?? "";
+            if (!sectionOf(activeTab.val) || isEmptyOther(activeTab.val)) activeTab.val = sections.val[0]?.label ?? "";
             const nextList = TabbedList({
                 name: "Pets",
                 activeId: activeTab,
@@ -887,6 +891,7 @@ const CompanionsTab = () => {
                 tabs: sections.val.map((section) => ({
                     id: section.label,
                     label: section.label,
+                    ...(section.label === OTHER && { hidden: () => isEmptyOther(OTHER) }),
                     content: [
                         PressAllLine(press, () => `Change all ${shown().length} ${petWord(shown().length)}`),
                         grids.get(section.label),

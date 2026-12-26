@@ -373,6 +373,7 @@ test("Inventory: a level saves, an item goes and comes back, and one is put into
     t.after(() => slots.forEach((slot, i) => (gga.Ninja[60 + i] = slot)));
     const { root, pane, put } = await openPane(SNEAKING, "Inventory");
     assert.deepEqual(names(pane), ["Ninja Log", "Gold Coin", "Aquamarine", "Wig Bandana", "Empty slot"]);
+    assert.match(text(root), /All 3 items with a level/, "what a number for all changes, not every slot");
     const { one, rows } = await put("Gold Coin");
     assert.match(text(one), /all ninjas find 1\.\d+x Jade Coins/, "its bonus at that level");
     typeAndEnter(rows.Level, 60);

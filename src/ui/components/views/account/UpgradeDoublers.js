@@ -83,7 +83,7 @@ export const useUpgradeDoublers = ({ path, ownedMethod, eligiblePath }, loading)
             ? [
                   {
                       label: "Doubled",
-                      note: () => `${selected.val.length} of ${capacity.val} used`,
+                      note: () => (capacity.val ? `${selected.val.length} of ${capacity.val} used` : ""),
                       checked: () => selected.val.includes(index),
                       disabled: () =>
                           !ready.val || (!selected.val.includes(index) && selected.val.length >= capacity.val),
