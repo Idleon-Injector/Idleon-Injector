@@ -1,120 +1,102 @@
 /**
  * Classes - Grimoire (Death Bringer)
  *
- * One page, the Grimoire's screens as its tabs: Upgrades and Bones. The Grimoire automation is in the Automation
- * section (automation/grimoire), linked beside the title.
+ * The Grimoire's upgrades as pictures, with the bones that buy them and AFK Bones as small tiles over them
+ * (UpgradesPage). The Grimoire automation is in the Automation section, linked beside the title.
  *
  * Data sources:
  *   gga.Grimoire[n]                - Grimoire upgrade n's level (cList.GrimoireUpg: [0] name, [4] max level, 999999 for
  *                                    none, [9] its line; "Ripped Page" rows are pages still to come)
- *   gga.DNSM.h.GrimoireTotLV       - the game's sum of the levels, emptied after a save so the game counts again
+ *   Summoning("GrimoireUpgBonus")  - what an upgrade gives now
  *   gga.OptionsListAccount[329-333] - bones: collected in all, Femur, Ribcage, Cranium, Bovinae
  *   gga.OptionsListAccount[367]    - AFK Bones unlocked (1)
  */
-
-import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { deleteGga, gga } from "../../../services/api.js";
-import { AccountToggleRow } from "../../../components/views/account/components/AccountToggleRow.js";
-import { NumberList } from "../../../components/views/account/components/NumberList.js";
-import { MasterclassPage, UpgradesPart, readUpgrades } from "../../../components/views/account/masterclassParts.js";
-import { toNum, writeVerified } from "../../../components/views/account/accountShared.js";
-
-const { div, span } = van.tags;
-
-// The game counts the levels again once its sum is gone.
-const forgetTotal = () => deleteGga("DNSM.h.GrimoireTotLV");
-
-// ---- Upgrades ----------------------------------------------------------------------------------------------------
-
-const UpgradesTab = ({ pending, reload, bulk, pictures, rowsOf, share }) =>
-    UpgradesPart({
-        levelsPath: "Grimoire",
-        definitions: "GrimoireUpg",
-        pictures: pictures({ kind: "grimoire" }),
-        rowsOf,
-        share,
-        words: ["upgrade", "upgrades"],
-        afterSave: forgetTotal,
-        afterBulk: forgetTotal,
-        pending,
-        reload,
-        bulk,
-    });
-
-// ---- Bones -------------------------------------------------------------------------------------------------------
+import { gga } from "../../../services/api.js";
+import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
+import {
+    givesNow,
+    RESET_ALL,
+    readUpgrades,
+    spentThings,
+    upgradeThings,
+} from "../../../components/views/account/masterclassParts.js";
+import { toNum } from "../../../components/views/account/accountShared.js";
 
 const BONES = [
-    { key: "femur", name: "Femur", index: 330, picture: "0_x1" },
-    { key: "ribcage", name: "Ribcage", index: 331, picture: "1_x1" },
-    { key: "cranium", name: "Cranium", index: 332, picture: "2_x1" },
-    { key: "bovinae", name: "Bovinae", index: 333, picture: "3_x1" },
-    { key: "total", name: "Bones collected", index: 329, picture: "" },
+    { name: "Femur", option: 330, picture: "bone:0_x1" },
+    { name: "Ribcage", option: 331, picture: "bone:1_x1" },
+    { name: "Cranium", option: 332, picture: "bone:2_x1" },
+    { name: "Bovinae", option: 333, picture: "bone:3_x1" },
+    { name: "Collected", full: "Bones collected", option: 329, picture: "class:14" },
 ];
-const AFK_BONES = "OptionsListAccount[367]";
+const AFK_BONES = 367;
 
-const BonesTab = ({ pictures: picturesOf }) => {
-    const pictures = picturesOf({ kind: "bone" });
-    const list = NumberList({ pictures });
-    const afk = van.state(0);
-    const afkRow = AccountToggleRow({
-        info: [pictures.of(""), span({ class: "account-row__name" }, "AFK Bones")],
-        rowClass: pictures.rowClass,
-        words: ["Unlocked", ""],
-        name: "AFK Bones",
-        checked: () => afk.val === 1,
-        write: async (on) => {
-            await writeVerified(AFK_BONES, on ? 1 : 0);
-            afk.val = on ? 1 : 0;
+const upgradesNow = () => readUpgrades({ definitions: "GrimoireUpg" });
+
+const read = async () => {
+    const [upgrades, levels, bones, afk] = await Promise.all([
+        upgradesNow(),
+        gga("Grimoire"),
+        spentThings(BONES),
+        gga(`OptionsListAccount[${AFK_BONES}]`),
+    ]);
+    return [
+        {
+            id: "bones",
+            small: true,
+            short: "Bones",
+            word: (n) => (n === 1 ? "bone count" : "bone counts"),
+            sets: [{ field: null, label: "Amount" }],
+            things: [
+                ...bones,
+                {
+                    id: "afk",
+                    name: "AFK Bones",
+                    picture: "bone:3_x1",
+                    trim: true,
+                    on: {
+                        label: "Unlocked",
+                        off: "Locked",
+                        path: `OptionsListAccount[${AFK_BONES}]`,
+                        value: Boolean(toNum(afk, 0)),
+                    },
+                    note: (on) => (on ? "Unlocked" : "Locked"),
+                },
+            ],
         },
-    });
-    return {
-        content: div({ class: "field-columns" }, list.node, afkRow),
-        load: async () => {
-            const [values, rawAfk] = await Promise.all([
-                Promise.all(BONES.map((bone) => gga(`OptionsListAccount[${bone.index}]`))),
-                gga(AFK_BONES),
-            ]);
-            await pictures.load(BONES.map((bone) => bone.picture));
-            list.show(
-                BONES.map((bone, i) => ({
-                    key: bone.key,
-                    name: bone.name,
-                    picture: bone.picture,
-                    path: `OptionsListAccount[${bone.index}]`,
-                    value: toNum(values[i], 0),
-                }))
-            );
-            afk.val = toNum(rawAfk, 0) ? 1 : 0;
+        {
+            id: "upgrades",
+            label: "Upgrades",
+            reset: RESET_ALL,
+            things: upgradeThings({
+                upgrades,
+                levels,
+                levelsPath: "Grimoire",
+                pictureOf: (n) => `grimoire:${n}`,
+            }),
         },
-    };
+    ];
 };
-
-// ---- The page ----------------------------------------------------------------------------------------------------
-
-const TABS = [
-    { id: "upgrades", label: "Upgrades", part: UpgradesTab, keywords: ["Wraith", "Grimoire upgrades"] },
-    { id: "bones", label: "Bones", part: BonesTab, keywords: ["Bone currency", "Femur", "Ribcage", "Cranium"] },
-];
-
-// Its lines, for the menu's search, each with its tab: a hit opens there, with all of that tab's rows.
-const lines = async () =>
-    (await readUpgrades({ definitions: "GrimoireUpg" })).map(({ name, bonus }) => [name, bonus, "upgrades"]);
 
 export default definePage({
     id: "classes.grimoire",
     world: "classes",
     system: "Grimoire",
     description: "The Death Bringer's Grimoire upgrades and bones.",
-    keywords: ["Deathbringer", "Death Bringer", "Masterclass"],
-    tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
-    lines,
+    keywords: ["Deathbringer", "Death Bringer", "Masterclass", "Wraith", "Grimoire upgrades", "Bone currency"],
+    // Its lines, for the menu's search.
+    lines: async () => [
+        ...[...BONES.map(({ name, full }) => full ?? name), "AFK Bones"].map((name) => [name]),
+        ...(await upgradesNow()).map(({ name, bonus }) => [name, bonus]),
+    ],
     component: () =>
-        MasterclassPage({
-            name: "Grimoire",
-            page: "classes.grimoire",
+        UpgradesPage({
+            title: "Grimoire",
             description: "The Death Bringer's Grimoire upgrades and bones.",
-            tabs: TABS,
+            word: (n) => (n === 1 ? "upgrade" : "upgrades"),
+            read,
+            gives: givesNow("summoning", "GrimoireUpgBonus"),
             automation: { page: "automation.masterclasses", tab: "grimoire" },
         }),
 });

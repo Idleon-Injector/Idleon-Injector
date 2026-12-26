@@ -89,21 +89,7 @@ export const PAGE_PARTS = {
         ["Enable all", ""],
     ],
     "automation.sushi": [["Sort the board", ""]],
-    "classes.compass": [
-        ["Stardust", ""],
-        ["Moondust", ""],
-        ["Solardust", ""],
-        ["Cooldust", ""],
-        ["Novadust", ""],
-        ["Dust collected", ""],
-    ],
-    "classes.grimoire": [
-        ["Femur", ""],
-        ["Ribcage", ""],
-        ["Cranium", ""],
-        ["Bovinae", ""],
-        ["Bones collected", ""],
-    ],
+    "classes.grimoire": [["AFK Bones", ""]],
     "classes.royalarmory": [
         ["Grade", ""],
         ["Collected", ""],

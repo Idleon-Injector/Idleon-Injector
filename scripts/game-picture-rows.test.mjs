@@ -150,10 +150,6 @@ const ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
 const TABS = [
     [ARMORY, "Resources", "royal"],
     [ARMORY, "Nodes", "royal"],
-    ["src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades", "grimoire"],
-    ["src/ui/pages/classes/compass/compass.js", "Elemental", "compass"],
-    ["src/ui/pages/classes/compass/compass.js", "Nomadic", "compass"],
-    ["src/ui/pages/classes/tesseract/tesseract.js", "Upgrades", "tesseract"],
     [ARMORY, "Upgrades", "armory"],
     [ARMORY, "Royal Statues", "royal-statue"],
 ];
@@ -217,18 +213,21 @@ const openTiles = async (file) => {
     return root;
 };
 for (const [name, kind] of [
-    ["atom-collider/atom-collider.js", "atom"],
-    ["prayers/prayers.js", "prayer"],
-    ["construction/1-buildings.js", "building"],
-    ["refinery/refinery.js", "item"],
-    ["worship/worship.js", "item"],
-    ["armor-smithy/armor-smithy.js", "item"],
-    ["traps/traps.js", "item"],
-    ["salt-lick/salt-lick.js", "item"],
-    ["library/library.js", "talent"],
-    ["equinox/equinox.js", "dream"],
+    ["world-3/atom-collider/atom-collider.js", "atom"],
+    ["world-3/prayers/prayers.js", "prayer"],
+    ["world-3/construction/1-buildings.js", "building"],
+    ["world-3/refinery/refinery.js", "item"],
+    ["world-3/worship/worship.js", "item"],
+    ["world-3/armor-smithy/armor-smithy.js", "item"],
+    ["world-3/traps/traps.js", "item"],
+    ["world-3/salt-lick/salt-lick.js", "item"],
+    ["world-3/library/library.js", "talent"],
+    ["world-3/equinox/equinox.js", "dream"],
+    ["classes/grimoire/1-grimoire.js", "grimoire"],
+    ["classes/compass/compass.js", "compass"],
+    ["classes/tesseract/tesseract.js", "tesseract"],
 ]) {
-    const file = `src/ui/pages/world-3/${name}`;
+    const file = `src/ui/pages/${name}`;
     test(`${name}: pictures are asked before the tiles show, each once and at most 40 at a time`, async () => {
         const asked = askGame({});
         const root = await openTiles(file);
@@ -280,59 +279,25 @@ test("Mobs: a picture that failed to come shows after Refresh", async () => {
     await until(() => boxOf("Frog").hidden === false, "Frog's picture");
 });
 
-const openTab = async (file, tab, ready = "painted:") => {
-    const root = await open(file, tab);
-    await until(() => rowsOf(root).some((row) => drawn(row).startsWith(ready)), `the ${tab} tab's pictures`);
-    return root;
-};
-
-test("a closed tab asks for its pictures once it opens; its rows have their room before that", async () => {
+test("Compass: a pressed one's own picture, one past the 106th the picture its kind shares, a medallion its monster", async () => {
     const asked = askGame({});
-    const root = await open("src/ui/pages/classes/grimoire/1-grimoire.js", "Upgrades");
-    const bones = () => asked.filter(([kind]) => kind === "bone").map(([, ...names]) => names);
-    await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:")), "the upgrades");
-    assert.deepEqual(bones(), []);
-    const closed = allRowsOf(root).filter((row) => !rowsOf(root).includes(row));
-    assert.equal(closed.length, 6);
-    assert.ok(closed.every(shows), "nothing moves when the tab opens");
-    click(button(root, "Bones"));
-    await until(() => bones().length > 0, "the bones");
-    assert.deepEqual(bones(), [["0_x1", "1_x1", "2_x1", "3_x1"]]);
-});
-
-test("a line the game draws nothing for keeps the room: the total, AFK Bones", async () => {
-    askGame({});
-    const root = await openTab("src/ui/pages/classes/grimoire/1-grimoire.js", "Bones");
-    await until(() => drawn(rowNamed(root, "Bovinae")) === "painted:bone:3_x1", "Bovinae");
-    for (const name of ["Bones collected", "AFK Bones"]) {
-        assert.ok(shows(rowNamed(root, name)), name);
-        assert.ok(drawn(rowNamed(root, name)).startsWith("data:image/gif"), name);
+    Object.getPrototypeOf(globalThis.document.createElement("i")).closest ??= () => null;
+    const root = await openTiles("src/ui/pages/classes/compass/compass.js");
+    for (const [tab, name, picture] of [
+        ["Elemental", "Pathfinder", "compass:0"],
+        ["Elemental", "Weapon Drops", "compass:108"],
+        ["Medallions", "Green Mushroom", "mob:mushG"],
+    ]) {
+        click(button(root, tab));
+        const right = await pressNamed(root, name);
+        const src = () => value(elements(right).find(({ nodeName }) => nodeName === "img").attributes.src);
+        await until(
+            () => src() === `painted:${picture}`,
+            () => `${name}'s picture (${src()})`
+        );
     }
-});
-
-test("Compass: an upgrade shows its own picture, and one past the 106th the picture its kind shares", async () => {
-    askGame({});
-    const first = await openTab("src/ui/pages/classes/compass/compass.js", "Elemental");
-    await until(() => drawn(rowNamed(first, "Pathfinder")).startsWith("painted:"), "Pathfinder");
-    assert.equal(drawn(rowNamed(first, "Pathfinder")), "painted:compass:0");
-    const root = await openTab("src/ui/pages/classes/compass/compass.js", "Survival");
-    const row = () => rowNamed(root, "De Dust I");
-    await until(() => row() && drawn(row()).startsWith("painted:"), "De Dust I");
-    assert.equal(drawn(row()), "painted:compass:106");
-});
-
-test("Compass: each medallion shows its monster, asked once its tab opens", async () => {
-    const asked = askGame({});
-    const root = (await importRepo("src/ui/pages/classes/compass/compass.js")).default.component();
-    const mobs = () => asked.filter(([kind]) => kind === "mob").flatMap(([, ...names]) => names);
-    await until(() => byClass(root, "monster-picture").length > 0, "the medallions");
-    assert.equal(mobs().length, 0);
-    click(button(root, "Medallions"));
-    const ids = game.gga.CustomLists.h.RANDOlist[112];
-    await until(() => mobs().length === ids.length, "every monster");
-    const painted = () =>
-        byClass(root, "monster-picture__art").filter((art) => String(value(art.attributes.src ?? art.src)).length);
-    await until(() => painted().length === ids.length, "their stills");
+    const names = asked.flatMap(([kind, ...batch]) => batch.map((name) => `${kind}:${name}`));
+    assert.equal(new Set(names).size, names.length, "each picture asked once");
 });
 
 test("Bubba: every upgrade, mood, gift, side of a die and meat asks for its own", async () => {

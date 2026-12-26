@@ -69,7 +69,7 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 
 - **Max:** every line whose value has a cap ("2 / 15") has a Max button, and only those; a line without a cap in the
   same list keeps Max's room empty (`field-columns`), so the fields line up. The shared rows do both. A table's line
-  (several values under column names: Statues, Pay 2 Win's cauldrons, Tesseract's map kills) has no Max of its own,
+  (several values under column names: Statues, Pay 2 Win's cauldrons) has no Max of its own,
   even where a value is capped: the tray's Max all and Set all cover tables. _test, shots_
 - **Bulk tools:** Max all and tools that only raise run on one press, and Max all also lowers a value above the max. A
   tool that lowers or takes away asks first, in the tray or in place, never in a popup. _test (takers ask, Max all
@@ -540,7 +540,10 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   the right side, its field and its one button on the same line, so tabs, worlds and Cheats stay where they are.
 - **A page of upgrades says only what there is** (`UpgradesPage`, World 7's pages): its groups, and each thing's name,
   picture, words, fields and switches. The page around them is the same everywhere, so they read as one family. What it
-  has besides the list (a currency, tries left) are small tiles over it, which no tool for all touches. Where several
+  has besides the list (a currency, tries left) are small tiles over it, which no tool for all touches unless they are
+  given a pick of their own, the last one ("Bones"); what several tabs share (the Compass's dust) stands over whichever
+  is open. Reset all stands at the end of the line
+  under the number, and Undo all takes the line under that. Where several
   groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
   game has a sentence for shows a short name of ours, and on the right the sentence with the number at this level where
   the page can work it out as the game does; one it can't keeps the words alone. A second button for all takes away
@@ -814,8 +817,9 @@ World 6 uses the World 5 pieces and the Page standards; a few grew, and are now 
 The masterclasses use the World 6 pieces and the Page standards; one page builder is new, for their four pages
 (`masterclassParts.js`):
 
-- **Each masterclass is one sidebar entry, its screens as tabs:** Grimoire (Upgrades, Bones), Compass (a tab per path:
-  Elemental, Fighter, Survival, Nomadic, Abominations; then Dust), Tesseract (Upgrades, Tachyons, Map Bonuses) and
+- **Each masterclass is one sidebar entry, its screens as tabs** (`UpgradesPage`): Grimoire (one page, the bones as small
+  tiles over its upgrades), Compass (a tab per path: Elemental, Fighter, Survival, Nomadic, Abominations, the dust over
+  each; then Medallions), Tesseract (Upgrades with the tachyons over them, Map Bonuses, a map shown by its monster) and
   Royal Armory (Upgrades, Resources, Nodes, Royal Statues, Outposts, Lil' Orblet Shop). Their automation is one entry
   in the Automation section, Masterclasses, with a tab per masterclass (Lumi, 2026-11-24); each masterclass page links
   to its own tab beside its title.
