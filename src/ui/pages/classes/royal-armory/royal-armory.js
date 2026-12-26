@@ -266,7 +266,7 @@ export default definePage({
                         id: "orblets",
                         tab: "orblets",
                         reset: RESET_ALL,
-                        words: "levels",
+                        words: true,
                         picture: "item:Orblet",
                         things: upgradeThings({
                             upgrades: shop,

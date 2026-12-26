@@ -347,17 +347,7 @@
 }
 .press-head .press-head__name {
     margin: 0;
-    /* A long word ("Straightaway") gets smaller until it fits, so it never breaks inside. */
-    font-size: max(
-        0.9375rem,
-        min(
-            var(--press-name),
-            calc(
-                (var(--press-side, 400px) - var(--press-box-w, 128) * 1px - var(--press-head-gap) - 28px) /
-                    (var(--longest, 1) * 0.6)
-            )
-        )
-    );
+    font-size: var(--press-name);
     font-weight: 650;
     line-height: 1.23;
     letter-spacing: -0.02em;

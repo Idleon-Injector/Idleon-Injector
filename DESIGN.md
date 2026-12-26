@@ -833,8 +833,8 @@ The masterclasses use the World 6 pieces and the Page standards; one page builde
 - **What only one page changes at once stands on the right with nothing pressed** (`tools`), its numbers over its buttons:
   Populate's units per outpost, and Reset to the game's.
 - **A number can have words for one value** (`says`): a node's −1 shows as "Empty". Left as it stands, it saves nothing.
-- **A long cap takes the room of the − and +** on a narrow right side ("250 / 25000", `has-long-cap`), and a name with a
-  long word gets smaller until the word fits: a name never breaks inside a word.
+- **A long cap takes the room of the − and +** on a narrow right side ("250 / 25000", `has-long-cap`), and the
+  room at the picture's sides gives way to a long word: a name never breaks inside a word.
 - **The four masterclasses have their drawings** (Lumi: put all four in): a clasped book with a small skull for the
   Grimoire, a ring and its needle for the Compass, a cube in a cube for the Tesseract, and a knight's helm for the
   Royal Armory.
