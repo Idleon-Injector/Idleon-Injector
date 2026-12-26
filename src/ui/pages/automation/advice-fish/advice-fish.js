@@ -30,6 +30,8 @@ import {
 
 const { div } = van.tags;
 
+const SCALES = { 0: 4, 3: 4, 6: 2 }; // small files, drawn on the tiles as big as the others
+
 const CHEAT = "automation advicefish";
 const WORDS = ["Advice Fish upgrade", "Advice Fish upgrades"];
 
@@ -53,8 +55,8 @@ const AdviceFishAutomationTab = () => {
             for (const { open, ...upgrade } of data.upgrades)
                 setIfChanged(getOrCreateState(upgrades, String(upgrade.id), {}), { ...upgrade, unlocked: open });
             grid.show(
-                data.upgrades.map(({ id, name }) =>
-                    things.upgrade({
+                data.upgrades.map(({ id, name }) => ({
+                    ...things.upgrade({
                         id: String(id),
                         name: fishName(name),
                         label: cleanName(name),
@@ -63,8 +65,9 @@ const AdviceFishAutomationTab = () => {
                         price: (cost) => `${costText(cost)} coins`,
                         locked: ({ unlockAt }) =>
                             `Unlocks over ${unlockAt.toLocaleString("en-US")} levels, all characters together`,
-                    })
-                )
+                    }),
+                    scale: SCALES[id] ?? null,
+                }))
             );
         },
     });
