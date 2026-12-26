@@ -76,9 +76,10 @@ export const PickInPlace = ({
         if (!backToOpener) return;
         openerNode?.focus?.({ preventScroll: true });
         // One that steps aside for its list takes the keys once it shows again.
-        requestAnimationFrame(
-            () => document.activeElement === document.body && openerNode?.focus?.({ preventScroll: true })
-        );
+        requestAnimationFrame(() => {
+            const at = document.activeElement;
+            if (at === document.body || panel.contains(at)) openerNode?.focus?.({ preventScroll: true });
+        });
     };
     // What onPick returns (a save's promise) comes back from the click, for tests; the browser ignores it.
     const pick = (id) => {
