@@ -9,6 +9,7 @@ const { router } = await createFakeApi();
 const { store } = await loadUi(router);
 
 const { listsFor, saysOf, tellPath, wordsOf } = await importRepo("src/ui/services/changeWords.js");
+const { labelOf } = await importRepo("src/ui/services/changeLog.js");
 const { keysText, placeName } = await importRepo("src/ui/components/views/saveKeyNames.js");
 
 const cheats = [
@@ -132,4 +133,32 @@ test("a number left for a switch keeps its own words: Off and On are the switch'
         saysAt("OptionsListAccount[3]").words.map(([, word]) => word),
         ["Off", "On"]
     );
+});
+
+test("a page that counts the other way round says its values itself", () => {
+    const path = "KillsLeft2Advance[3][0]";
+    tellPath(path, { name: "Frog · Fiona", words: (left) => `${1000 - left} kills` });
+    const says = saysOf(path, { before: -250.4, after: 400 });
+    assert.deepEqual(says.words, [
+        [-250.4, "1250.4 kills"],
+        [400, "600 kills"],
+    ]);
+    assert.equal(words(path, -250.4, 400, { says }).after, "600 kills");
+});
+
+test("a picked option is called by its picker and its name, without its note", () => {
+    const option = {
+        classList: { contains: () => false },
+        getAttribute: () => null,
+        querySelector: (selector) =>
+            selector.includes(".pick-in-place__option-label") ? { textContent: "Trasher" } : null,
+        textContent: "Trasher+25 daily spice claims",
+        closest: (selector) =>
+            selector === "button"
+                ? option
+                : selector === ".pick-in-place__list"
+                  ? { getAttribute: () => "Slot 1 gene" }
+                  : null,
+    };
+    assert.equal(labelOf(option), "Slot 1 gene: Trasher");
 });

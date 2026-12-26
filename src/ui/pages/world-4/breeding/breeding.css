@@ -31,6 +31,7 @@
     place-items: center;
     width: 48px;
     height: 48px;
+    margin: calc((var(--art-h) * 1px - 48px) / 2) 0; /* as tall as a mob, so its word stands in line with their names */
     border-radius: 12px;
     background: var(--c-btn);
     color: var(--c-text-muted);

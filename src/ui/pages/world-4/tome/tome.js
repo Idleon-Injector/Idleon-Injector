@@ -178,7 +178,7 @@ const orderedTomeIndexes = (rawTomeRows, rawOrder) => {
     return [...orderedIndexes, ...namedIndexes.filter((index) => !seen.has(index))];
 };
 
-const buildTomeEntries = (rawValues, rawTomeRows, rawOrder, kept) => {
+const buildTomeEntries = (rawValues, rawTomeRows, rawOrder, kept = new Map()) => {
     const values = toIndexedArray(rawValues ?? []);
     const tomeRows = toIndexedArray(rawTomeRows ?? []);
 

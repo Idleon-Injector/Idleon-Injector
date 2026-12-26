@@ -16,8 +16,8 @@ const told = new Map(); // path -> { name, picture, words }
 
 /**
  * What a page shows at `path`.
- * @param {{ name: string, picture?: string, words?: Array<[*, string]> }} about - `picture`: "kind:name"; `words`: what a
- *   value there is called ([[0, "Locked"], [1, "Unlocked"]])
+ * @param {{ name: string, picture?: string, words?: Array<[*, string]> | function(*): string }} about - `picture`: "kind:name"; `words`: what a
+ *   value there is called ([[0, "Locked"], [1, "Unlocked"]]), or what says it (kills, where the save counts them down)
  */
 export const tellPath = (path, about) => void told.set(path, about);
 
@@ -48,7 +48,9 @@ export const turnOf = (control) => {
 export const saysOf = (path, { turn = null, before, after } = {}) => {
     const { name, picture, words = null } = told.get(path) ?? {};
     const own =
-        words ??
+        (typeof words === "function"
+            ? [before, after].filter((value) => value !== undefined).map((value) => [value, words(value)])
+            : words) ??
         (turn && after !== undefined
             ? [
                   [before, turn[0]],

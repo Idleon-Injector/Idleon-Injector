@@ -144,11 +144,18 @@ export const labelOf = (node) => {
             ? clean(
                   control.getAttribute("aria-label") ||
                       // A picture's button holds its level and state too: only its name says what it is.
-                      (control.querySelector?.(".press-tile__name, .press-choice__name") ?? control).textContent
+                      (
+                          control.querySelector?.(
+                              ".press-tile__name, .press-choice__name, .pick-in-place__option-label"
+                          ) ?? control
+                      ).textContent
               )
             : "";
     const fieldName = rowName || controlName ? "" : clean(node.getAttribute("aria-label"));
-    return [rowName, controlName, fieldName].filter(Boolean).join(" · ").slice(0, 80);
+    // One of a picker's options: what is picked for, then the pick ("Slot 1 gene: Trasher").
+    const picker = control?.closest(".pick-in-place__list")?.getAttribute("aria-label");
+    const what = picker ? `${picker}: ${controlName}` : controlName;
+    return [rowName, what, fieldName].filter(Boolean).join(" · ").slice(0, 80);
 };
 
 // Writes that no field or button claimed (a page's own button, say) group by the click or key that led to them.

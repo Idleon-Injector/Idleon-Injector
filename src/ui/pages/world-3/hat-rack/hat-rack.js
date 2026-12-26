@@ -210,7 +210,7 @@ const HatRackTab = () => {
             each: new Map(next.map(({ itemId, name }) => [itemId, name])),
             make: () =>
                 tilesNode.replaceChildren(
-                    BoxGrid({ box: HAT, per: 7, atLeast: 96, longWords: true }, ...next.map(tile))
+                    BoxGrid({ box: HAT, per: 7, atLeast: 96, longWords: true, wraps: true }, ...next.map(tile))
                 ),
         });
     };

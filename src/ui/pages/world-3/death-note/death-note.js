@@ -38,6 +38,7 @@ import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { announce } from "../../../components/inPlace.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { captureGesture, labelOf, withAction } from "../../../services/changeLog.js";
+import { tellPath } from "../../../services/changeWords.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import {
@@ -111,6 +112,13 @@ const readCount = (raw) => {
 const playerDbKillsLeftPath = (playerName, mapIndex) =>
     `PlayerDATABASE.h[${playerName}].h.KillsLeft2Advance[${mapIndex}][0]`;
 const liveKillsLeftPath = (mapIndex) => `KillsLeft2Advance[${mapIndex}][0]`;
+/** The save counts a map's kills down, past 0: History says them as the page does. */
+const tellKills = (path, mob, playerName) =>
+    tellPath(path, {
+        name: `${mob.mobName} · ${playerName}`,
+        picture: `mob:${mob.mobId}`,
+        words: (left) => largeFormatter(mob.required - toInt(left)),
+    });
 
 /** What the pages show: the mobs of every tab, and whose kills a world's have. Others, and the pictures are made again. */
 const signatureOf = ({ worlds, currentPlayer }) => [
@@ -396,6 +404,7 @@ const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue, fai
 
             const newKillsLeft = mob.required - nextKills;
             const dbPath = playerDbKillsLeftPath(playerName, mob.mapIndex);
+            for (const path of [liveKillsLeftPath(mob.mapIndex), dbPath]) tellKills(path, mob, playerName);
 
             return queue(async () => {
                 const inSave = captureGesture();
@@ -812,8 +821,12 @@ const DeathNoteTab = () => {
                           const kills = next.shift();
                           if (kills === before[p][c]) return;
                           const left = mob.required - kills;
-                          if (name === inPlay) writes.push({ path: liveKillsLeftPath(mob.mapIndex), value: left });
-                          writes.push({ path: playerDbKillsLeftPath(name, mob.mapIndex), value: left });
+                          const places = [playerDbKillsLeftPath(name, mob.mapIndex)];
+                          if (name === inPlay) places.unshift(liveKillsLeftPath(mob.mapIndex));
+                          for (const path of places) {
+                              tellKills(path, mob, name);
+                              writes.push({ path, value: left });
+                          }
                       });
                   });
                   try {
