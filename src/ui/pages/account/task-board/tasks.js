@@ -758,13 +758,7 @@ const TaskBoardTab = () => {
     const contentOf = (tabId) =>
         div(
             { class: "press-part" },
-            div(
-                { class: "press-line", hidden: () => !press.sheet.val || !all(tabId).length },
-                PressAll(press, () => {
-                    const n = shown(tabId).length;
-                    return `Change all ${n} ${word(tabId, n)}`;
-                })
-            ),
+            div({ class: "press-line", hidden: () => !press.sheet.val || !all(tabId).length }, PressAll(press)),
             lists.get(tabId).grid,
             () =>
                 read.val && !all(tabId).length

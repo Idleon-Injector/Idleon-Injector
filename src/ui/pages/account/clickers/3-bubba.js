@@ -405,7 +405,7 @@ const BubbaTab = () => {
         return thing.tile;
     };
     const partOf = (id, title, things) => {
-        const change = PressAll(press, "Change all");
+        const change = PressAll(press);
         change.addEventListener("click", () => (picked.val = id));
         return div(
             { class: `account-section press-part bubba-part bubba-part--${id}` },
