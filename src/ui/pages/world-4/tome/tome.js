@@ -2,7 +2,8 @@
  * W4 - Tome
  *
  * Data sources:
- *   gga.DNSM.h.TomeQTY[n]   - record n's value as the Tome counts it
+ *   gga.DNSM.h.TomeQTY[n]   - record n's value as the Tome counted it when it was last opened
+ *   TOME_EDITORS' paths     - what a record with a field says now
  *   cList.Tome[n][0]        - the record's name
  *   cList.NinjaInfo[32]     - the game's order of the records
  *
@@ -14,7 +15,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList } from "../../../services/api.js";
+import { gga, readCList, readGgaMany } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
@@ -56,23 +57,23 @@ const TOME_VALUES_PATH = "DNSM.h.TomeQTY";
 const directOption = (index) => ({ path: `OptionsListAccount[${index}]` });
 const reciprocalOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
-    source: `1 / OptionsListAccount[${index}]`,
+    shown: (kept) => 1 / kept,
     toWrite: (value) => (value === 0 ? null : 1 / value),
 });
 const thousandMinusOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
-    source: `1000 - OptionsListAccount[${index}]`,
+    shown: (kept) => 1000 - kept,
     toWrite: (value) => 1000 - value,
 });
 const powerOfTwoOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
-    source: `2 ^ OptionsListAccount[${index}]`,
+    shown: (kept) => 2 ** kept,
     toWrite: (value) => (value <= 0 ? null : Math.log2(value)),
 });
 // Its record shows 1 to 13: the row has that cap and floor, so Max and Set all stay inside them (#247).
 const roundedClampedPlusOneOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
-    source: `Round(Min(12, OptionsListAccount[${index}]) + 1)`,
+    shown: (kept) => Math.round(Math.min(12, kept) + 1),
     cap: 13,
     min: 1,
     normalize: (value) => Math.round(Math.max(1, Math.min(13, value))),
@@ -80,70 +81,85 @@ const roundedClampedPlusOneOption = (index) => ({
 });
 const roundedOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
-    source: `Round(OptionsListAccount[${index}])`,
+    shown: Math.round,
     normalize: (value) => Math.round(value),
     toWrite: (value) => Math.round(value),
 });
 const divinityMinusTenOption = () => ({
     path: "Divinity[25]",
-    source: "Max(0, Divinity[25] - 10)",
+    shown: (kept) => Math.max(0, kept - 10),
     normalize: (value) => Math.max(0, value),
     toWrite: (value) => value + 10,
 });
 
-const TOME_EDITORS = new Map(
-    [
-        [8, directOption(198)],
-        [9, directOption(208)],
-        [12, directOption(201)],
-        [14, directOption(172)],
-        [13, { path: "Tasks[0][0][2]" }],
-        [16, reciprocalOption(202)],
-        [18, directOption(200)],
-        [20, directOption(203)],
-        [25, directOption(199)],
-        [27, directOption(204)],
-        [28, directOption(205)],
-        [29, directOption(206)],
-        [30, thousandMinusOption(207)],
-        [31, directOption(211)],
-        [32, directOption(212)],
-        [33, directOption(213)],
-        [34, directOption(214)],
-        [35, directOption(215)],
-        [36, directOption(209)],
-        [44, directOption(224)],
-        [45, { path: "Rift[0]" }],
-        [47, thousandMinusOption(220)],
-        [54, directOption(217)],
-        [58, divinityMinusTenOption()],
-        [59, { path: "GamingSprout[28][1]" }],
-        [61, { path: "Sailing[1][0]" }],
-        [63, directOption(210)],
-        [64, { path: "Gaming[8]" }],
-        [66, { path: "Gaming[0]" }],
-        [56, thousandMinusOption(218)],
-        [67, powerOfTwoOption(219)],
-        [78, directOption(221)],
-        [79, directOption(222)],
-        [85, directOption(262)],
-        [86, directOption(279)],
-        [90, directOption(356)],
-        [94, roundedClampedPlusOneOption(353)],
-        [95, roundedOption(369)],
-        [100, directOption(445)],
-        [101, directOption(446)],
-        [106, directOption(443)],
-        [108, { path: "Bubba[1][8]" }],
-        [110, { path: "Research[7][4]" }],
-        [113, directOption(498)],
-        [117, directOption(594)],
-        [87, { path: "Holes[11][73]" }],
-        [88, { path: "Holes[11][74]" }],
-        [89, { path: "Holes[11][75]" }],
-        [91, { path: "Holes[11][8]" }],
-    ].map(([index, editor]) => [index, { ...editor, source: editor.source ?? editor.path }])
-);
+const TOME_EDITORS = new Map([
+    [8, directOption(198)],
+    [9, directOption(208)],
+    [12, directOption(201)],
+    [14, directOption(172)],
+    [13, { path: "Tasks[0][0][2]" }],
+    [16, reciprocalOption(202)],
+    [18, directOption(200)],
+    [20, directOption(203)],
+    [25, directOption(199)],
+    [27, directOption(204)],
+    [28, directOption(205)],
+    [29, directOption(206)],
+    [30, thousandMinusOption(207)],
+    [31, directOption(211)],
+    [32, directOption(212)],
+    [33, directOption(213)],
+    [34, directOption(214)],
+    [35, directOption(215)],
+    [36, directOption(209)],
+    [44, directOption(224)],
+    [45, { path: "Rift[0]" }],
+    [47, thousandMinusOption(220)],
+    [54, directOption(217)],
+    [58, divinityMinusTenOption()],
+    [59, { path: "GamingSprout[28][1]" }],
+    [61, { path: "Sailing[1][0]" }],
+    [63, directOption(210)],
+    [64, { path: "Gaming[8]" }],
+    [66, { path: "Gaming[0]" }],
+    [56, thousandMinusOption(218)],
+    [67, powerOfTwoOption(219)],
+    [78, directOption(221)],
+    [79, directOption(222)],
+    [85, directOption(262)],
+    [86, directOption(279)],
+    [90, directOption(356)],
+    [94, roundedClampedPlusOneOption(353)],
+    [95, roundedOption(369)],
+    [100, directOption(445)],
+    [101, directOption(446)],
+    [106, directOption(443)],
+    [108, { path: "Bubba[1][8]" }],
+    [110, { path: "Research[7][4]" }],
+    [113, directOption(498)],
+    [117, directOption(594)],
+    [87, { path: "Holes[11][73]" }],
+    [88, { path: "Holes[11][74]" }],
+    [89, { path: "Holes[11][75]" }],
+    [91, { path: "Holes[11][8]" }],
+]);
+
+/**
+ * What the records with a field say now, by their number. The game fills TomeQTY only when its Tome opens, so a value
+ * saved here would read as the old one after a Refresh. One that can't be read keeps what the Tome says.
+ */
+const readEditableValues = async () => {
+    const editors = [...TOME_EDITORS];
+    const reads = await readGgaMany(editors.map(([, { path }]) => path));
+    return new Map(
+        editors
+            .map(([index, { shown = (kept) => kept }], i) => {
+                const { ok, value } = reads[i];
+                return [index, ok && value !== null && value !== "" ? shown(Number(value)) : NaN];
+            })
+            .filter(([, value]) => Number.isFinite(value))
+    );
+};
 
 const orderedTomeIndexes = (rawTomeRows, rawOrder) => {
     const namedIndexes = toIndexedArray(rawTomeRows ?? [])
@@ -162,7 +178,7 @@ const orderedTomeIndexes = (rawTomeRows, rawOrder) => {
     return [...orderedIndexes, ...namedIndexes.filter((index) => !seen.has(index))];
 };
 
-const buildTomeEntries = (rawValues, rawTomeRows, rawOrder) => {
+const buildTomeEntries = (rawValues, rawTomeRows, rawOrder, kept) => {
     const values = toIndexedArray(rawValues ?? []);
     const tomeRows = toIndexedArray(rawTomeRows ?? []);
 
@@ -175,7 +191,7 @@ const buildTomeEntries = (rawValues, rawTomeRows, rawOrder) => {
             key: `tome:${index}:${rawName}`,
             // "Unique_Quests_Completed_膛" and "(Tap_for_more_info)": the game's marks for a record with a longer note.
             name: cleanName(rawName.replace(/膛/g, "").replace(/_?\(Tap_for_more_info\)/, ""), `Tome ${index + 1}`),
-            value: values[index] ?? 0,
+            value: kept.get(index) ?? values[index] ?? 0,
             editor: TOME_EDITORS.get(index) ?? null,
         };
     });
@@ -264,14 +280,15 @@ const TomeTab = () => {
 
     const load = () =>
         run(async () => {
-            const [rawValues, rawTomeRows, rawOrder] = await Promise.all([
+            const [rawValues, rawTomeRows, rawOrder, kept] = await Promise.all([
                 gga(TOME_VALUES_PATH),
                 readCList("Tome"),
                 readCList("NinjaInfo[32]"),
+                readEditableValues(),
                 loadArt("town", ["Tome"]),
             ]);
             pictures.val = Boolean(art.get(BOOK));
-            const entries = buildTomeEntries(rawValues, rawTomeRows, rawOrder);
+            const entries = buildTomeEntries(rawValues, rawTomeRows, rawOrder, kept);
             for (const entry of entries) stateOf(entry).val = entry.value;
             const own = entries.filter(({ editor }) => editor);
             records.val = own;
