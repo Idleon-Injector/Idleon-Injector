@@ -2401,6 +2401,17 @@ test("Cogs: a reach covers the spots the game's matrices say, cut at the board's
     assert.deepEqual(reachOf(undefined, spot, MATRICES), []);
 });
 
+test("Cogs: Left and Right go to the spot beside, over the board's edges to its tiny sides", () => {
+    const { spotBeside } = COG_PAGE;
+    assert.deepEqual([spotBeside(14, 1), spotBeside(14, -1)], [15, 13]);
+    // The left side beside the first and the last row, and back.
+    assert.deepEqual([spotBeside(0, -1), spotBeside(84, -1)], [96, 107]);
+    assert.deepEqual([spotBeside(96, 1), spotBeside(107, 1)], [0, 84]);
+    assert.deepEqual([spotBeside(11, 1), spotBeside(95, 1)], [108, 119]);
+    assert.deepEqual([spotBeside(108, -1), spotBeside(119, -1)], [11, 95]);
+    assert.deepEqual([spotBeside(96, -1), spotBeside(119, 1)], [null, null]);
+});
+
 // The game's writes as the page sends them: one write-many each.
 const recordWrites = () => {
     const realFetch = globalThis.fetch;

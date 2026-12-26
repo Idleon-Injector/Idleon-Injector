@@ -264,6 +264,20 @@ export const reachOf = (pattern, spot, matrices) => {
         .map(([x, y]) => x + MAIN_COLS * y);
 };
 
+/** The spot beside `index`, `by` -1 to the left and 1 to the right, over the board's edges and its tiny sides; null past them. */
+export const spotBeside = (index, by) => {
+    if (index < MAIN_SLOT_COUNT) {
+        const [column, row] = [(index % MAIN_COLS) + by, Math.floor(index / MAIN_COLS)];
+        if (column >= 0 && column < MAIN_COLS) return index + by;
+        const from = by < 0 ? LEFT_SIDE_START : LEFT_SIDE_START + SIDE_SLOT_COUNT;
+        return from + Math.floor(((row + 0.5) * SIDE_SLOT_COUNT) / MAIN_ROWS);
+    }
+    const isLeft = index < LEFT_SIDE_START + SIDE_SLOT_COUNT;
+    if (isLeft !== by > 0) return null;
+    const row = Math.floor((((index - LEFT_SIDE_START) % SIDE_SLOT_COUNT) + 0.5) * (MAIN_ROWS / SIDE_SLOT_COUNT));
+    return row * MAIN_COLS + (isLeft ? 0 : MAIN_COLS - 1);
+};
+
 // The game's own pieces, each by the end of its file's name (CogSq1 is "Sq1"): a spot that takes cogs, one that is locked,
 // one with a flag, and the tiny ones of the board's sides.
 const SQUARES = { open: "Sq1", locked: "Sq0", flag: "FLflag" };
@@ -894,8 +908,18 @@ const CogsTab = () => {
         void artReady.val;
         return !art.get(`cog:${SQUARES.open}`);
     });
+    // Left and Right go to the spot beside: down a tiny column, the next one in the page's order stands below. The other
+    // keys are the list's (moveByKeys).
+    const toBeside = (e) => {
+        const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        if (!by || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const beside = spotBeside(Number(e.target.closest(".cogs-slot").dataset.spot), by);
+        if (beside !== null) press.tiles.get(String(beside)).node.focus();
+    };
     const boardPane = div(
-        { class: () => joinClasses("cogs-board", isPlain.val && "is-plain") },
+        { class: () => joinClasses("cogs-board", isPlain.val && "is-plain"), onkeydown: toBeside },
         tinyColumn(LEFT_SIDE_START, "Tiny cogs, left"),
         div(
             { class: "cogs-grid", role: "group", "aria-label": "Cog board" },
