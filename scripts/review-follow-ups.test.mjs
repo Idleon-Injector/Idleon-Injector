@@ -27,8 +27,6 @@ const classes = (node) => String(typeof node.attributes.class === "function" ? "
 const byClass = (root, name) => elements(root).filter((node) => classes(node).split(" ").includes(name));
 const inputs = (root) => elements(root).filter((node) => node.nodeName === "input");
 const switches = (root) => inputs(root).filter((node) => node.attributes.role === "switch");
-const rowNamed = (root, name) =>
-    byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]).trim() === name);
 const buttonNamed = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
@@ -118,9 +116,13 @@ test("a save that fails after Escape took its draft back says nothing", async ()
 // #126 (#114): a failed Prisma save showed the set remembered from before it, though the write had landed.
 test("bubbles: a Prisma save whose answer is lost shows what the game holds", async () => {
     ola[384] = "0";
-    const root = await openPage("src/ui/pages/world-2/alchemy/1-bubbles.js", (r) => switches(r).length > 4);
-    const orange = elements(root).find((node) => node.attributes["data-tab"] === "orange");
-    const [box] = switches(orange);
+    const root = await openPage(
+        "src/ui/pages/world-2/alchemy/1-bubbles.js",
+        (r) => byClass(r, "press-tile").length > 4
+    );
+    const name = text(byClass(root, "press-tile__name")[0]);
+    await until(() => pressedRow(root, name), `${name} on the right`);
+    const [box] = switches(pressedRow(root, name));
     const restore = landThenFail("OptionsListAccount[384]");
     try {
         await quietly(() => flip(box, true));
@@ -135,8 +137,9 @@ test("bubbles: a Prisma save whose answer is lost shows what the game holds", as
 // #126 (#114) and #113: a failed island save, and a failed Unlock all, show what the game holds.
 test("islands: an unlock or Unlock all whose answer is lost shows what the game holds", async () => {
     ola[169] = "";
-    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => rowNamed(r, "Rando Island"));
-    const box = (name) => switches(rowNamed(root, name))[0];
+    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => pressedRow(r, "Rando Island"));
+    await until(() => pressedRow(root, "Trash Island"), "Trash Island on the right");
+    const box = (name) => switches(pressedRow(root, name))[0];
 
     let restore = landThenFail("OptionsListAccount[169]");
     try {
