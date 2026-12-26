@@ -220,10 +220,7 @@ export const PageBar = ({ bar, panel }, close) => {
         const strips = [top];
         while (under.length > 1 && inPages) strips.push(under.shift());
         let panel = under[0] ?? null;
-        while (
-            panel &&
-            !panel.matches(".tabbed-list, .search-layout, .devtools-frame, .home-lists, .account-loader, .empty-state")
-        )
+        while (panel && !panel.matches(".tabbed-list, .search-layout, .home-lists, .account-loader, .empty-state"))
             panel = [...panel.children].find(says) ?? null;
         const joined = Boolean(panel) && !panel.matches(".home-lists") && (inPages || !panel.matches(".empty-state"));
         for (const strip of strips) found.set(strip, { strip: "" });

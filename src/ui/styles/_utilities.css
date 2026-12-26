@@ -73,20 +73,3 @@ details[open] > summary > .group-chevron {
         transition: none;
     }
 }
-
-/* --- DEVTOOLS FRAME --- */
-#devtools-iframe {
-    width: 100%;
-    height: 100%;
-    border: none;
-    background: var(--c-white);
-    /* DevTools usually needs light bg */
-    display: block;
-}
-
-#devtools-message {
-    padding: 20px;
-    text-align: center;
-    font-family: var(--font-mono);
-    color: var(--c-text-dim);
-}
