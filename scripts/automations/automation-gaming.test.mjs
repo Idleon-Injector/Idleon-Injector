@@ -147,7 +147,7 @@ test("it buys the cheapest switched-on upgrade first, menu closed too, until the
     // fertilizer0 costs 20, then 40; mutation 50: 20 + 40 = 60, then 50 > 40 left.
     assert.deepEqual([gga.Gaming[1], gga.Gaming[7], gga.Gaming[2]], [3, 1, 1]);
     assert.equal(gga.Gaming[0], 40, "each level paid at the game's price, never below zero");
-    assert.equal(gaming().status, "Buying cheapest first; open Gaming to harvest and dig; 2 levels bought");
+    assert.equal(gaming().status, "Buying cheapest first");
     assert.deepEqual(didOf("w5.automation.gaming"), ["Bought Sprout Value to 3"]);
     assert.deepEqual(standsOf("w5.automation.gaming").picks, [
         { what: "upgrade", on: 2, total: 13 },
@@ -173,7 +173,7 @@ test("a stop-at caps the level, and Save for it keeps bits for its goal", async 
     await turnOn();
     tick();
     assert.equal(gga.Gaming[0], 45, "nothing spent below the goal's floor");
-    assert.match(gaming().status, /^Saving for Mutation chance \(50 bits\)/);
+    assert.match(gaming().status, /^Saving for Mutation chance, 50 bits$/);
     gga.Gaming[0] = 60;
     tick();
     assert.equal(gga.Gaming[7], 2, "the goal bought once affordable");

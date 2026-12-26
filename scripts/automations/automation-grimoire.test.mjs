@@ -96,7 +96,7 @@ test("it buys switched-on upgrades cheapest first with their own bone, as the me
     assert.equal(gga.OptionsListAccount[RIBCAGE], 40);
     assert.equal(gga.OptionsListAccount[480], 7 + 6, "the masterclass level counter counts each level");
     assert.equal("GrimoireTotLV" in gga.DNSM.h, false, "the cached total level is dropped");
-    assert.equal(grimoire().status, "Buying 3 upgrades; 6 levels bought since it started");
+    assert.equal(grimoire().status, "Buying cheapest first");
     assert.deepEqual(didOf("classes.automation.grimoire"), ["Bought 3 upgrades"]);
     assert.deepEqual(standsOf("classes.automation.grimoire").picks, [{ what: "upgrade", on: 3, total: 4 }]);
 
@@ -204,6 +204,6 @@ test("it waits outside a character's map and says why, and says when nothing is 
     context["com.stencyl.Engine"].engine.scene = { name: "Town" };
     mock.timers.tick(1000);
     assert.equal(gga.Grimoire[0] > 0, true);
-    assert.match(grimoire().status, /^Buying 1 upgrade; \d+ levels bought since it started$/);
+    assert.match(grimoire().status, /^Buying cheapest first$/);
     await cheat("automation grimoire", false);
 });

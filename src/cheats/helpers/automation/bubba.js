@@ -10,9 +10,7 @@
 import { logDone } from "../../core/automations.js";
 import { behavior, cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
-
-let bought = 0; // levels bought since the automation turned on
+import { belowStopAt, buyCheapestFirst, buyingLine, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 const bubbastuff = (...args) => events(579)._customBlock_Bubbastuff(...args);
 // Bubba's menu behavior; its buy event works with the menu closed.
@@ -51,7 +49,6 @@ const buy = (i) => {
     bubbastuff("TotalQTYofLVs", 0, 99);
     // The event can refuse (the meat moved since the price was read): only a level that went up counts.
     if (!(gga.Bubba[1][i] > before)) return;
-    bought++;
     logDone("Bought", label(i), { to: gga.Bubba[1][i], many: "upgrades" });
 };
 
@@ -111,10 +108,6 @@ export function getAutomationBubba() {
     };
 }
 
-export const startBubba = () => {
-    bought = 0;
-};
-
 /** One tick: buy what qualifies while a character is in game and Bubba isn't waiting for the run's gift. */
 export function runBubba() {
     if (!inMap() || !cheatConfig.automation.bubba.some((entry) => entry.on) || waiting()) return;
@@ -133,7 +126,5 @@ export function bubbaStatus() {
     const wait = bubbaWaiting();
     if (wait) return wait;
     const goal = nextGoal(buyable());
-    const doing = goal ? `Saving for ${label(goal.id)}` : "Buying cheapest first";
-    if (!bought) return doing;
-    return `${doing}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;
+    return buyingLine(goal ? [{ name: label(goal.id), cost: `${notate(goal.cost)} meat` }] : []);
 }

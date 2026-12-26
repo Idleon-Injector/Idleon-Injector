@@ -113,7 +113,7 @@ testOn("on: the board is arranged within a second, then only looked at", async (
     assert.equal(read().status, "Checking the board");
     seconds(1);
     assert.equal(read().rates.build, "225", "the booster between the character and the cog");
-    assert.equal(read().status, "Best layout found for build rate · cogs moved 0m ago");
+    assert.equal(read().status, "Keeping the best layout for build rate");
     assert.equal(automation().status, read().status);
     assert.deepEqual(didOf("w3.automation.cogs"), ["Moved cogs for build rate"]);
     assert.deepEqual(names(), cogs, "no cog lost or doubled");
@@ -214,7 +214,7 @@ testOn("another rate picked is arranged for at once", async () => {
         assert.equal(read().rate, rate);
         assert.equal(searched(), true);
         assert.equal(Number(read().rates[rate]), value);
-        assert.match(read().status, new RegExp(`^Best layout found for ${name}`));
+        assert.match(read().status, new RegExp(`^Keeping the best layout for ${name}`));
     }
 });
 
@@ -223,7 +223,7 @@ testOn("a board that is at its best already says so, without cogs moved", async 
     await cheat("cogs build");
     await cheat(CHEAT, true);
     seconds(1);
-    assert.equal(read().status, "Best layout found for build rate");
+    assert.equal(read().status, "Keeping the best layout for build rate");
     assert.deepEqual(didOf("w3.automation.cogs"), did);
 });
 

@@ -6,6 +6,7 @@
  * with `waits`: it is saved for, not bought. Buys pay whatever the game charges.
  */
 
+import { inWords } from "../../core/automations.js";
 import { bEngine, cList, gga } from "../../core/globals.js";
 
 /**
@@ -42,6 +43,16 @@ export function countOn(what, ids, entries) {
 
 /** What the system is saving for: the cheapest item with "Save for it" on. */
 export const nextGoal = (items) => cheapest(items.filter((item) => item.save));
+
+/**
+ * What a buying automation does now, for its line in the menu: what it saves for, each { name (as the game
+ * writes it), cost ("7.23E46 feathers") }, else cheapest first.
+ */
+export function buyingLine(goals = []) {
+    if (goals.length > 2) return `Saving for ${goals.length} upgrades`;
+    if (!goals.length) return "Buying cheapest first";
+    return `Saving for ${goals.map(({ name, cost }) => `${inWords(name)}, ${cost}`).join(" and ")}`;
+}
 
 /**
  * What to buy next, affordable or not. While saving for the goal (the cheapest saved-for item), the other items whose

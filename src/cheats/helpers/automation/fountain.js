@@ -43,8 +43,6 @@ const cost = (id) => holes2("Cost_FountainUPG", ...split(id));
 // and the game reads a missing one as 0.
 const held = (i) => Number(gga.Holes[9][i] ?? 0);
 
-let bought = 0; // levels bought since the automation turned on
-let claimed = 0; // full stacks claimed since then
 let losing = []; // the coins whose full stacks are left, last tick
 
 // The Fountain is cavern 15, owned once the explorer villager has opened 16 caverns.
@@ -84,7 +82,6 @@ function buy(id) {
     gga.Holes[31][water][n] = Math.round(level(id) + 1);
     holes2("Fountain_BonTOT", -1, 0);
     if (id === EXTRA_SPACE && gga.CurrentMap === HOLE_MAP) cavern("d");
-    bought++;
     return true;
 }
 
@@ -94,7 +91,6 @@ function buy(id) {
  * @returns {boolean} whether it was claimed: a click in the cavern can be refused
  */
 function claim(s) {
-    claimed++;
     if (inFountain()) {
         cavern(`e${s}`);
         return gga.Holes[29][s].length === 0;
@@ -241,8 +237,6 @@ export const fountain = masterclass({
 });
 
 export const startFountain = () => {
-    bought = 0;
-    claimed = 0;
     losing = [];
 };
 
@@ -273,13 +267,8 @@ export const fountainWaiting = () => (inMap() ? paused() : "Waiting for a charac
 export function fountainStatus() {
     const reason = fountainWaiting();
     if (reason) return reason;
-    const on = cheatConfig.automation.fountain.filter((entry) => entry.on).length;
-    const buying = on ? `Buying ${on === 1 ? "1 upgrade" : `${on} upgrades`}` : "No upgrade is switched on";
-    const done = [
-        bought && (bought === 1 ? "1 level bought" : `${bought} levels bought`),
-        claimed && (claimed === 1 ? "1 full stack claimed" : `${claimed} full stacks claimed`),
-    ].filter(Boolean);
-    const status = done.length ? `${buying}; ${done.join(", ")} since it started` : buying;
+    const on = cheatConfig.automation.fountain.some((entry) => entry.on);
+    const status = on ? fountain.status() : "Claiming full stacks; no upgrade is switched on";
     return losing.length
         ? `${status}. Full ${losing.join(" and ")} stacks are left: worth less than 0 until a LUCKY one`
         : status;

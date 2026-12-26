@@ -191,7 +191,7 @@ test("Orion buys switched-on upgrades cheapest first each second, never past the
     assert.deepEqual(events, ["a0", "a0", "a2", "a0", "a2", "a2"]);
     assert.deepEqual(levels("a", 4), [3, 0, 3, 0]);
     assert.equal(gga.OptionsListAccount[253], 20);
-    assert.equal(entry("orion").status, "Buying cheapest first; 6 levels bought since it started");
+    assert.equal(entry("orion").status, "Buying cheapest first");
     assert.deepEqual(didOf("w1.automation.orion"), [
         "Bought Feather Multiplier to 3",
         "Bought Feather Generation to 3",
@@ -244,7 +244,7 @@ test("saved-for upgrades are saved for cheapest first; meanwhile the others go f
     // Saving at 10% of the 400 restart: the cap is 40, so 10, 20, 30 and 40 buy and 50 waits.
     assert.deepEqual(events, ["a0", "a0", "a0", "a0"]);
     assert.equal(gga.OptionsListAccount[253], 295);
-    assert.equal(entry("orion").status, "Saving for Feather Restart (400); 4 levels bought since it started");
+    assert.equal(entry("orion").status, "Saving for Feather Restart, 400 feathers");
 
     gga.OptionsListAccount[253] = 400;
     mock.timers.tick(1000);
@@ -264,7 +264,7 @@ test("saved-for upgrades are saved for cheapest first; meanwhile the others go f
     gga.OptionsListAccount[263] = 1000;
     gga.OptionsListAccount[258] = 12344; // Feather Restart costs 400 × 12345
     gga.OptionsListAccount[262] = 1e6;
-    assert.match(entry("orion").status, /^Saving for Feather Restart \(4\.94M\);/);
+    assert.match(entry("orion").status, /^Saving for Feather Restart, 4\.94M feathers$/);
     await cheat("automation orion", false);
 });
 
@@ -308,7 +308,7 @@ test("Poppy buys her own and the Tar Pit's upgrades with her menu closed too, an
     assert.deepEqual(events, ["b0", "b0", "h1"]);
     assert.deepEqual(levels("b", 1), [2]);
     assert.deepEqual(levels("h", 5), [0, 1, 0, 0, 0]);
-    assert.equal(entry("poppy").status, "Buying cheapest first; 3 levels bought since it started");
+    assert.equal(entry("poppy").status, "Buying cheapest first");
     assert.deepEqual(didOf("w2.automation.poppy"), ["Bought Tar 1 to 1", "Bought Poppy 0 to 2"]);
     assert.deepEqual(standsOf("w2.automation.poppy").picks, [{ what: "upgrade", on: 3, total: 20 }]);
 
@@ -327,7 +327,7 @@ test("fish and tartar fish are saved apart: one goal never holds back the other 
     await cheat("automation poppy", true);
     mock.timers.tick(1000);
     assert.deepEqual(events, ["h0"], "the fish stay saved, the tartar fish are spent");
-    assert.match(entry("poppy").status, /^Saving for Poppy 6 \([^)]+\); 1 level bought/);
+    assert.match(entry("poppy").status, /^Saving for Poppy 6, \S+ fish$/);
 
     Object.assign(gga.OptionsListAccount, { 267: cost("b", 0), 296: cost("h", 2) - 1 });
     configure({
@@ -341,7 +341,11 @@ test("fish and tartar fish are saved apart: one goal never holds back the other 
     assert.deepEqual(events, ["b0"], "the tartar fish stay saved, the fish are spent");
 
     configure({ poppy: [on(6, { save: true })], poppyTarpit: [on(2, { save: true })] });
-    assert.match(entry("poppy").status, /^Saving for Poppy 6 \([^)]+\) and Tar 2 \([^)]+\); /, "both goals are said");
+    assert.match(
+        entry("poppy").status,
+        /^Saving for Poppy 6, \S+ fish and Tar 2, \S+ tartar fish$/,
+        "both goals are said"
+    );
     await cheat("automation poppy", false);
 });
 
@@ -425,7 +429,7 @@ test("Poppy plays her shiny catch with her menu closed, at the menu's pace", asy
     mock.timers.tick(1000);
     assert.deepEqual([o[283], o[281]], [12, 15], "the ×3 multiplies the 4 before it and the 5 after it");
     assert.equal(shinyTotals, 1, "the shiny total is added up again");
-    assert.match(entry("poppy").status, /; 1 shiny catch since it started$/);
+    assert.equal(entry("poppy").status, "Landing catches; no upgrade is switched on");
     assert.equal(didOf("w2.automation.poppy")[0], "Played the shiny catch");
 
     // Open, the player has the bar; a catch the game runs (_GenINFO[22]) is left alone too.
@@ -466,7 +470,7 @@ test("with both Orion resets on, the one that brings the next megafeather sooner
     assert.deepEqual(await decide({ feathers: 1200, made: 1300 }), ["a4"]);
     // 90%: 200 to go is 5 s; restart first would take (45 + 5) / 3 = 17 s, so the restart waits.
     assert.deepEqual(await decide({ feathers: 1800, made: 1900 }), []);
-    assert.equal(status, "Feather Restart waits for The Great Mega Reset (2K)");
+    assert.equal(status, "Feather Restart waits for The Great Mega Reset, 2K feathers");
     // 101%: the Mega Reset is affordable now.
     assert.deepEqual(await decide({ feathers: 2020, made: 2100 }), ["a8"]);
     // A Mega Reset still locked counts too: 10 made short of unlocking it, the restart waits.

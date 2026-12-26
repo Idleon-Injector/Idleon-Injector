@@ -26,11 +26,12 @@ const walk = (node, visit) => {
         else if (value && typeof value === "object") walk(value, visit);
     }
 };
-// What makes an object with a name a field, switch or button of the page: something it writes, does or is limited to.
-const FIELD_SIGNS = ["path", "writePath", "tooltip", "onClick", "index", "key", "min", "max"];
-// Buttons that only say what to do, not with what.
+// What makes an object with a name a field, switch, button or group of the page: something it writes, does, is limited to or
+// holds (a page of pictures' `things` and their `fields`).
+const FIELD_SIGNS = ["path", "writePath", "tooltip", "onClick", "index", "key", "min", "max", "fields", "things"];
+// Buttons that only say what to do, not with what, and fields that only say what is counted, not of what.
 const BARE =
-    /^(add|all|buy|cancel|delete|done|lock|own|print|remove|reset|save|turn|undo|unlock|use)( again| all| it| them| on| off)?$|^not available$/i;
+    /^(add|all|buy|cancel|delete|done|lock|own|print|remove|reset|save|turn|undo|unlock|use)( again| all| it| them| on| off)?$|^(not available|amount|exp|level|unlocked)$/i;
 // A thing in a picture grid stands there by its name; what its fields and switches are called shows only once it's pressed.
 const isThing = (node) =>
     Boolean(prop(node, "name") && prop(node, "picture") && (prop(node, "fields") || prop(node, "on")));

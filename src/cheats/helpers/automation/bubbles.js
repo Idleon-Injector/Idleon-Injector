@@ -40,7 +40,6 @@ const currencyName = (item) => {
     return itemDefs[item]?.h.displayName ?? item;
 };
 
-let bought = 0; // levels raised since the automation turned on
 let buying = false; // while the game's buy event runs
 
 /** The alchemy menu's behavior: its buy event, its owned-items cache and the selection fields the buy reads. */
@@ -266,15 +265,10 @@ function buy(menu, { cauldron, bubble, particles }) {
         buying = false;
     }
     const now = Number(gga.CauldronInfo[cauldron][bubble]);
-    bought += now - before;
     const name = String(cList.AlchemyDescription[cauldron][bubble][0]);
     if (now > before) logDone("Raised", name, { to: now, many: "bubbles" });
     return now > before;
 }
-
-export const startBubbles = () => {
-    bought = 0;
-};
 
 /**
  * One tick: raise what qualifies, the bubble furthest behind first. A buy changes that bubble's level and takes its
@@ -341,6 +335,5 @@ export function bubblesStatus() {
     const on = items.filter((entry) => entry.on).length;
     const level = linearOf(linear);
     const goals = `${targetOf(target)}%${level === null ? "" : ` or level ${level}`}`;
-    const raising = `Raising ${on === 1 ? "1 bubble" : `${on} bubbles`} to ${goals}`;
-    return bought ? `${raising}; ${bought === 1 ? "1 level" : `${bought} levels`} since it started` : raising;
+    return `Raising ${on === 1 ? "1 bubble" : `${on} bubbles`} to ${goals}`;
 }

@@ -111,7 +111,7 @@ test("a day not yet claimed: today's box, the total, the plushies' gains and the
     setGame({ open: false });
     // The tick waits its 10 seconds, so the status says the gift is ready first.
     await turnOn();
-    assert.equal(status(), "Gift ready.");
+    assert.equal(status(), "Gift ready");
     tick();
     assert.deepEqual(gga.DailyGifts[2], [1, 1, 1, 1, 0, 0, 0], "Wednesday is claimed");
     assert.equal(gga.DailyGifts[1][3], 11);
@@ -119,13 +119,13 @@ test("a day not yet claimed: today's box, the total, the plushies' gains and the
     assert.deepEqual(game.calls, ["GiveDailyPlushGains"]);
     assert.equal(game.hud._GenINFO[164], 0);
     // 10:00 UTC: the next day starts at 08:00 UTC, in 22 hours.
-    assert.equal(status(), "Next gift in 22h 0m.");
+    assert.equal(status(), "Next gift in 22h 0m");
     assert.deepEqual(didOf("account.automation.dailygifts"), ["Claimed the daily gift"]);
     assert.deepEqual(standsOf("account.automation.dailygifts").picks, [{ what: "switch", on: 1, total: 2 }]);
     // 59m30s left reads as the hour, not "60m".
     const now = gga.TimeAway.h.GlobalTime;
     gga.TimeAway.h.GlobalTime += 22 * 3600 - 3570;
-    assert.equal(status(), "Next gift in 1h 0m.");
+    assert.equal(status(), "Next gift in 1h 0m");
     gga.TimeAway.h.GlobalTime = now;
     tick();
     tick();
@@ -153,7 +153,7 @@ test("a new week clears last week's days first, as the menu does when it opens",
     // Last week's Wednesday was claimed; the menu hasn't opened this week.
     setGame({ week: 20429, claimed: [1, 1, 1, 1, 1, 1, 1], open: false });
     await turnOn();
-    assert.equal(status(), "Gift ready.", "last week's mark doesn't count");
+    assert.equal(status(), "Gift ready", "last week's mark doesn't count");
     tick();
     assert.equal(gga.DailyGifts[1][4], 20436);
     assert.deepEqual(gga.DailyGifts[2], [0, 0, 0, 1, 0, 0, 0]);
@@ -202,7 +202,7 @@ test("open rolls each box's rewards the game's way: plushies, equipment, gems an
         ["PlushieOwned", "BonusQtyBase", "PlushieOwned", "BonusQtyBase"],
         "the recount after each box"
     );
-    assert.equal(status(), "Next gift in 22h 0m. Opened 2 boxes 0m ago.");
+    assert.equal(status(), "Next gift in 22h 0m");
     assert.deepEqual(didOf("account.automation.dailygifts").slice(0, 2), ["Opened 2 boxes", "Claimed the daily gift"]);
     await turnOff();
 });
@@ -214,7 +214,7 @@ test("equipment waits in the gift list when the inventory is full", async () => 
     assert.deepEqual(game.given, []);
     assert.deepEqual(gga.DailyGifts[4], ["EquipmentCape24"]);
     assert.deepEqual(gga.DailyGifts[3], []);
-    assert.equal(status(), "Opened 1 box 0m ago.");
+    assert.equal(status(), "Opening boxes as they come");
     assert.equal(didOf("account.automation.dailygifts")[0], "Opened 1 box");
     await turnOff();
 });

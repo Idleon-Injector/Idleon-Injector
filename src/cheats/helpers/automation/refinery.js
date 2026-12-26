@@ -30,7 +30,6 @@ const picked = () =>
     new Map(cheatConfig.automation.refinery.filter((entry) => entry.on).map((entry) => [String(entry.id), entry]));
 const hasRoom = (item) => gga.Refinery[1].includes("Blank") || gga.Refinery[1].includes(item);
 
-let last = null; // the latest rank-up since it turned on: { name, rank, time }
 let full = false; // the last tick left a full bar for want of storage room
 let stopped = false; // the last tick found every switched-on salt at its stop-at or on auto-refine
 
@@ -68,11 +67,9 @@ function claim(i, cap) {
     logDone("Ranked up", saltName(i), { to: salt[1], many: "salts" });
     events(266)._customBlock_TaskProgress(2, 0, "add", reward);
     if (Number(gga.Tasks[5][2]) === 13) events(266)._customBlock_TaskProgress(2, 8, "add", 1);
-    last = { name: saltName(i), rank: salt[1], time: Date.now() };
 }
 
 export const startRefinery = () => {
-    last = null;
     full = false;
     stopped = false;
 };
@@ -123,8 +120,8 @@ export function runRefinery() {
 }
 
 function blocker() {
-    if (!picked().size) return "No salt is switched on.";
-    return full ? "Refinery storage is full." : null;
+    if (!picked().size) return "No salt is switched on";
+    return full ? "Refinery storage is full" : null;
 }
 
 // Not a bar still filling: that goes on by itself.
@@ -147,11 +144,7 @@ export const refineryPicks = () => [
 export function refineryStatus() {
     const wait = blocker();
     if (wait) return wait;
-    if (stopped) return "Switched-on salts are at their stop-at or on auto-refine.";
-    if (!last) return "Waiting for a full bar.";
-    const minutes = Math.floor((Date.now() - last.time) / 60000);
-    const ago = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-    return `Ranked up ${last.name} to ${last.rank}, ${ago} ago.`;
+    return stopped ? "All at their stop-at or on auto-refine" : "Waiting for a full bar";
 }
 
 /** For Automation › Refinery: the status, and every salt with its tab (0 Combustion, 1 Synthesis, 2 Polymerization). */
