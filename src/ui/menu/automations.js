@@ -19,7 +19,6 @@ export const AUTOMATIONS = {
         page: "overview",
         does: "Collects nodes and spends points",
     },
-    "automation advicefish": { place: "Advice Fish", page: "overview", does: BUYS },
     "automation pets": {
         place: "Pets",
         size: 46, // his picture is small: this draws it as large as the others
@@ -77,6 +76,7 @@ export const AUTOMATIONS = {
         does: "Plays the battle you open",
     },
     "w7 sushitools": { place: "Sushi Station", page: "sushi", does: "Plays the Sushi board" },
+    "automation advicefish": { place: "Advice Fish", page: "advicefish", does: BUYS },
     "automation orion": { place: "Orion", drawing: "Clickers", page: "clickers", tab: "orion", does: BUYS },
     "automation poppy": { place: "Poppy", drawing: "Clickers", page: "clickers", tab: "poppy", does: BUYS },
     "automation bubba": { place: "Bubba", drawing: "Clickers", page: "clickers", tab: "bubba", does: BUYS },
