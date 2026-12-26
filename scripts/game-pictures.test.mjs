@@ -104,6 +104,7 @@ const files = {
     "assets/data/6bg.png": picture("World1", 1200, 674),
     // Two sheets of frames the game's sprites have by number: 3 across and 2 down, and a single one.
     "assets/graphics/1x/sprite-84-36.png": picture("Pablob", 90, 40),
+    "assets/graphics/1x/sprite-54-19.png": picture("Spikes", 112, 105),
     "assets/graphics/1x/sprite-359-42.png": picture("Raft", 70, 64),
     "assets/graphics/1x/sprite-359-19.png": picture("Captains", 324, 385),
     "assets/graphics/1x/sprite-359-20.png": picture("Boats", 135, 120),
@@ -187,6 +188,7 @@ const animation = (id, name, across, down) => ({
 });
 const sprites = {
     840: [animation(35, "Secret", 1, 1), animation(36, "Postboy_Pablob", 3, 2), animation(7, "Scripticus", 3, 3)],
+    540: [animation(19, "SpikeTrap", 4, 3)],
     3590: [
         animation(42, "Raft", 1, 1),
         animation(85, "Owl", 3, 3),
@@ -216,8 +218,10 @@ globals.registerCommonVariables({
         get: () => ({
             // Fonts the game has loaded are in the map; get would load one.
             resources: { get: (id) => (id === 2 ? monsterSprite : fonts[id]), map: { h: loadedFonts } },
-            resourceNameLookup: { h: { Sprite_NPCs: 84, Sprite_Scenery2: 359, Sprite_Scenery3: 673 } },
-            resourceLookup: { h: { 84: 836, 359: 3586, 673: 6726 } },
+            resourceNameLookup: {
+                h: { Sprite_NPCs: 84, Sprite_Scenery: 54, Sprite_Scenery2: 359, Sprite_Scenery3: 673 },
+            },
+            resourceLookup: { h: { 54: 536, 84: 836, 359: 3586, 673: 6726 } },
             resourceListMbs: { readInt: (at) => at },
         }),
     },
@@ -887,6 +891,13 @@ test("a town's picture is the first frame of its sheet, found by its name in the
             { x: 0, width: 30, height: 20 },
             { x: 30, width: 70, height: 64 },
         ],
+    });
+});
+
+test("the spike trap shows with its spikes up, seven frames after its first", () => {
+    assert.deepEqual(getGamePictures("town", ["SpikeTrap"]), {
+        png: "data:image/png;28x35;Spikes[84,35]@0,0",
+        pictures: [{ x: 0, width: 28, height: 35 }],
     });
 });
 
