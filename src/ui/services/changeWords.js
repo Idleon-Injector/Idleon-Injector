@@ -45,7 +45,9 @@ const OPTION = ".pick-in-place__option";
 export const optionAt = (node) => {
     // Enter in the list's search field picks the first one.
     const field = node?.closest?.(".pick-in-place__search");
-    const option = field ? field.parentNode.querySelector(`${OPTION}:not(:disabled)`) : node?.closest?.(OPTION);
+    const option = field
+        ? field.closest(".pick-in-place")?.querySelector(`${OPTION}:not(:disabled)`)
+        : node?.closest?.(OPTION);
     if (!option) return null;
     const list = option.closest('[role="listbox"]');
     return { name: wordsOn(option), pick: clean(list?.getAttribute("aria-label")), list };

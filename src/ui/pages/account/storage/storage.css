@@ -107,55 +107,19 @@
 .storage-pick__list > .storage-buttons {
     margin-top: 14px;
 }
+.storage-pick__list > .storage-said:empty {
+    display: none;
+}
 .storage-pick .press-head {
     margin-bottom: 20px;
 }
 
-/* The list of items, open in the pressed slot's place. */
-.storage-items {
-    margin: 0;
-    padding: 0;
-    background: none;
-}
-.storage-items .pick-in-place__search {
-    box-sizing: border-box;
-    width: 100%;
-    height: 40px;
-    border-radius: 10px;
-}
-/* The caret shows where the typing goes; the ring is for the keyboard only. */
-html:not([data-keyboard]) .viewport .storage-items .pick-in-place__search:focus {
-    outline: none;
-    box-shadow: none;
-}
-.viewport .storage-items .pick-in-place__options {
-    height: 420px;
-    max-height: none;
-    margin: 8px -4px 0;
-}
-.viewport .storage-items .pick-in-place__option {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 12px;
-    height: 44px;
-    padding: 0 10px 0 4px;
-    font-size: 0.9375rem;
-}
-.viewport .storage-items .pick-in-place__option:disabled {
+.viewport .press-items .pick-in-place__option:disabled {
     background: none;
     opacity: 0.5;
-}
-@media (max-height: 860px) {
-    .viewport .storage-items .pick-in-place__options {
-        height: 260px;
-    }
 }
 @media (max-width: 480px) {
     .storage-page .item-slots {
         grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-    }
-    .viewport .storage-items .pick-in-place__options {
-        height: 180px;
     }
 }

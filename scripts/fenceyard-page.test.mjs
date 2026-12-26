@@ -69,7 +69,7 @@ const openYard = async () => {
                 says: () => text(at),
                 pick: async (row, label) => {
                     const opener = byClass(at, row ? "press-pick-opener" : "pick-in-place__opener").at(-1);
-                    const panel = byClass(at, row ? "pick-in-place--notes" : "pick-in-place--pictures")[0];
+                    const panel = byClass(at, "pick-in-place")[row ? 0 : 1]; // the gene's, then the mob's
                     const option = () =>
                         byClass(panel, "pick-in-place__option").find((node) => text(node).startsWith(label));
                     if (!option()) click(opener);
@@ -301,4 +301,21 @@ test("Set all gives every mob in the yard one power, and nothing else of it chan
     kept.forEach((was, i) =>
         assert.deepEqual(copy(gga.Pets[i]), was[0] === "none" ? was : [was[0], was[1], 1.2e6, was[3]])
     );
+});
+
+test("the genes stand under where they work, in short words that keep the game's numbers", async () => {
+    const slot = await (await openYard()).open(0);
+    const genes = byClass(slot.at, "pick-in-place")[0];
+    await until(() => byClass(genes, "pick-in-place__option").length, "the genes");
+    assert.deepEqual(byClass(genes, "pick-in-place__group").map(text), [
+        "In the Fenceyard",
+        "In combat",
+        "While foraging",
+        "More genes",
+    ]);
+    const says = byClass(genes, "pick-in-place__option").map(text);
+    assert.ok(says.includes("BreederIncreases breedability"), says.join());
+    assert.ok(says.includes("FighterHas 1.25x power"), says.join());
+    assert.ok(says.includes("ForagerForages 3x as fast"), says.join());
+    assert.equal(says.length, 6, "the game's empty gene isn't one");
 });

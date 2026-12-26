@@ -42,8 +42,16 @@
 }
 
 /* The pressed mob: its gene and what that does, then its power, then what can be done with the mob. */
-.viewport .press-page:not([data-press-sheet]) .yard-page .pick-in-place--notes .pick-in-place__options {
-    height: 190px;
+.yard-gene__now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.yard-gene__now .game-picture {
+    margin: 0;
+}
+.yard-gene .pick-in-place__opener {
+    padding-left: 12px;
 }
 .yard-does {
     min-height: 40px;

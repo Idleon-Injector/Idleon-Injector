@@ -311,7 +311,7 @@ const ChipsTab = () => {
                     id: String(index),
                     label: name,
                     note: refuses(state, index) ? "One per character" : bonus,
-                    art: () => GamePicture({ kind: "chip", name: String(index), shown: pictures, box: 40, size: 30 }),
+                    art: () => GamePicture({ kind: "chip", name: String(index), shown: pictures, box: 44, size: 36 }),
                 })),
             picked: () => String(state.chip.val),
             onPick: (id) => {
@@ -321,7 +321,7 @@ const ChipsTab = () => {
             search: true,
             disabled: cannotWrite,
             startOpen: isEmpty(),
-            panelClass: "press-items pick-in-place--pictures",
+            panelClass: "press-items",
         });
         // No `write.handlers`: only a pick or Take out saves, never leaving the slot (#613).
         return div(
@@ -338,7 +338,6 @@ const ChipsTab = () => {
                 ],
             }),
             div(
-                { class: "press-room" },
                 div(
                     { class: "press-acts", hidden: pick.isOpen },
                     pick.opener,

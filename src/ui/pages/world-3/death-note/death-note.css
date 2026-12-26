@@ -87,27 +87,6 @@
     color: var(--c-text-muted);
 }
 
-/* Each skull with its name and the kills it needs, in columns. */
-.viewport .press-side .pick-in-place.dn-skull-pick {
-    margin: 6px 0 0;
-    padding: 0;
-    background: none;
-}
-.viewport .pick-in-place.dn-skull-pick .pick-in-place__option {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 50px;
-    padding: 6px 12px;
-}
-/* The picked skull's dot stands after its words, so every skull keeps the same space on both sides of its box. */
-.viewport .pick-in-place.dn-skull-pick .pick-in-place__option.is-picked::before {
-    position: static;
-    order: 1;
-    margin: 0;
-    transform: none;
-}
-
 /* A pick that lowers the kills asks first, in the same place: the question, then the change in soft red, and Cancel. */
 .dn-ask:not([hidden]) {
     display: flex;

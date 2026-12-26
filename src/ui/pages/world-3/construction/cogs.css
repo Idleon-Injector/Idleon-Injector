@@ -249,30 +249,7 @@
     visibility: hidden;
 }
 
-/* The lists under their rows, each pick with its cog's picture. */
-.cogs-list .pick-in-place__option {
-    min-height: 40px;
-    padding: 2px 12px;
-}
-.viewport .press-page:not([data-press-sheet]) .cogs-list .pick-in-place__options {
-    height: auto;
-    max-height: 268px;
-}
-/* In a sheet, which scrolls itself, the whole list stands. */
-.viewport .press-page[data-press-sheet] .cogs-list .pick-in-place__options {
-    height: auto;
-    max-height: none;
-}
-.viewport .cogs-editor:not([data-pick=""]) .cogs-field,
-.cogs-editor:not([data-pick=""]):not([data-pick="add"]) .cogs-add {
-    display: none;
-}
-.viewport .cogs-editor[data-pick="kind"] .cogs-field[data-stat="kind"],
-.viewport .cogs-editor[data-pick="gem"] .cogs-field[data-stat="gem"],
-.viewport .cogs-editor[data-pick="type"] .cogs-field[data-stat="type"],
-.viewport .cogs-editor[data-pick="reach"] .cogs-field[data-stat="reach"] {
-    display: grid;
-}
+/* A cog's picture before its name in a list. */
 .cogs-piece--option {
     position: static;
     width: 36px;

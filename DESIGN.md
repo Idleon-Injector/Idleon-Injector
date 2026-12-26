@@ -723,9 +723,19 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   with its switch on the right, instead of an add pick and Remove buttons. Adding all runs on one press.
 - **A pick out of a list opens in place** (`PickInPlace`): no dropdown and no popup. Its opener is a soft filled shape
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when
-  the list is long. Up, Down, Enter and Escape work in it. On the right side it stands in the place of the fields under
-  it while it is open, so nothing moves: a 3D Printer slot's item (Change item), a Death Note mob's skull. A pick saves at
-  once.
+  the list is long. Up, Down, Enter and Escape work in it. A pick saves at once.
+- **On the right side a list is one opened thing** (`panelClass: "press-items"`, `pickInSide.js`; 2026-12-26, Lumi found
+  the Fenceyard's genes "super hard to read"): one raised ground from under its button down to the side's end, over the
+  cheats, which are back when it closes; with little room under the button, and in the sheet, it takes the whole side.
+  Nothing else moves. Its first line is the search (or what is picked) and a cross. Each row is 56 px: the game's
+  picture at 44, the name, one quiet line under it. Headings are bigger than the rows, stand on the pictures' line and
+  stay at the top while their rows go by. The picked row has a lavender ground, its name in lavender and a tick, and the
+  list opens where it is. No row stands cut in half: the one that doesn't fit whole waits for the next scroll. A press
+  that comes twice opens, picks or closes once. The Fenceyard's genes and mobs, a chip, a cog's kind, gem and reach, a printer slot's item, a
+  Storage slot's item, and in columns without a search a Death Note mob's skull. _test (pick-in-place)_
+- **A long bonus in a list is said short**, its numbers as the game has them: where it works is the group's heading
+  ("In combat"), so the line starts with what it does. One the page doesn't know shows in the game's own words.
+  _test (fenceyard-page)_
 - **The game's own grid of slots keeps its look** (the 3D Printer: every character on a line): a slot is pressed like a
   picture. With nothing pressed the right side first asks which slots (Samples, Printing), then gives them one amount or
   empties them.
