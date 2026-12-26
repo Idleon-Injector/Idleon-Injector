@@ -39,6 +39,7 @@ import {
     toNum,
     useWriteStatus,
     writeManyVerified,
+    writeVerified,
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 
