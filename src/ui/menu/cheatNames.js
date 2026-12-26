@@ -47,6 +47,7 @@ export const CHEAT_NAMES = {
     "upstones misc": { label: "Mystery stones hit misc" },
     "wide autoloot": { label: "Loot straight to chest" },
     "w6 bestdrops": { label: "Best class gear drops" },
+    "wide fastballoons": { label: "Faster EXP balloons" },
     "wide perfectobols": { label: "Perfect obols for your class" },
 
     // Costs & limits

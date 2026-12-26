@@ -478,6 +478,7 @@ export const PINS = {
     "w5 endercaptains": ["Only ender captains", "captain:6", "Sailing", ""],
     "w5 gaming": ["Gaming boosts", "item:StampB44", "Gaming", ""],
     "w5 holes": ["Hole boosts", "page:HoleUIvillager0", "Hole", "", [0, 0, 64, 64]],
+    "w5 instantjars": ["Instant jars", "hole:Jar2", "Hole", ""],
     "w5 instantnuggets": ["Instant nuggets", "item:DesertA3b", "Gaming", ""],
     "w5 jargems": ["Add jar gems", "hole:JarC0", "Hole", "?"],
     "w5 lantern": ["No daily lantern limit", "item:Quest90", "Hole", ""],
@@ -501,6 +502,7 @@ export const PINS = {
     "w7 bubba": ["Bubba boosts", "bubba:Smokedmeat0", "Clickers", ""],
     "w7 clam": ["Clam boosts", "town:Musselini", "Clam Work", ""],
     "w7 coralkid": ["Free Coral Kid upgrades", "item:StampC27", "Coral Reef", ""],
+    "w7 fastclusters": ["Faster Zenith Clusters", "item:Quest110", "Zenith Market", ""],
     "w7 gallery": ["Gallery boosts", "town:butler", "Gallery", ""],
     "w7 glimbo": ["Glimbo boosts", "town:Glimbo", "Glimbo", ""],
     "w7 jelly": ["Jelly Operator boosts", "town:JellyCube", "Jelly Operator", ""],
@@ -542,6 +544,7 @@ export const PINS = {
     "wide dungeonx20": ["Dungeon runs ×20", "item:DungCredits1", "Cheats", ""],
     "wide eventitems": ["Unlimited event item drops", "item:FoodEvent3", "Event Shop", ""],
     "wide eventspins": ["Unlimited event spins", "item:Quest117", "Event Shop", ""],
+    "wide fastballoons": ["Faster EXP balloons", "item:ExpBalloon1", "Cheats", ""],
     "wide gembuylimit": ["Gem shop buy limit", "item:Quest71", "Cheats", "?"],
     "wide gems": ["Gems never go down", "item:Ore11", "Cheats", ""],
     "wide giant": ["Always giant mobs", "item:SnowB2", "Cheats", ""],
@@ -675,6 +678,8 @@ export const LINES = {
         '<path d="M7.5 20.5h9"></path><path d="M12 20.5V12.5c0-2.6-2.6-3.6-2.6-7"></path><path d="M12 15.5c2.6-.8 4.2-2.8 4.2-6.5"></path><path d="M12 18c-2.4-.4-4.2-2-4.8-4.6"></path><path d="M9.6 9.2 7 7.8"></path><path d="M15.9 11.6 18.4 10.4"></path>',
     "Clam Work":
         '<path d="M4 15.5a8 8 0 0 1 16 0z"></path><path d="M12 15.5V8"></path><path d="M9 15.5 7.6 9.6"></path><path d="M15 15.5l1.4-5.9"></path><path d="M10 15.5l2 3 2-3"></path>',
+    "Zenith Market":
+        '<path d="M4.5 12.4V5.5a1 1 0 0 1 1-1h6.9l7.2 7.2-8 8z"></path><circle cx="8.6" cy="8.6" r="1.3"></circle>',
     Gallery:
         '<path d="M8 4.5h8V9a4 4 0 0 1-8 0z"></path><path d="M8 6.5H5.8a2.6 2.6 0 0 0 2.6 3.6"></path><path d="M16 6.5h2.2a2.6 2.6 0 0 1-2.6 3.6"></path><path d="M12 13v4"></path><path d="M8.5 19.5h7"></path>',
     Glimbo: '<path d="M5 9h13"></path><path d="M15.5 6 18.5 9l-3 3"></path><path d="M19 15H6"></path><path d="M8.5 12 5.5 15l3 3"></path>',
@@ -686,8 +691,6 @@ export const LINES = {
     Spelunking: '<path d="M5 19 15.2 8.8"></path><path d="M9.8 5.2Q16.6 4.4 18.8 14.2"></path>',
     "Sushi Station":
         '<path d="M5 15.5A2.5 2.5 0 0 1 7.5 13h9a2.5 2.5 0 0 1 2.5 2.5v.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"></path><path d="M4.5 12.6C6.6 9.4 17.4 9.4 19.5 12.6"></path><path d="M12 10.2V18"></path>',
-    "Zenith Market":
-        '<path d="M4.5 12.4V5.5a1 1 0 0 1 1-1h6.9l7.2 7.2-8 8z"></path><circle cx="8.6" cy="8.6" r="1.3"></circle>',
     "Attire Rack": '<path d="M12 8.5 15.5 12 12 15.5 8.5 12z"></path>',
     Cards: '<path d="M9 7h8.5a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 9 7z"></path><path d="M5 17.5V5a1.5 1.5 0 0 1 1.5-1.5h8"></path><path d="M13.25 11.2l2 2.8-2 2.8-2-2.8z"></path>',
     "Post Office":

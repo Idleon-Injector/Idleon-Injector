@@ -135,7 +135,7 @@ test("wide guildpoints refuses without a guild and never claims the points lande
 
 test("the cheats command lists every command", async () => {
     const lines = (await run("cheats")).message.split("\n");
-    assert.equal(lines.length, 318);
+    assert.equal(lines.length, 321);
     assert.ok(lines.includes("automation shops (buy switched-on town shop items into the chest with chest coins)"));
     assert.ok(
         lines.includes("automation traps (claim done critter traps with whoever is in play, as the Trapper Drone does)")

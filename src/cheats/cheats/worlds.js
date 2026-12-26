@@ -476,6 +476,7 @@ defineCheat({
         { name: "holes", message: "holes cheats" },
         { name: "lantern", message: "no daily limit on Blinding Lantern uses" },
         { name: "skillcaverns", message: "no daily limit on skilling cavern nodes" },
+        { name: "instantjars", message: "all jars break at once, without the flying shards and rupies" },
 
         {
             name: "jargems",
@@ -1226,6 +1227,7 @@ defineCheat({
         { name: "bigfish", message: "big fish nullify cost" },
         { name: "bubba", message: "bubba cheats" },
         { name: "zenith", message: "zenith market cheats" },
+        { name: "fastclusters", message: "statues turn into Zenith Clusters 20 times as often" },
         { name: "minehead", message: "minehead cheats" },
         { name: "research", message: "research cheats" },
         { name: "jelly", message: "jelly operator dispatch overrides" },

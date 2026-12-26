@@ -52,6 +52,7 @@ export const CHEAT_PICTURES = {
     "upstones use": "item:StoneA1",
     "upstones misc": "item:StoneZ1",
     "wide autoloot": "Storage",
+    "wide fastballoons": "item:ExpBalloon1",
     "wide perfectobols": "item:ObolPink3",
     keychain: "item:EquipmentKeychain5",
     class: "class:9",
@@ -254,6 +255,7 @@ export const CHEAT_PICTURES = {
     "w5 lantern": "item:Quest90",
     "w5 lanternreset": "item:SpiB2",
     "w5 skillcaverns": "item:StampC24",
+    "w5 instantjars": "hole:Jar2",
     "w5 jargems": "hole:JarC0",
     "unlock divinitypearl": "item:Pearl2",
 
@@ -277,6 +279,7 @@ export const CHEAT_PICTURES = {
     "w7 coralkid": "item:StampC27",
     "w7 bigfish": "Advice Fish",
     "w7 clam": "Clam Work",
+    "w7 fastclusters": "item:Quest110",
     "w7 zenith": "Zenith Market",
     "w7 research": "Research",
     "w7 sushi": "sushi:12",

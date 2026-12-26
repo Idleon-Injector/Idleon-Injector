@@ -260,6 +260,13 @@ test("a Tempest bow is compared with its stones on: a low roll with stones is st
     reset();
 });
 
+test("no built-in loadout names a once-per-character chip twice", async () => {
+    const { wardrobePresets } = await importRepo("src/cheats/helpers/wardrobe/presets.js");
+    const once = [4, 7, 8, 9, 15, 16, 17, 18, 19, 20, 21]; // ChipDesc[id][9] is 1, game 146
+    for (const { name, chips } of wardrobePresets)
+        for (const id of once) assert.ok(chips.filter((chip) => chip === id).length <= 1, `${name}: chip ${id}`);
+});
+
 test("lab chips: never more copies worn across the account than owned, one-per-character chips once", () => {
     reset();
     const chips = (list) => read("preview", { loadout: savedLoadout({ chips: list }), parts: { chips: true } });
@@ -288,6 +295,11 @@ test("lab chips: never more copies worn across the account than owned, one-per-c
     gga.Lab[15][21] = 1;
     gga.Lab[1] = [21, -1, -1, -1, -1, -1, -1];
     assert.deepEqual(planned(chips([5, 21, -1, -1, -1, -1, -1])).slice(0, 2), [5, 21]);
+    // Already on twice (3.0.7 and older did that) and saved so: the second comes off, wherever they are.
+    gga.Lab[15][21] = 5;
+    gga.Lab[1] = [21, 11, -1, 21, -1, -1, -1];
+    assert.deepEqual(planned(chips([21, 11, -1, 21, -1, -1, -1])), [21, 11, -1, -1, -1, -1, -1]);
+    assert.deepEqual(planned(chips([5, 11, -1, 21, -1, -1, -1])), [5, 11, -1, 21, -1, -1, -1], "one is left on");
     reset();
     gga.CustomLists.h.ChipDesc[21] = ["Chip_Omega_21"];
 });

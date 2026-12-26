@@ -351,19 +351,22 @@ export function planWardrobe(
             (total, row, player) => (player === playerIndex ? total : total + row.filter((c) => c === id).length),
             0
         );
+    const oncePerCharacter = (id) => Number(lists.ChipDesc[id]?.[9]) === 1;
     // Why `id` can't go on now, or null when it can.
     const refusal = (id) => {
         if (id === -1) return null;
         const owned = Number(a.Lab[15][id]) || 0;
         if (!(owned > 0)) return "chip not owned";
-        if (Number(lists.ChipDesc[id]?.[9]) === 1 && chips.includes(id)) return "one per character";
+        if (oncePerCharacter(id) && chips.includes(id)) return "one per character";
         return owned > wornByOthers(id) + chips.filter((c) => c === id).length ? null : "every copy is worn";
     };
-    // Slots that change are emptied first, so a chip moving to another slot frees its copy.
+    // Slots that change are emptied first, so a chip moving to another slot frees its copy. A slot that already holds
+    // what it should still changes when it's the second of a once-per-character chip: 3.0.7 and older could put on two.
     const chipSlots = (changing("chips") ? preset.chips : [])
         .map((id, slot) => ({ id, slot }))
         .filter(({ id, slot }) => {
-            if (Number(a.Lv0[12]) >= chipThresholds[slot]) return id !== worn[slot];
+            if (Number(a.Lv0[12]) >= chipThresholds[slot])
+                return id !== worn[slot] || (oncePerCharacter(id) && worn.indexOf(id) !== slot);
             if (id !== -1) notes.push(chipName(id) + ": lab slot not unlocked; kept current chip.");
             return false;
         });
