@@ -19,6 +19,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { gga, readGgaMany } from "../../../../services/api.js";
+import { tellPath } from "../../../../services/changeWords.js";
 import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
@@ -1274,6 +1275,23 @@ export const UpgradesPage = ({
             group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))
         );
         for (const { thing, field } of fields) valueOf(thing, field).val = field.value;
+        // What History calls a value saved here, by itself or with all the others.
+        for (const { things } of found)
+            for (const { name, full = name, picture, fields: own = [], on } of things) {
+                const about = { name: full, ...(typeof picture === "string" && { picture }) };
+                for (const { path, label } of own)
+                    if (path)
+                        tellPath(path, own.length > 1 && label ? { ...about, name: `${full} · ${label}` } : about);
+                const [off, held] = on?.held ?? [0, 1];
+                if (on?.path)
+                    tellPath(on.path, {
+                        ...about,
+                        words: [
+                            [off, on.off ?? "Off"],
+                            [held, on.label ?? "On"],
+                        ],
+                    });
+            }
         for (const { thing, field } of fields)
             if (typeof field.max !== "function") maxOf(thing, field).val = field.max ?? null;
         // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.

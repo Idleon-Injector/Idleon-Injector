@@ -1,23 +1,30 @@
 /**
- * History › Changes (#31): every value a page saved this game session, newest first. Each action that saved values (a
- * field, a button, a bulk action) is one line in the shared list panel: when, what, on which page, with Undo (Undo all
- * for several values) at its end, putting the old values back on the character each was saved on. The picked line's
- * values, old → new, stand beside the list (detailSide.js): the newest's until one is picked. Save copies (#32) are the next page in this area (SaveCopies.js).
+ * History › Game (#31): every value a page saved this game session, newest first, under its day. Each action that saved
+ * values (a field, a button, a bulk action) is one line: when, the thing's picture, what it was and is in words ("Empty →
+ * Poker Chip", services/changeWords.js), with Undo (Undo all for several values) at its end, putting the old values back
+ * on the character each was saved on. The picked line's values stand beside the list (detailSide.js): the newest's until
+ * one is picked. Backups (#32) are the next page in this area (SaveCopies.js).
  */
 import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
 import { Icons } from "../../assets/icons.js";
-import { fetchChanges } from "../../services/api.js";
+import { fetchChanges, readCList } from "../../services/api.js";
 import { changesVersion } from "../../services/changeLog.js";
+import { listsFor, wordsOf } from "../../services/changeWords.js";
+import { hasPicture } from "../../services/pagePictures.js";
+import { menuTree } from "../../menu/pageRegistry.js";
+import { PagePicture } from "../PagePicture.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { AccountRow } from "./account/components/AccountRow.js";
 import { ListPanel } from "./account/tabShared.js";
+import { DayList, byDay, dayName, hhmm } from "./copyShared.js";
 import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
 import { ignoreHeldKey, isSecondPress } from "./account/autoSave.js";
 import { undoAction } from "./account/undo.js";
 import { SideHead, beside, usePicked } from "./detailSide.js";
+import { placeName } from "./saveKeyNames.js";
 
 const { div, span, button, time, details, summary } = van.tags;
 
@@ -26,60 +33,71 @@ const WASH_MS = 800;
 export const SHOWN = 6;
 
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour12: false });
-const hhmm = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-const values = (n) => `${n} ${n === 1 ? "value" : "values"}`;
+export const changes = (n) => `${n} ${n === 1 ? "change" : "changes"}`;
 // The undo's own words ("changed since: now 12") start a line of their own here.
 const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-/** A value as History shows it: numbers exact, anything else as JSON, long ones cut (the title has it all). */
-export const shown = (value) => {
-    if (value === undefined) return { text: "—", full: "nothing" };
-    const full = typeof value === "number" ? String(value) : JSON.stringify(value);
-    return { text: full.length > 28 ? `${full.slice(0, 27)}…` : full, full };
+/** Old → new in words; one of them alone where the other isn't known; "Changed" where only the game reads either. */
+export const Turned = ({ before, after }) => {
+    if (after === null) return span({ class: "change-turn" }, "Changed");
+    if (before === null) return span({ class: "change-turn" }, "Set to ", span({ class: "change-turn__after" }, after));
+    return span(
+        { class: "change-turn", title: `${before} → ${after}` },
+        span({ class: "change-turn__before" }, before),
+        span({ class: "change-entry__arrow" }, "→"),
+        span({ class: "change-turn__after" }, after)
+    );
 };
 
-/** A value a line can say as it is: a number, or a short word ("Pets+"); never the game's lists and objects. */
-export const isPlain = (value) => typeof value === "number" || (typeof value === "string" && value.length <= 16);
+/** A line's picture: `name` as PagePicture takes it, with the drawing that holds its room. */
+export const LineArt = (name, drawing = name, size = 30) =>
+    span({ class: "change-art", style: `--art: ${size}px` }, PagePicture(name, size, drawing));
 
-/** A value as a player reads it: plain ones as they are, a list or object by its size ("3 items"); the title has all. */
-export const readable = (value) => {
-    const { text, full } = shown(value);
-    if (typeof value === "string") return { text: value.length > 28 ? `${value.slice(0, 27)}…` : value, full };
-    if (Array.isArray(value)) return { text: `${value.length} ${value.length === 1 ? "item" : "items"}`, full };
-    if (value && typeof value === "object") {
-        const n = Object.keys(value).length;
-        return { text: `${n} ${n === 1 ? "field" : "fields"}`, full };
-    }
-    return { text, full };
+/** The system whose page made a change: its picture stands for a value that has none of its own. */
+const systemOf = ({ place }) => {
+    for (const world of menuTree.val ?? [])
+        for (const { pages } of world.systems)
+            for (const page of pages) if (page.id === place?.page) return page.system;
+    return place?.view === VIEWS.ACCOUNT_OPTIONS.id ? "Account Options" : "History";
 };
 
-/** One value of an action: where it sits, old → new, and the character when the action saved on several. */
-const Entry = (entry, oneCharacter, partly) => {
-    const before = readable(entry.hasBefore ? entry.before : undefined);
-    const after = readable(entry.after);
-    return div(
-        { class: joinClasses("change-entry", entry.undone && "is-undone-entry") },
-        span({ class: "change-entry__path", title: entry.path }, entry.path),
+/**
+ * What a line is called: the words of what was pressed ("Kitchen 1 · Speed"). A slot says of what ("4_Fiona · Chip slot
+ * 2"), and what went into it stands under the name already.
+ */
+const titleOf = (action, words) => {
+    if (!action.label) return action.page || "The menu";
+    if (action.entries.length !== 1) return action.label;
+    const [{ name, after }] = words;
+    const parts = action.label.split(" · ");
+    const at = parts.findIndex((part) => /^slot \d+$/i.test(part) && name.toLowerCase().endsWith(part.toLowerCase()));
+    if (at !== -1) return [...parts.slice(0, at), name].join(" · ");
+    return (parts.length > 1 && parts[parts.length - 1] === after ? parts.slice(0, -1) : parts).join(" · ");
+};
+
+/** One value of an action: its thing, old → new in words, and the character when the action saved on several. */
+const Entry = (entry, words, { alone, oneCharacter, partly, system }) =>
+    div(
+        { class: joinClasses("change-entry", alone && "is-alone", entry.undone && "is-undone-entry") },
+        LineArt(words.picture || system, system, alone ? 48 : 26),
         span(
-            { class: "change-entry__values" },
-            span({ class: "change-entry__before", title: before.full }, before.text),
-            span({ class: "change-entry__arrow" }, "→"),
-            span({ class: "change-entry__after", title: after.full }, after.text)
+            { class: "change-entry__words" },
+            alone ? null : span({ class: "change-entry__name" }, words.name || placeName(entry.path)),
+            span({ class: "change-entry__values" }, Turned(words))
         ),
         span(
             { class: "change-entry__who" },
             entry.undone && partly ? "Undone" : oneCharacter ? "" : (entry.character ?? "")
         )
     );
-};
 
 let opened = 0;
 /**
- * One action, a line of the list: its time, what it was (the page under it, with how many values and whose), the one
- * value's change when it saved one, then Undo / Undo all. Pressed, it is the picked one: its values show beside the
+ * One action, a line of the list: its time, its picture, what it was over what changed (the one value's old → new, or how
+ * many) and where, then Undo / Undo all. Pressed, it is the picked one: its values show beside the
  * list, or under it in a small window, where a second press closes it (`picked`).
  */
-const Group = (data, picked) => {
+const Group = (data, picked, lists) => {
     const state = van.state("idle"); // "idle" | "loading" | "refused" | "warned" (undone, with a warning)
     const reason = van.state("");
     const washed = van.state(false);
@@ -91,6 +109,8 @@ const Group = (data, picked) => {
     // "N more" stays as the player left it while the log refreshes (a save, an undo).
     let moreOpen = false;
     const left = () => data.val.entries.filter((entry) => !entry.undone);
+    const wordsNow = () => data.val.entries.map((entry) => wordsOf(entry, lists.val));
+    const title = () => titleOf(data.val, data.val.entries.length === 1 ? wordsNow() : []);
     const characters = () => [...new Set(data.val.entries.map((entry) => entry.character).filter(Boolean))];
 
     const undo = async (event) => {
@@ -132,7 +152,7 @@ const Group = (data, picked) => {
             hidden: () => !left().length,
             "aria-disabled": () => String(state.val === "loading"),
             "aria-label": () =>
-                `${data.val.entries.length === 1 ? "Undo" : "Undo all"}: ${data.val.label || data.val.page || "change"} at ${clock(data.val.time)}`,
+                `${data.val.entries.length === 1 ? "Undo" : "Undo all"}: ${title()} at ${clock(data.val.time)}`,
             onclick: (event) => void undo(event),
             onkeydown: ignoreHeldKey,
         },
@@ -148,36 +168,32 @@ const Group = (data, picked) => {
             onclick: (event) => picked.press(id(), event),
         },
         time({ class: "change-group__time", datetime: () => new Date(data.val.time).toISOString() }, () =>
-            clock(data.val.time)
+            hhmm(data.val.time)
         ),
+        () => {
+            // Several of a page's things: the page's own picture, or the first of them where it has none.
+            const system = systemOf(data.val);
+            const own = data.val.entries.length === 1 || !hasPicture(system);
+            return LineArt((own && wordsNow().find(({ picture }) => picture)?.picture) || system, system);
+        },
         span(
             { class: "account-row__titles change-group__titles" },
-            span({ class: "account-row__bonus change-group__label" }, () => data.val.label || data.val.page || "WebUI"),
-            span({ class: "account-row__name change-group__where" }, () =>
-                [
-                    data.val.label ? data.val.page || "WebUI" : "",
-                    values(data.val.entries.length),
-                    characters().length === 1 ? characters()[0] : "",
-                ]
-                    .filter(Boolean)
-                    .join(" · ")
+            span({ class: "account-row__bonus change-group__label" }, title),
+            span(
+                { class: "account-row__name change-group__under" },
+                span({ class: "change-group__change" }, () =>
+                    data.val.entries.length === 1 ? Turned(wordsNow()[0]) : span(changes(data.val.entries.length))
+                ),
+                span({ class: "change-group__where" }, () =>
+                    [
+                        data.val.label && data.val.page,
+                        characters().length === 1 && !title().includes(characters()[0]) && characters()[0],
+                    ]
+                        .filter(Boolean)
+                        .join(" · ")
+                )
             )
-        ),
-        // A single plain value's change reads on the line itself ("8 → 7"); a list or object, or several values,
-        // only opens under it: the page and the count under the name already say what happened.
-        span({ class: "change-group__change" }, () => {
-            const [entry] = data.val.entries;
-            if (data.val.entries.length !== 1 || !entry.hasBefore || !isPlain(entry.before) || !isPlain(entry.after))
-                return span();
-            const before = readable(entry.before);
-            const after = readable(entry.after);
-            return span(
-                { title: `${before.full} → ${after.full}` },
-                span({ class: "change-group__before" }, before.text),
-                span({ class: "change-entry__arrow" }, "→"),
-                span({ class: "change-group__after" }, after.text)
-            );
-        })
+        )
     );
 
     // Once all of it is undone the button goes: focus moves to the line's opener, never back to the top of the page.
@@ -224,14 +240,21 @@ const Group = (data, picked) => {
     const detail = div(
         { id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() },
         SideHead(
-            () => data.val.label || data.val.page || "WebUI",
+            title,
             () => [data.val.label && data.val.page, clock(data.val.time), ...characters()].filter(Boolean).join(" · "),
             said
         ),
         () => {
             if (!drawn.val) return div();
             const partly = left().length > 0 && left().length < data.val.entries.length;
-            const entries = data.val.entries.map((entry) => Entry(entry, characters().length === 1, partly));
+            const own = {
+                alone: data.val.entries.length === 1,
+                oneCharacter: characters().length === 1,
+                partly,
+                system: systemOf(data.val),
+            };
+            const words = wordsNow();
+            const entries = data.val.entries.map((entry, i) => Entry(entry, words[i], own));
             const more = entries.splice(SHOWN);
             return div(
                 { class: "change-group__entries" },
@@ -259,32 +282,33 @@ export const History = () => {
     const failed = van.state("");
     const count = van.state(0);
     const picked = usePicked("The picked change");
-    const groups = new Map();
-    const list = div({ class: "change-log" });
+    // What names the values: the cheat list has every item and monster, the game its chips and prayers.
+    const gameLists = van.state({});
+    const lists = van.derive(() => ({ ...gameLists.val, cheats: store.data.cheats ?? [] }));
+    const readLists = async (actions) => {
+        const wanted = listsFor(actions.flatMap(({ entries }) => entries)).filter((name) => !gameLists.val[name]);
+        const read = await Promise.all(wanted.map((name) => readCList(name).catch(() => null)));
+        const come = wanted.flatMap((name, i) => (read[i] ? [[name, read[i]]] : []));
+        if (come.length) gameLists.val = { ...gameLists.val, ...Object.fromEntries(come) };
+    };
 
-    // Lines keep their node (and Undo its focus) as the log grows; new actions go on top.
+    // A heading per day. Lines keep their node (and Undo its focus) as the log grows; new actions go on top.
+    const days = DayList();
+    const datas = new Map();
     const sync = (actions) => {
         for (const action of actions) {
-            const group = groups.get(action.id);
-            if (group) group.data.val = action;
-            else {
-                const data = van.state(action);
-                groups.set(action.id, { data, node: Group(data, picked) });
-            }
+            if (datas.has(action.id)) datas.get(action.id).val = action;
+            else datas.set(action.id, van.state(action));
         }
-        const ids = new Set(actions.map((action) => action.id));
-        for (const [id, group] of groups)
-            if (!ids.has(id)) {
-                group.node.remove();
-                groups.delete(id);
-            }
-        if (!ids.has(picked.openId.val)) picked.openId.val = null;
-        let at = list.firstChild;
-        for (const action of actions) {
-            const node = groups.get(action.id).node;
-            if (node === at) at = at.nextSibling;
-            else list.insertBefore(node, at);
-        }
+        days.sync(
+            byDay(actions).map(([key, own]) => [
+                key,
+                { name: dayName(own[0].time), note: changes(own.length), startOpen: true, items: own },
+            ]),
+            ({ id }) => Group(datas.get(id), picked, lists),
+            (id) => datas.delete(id)
+        );
+        if (!datas.has(picked.openId.val)) picked.openId.val = null;
         count.val = actions.length;
         picked.newestId.val = actions[0]?.id ?? null;
     };
@@ -295,6 +319,8 @@ export const History = () => {
         const ticket = ++newest;
         try {
             const { actions } = await fetchChanges();
+            if (ticket !== newest) return;
+            await readLists(actions);
             if (ticket !== newest) return;
             sync(actions);
             failed.val = "";
@@ -318,8 +344,8 @@ export const History = () => {
             div(
                 { class: "account-sub-tab-pane active history-pane" },
                 AccountTabHeader({
-                    title: "Changes",
-                    description: "Every value saved this game session. Undo puts it back on the same character.",
+                    title: "Game",
+                    description: "What you changed since the game started. Undo puts it back.",
                 }),
                 () =>
                     failed.val
@@ -327,10 +353,10 @@ export const History = () => {
                         : loaded.val && !count.val
                           ? EmptyState({
                                 title: "No changes yet",
-                                subtitle: "Values you save on any page show here, ready to undo.",
+                                subtitle: "What you change on any page shows here, ready to undo.",
                             })
                           : span(),
-                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: list }), picked.side)
+                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: days.list }), picked.side)
             )
         )
     );

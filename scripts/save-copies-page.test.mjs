@@ -1,4 +1,4 @@
-// History › Save copies (#32) on the fake game: the real page and server over copies on disk. Done when each copy says
+// History › Backups (#32) on the fake game: the real page and server over copies on disk. Done when each copy says
 // what changed since the copy before it, a copy of the character in play opens to its compare (the game's own progress
 // in its own line), Restore puts one key back with a copy before and after (going back is restoring "Before restore"),
 // Restore all never writes the protected values, gems bought since a copy are kept, and another character's copy waits
@@ -112,7 +112,7 @@ test("the list: by day, newest first, each copy saying what changed; another cha
     // By day, newest first: today's copies open, an older day's folded.
     const days = byClass(root, "save-copies__day");
     const toggle = (day) => byClass(day, "save-copies__day-toggle")[0];
-    assert.match(text(toggle(days[0])), /^(Today|Yesterday)\d+ cop/);
+    assert.match(text(toggle(days[0])), /^(Today|Yesterday)\d+ backup/);
     assert.equal(toggle(days[0]).attributes["aria-expanded"], "true");
     assert.equal(text(byClass(days.at(-1), "save-copies__day-name")[0]), "Other characters");
     const older = days.at(-2);
@@ -123,15 +123,15 @@ test("the list: by day, newest first, each copy saying what changed; another cha
     assert.equal(toggle(older).attributes["aria-expanded"], "false");
     await toggle(older).listeners.click({});
     assert.equal(toggle(older).attributes["aria-expanded"], "true", "an older day opens");
-    await until(() => what(byClass(older, "save-copy")[0]) === "Oldest copy", "the oldest copy to say so");
+    await until(() => what(byClass(older, "save-copy")[0]) === "Oldest backup", "the oldest copy to say so");
 });
 
 test("a copy opens to one line per key; the game's own progress waits in its own line", async () => {
     const root = await openPage();
     await openCopy(root, 0);
     const names = byClass(root, "save-key__name").map(text);
-    assert.ok(names.includes("Cards") && names.includes("Money"), names.join());
-    assert.ok(names.includes("Game's own progress"));
+    assert.ok(names.includes("Cards") && names.includes("Coins"), names.join());
+    assert.ok(names.includes("What the game does by itself"));
     assert.ok(!names.includes("Farming plots"), "the farm's progress is in the closed line");
     assert.match(text(keyHead(root, "Cards")), /2 values/);
 });
