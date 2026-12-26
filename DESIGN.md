@@ -738,7 +738,10 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
 - **A press on it while a save runs waits for the save's end**, so a number lands on the one it was typed for. A save
   that failed keeps the page where it is.
 - **One character row** (`createCharacterSelector`, built on it) wherever a page shows one character's things: Levels,
-  Storage, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character.
+  Storage, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character. Up to twelve are
+  all in sight from the Steam game's first window (960 x 572) on: where one line can't hold them they stand on two, the
+  picture a little smaller, without the class, whose picture says it, the names in the one size that keeps them whole.
+  Only where two lines can't hold them either (a phone) the row slides. _test (picture-row)_
 - **The cog board is the game's own** (Lumi, 2026-12-26; before, line icons with the editor under them): its wood
   squares and each cog by its own piece, 12 by 8 with 12 tiny spots down each side, a Yin cog's four parts as one, a
   character by the class's picture. A pressed cog stands on the page's right side as any pressed thing: big, its name, its

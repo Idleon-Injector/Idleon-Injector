@@ -334,6 +334,12 @@
         padding-top: 20px;
     }
 }
+/* The Steam game's first window: all seven worlds in sight. */
+@media (min-width: 761px) and (max-width: 1023px) {
+    .map-worlds .picture-row__item {
+        padding: 0 8px 0 6px;
+    }
+}
 @media (max-width: 760px) {
     .map-line .map-worlds {
         flex: 1 1 100%;
