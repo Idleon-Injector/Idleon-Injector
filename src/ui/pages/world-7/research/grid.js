@@ -1,10 +1,12 @@
 /**
  * World 7 - Research: Grid
  *
- * The game's research board, its squares where the game puts them, each with its level.
+ * The game's research board: its own squares where the game puts them, each drawn at its level, with the shape that lies
+ * on it. The pictures are the game's ResSq<max>_<level> and ResSqH<shape> (kind `research-square`).
  *
  * Data sources:
  *   gga.Research[0][n]             - square n's level
+ *   gga.Research[1][n]             - the shape that lies on square n, -1 for none
  *   cList.ResGridSquares[n]        - [0] name, [1] max level (-1 for a square not in use), [5] bonus
  */
 import { definePage } from "../../../menu/menuModel.js";
@@ -41,9 +43,16 @@ const readSquares = async () =>
         })
         .filter(({ name, max }) => name && name.toLowerCase() !== "name" && max >= 0);
 
-const read = async () => {
-    const [squares, rawLevels] = await Promise.all([readSquares(), gga("Research[0]")]);
+const read = async ({ held }) => {
+    const [squares, rawLevels, rawShapes] = await Promise.all([
+        readSquares(),
+        gga("Research[0]"),
+        // Only a picture: the board without its shapes still works.
+        gga("Research[1]").catch(() => []),
+    ]);
     const levels = toIndexedArray(rawLevels ?? []);
+    const shapes = toIndexedArray(rawShapes ?? []);
+    const shapeOn = ({ index }) => (Number(shapes[index] ?? -1) >= 0 ? `research-square:H${shapes[index]}` : null);
     const columnOf = ({ index }) => index % GRID_WIDTH;
     const rowOf = ({ index }) => Math.floor(index / GRID_WIDTH);
     const from = (of) => Math.min(...squares.map(of)) - 1;
@@ -52,6 +61,13 @@ const read = async () => {
         id: String(square.index),
         name: square.name,
         place: [columnOf(square) - left, rowOf(square) - top],
+        picture: () => `research-square:${square.max}_${held(String(square.index), `Research[0][${square.index}]`)}`,
+        over: shapeOn(square),
+        // Each level it can get, so a new one shows at once.
+        looks: [
+            shapeOn(square),
+            ...Array.from({ length: square.max + 1 }, (_, level) => `research-square:${square.max}_${level}`),
+        ].filter(Boolean),
         // A square without words of its own says its name again.
         lines: square.bonuses.filter((bonus) => bonus !== square.name),
         search: square.bonuses.join(" "),
@@ -63,7 +79,7 @@ const read = async () => {
             },
         ],
     }));
-    // The squares have no pictures of their own: on the right the research page's stands for them.
+    // On the right the research page's own picture stands for all of them.
     return [{ id: "squares", picture: "page:ClassIcons61", board: Math.max(...squares.map(columnOf)) - left, things }];
 };
 
