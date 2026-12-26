@@ -389,6 +389,16 @@ test("Inventory: a level saves, an item goes and comes back, and one is put into
     await until(() => gga.Ninja[61][0] === "NjTr9", "the item to be back");
     assert.deepEqual(gga.Ninja[61], ["NjTr9", 60]);
     await until(() => buttonNamed(root, "Remove"), "the page to show it again");
+    // The player swaps two items in the game while the page is open: neither the level nor Remove lands on the other one.
+    const { rows: stale } = await put("Gold Coin");
+    gga.Ninja[61] = ["NjGem0", 5];
+    typeAndEnter(stale.Level, 99);
+    await until(() => /It changed in the game\. Refresh\./.test(text(root)), "the level to be refused");
+    assert.deepEqual(gga.Ninja[61], ["NjGem0", 5]);
+    await press("Remove");
+    await until(() => /The slot changed\. Look again\./.test(text(root)), "Remove to be refused");
+    assert.deepEqual(gga.Ninja[61], ["NjGem0", 5]);
+    gga.Ninja[61] = ["NjTr9", 60];
     await put("Empty slot");
     assert.doesNotMatch(text(root), /Straw Hat|Nothing/, "only what the game has and drops");
     await press("Wood NunchakuWeapons");

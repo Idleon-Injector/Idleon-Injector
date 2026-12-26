@@ -12,7 +12,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { gga, readComputedMany, readGgaEntries } from "../../../services/api.js";
 import { loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { cleanName, normalCase, toInt, useWriteStatus, writeManyVerified } from "./accountShared.js";
+import { cleanName, getOrCreateState, normalCase, toInt, useWriteStatus, writeManyVerified } from "./accountShared.js";
 import { ActionButton } from "./components/ActionButton.js";
 import { ItemPicture } from "./components/ItemSlot.js";
 import { PickInPlace } from "./components/PickInPlace.js";
@@ -64,9 +64,10 @@ const slotPath = (slot, at) => `Ninja[${slot}][${at}]`;
 /** One of the page, made once: it keeps what was removed from each slot while the page is open. */
 export const useNinjaItems = () => {
     const removed = new Map(); // slot -> [item, level]
+    const saids = new Map(); // slot -> why the last press didn't work, until the page is read again after it
 
     const Slot = ({ slot, item, defs, best, inTurn, reload }) => {
-        const said = van.state("");
+        const said = getOrCreateState(saids, slot, "");
         const write = useWriteStatus();
         /** Puts [item, level] into the slot, if it still holds `from`; the page reads the game again either way. */
         const put = (from, [to, level], kept) => {
@@ -75,13 +76,14 @@ export const useNinjaItems = () => {
                 () =>
                     inTurn(async () => {
                         try {
-                            if ((await gga(slotPath(slot, 0))) !== from)
-                                throw new Error("The slot changed. Look again.");
                             const held = [from, toInt(await gga(slotPath(slot, 1)), { min: 0 })];
                             await writeManyVerified([
-                                { path: slotPath(slot, 0), value: to },
-                                { path: slotPath(slot, 1), value: level },
-                            ]);
+                                { path: slotPath(slot, 0), value: to, expect: from, together: true },
+                                { path: slotPath(slot, 1), value: level, together: true },
+                            ]).catch((error) => {
+                                const moved = error.results?.some((result) => result.error === "changed since");
+                                throw moved ? new Error("The slot changed. Look again.") : error;
+                            });
                             if (kept) removed.set(slot, held);
                             else removed.delete(slot);
                         } finally {
@@ -146,6 +148,7 @@ export const useNinjaItems = () => {
 
     return {
         read: async ({ inTurn, reload }) => {
+            for (const said of saids.values()) said.val = "";
             const [rawSlots, records, limits] = await Promise.all([
                 gga("Ninja"),
                 readGgaEntries(
@@ -212,6 +215,7 @@ export const useNinjaItems = () => {
                                   label: "Level",
                                   path: slotPath(slot, 1),
                                   value: toInt(level, { min: 0 }),
+                                  still: [{ path: slotPath(slot, 0), value: item }],
                                   limit: MOST[kind] ?? MOST_LEVEL,
                               },
                           ]

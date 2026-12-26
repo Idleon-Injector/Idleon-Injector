@@ -270,7 +270,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * what it counts as while the game has no place for it yet (a crop never held: 0), so Undo can put it back, `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
  * runs in turn with the page's other saves, and resolves to the value). A `max` or `min` that depends on what the page holds
- * is a function.
+ * is a function. `still`: what the game must still hold for it to save ([{ path, value }], the item in a slot).
  */
 export const UpgradesPage = ({
     title,
@@ -737,7 +737,10 @@ export const UpgradesPage = ({
     const save = async (thing, field, next) => {
         const saved = await inTurn(async () => {
             const write = async () => {
-                if (field.missing === undefined) return writeVerified(field.path, next);
+                if (field.missing === undefined)
+                    return writeVerified(field.path, next, { still: field.still }).catch((error) => {
+                        throw error.changedSince ? new Error("It changed in the game. Refresh.") : error;
+                    });
                 await writeManyVerified([{ path: field.path, value: next, missing: field.missing }]);
                 return next;
             };
