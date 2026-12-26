@@ -350,6 +350,15 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/ui/pages/world-6/sneaking/1-sneaking.js (FLOORS), src/ui/components/views/account/undo.js (RUNS_ON)",
+        what: "sneaking floors",
+        actual: (game) => game.match(/"FloorsUnlocked"==\w+\)return Math\.min\((\d+),/)?.slice(1) ?? [],
+        expected: (src) =>
+            src("src/ui/pages/world-6/sneaking/1-sneaking.js")
+                .match(/FLOORS = (\d+)/)
+                .slice(1),
+    },
+    {
         where: "src/ui/components/views/account/ninjaItems.js (RELEASED)",
         what: "sneaking items of each kind (before raising a number: does the game drop the new one?)",
         actual: (game) => {

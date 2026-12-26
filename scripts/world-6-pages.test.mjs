@@ -398,6 +398,16 @@ test("Inventory: a level saves, an item goes and comes back, and one is put into
     await press("Remove");
     await until(() => /The slot changed\. Look again\./.test(text(root)), "Remove to be refused");
     assert.deepEqual(gga.Ninja[61], ["NjGem0", 5]);
+    // Nor does Undo of that level, on another item that is at the level it saved.
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { actions } = await fetchChanges();
+    const typed = actions.find(({ entries }) =>
+        entries.some((e) => /Ninja\[61\]\[1\]$/.test(e.path) && e.after === 60)
+    );
+    gga.Ninja[61] = ["NjGem0", 60];
+    await assert.rejects(async () => undoAction(typed.id));
+    assert.deepEqual(gga.Ninja[61], ["NjGem0", 60]);
     gga.Ninja[61] = ["NjTr9", 60];
     await put("Empty slot");
     assert.doesNotMatch(text(root), /Straw Hat|Nothing/, "only what the game has and drops");

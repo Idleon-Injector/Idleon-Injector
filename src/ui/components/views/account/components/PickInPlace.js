@@ -96,7 +96,7 @@ export const PickInPlace = ({
               oninput: (e) => (query.val = e.target.value),
               // Enter picks the first match; the keys stay in the list, not the row around it.
               onkeydown: (e) => {
-                  if (e.key !== "Enter") return;
+                  if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return; // 229: picking a letter
                   e.preventDefault();
                   e.stopPropagation();
                   if (e.repeat) return undefined; // Enter still held from opening the list picks nothing

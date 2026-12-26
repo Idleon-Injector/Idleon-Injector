@@ -65,8 +65,9 @@ const slotPath = (slot, at) => `Ninja[${slot}][${at}]`;
 export const useNinjaItems = () => {
     const removed = new Map(); // slot -> [item, level]
     const saids = new Map(); // slot -> why the last press didn't work, until the page is read again after it
+    const best = {}; // the best level they find each kind at, by the last read: a slot stays drawn over several
 
-    const Slot = ({ slot, item, defs, best, inTurn, reload }) => {
+    const Slot = ({ slot, item, defs, inTurn, reload }) => {
         const said = getOrCreateState(saids, slot, "");
         const write = useWriteStatus();
         /** Puts [item, level] into the slot, if it still holds `from`; the page reads the game again either way. */
@@ -76,10 +77,11 @@ export const useNinjaItems = () => {
                 () =>
                     inTurn(async () => {
                         try {
-                            const held = [from, toInt(await gga(slotPath(slot, 1)), { min: 0 })];
+                            const was = await gga(slotPath(slot, 1));
+                            const held = [from, toInt(was, { min: 0 })];
                             await writeManyVerified([
                                 { path: slotPath(slot, 0), value: to, expect: from, together: true },
-                                { path: slotPath(slot, 1), value: level, together: true },
+                                { path: slotPath(slot, 1), value: level, together: true, ...(kept && { expect: was }) },
                             ]).catch((error) => {
                                 const moved = error.results?.some((result) => result.error === "changed since");
                                 throw moved ? new Error("The slot changed. Look again.") : error;
@@ -162,11 +164,17 @@ export const useNinjaItems = () => {
                 "NLbonuses",
                 Object.values(LEVELS).map((upgrade) => [upgrade, 0])
             );
-            const best = Object.fromEntries(
-                Object.keys(LEVELS).map((kind, i) => [
-                    kind,
-                    Math.min(MOST[kind] ?? MOST_LEVEL, Math.max(1, toInt(found[i]?.value, { min: 0, mode: "floor" }))),
-                ])
+            Object.assign(
+                best,
+                Object.fromEntries(
+                    Object.keys(LEVELS).map((kind, i) => [
+                        kind,
+                        Math.min(
+                            MOST[kind] ?? MOST_LEVEL,
+                            Math.max(1, toInt(found[i]?.value, { min: 0, mode: "floor" }))
+                        ),
+                    ])
+                )
             );
             const defs = Object.fromEntries(
                 Object.entries(records).map(([code, record]) => [code, toIndexedArray(record ?? [])])
@@ -191,7 +199,7 @@ export const useNinjaItems = () => {
                     search: () => (item === EMPTY ? "" : "Sneaking item"),
                     bare: () => item === EMPTY,
                     sideClass: "ninja-slot",
-                    more: () => Slot({ slot, item, defs, best, inTurn, reload }),
+                    more: () => Slot({ slot, item, defs, inTurn, reload }),
                 };
                 if (item === EMPTY)
                     return {
@@ -215,7 +223,7 @@ export const useNinjaItems = () => {
                                   label: "Level",
                                   path: slotPath(slot, 1),
                                   value: toInt(level, { min: 0 }),
-                                  still: [{ path: slotPath(slot, 0), value: item }],
+                                  still: [{ path: slotPath(slot, 0), value: item, undo: true }],
                                   limit: MOST[kind] ?? MOST_LEVEL,
                               },
                           ]
