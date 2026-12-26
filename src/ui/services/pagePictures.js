@@ -166,7 +166,7 @@ const PICTURES = {
     Grimoire: { page: "ClassIcons14", light: "#bf8b68" },
     Compass: { page: "ClassIcons29", light: "#b0ca5c" },
     Tesseract: { page: "ClassIcons40", light: "#c25acd" },
-    Outposts: { page: "RGmapB1", light: "#6994be" }, // the World Map's outpost button
+    Outposts: { page: "RAupg42", light: "#c9a24a" }, // the Royal Armory upgrade with an outpost on it
     "Royal Armory": { page: "ClassIcons16", light: "#6994be" },
     Shops: { item: "Quest52", light: "#d6b851" },
     "Gem shop": { item: "PremiumGem", light: "#51c6d6" },
