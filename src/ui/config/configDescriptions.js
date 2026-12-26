@@ -117,6 +117,14 @@ export const configDescriptions = {
         "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
     "cheatConfig.automation.trapsMinReady":
         "Automation: Critter Traps claims once at least this many traps, across all characters, are done.",
+    "cheatConfig.automation.farmingSkipPlots":
+        "Automation: plots Farming leaves alone, by number (1 is the farm's bottom left, 9 its bottom right, 36 its top right). Empty uses every plot.",
+    "cheatConfig.automation.farmingInstagrow":
+        "Automation: Farming spends Instagrows on its Medal crops, up to one a second for each plot, while they evolve. They grow in one column of the farm. With the talent that waters a whole column, the plots left out in it grow too, as in the game.",
+    "cheatConfig.automation.farmingBeanHarvest":
+        "Automation: Farming harvests the picked crop (farmingFinalCrop) when that gives the most crops over time, for the bean trade. false leaves it to overgrow.",
+    "cheatConfig.automation.farmingFinalCrop":
+        "Automation: the crop Farming grows on every plot it uses once every crop has the GMO goal, by its number (229 is the last Glassy crop). null or a negative number leaves the plots as they are.",
     "cheatConfig.automation.outposts":
         'Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.godlike.respawn": "Mob respawn time (lower is faster)",

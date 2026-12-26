@@ -69,6 +69,10 @@ defineCheat({
             message: "collect every resource node with your depots and spend outpost points on switched-on upgrades",
         },
         { name: "traps", message: "claim done critter traps with whoever is in play, as the Trapper Drone does" },
+        {
+            name: "farming",
+            message: "grow every crop you found up to your top GMO upgrade's goal, then your picked crop on every plot",
+        },
     ],
     config: {
         // On: switching Pets on pulls the daily free pet, which is what it's for.
@@ -280,6 +284,26 @@ defineCheat({
             default: 1,
             description:
                 "Automation: Critter Traps claims once at least this many traps, across all characters, are done.",
+        },
+        farmingSkipPlots: {
+            default: [],
+            description:
+                "Automation: plots Farming leaves alone, by number (1 is the farm's bottom left, 9 its bottom right, 36 its top right). Empty uses every plot.",
+        },
+        farmingInstagrow: {
+            default: false,
+            description:
+                "Automation: Farming spends Instagrows on its Medal crops, up to one a second for each plot, while they evolve. They grow in one column of the farm. With the talent that waters a whole column, the plots left out in it grow too, as in the game.",
+        },
+        farmingBeanHarvest: {
+            default: true,
+            description:
+                "Automation: Farming harvests the picked crop (farmingFinalCrop) when that gives the most crops over time, for the bean trade. false leaves it to overgrow.",
+        },
+        farmingFinalCrop: {
+            default: 229,
+            description:
+                "Automation: the crop Farming grows on every plot it uses once every crop has the GMO goal, by its number (229 is the last Glassy crop). null or a negative number leaves the plots as they are.",
         },
         // On: collecting the nodes is what Outposts is for.
         outposts: {

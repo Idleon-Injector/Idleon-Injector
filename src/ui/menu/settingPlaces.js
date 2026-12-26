@@ -20,6 +20,7 @@ const AUTOMATION_PAGES = {
     cogs: ["automation.construction", "Construction"],
     kitchen: ["automation.cooking", "Cooking"],
     meals: ["automation.cooking", "Cooking"],
+    farming: ["automation.overview", "Overview"],
     sneaking: ["automation.sneaking", "Sneaking"],
     summon: ["automation.summoning", "Summoning"],
     fountain: ["automation.fountain", "Fountain"],

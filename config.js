@@ -78,6 +78,10 @@ exports.cheatConfig = {
         advicefishSaving: 10, // Automation: while Advice Fish saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
         vault: [], // Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.
         trapsMinReady: 1, // Automation: Critter Traps claims once at least this many traps, across all characters, are done.
+        farmingSkipPlots: [], // Automation: plots Farming leaves alone, by number (1 is the farm's bottom left, 9 its bottom right, 36 its top right). Empty uses every plot.
+        farmingInstagrow: false, // Automation: Farming spends Instagrows on its Medal crops, up to one a second for each plot, while they evolve. They grow in one column of the farm. With the talent that waters a whole column, the plots left out in it grow too, as in the game.
+        farmingBeanHarvest: true, // Automation: Farming harvests the picked crop (farmingFinalCrop) when that gives the most crops over time, for the bean trade. false leaves it to overgrow.
+        farmingFinalCrop: 229, // Automation: the crop Farming grows on every plot it uses once every crop has the GMO goal, by its number (229 is the last Glassy crop). null or a negative number leaves the plots as they are.
         outposts: [{ id: "collect", on: true }], // Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, save true is "Save for it".
     },
     godlike: {
