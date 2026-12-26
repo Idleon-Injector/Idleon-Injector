@@ -216,7 +216,6 @@ const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation
 
 // Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
 const ALL_LABELS = [
-    "Advice Fish",
     "Pets",
     "Resource Fund",
     "Bubbles",
@@ -232,6 +231,7 @@ const ALL_LABELS = [
     "Summoning",
     "Summoning Autoplay",
     "Sushi Auto Play",
+    "Advice Fish",
     "Orion",
     "Poppy",
     "Bubba",
