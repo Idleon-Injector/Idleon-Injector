@@ -169,11 +169,14 @@ export const moveByKeys = (e, items) => {
         const from = shown[at].getBoundingClientRect();
         const boxes = shown.map((item) => item.getBoundingClientRect());
         const past = boxes.filter((box) => (down ? box.top >= from.bottom - 1 : box.bottom <= from.top + 1));
-        const line = down ? Math.min(...past.map((box) => box.top)) : Math.max(...past.map((box) => box.top));
+        // The next line starts at its first box; bigger ones beside it start higher or end lower (the printer's prints).
+        const tops = past.map((box) => box.top);
+        const line = past[tops.indexOf(down ? Math.min(...tops) : Math.max(...tops))];
+        const isOnLine = (box) => past.includes(box) && (down ? box.top < line.bottom : box.bottom > line.top);
         let nearest = Infinity;
         boxes.forEach((box, i) => {
             const off = Math.abs(box.left + box.width / 2 - from.left - from.width / 2);
-            if (Math.abs(box.top - line) > 1 || off >= nearest) return;
+            if (!isOnLine(box) || off >= nearest) return;
             nearest = off;
             to = i;
         });

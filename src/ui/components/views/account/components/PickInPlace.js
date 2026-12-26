@@ -73,7 +73,12 @@ export const PickInPlace = ({
     const close = (backToOpener = false) => {
         open.val = false;
         query.val = "";
-        if (backToOpener) openerNode?.focus?.({ preventScroll: true });
+        if (!backToOpener) return;
+        openerNode?.focus?.({ preventScroll: true });
+        // One that steps aside for its list takes the keys once it shows again.
+        requestAnimationFrame(
+            () => document.activeElement === document.body && openerNode?.focus?.({ preventScroll: true })
+        );
     };
     // What onPick returns (a save's promise) comes back from the click, for tests; the browser ignores it.
     const pick = (id) => {
