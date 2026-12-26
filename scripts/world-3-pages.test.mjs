@@ -202,12 +202,12 @@ test("Hat Rack: the menu's search finds every premium hat, the one with a name f
     );
 });
 
-test("Hat Rack: a half-done Add all shows the hats that landed, and the next switch keeps them", async () => {
+test("Hat Rack: an Add all the game refuses leaves the rack alone, and one that lands can be undone", async () => {
     setRack([hat(1), hat(2)], []);
     const root = await openPage(HAT_RACK, (r) => hatTiles(r).length === 12);
-
-    const restore = failWrites(/"gga\.Spelunk\[46\]\[4\]"/); // the third hat of Add all
     const addAll = buttonIn(root, "Add all");
+
+    const restore = failWrites(/"gga\.Spelunk\[46\]"/);
     try {
         await quietly(async () => {
             click(addAll);
@@ -217,12 +217,17 @@ test("Hat Rack: a half-done Add all shows the hats that landed, and the next swi
         restore();
     }
     assert.match(classes(addAll), /account-btn--error/);
-    const landed = gga.Spelunk[46].slice(2);
-    assert.equal(landed.length, 2, "two hats landed before the refusal");
+    assert.deepEqual([...gga.Spelunk[46]], [hat(1), hat(2)]);
 
-    flip(await pressHat(root, hat(1)), false);
-    await until(() => !gga.Spelunk[46].includes(hat(1)), "the hat to come off");
-    for (const itemId of landed) assert.ok(gga.Spelunk[46].includes(itemId), `${itemId} stays on the rack`);
+    click(addAll);
+    await until(
+        () => gga.Spelunk[46].length === 12 && gga.Cards[1].length === 12,
+        "every hat on the rack and in the Slab"
+    );
+    assert.deepEqual([...gga.Spelunk[46]].slice(0, 2), [hat(1), hat(2)], "the ones on it stay first");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const rackChange = (await fetchChanges()).actions[0].entries.find(({ path }) => /Spelunk\[46\]/.test(path));
+    assert.deepEqual(rackChange.before, [hat(1), hat(2)], "Undo all has the old rack to put back");
 });
 
 test("Hat Rack: a hat a flip put on the rack but couldn't put in the Slab goes there with the next add", async () => {
