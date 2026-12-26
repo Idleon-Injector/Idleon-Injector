@@ -119,15 +119,20 @@ const files = {
     // A picture in assets/data that is no item's icon.
     "assets/data/Secret.png": picture("Secret", 10, 10),
 };
-// A stand-in for the game's font 474: its letters "0" and "7" (the Normal and Eclipse skulls) on one sheet.
+// A stand-in for the game's font 474: its letters "0", "7" and "8" (the Normal, Eclipse and Celestial skulls) on one
+// sheet, and a "9" that is no skull.
 const fontSheet = { buffer: { __srcImage: { label: "font474" } } };
 const fonts = {
     474: {
         font: {
-            _glyphs: { h: { 48: { tileID: 3 }, 55: { tileID: 9 } } },
+            _glyphs: { h: { 48: { tileID: 3 }, 55: { tileID: 9 }, 56: { tileID: 10 }, 57: { tileID: 10 } } },
             _tileset: {
                 __bitmapData: { image: fontSheet },
-                __data: { 3: { x: 40, y: 5, width: 22, height: 23 }, 9: { x: 90, y: 5, width: 24, height: 20 } },
+                __data: {
+                    3: { x: 40, y: 5, width: 22, height: 23 },
+                    9: { x: 90, y: 5, width: 24, height: 20 },
+                    10: { x: 120, y: 5, width: 26, height: 21 },
+                },
             },
         },
     },
@@ -306,6 +311,7 @@ test("Death Note skulls are letters 0 to 8 of the game's font, cut from its shee
             { x: 22, width: 24, height: 20 },
         ],
     });
+    assert.deepEqual(getGamePictures("skull", ["8"]).pictures, [{ x: 0, width: 26, height: 21 }]);
     assert.equal(getGamePictures("skull", ["9", "A0", "_"]), null);
     delete fonts[474];
     try {
