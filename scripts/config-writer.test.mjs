@@ -174,6 +174,22 @@ test("the first save keeps the file from before as config.custom.backup.js, and 
     assert.equal(readFileSync(join(dir, "config.custom.backup.js"), "utf8"), before);
 });
 
+test("a new folder's own first config isn't kept as one from before 3.0", async (t) => {
+    const dir = useInstall(t);
+    const answer = (value) =>
+        class {
+            run = async () => value;
+        };
+    await loadCommonJs("src/modules/config/setupWizard.js", {
+        enquirer: { Select: answer("steam"), Toggle: answer(true), Confirm: answer(true) },
+        "../utils/logger": captureLogger(),
+    }).runSetupWizard(join(dir, "config.custom.js"));
+    const { config } = start();
+    assert.equal(config.getInjectorConfig().target, "steam", "the first start's answer");
+    await config.saveConfiguration({ cheatConfig: { unlock: { islands: "y" } } });
+    assert.deepEqual(readdirSync(dir).sort(), ["config-copies", "config.custom.js", "config.js"]);
+});
+
 test("a copy another injector in this folder kept first isn't replaced", async (t) => {
     const before = 'exports.cheatConfig = { unlock: { islands: "x" } };';
     const dir = useInstall(t, before);
