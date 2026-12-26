@@ -5,6 +5,8 @@
  */
 import van from "../../vendor/van-1.6.0.js";
 import { AccountRow } from "./account/components/AccountRow.js";
+import { ignoreHeldKey } from "./account/autoSave.js";
+import { ToolsTray } from "./account/tabShared.js";
 import { SideHead, beside } from "./detailSide.js";
 
 const { div, span, button, time } = van.tags;
@@ -186,8 +188,9 @@ export const CopyLine = ({
 
 /**
  * An opened copy: `read()` resolves to what differs from now, `lines(result, restoreButton, openState)` draws it, and
- * over it stand Go back to this, while `canRestore(result)`, and what the last restore did (`allNote` until then). `restore(select, name)` runs
- * one restore and resolves to `{ text, refused }`; one runs at a time, then the compare is read again.
+ * over it stand Go back to this, while `canRestore(result)`, and what the last restore did (`allNote` until then). Going back
+ * replaces the whole save, so it asks first (`allQuestion`), as every tool that takes away does (ToolsTray). `restore(select, name)`
+ * runs one restore and resolves to `{ text, refused }`; one runs at a time, then the compare is read again.
  */
 export const CompareBody = ({
     read,
@@ -199,6 +202,7 @@ export const CompareBody = ({
     canRestore,
     restore,
     allTitle,
+    allQuestion,
     allNote = "",
     onRestored,
 }) => {
@@ -245,40 +249,31 @@ export const CompareBody = ({
             busy.val = "";
             onRestored();
             await load();
-            keepFocus();
+            // The compare is drawn on the next turn (VanJS).
+            setTimeout(keepFocus);
         }
     };
 
-    // The compare is drawn again after a restore, so the button pressed may be gone: focus goes to the first line,
+    // The compare is drawn again after a restore, so the button pressed may be gone: focus goes to the first one there is,
     // never back to the top of the page.
+    const isSeen = (at) => at.getClientRects().length > 0;
     const keepFocus = () => {
-        if (!document.body || document.activeElement !== document.body) return;
-        node.querySelector("button")?.focus();
+        const at = document.activeElement;
+        if (!at || (at !== document.body && isSeen(at))) return;
+        [...node.querySelectorAll("button")].find(isSeen)?.focus();
     };
 
     const restoreButton = (select, name, title) =>
         button(
             {
                 type: "button",
-                class:
-                    name === "all"
-                        ? "account-btn btn-main btn-sm save-copy__restore-all"
-                        : "account-btn btn-quiet btn-sm save-key__restore",
+                class: "account-btn btn-quiet btn-sm save-key__restore",
                 // Stays while it runs (busy, not gone), so a refusal leaves focus where it was.
                 "aria-disabled": () => String(Boolean(busy.val)),
                 title,
                 onclick: () => void run(select, name),
             },
-            () =>
-                span(
-                    name === "all"
-                        ? busy.val === name
-                            ? "Going back…"
-                            : "Go back to this"
-                        : busy.val === name
-                          ? "Putting back…"
-                          : "Put back"
-                )
+            () => span(busy.val === name ? "Putting back…" : "Put back")
         );
 
     void load();
@@ -287,15 +282,46 @@ export const CompareBody = ({
         void load();
     };
     const isReady = () => Boolean(result.val) && !failed.val;
+    const canGoBack = () => isReady() && canRestore(result.val);
+    const tray = ToolsTray({
+        activeId: van.state(""),
+        busy: () => Boolean(busy.val),
+        tools: (_, ask) => {
+            const all = button(
+                {
+                    type: "button",
+                    class: "account-btn btn-main btn-sm save-copy__restore-all",
+                    hidden: () => !canGoBack(),
+                    "aria-disabled": () => String(Boolean(busy.val)),
+                    title: allTitle,
+                    onkeydown: ignoreHeldKey,
+                    onclick: () =>
+                        busy.val ||
+                        ask({
+                            question: allQuestion,
+                            confirmLabel: "Go back",
+                            from: all,
+                            onConfirm: () => run("all", "all"),
+                        }),
+                },
+                () => span(busy.val === "all" ? "Going back…" : "Go back to this")
+            );
+            return all;
+        },
+    });
     const node = div(
         { class: "save-copy__body" },
         // The one thing to press, over what it changes.
         div(
             // The last restore's words stay when the read after it fails: the settings did change.
-            { class: "save-copy__bar", hidden: () => !status.val && !(isReady() && canRestore(result.val)) },
-            () => (isReady() && canRestore(result.val) ? restoreButton("all", "all", allTitle) : span()),
+            { class: "save-copy__bar", hidden: () => !status.val && !canGoBack() },
+            tray.node,
             span(
-                { class: () => `save-copy__status ${refused.val ? "is-refused" : ""}`, role: "status" },
+                {
+                    class: () => `save-copy__status ${refused.val ? "is-refused" : ""}`,
+                    role: "status",
+                    hidden: () => Boolean(tray.asking.val),
+                },
                 () => status.val || (isReady() ? allNote : "")
             )
         ),

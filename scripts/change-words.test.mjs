@@ -2,7 +2,11 @@
 // code or -1.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo } from "./known-bugs/index.mjs";
+import { importRepo, loadUi } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+
+const { router } = await createFakeApi();
+const { store } = await loadUi(router);
 
 const { listsFor, saysOf, tellPath, wordsOf } = await importRepo("src/ui/services/changeWords.js");
 const { keysText, placeName } = await importRepo("src/ui/components/views/saveKeyNames.js");
@@ -92,4 +96,40 @@ test("a backup's line names what changed in plain words, the small things only w
     assert.equal(keysText(["Cards", "StampLevel", "Lab", "Refinery"]), "Cards, Stamps and 2 more");
     assert.equal(keysText(["KillsLeft2Advance"]), "Kills to open the next map");
     assert.equal(keysText(["OptionsListAccount", "KillsLeft2Advance"]), "Kills to open the next map");
+});
+
+test("a number left for a switch keeps its own words: Off and On are the switch's", async () => {
+    const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
+    const { useAutoSave } = await importRepo("src/ui/components/views/account/autoSave.js");
+    const { writeVerified } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const root = globalThis.document.createElement("div");
+    startChangeLog(store.app, root);
+    const toggle = {
+        closest: (selector) => (selector.includes(".toggle-switch") ? toggle : null),
+        getAttribute: () => null,
+        querySelector: (selector) => (selector === "input" ? { checked: false } : null),
+    };
+    const field = { nodeName: "INPUT", closest: () => null };
+    const row = useAutoSave({ prepare: () => ({ write: () => writeVerified("OptionsListAccount[2]", 700) }) });
+    const sent = [];
+    const { fetch } = globalThis;
+    globalThis.fetch = (url, options) => {
+        const { change } = JSON.parse(options?.body ?? "{}");
+        if (change) sent.push(...change.entries);
+        return fetch(url, options);
+    };
+    // Pressing the switch leaves the field, which saves under that press.
+    root.listeners.pointerdown({ target: toggle });
+    try {
+        await row.save(field);
+        await row.run(() => writeVerified("OptionsListAccount[3]", 1), "switch");
+    } finally {
+        globalThis.fetch = fetch;
+    }
+    const saysAt = (path) => sent.find((entry) => entry.path === path).says;
+    assert.equal(saysAt("OptionsListAccount[2]"), undefined);
+    assert.deepEqual(
+        saysAt("OptionsListAccount[3]").words.map(([, word]) => word),
+        ["Off", "On"]
+    );
 });

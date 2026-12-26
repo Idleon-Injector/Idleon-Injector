@@ -616,6 +616,30 @@
     align-items: center;
     padding: 10px var(--row-pad) 12px;
 }
+/* The question stands in the note's place, its answers in the button's, so nothing under them moves. */
+.save-copy__bar > .tabbed-list__tools {
+    display: contents;
+}
+.save-copy__bar .tabbed-list__tools-row {
+    padding: 0;
+}
+.save-copy__bar .tabbed-list__tools-label {
+    display: none;
+    flex: 1 1 10rem;
+    order: 1;
+    padding: 0;
+    line-height: 1.45;
+}
+.save-copy__bar .tabbed-list__tools-label.is-question {
+    display: block;
+}
+.save-copy__bar .save-copy__restore-all {
+    padding: 0 13px;
+}
+.save-copy__bar .tabbed-list__tools .btn-main.btn-sm:not([aria-disabled="true"]) {
+    background-color: var(--c-accent);
+    color: var(--c-accent-ink);
+}
 .save-copy__status {
     flex: 1 1 14rem;
     font-size: 0.875rem;

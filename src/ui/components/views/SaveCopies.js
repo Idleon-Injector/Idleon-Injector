@@ -251,6 +251,7 @@ const CopyBody = (copy, onRestored) => {
         },
         canRestore: ({ groups }) => groups.some((group) => group.changes.some((change) => change.restorable)),
         restore,
+        allQuestion: `Put your whole save back to ${copyName(copy.time)}?`,
         allTitle: `Put back every value as it was at ${hhmm(copy.time)}`,
         allNote: "Your save now is kept first, as “Before restore” on top.",
         onRestored,
