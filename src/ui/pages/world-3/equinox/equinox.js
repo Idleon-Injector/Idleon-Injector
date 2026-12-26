@@ -38,6 +38,7 @@ import {
     toInt,
     toNum,
     useWriteStatus,
+    writeManyVerified,
     writeVerified,
     linesOf,
 } from "../../../components/views/account/accountShared.js";
@@ -204,7 +205,8 @@ const EquinoxTab = () => {
                         void load();
                         return { cancelled: true };
                     }
-                    await writeVerified(path, thing.required);
+                    // The save holds no progress for a cloud nothing was done on yet: Undo puts back 0.
+                    await writeManyVerified([{ path, value: thing.required, missing: 0 }]);
                     progressOf(thing).val = thing.required;
                 },
             }),
