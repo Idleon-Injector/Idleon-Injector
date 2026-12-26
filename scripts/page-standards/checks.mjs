@@ -106,7 +106,9 @@ const settle = async () => {
 export async function renderPage(page) {
     const node = page.component();
     let last = -1;
-    for (let i = 0, still = 0; i < 400 && still < 15; i++) {
+    // A page that still reads can wait behind the pictures of the one before it: the server pauses between their strips.
+    const enough = () => (byClass(node, "is-hidden-until-ready").length ? 100 : 15);
+    for (let i = 0, still = 0; i < 400 && still < enough(); i++) {
         await settle();
         const count = elements(node).length;
         still = count === last ? still + 1 : 0;
