@@ -216,7 +216,6 @@ const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation
 
 // Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
 const ALL_LABELS = [
-    "Outposts",
     "Pets",
     "Resource Fund",
     "Bubbles",
@@ -240,6 +239,7 @@ const ALL_LABELS = [
     "Compass",
     "Tesseract",
     "Royal Armory",
+    "Outposts",
     "Shops",
     "Gem shop",
     "Upgrade Vault",
