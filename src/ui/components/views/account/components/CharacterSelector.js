@@ -4,7 +4,7 @@ import { toIndexedArray } from "../../../../utils/index.js";
 import { normalCase } from "../accountShared.js";
 import { rowSaving } from "../autoSave.js";
 import { GamePicture, loadPictures } from "./GamePicture.js";
-import { PictureRow, ROW_PICTURE } from "./PictureRow.js";
+import { PictureRow } from "./PictureRow.js";
 
 /** Each character's class by its name: its number (its picture's name) and what it's called. */
 export const readClasses = async (roster) => {
@@ -68,12 +68,13 @@ export const createCharacterSelector = ({
                 id: valueOf(name),
                 label: name,
                 note: () => classes.val[name]?.label ?? "",
-                art: GamePicture({
-                    kind: "class",
-                    name: () => classes.val[name]?.number ?? FIGURE,
-                    shown: pictures,
-                    ...ROW_PICTURE,
-                }),
+                art: (size) =>
+                    GamePicture({
+                        kind: "class",
+                        name: () => classes.val[name]?.number ?? FIGURE,
+                        shown: pictures,
+                        ...size,
+                    }),
             })),
         picked: () => String(selected.val),
         onPick: (value) => onChange({ target: { value } }),
@@ -82,6 +83,7 @@ export const createCharacterSelector = ({
         stay,
         info,
         className,
+        folds: true, // up to twelve of them, all in sight
     });
 
     let asked = "";
