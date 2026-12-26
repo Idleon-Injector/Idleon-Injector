@@ -118,7 +118,7 @@ export const useNinjaItems = () => {
             startOpen: true,
             search: true,
             limit: ITEMS.length,
-            opener: "",
+            opener: "Pick an item", // back once Escape or a pick that didn't save closed the list
             options: () =>
                 ITEMS.filter(({ code }) => defs[code]).map(({ code, kind }) => ({
                     id: code,
@@ -139,6 +139,7 @@ export const useNinjaItems = () => {
                   )
                 : null,
             failure,
+            div({ hidden: () => pick.isOpen() }, pick.opener),
             pick.panel,
         ].filter(Boolean);
     };
