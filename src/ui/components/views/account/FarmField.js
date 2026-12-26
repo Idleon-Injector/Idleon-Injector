@@ -994,12 +994,8 @@ export const FarmField = ({ pictures: picturesOf }) => {
                     { class: "press-jobs__row" },
                     PressChoices({
                         name: "Change all of",
-                        className: "press-jobs",
-                        options: ALL.map(({ id, label }) => ({
-                            id,
-                            label,
-                            art: img({ alt: "", src: () => signIn(signsOf(id)[0], [96, 66]) }),
-                        })),
+                        className: "press-jobs is-words",
+                        options: ALL.map(({ id, label }) => ({ id, label, art: null })),
                         picked: () => allNow().id,
                         onPick: (id) => (pickedAll.val = id),
                         disabled: (id) => !linesOf(id).length,

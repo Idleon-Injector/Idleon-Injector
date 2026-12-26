@@ -54,6 +54,7 @@ import {
     stackBox,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
+import { PressBlank } from "../../../components/views/account/components/PressParts.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 
 const { div, h2, img, p, span } = van.tags;
@@ -85,7 +86,6 @@ const sentence = (error) => {
 };
 const canHover = () => window.matchMedia("(hover: hover)").matches;
 /** What an empty or a closed slot has for a picture. */
-const Blank = (icon) => span({ class: "storage-blank" }, span(icon()));
 // How big a slot's picture is drawn (GamePicture), dials set by eye.
 const PICTURE = { box: 56, size: 48, most: 54 };
 const PHONE_PICTURE = { box: 46, size: 38, most: 44 };
@@ -433,7 +433,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
         const opens = where === "chest" ? "Storage chests" : "Bags";
         return [
             PressHead({
-                art: item ? big(item) : Blank(Icons.Lock),
+                art: item ? big(item) : PressBlank(Icons.Lock),
                 name: item ? itemOf(item).name : state === "locked" ? "Locked" : "Not yours yet",
                 lines: [
                     `Slot ${slot + 1}`,
@@ -521,7 +521,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
             div(
                 { class: "storage-pick__list", hidden: () => Boolean(picked.val) },
                 PressHead({
-                    art: held ? big(held.item) : Blank(Icons.Plus),
+                    art: held ? big(held.item) : PressBlank(Icons.Plus),
                     name: held ? itemOf(held.item).name : "Empty slot",
                     lines: [`Slot ${slot + 1}`, held ? "Pick what goes in instead." : "Pick what goes in."],
                 }),

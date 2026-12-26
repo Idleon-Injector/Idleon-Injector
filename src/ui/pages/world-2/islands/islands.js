@@ -70,7 +70,7 @@ const ISLANDS = [
         label: "Rando Island",
         numbers: [
             { index: 166, label: "Loot %", picture: "item:LootDice", upgrade: true },
-            { index: 167, label: "Double Boss %", picture: "mob:Boss2A", upgrade: true },
+            { index: 167, label: "Double Boss %", picture: "item:EquipmentHats52", upgrade: true },
         ],
     },
     { token: "b", label: "Crystal Island", numbers: [] },
@@ -209,7 +209,7 @@ const IslandsTab = () => {
                     PressPart(
                         { title: island.label },
                         BoxGrid(
-                            { box: NUMBER_BOX, small: true, per: 5, atLeast: 122 },
+                            { box: NUMBER_BOX, small: true, per: 5, atLeast: 140 },
                             ...island.numbers.map(numberTile)
                         )
                     )

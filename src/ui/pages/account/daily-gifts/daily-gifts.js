@@ -104,7 +104,7 @@ const loadPictures = async (codes) => {
 };
 const tileScale = (room) => (room.width < 480 ? 1 : 1.5);
 /** How big one is on the right, from how it draws there (PressPage's sizes). */
-const bigScale = ({ big, choice }) => Math.min(big / 2 - 0.5, choice * 2 - 2);
+const bigScale = ({ big, choice }) => Math.max(1, Math.min(big / 2 - 0.5, choice * 2 - 2));
 
 const readSnapshot = async () => {
     const [rawCodes, rawUsed] = await Promise.all([readCList("GiftCodes"), gga("DailyGifts[6]")]);

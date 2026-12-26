@@ -17,9 +17,9 @@ import { cleanName, toInt } from "../../../components/views/account/accountShare
 import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 
 const FIELDS = [
-    { key: "speed", label: "Speed", index: 6, picture: "page:Cooking_x1" },
-    { key: "fire", label: "Fire", index: 7, picture: "page:CookingF1" },
-    { key: "luck", label: "Luck", index: 8, picture: "item:StampA15" },
+    { key: "speed", label: "Speed", index: 6 },
+    { key: "fire", label: "Fire", index: 7 },
+    { key: "luck", label: "Luck", index: 8 },
 ];
 
 // A meal is wider than high.
@@ -40,7 +40,7 @@ const read = async ({ held, picked }) => {
             id: "kitchens",
             columns: [5, 4, 3, 2],
             box: MEAL_BOX,
-            sets: FIELDS.map(({ key, label, picture }) => ({ field: key, label, picture })),
+            sets: FIELDS.map(({ key, label }) => ({ field: key, label })),
             things: toIndexedArray(rawKitchens ?? []).map((raw, k) => {
                 const kitchen = toIndexedArray(raw ?? []);
                 const meal = mealOf(kitchen);

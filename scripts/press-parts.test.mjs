@@ -45,6 +45,18 @@ test("the same things keep their tiles across a read; others close the pressed o
     assert.equal(press.open.val, null, "gone");
 });
 
+test("tiles a page makes once stay known when the others are made again", () => {
+    const press = usePress({ whose: ACCOUNT });
+    const tiles = useTiles(press);
+    const once = { node: { isConnected: true } };
+    const stale = { node: { isConnected: false } };
+    press.tiles.set("ball", once);
+    press.tiles.set("1", stale);
+    const side = { forget: () => press.tiles.clear() };
+    tiles({ key: [1], ids: ["ball", "1", "2"], side, make: () => press.tiles.set("2", {}) });
+    assert.deepEqual([...press.tiles.keys()], ["2", "ball"], "the sheet scrolls to it, the keys reach it");
+});
+
 test("only a level with a max has Max", () => {
     const row = (max) => PressLevel({ name: "Thing", valueState: van.state(1), writePath: "Lv0[0]", max });
     const buttons = (node) =>

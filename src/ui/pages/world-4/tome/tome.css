@@ -1,24 +1,31 @@
-/* Tome: a record only the game counts shows its value as plain text, its digits on the fields' line. */
-.viewport .tome-row__value {
-    box-sizing: border-box;
-    width: var(--field-columns-width);
-    padding-right: var(--after);
-    font-size: var(--size-value);
-    font-weight: 450;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    color: var(--c-text-muted);
+/* Tome: names and values without a picture, under the headings' own line, so they read down the columns. */
+.viewport .tome-page .press-tile--small {
+    grid-template-columns: minmax(0, auto);
+    align-content: start;
+    justify-content: start;
+    min-height: 60px;
+    padding: 9px 14px;
+}
+.tome-page .press-tile__art {
+    display: none;
 }
 
-/* Under a finger, or on a narrow window, the fields are compact, with their button (…) behind them (tabbed-list.css). */
-@media (hover: none), (max-width: 600px) {
-    .viewport .tome-row .account-row__controls {
-        width: auto;
-        padding-right: 38px;
+@media (max-width: 600px) {
+    .viewport .tome-page .press-tile--small {
+        padding-left: 7px;
     }
+}
 
-    .viewport .tome-row__value {
-        width: auto;
-        padding-right: calc(var(--cap-room) + 2px);
-    }
+/* A record only the game counts isn't pressed: quieter, and nothing happens under the pointer. */
+.viewport .press-tile.tome-counted,
+.viewport .press-tile.tome-counted:hover {
+    background: none;
+    cursor: default;
+}
+.tome-counted .press-tile__name {
+    font-weight: 450;
+    color: var(--c-text-muted);
+}
+.tome-counted .press-tile__note {
+    color: var(--c-text-muted);
 }

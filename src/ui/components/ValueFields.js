@@ -6,7 +6,7 @@
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
-import { VALUE_COMMANDS, codeOf, valuesOf } from "../menu/valueCommands.js";
+import { VALUE_COMMANDS, codeOf, isLeftover, valuesOf } from "../menu/valueCommands.js";
 import { entriesOf } from "../menu/cheatIndex.js";
 
 const { datalist, input, option, span } = van.tags;
@@ -36,7 +36,12 @@ export const ValueFields = (command, label, picked = "") => {
 
     const choices = datalist({ id: listId });
     // The cheat list may load after the row.
-    if (!picked) van.derive(() => choices.replaceChildren(...listed().map((value) => option({ value: value.name }))));
+    const offered = () =>
+        valuesOf(
+            command,
+            entriesOf(store.data.cheats, command).filter((cheat) => !isLeftover(cheat))
+        );
+    if (!picked) van.derive(() => choices.replaceChildren(...offered().map(({ name }) => option({ value: name }))));
     const choice = input({
         type: "text",
         class: "value-fields__choice",

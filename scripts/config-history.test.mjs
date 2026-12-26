@@ -1,5 +1,5 @@
 /**
- * History › Config history, the server: each save of config.custom.js leaves a copy (one per burst of saves), kept like
+ * History › Settings, the server: each save of config.custom.js leaves a copy (one per burst of saves), kept like
  * save copies, with config.custom.backup.js as "Before 3.0". A change is what differs between a copy and the copy
  * before it; Undo puts the values from before it back through the settings save, and a startup cheat it turns back is
  * turned on or off in the running game too.
@@ -324,7 +324,7 @@ test("a setting changed again later isn't undone: nothing saves, and the answer 
         changed: [{ path: ["cheatConfig", "unlock", "islands"], now: "b" }],
     });
     assert.equal(live.cheatConfig.unlock.islands, "b");
-    assert.deepEqual([...live.startupCheats], ["b", "c"], "Undo all refuses whole, like History › Changes");
+    assert.deepEqual([...live.startupCheats], ["b", "c"], "Undo all refuses whole, like History › Game");
     assert.deepEqual(readdirSync("config-copies"), copies);
     // The one that didn't change since still undoes on its own.
     assert.equal((await undo(router, line.id, [["startupCheats", "c"]])).body.ok, true);

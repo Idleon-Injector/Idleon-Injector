@@ -4,6 +4,7 @@ import { ActionButton } from "./components/ActionButton.js";
 import { RefreshButton } from "./components/AccountPageChrome.js";
 import {
     CHARACTER_CHANGED,
+    largeFormatter,
     resolveNumberInput,
     resolveValue,
     runBulkSet,
@@ -14,6 +15,7 @@ import { linesIn } from "./EditableNumberRow.js";
 import { announce, replay } from "../../inPlace.js";
 import { hideTooltip, showTooltip } from "../../Tooltip.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
+import { noCommas } from "../../../utils/numberFormat.js";
 
 const { div, span } = van.tags;
 
@@ -63,7 +65,10 @@ export const BulkActionBar = ({ leading = null, actions = [], refresh = null }) 
 
 // The field each Set all value is typed in, so a press with no number there can point at it (refuseSetAll).
 const fieldByValue = new WeakMap();
-const isNumber = (value) => resolveNumberInput(value.val, { fallback: null }) !== null;
+// `big`: amounts that can be huge, typed as "1.2M" too.
+const numberIn = (value, big, opts = {}) =>
+    resolveNumberInput(big ? noCommas(value.val) : value.val, { formatted: big, fallback: null, ...opts });
+const isNumber = (value, big) => numberIn(value, big) !== null;
 
 /** A Set all pressed with no number in its field: nothing is written, and the field pulses and says why. */
 export const refuseSetAll = (value) => {
@@ -93,34 +98,37 @@ export const SetAllNumberControl = ({
     min = 0,
     max = Infinity,
     placeholder = null,
+    big = false,
 }) => {
+    const typedNow = () => (big ? (numberIn(value, big) ?? NaN) : Number(value.val));
     const field = NumberInput({
         ...(placeholder ? { placeholder, "aria-label": placeholder } : {}),
-        mode: "int",
+        // "int" drops the point of "1.2M" as it is typed, and it saves as 12M.
+        mode: big ? "any" : "int",
         value,
         oninput: (e) => (value.val = e.target.value),
         onDecrement: () => {
-            const n = Number(value.val);
+            const n = typedNow();
             const least = resolveValue(min);
             const base = Number.isFinite(n) ? n : Math.max(0, least);
             value.val = String(Math.max(least, base - 1));
         },
         onIncrement: () => {
-            const n = Number(value.val);
+            const n = typedNow();
             const base = Number.isFinite(n) ? n : Math.max(0, resolveValue(min));
             value.val = String(Math.min(max, base + 1));
         },
     });
     fieldByValue.set(value, field);
     return div(
-        { class: () => `account-setall-row${isNumber(value) ? " is-typed" : ""}` },
+        { class: () => `account-setall-row${isNumber(value, big) ? " is-typed" : ""}` },
         label ? span({ class: "account-setall-row__label" }, label) : null,
         div({ class: "account-setall-row__input" }, field),
         SetAllApplyButton({
             label: applyLabel,
             status,
-            onApply: onApply && (() => (isNumber(value) ? onApply() : refuseSetAll(value))),
-            confirm: confirm && (() => (isNumber(value) ? resolveValue(confirm) : null)),
+            onApply: onApply && (() => (isNumber(value, big) ? onApply() : refuseSetAll(value))),
+            confirm: confirm && (() => (isNumber(value, big) ? resolveValue(confirm) : null)),
             disabled,
         })
     );
@@ -156,6 +164,7 @@ export const setAllLines = (container) => linesIn(container, shownBySearch);
  * @param {string|(() => string)} [opts.placeholder] the field's label ("Level"), or what gives it for the open tab
  * @param {() => boolean} [opts.isLevel] whether the number is a level, for the question ("to level 5"): by default when
  *   the field says so
+ * @param {boolean} [opts.big] the lines' amounts can be huge: "1.2M" counts as a number too
  * @param {(result: object, lines: Array) => void} [opts.onDone] called with how the write went (useWriteStatus' run
  *   result) and the lines it was for
  * @param {() => *} [opts.askedFor] what else the question is about (the character in play): when it differs at the
@@ -175,6 +184,7 @@ export const SetAllTool = ({
     minOf = (line) => line.min ?? 0,
     askedFor = () => null,
     onDone = null,
+    big = false,
 }) => {
     const typed = van.state("");
     let typedFor;
@@ -241,7 +251,7 @@ export const SetAllTool = ({
         const o = over().length;
         const l = lowered().length;
         if (!o && !l) return run(all, n, false)();
-        const number = n.toLocaleString("en-US");
+        const number = big && n >= 1e6 ? largeFormatter(n) : n.toLocaleString("en-US");
         const asked = {
             from: button(),
             lowers: () => [askedFor(), ...over().map(keyOf), ...lowered().map(keyOf)],
@@ -274,8 +284,9 @@ export const SetAllTool = ({
         status: bulk.status,
         disabled,
         min: least,
+        big,
         onApply: () => {
-            const n = resolveNumberInput(typed.val, { min: least(), fallback: null });
+            const n = numberIn(typed, big, { min: least() });
             return n === null ? refuseSetAll(typed) : askOrWrite(n);
         },
     });

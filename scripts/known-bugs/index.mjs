@@ -618,6 +618,9 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
             return new Proxy({}, { get: (_, name) => (name === "getImageData" ? blank : () => {}), set: () => true });
         }
         // Focus is only where it went last (the cog board gives it back to the cog its editor was for).
+        click() {
+            this.listeners.click?.({ detail: 0, preventDefault() {}, currentTarget: this, target: this });
+        }
         focus() {
             globalThis.document.activeElement = this;
         }

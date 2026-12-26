@@ -85,7 +85,11 @@ const TopList = () =>
                 key: area.id,
                 drill,
                 active: () => areaActive(area),
-                onclick: () => (drill ? drillInto(area.id, target) : store.openMenu(target)),
+                onclick: () => {
+                    if (drill && !area.opens) return drillInto(area.id, target);
+                    focusFirst = drill && !isRail();
+                    store.openMenu(target);
+                },
             });
         })
     );

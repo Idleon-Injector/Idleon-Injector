@@ -43,7 +43,8 @@ const ClickerGroup = ({ page, key, list, cheat, currency, art, lockedText, tab }
             read.upgrades.map(({ id, name }) =>
                 things.upgrade({
                     id: String(id),
-                    name: cleanName(name),
+                    // As on the clicker's own page: the game writes some small ("tasty Fishbait").
+                    name: cleanName(name).replace(/(^|\s)(?!(?:from|of|the)\b)[a-z]/g, (start) => start.toUpperCase()),
                     picture: `clicker:${art}${id}`,
                     state: upgrades.get(id),
                     price: (cost) => `${formatNumber(Math.ceil(cost))} ${currency}`,

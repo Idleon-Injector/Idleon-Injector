@@ -488,13 +488,14 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
     });
     // Escape drops the question wherever focus is (a click on a tool left it outside the tray), but only on the page
     // showing: a page left open in the background keeps its question, and leaves Escape to the one on screen.
-    document.addEventListener("keydown", (e) => {
+    const onEscape = (e) => {
         if (e.key !== "Escape" || !asking.val || e.defaultPrevented) return;
         // Its line too: a tray laid out with its page (`display: contents`) has no box of its own.
         if (![node, node.children[0]].some((part) => part.getClientRects().length)) return;
         e.preventDefault();
         answer(false);
-    });
+    };
+    van.derive(() => document[asking.val ? "addEventListener" : "removeEventListener"]("keydown", onEscape));
     // `clear`: the player's own Refresh takes back why a tool stopped, as it does on the switches and the page's lines.
     return { node, asking, drop: () => (asking.val = null), clear: () => (failed.val = null) };
 };
