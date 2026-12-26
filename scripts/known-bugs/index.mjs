@@ -756,7 +756,14 @@ export const pressNamed = async (root, name, at = 0) => {
         const one = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
         const says = one && byClass(one, "press-head__name")[0];
         // One that shares its name with another has its number behind it there: "Bell Ring/hr (Method 3)".
-        return says && [name, `${name} (`].includes(plain(text(says)).trim().slice(0, name.length + 2)) ? one : null;
+        return says &&
+            [name, `${name} (`].includes(
+                plain(text(says))
+                    .trim()
+                    .slice(0, name.length + 2)
+            )
+            ? one
+            : null;
     };
     const open = String(named().attributes.class).split(" ").includes("is-open");
     if (!open) await named().listeners.click({ currentTarget: named(), preventDefault() {}, detail: 1 });
