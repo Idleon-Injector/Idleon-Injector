@@ -207,6 +207,10 @@
 }
 
 /* ---- Everything at once ---- */
+/* What a group brings of its own takes the side's whole width. */
+.press-steps-all.is-tools {
+    justify-self: stretch;
+}
 /* All to None | ★ | ★★: a button for each, where Max all stands. */
 .press-steps-all {
     grid-row: 3;
@@ -312,6 +316,33 @@
     .viewport .press-stats .press-tile {
         padding-left: 6px;
     }
+}
+/* Numbers of a kind under a word of their own (an outpost's units), two to a line, each under its own word. */
+.press-kinds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+    margin-top: 12px;
+}
+.press-kinds__title {
+    grid-column: 1 / -1;
+    margin: 0 0 10px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    color: var(--c-text-main);
+}
+.viewport .press-kinds > .press-values.press-field {
+    grid-template-rows: 24px 40px 24px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.viewport .press-kinds > .press-values.press-field .number-input-wrapper {
+    grid-row: 2;
+    grid-column: 1;
+}
+.viewport .press-kinds > .press-values.press-field .save-state {
+    grid-row: 3;
+    grid-column: 1;
 }
 
 /* A tile's note of more than one number (a boat's two levels, a captain's level and bonuses): one under the other. */

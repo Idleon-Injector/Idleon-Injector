@@ -820,17 +820,21 @@ The masterclasses use the World 6 pieces and the Page standards; one page builde
 - **Each masterclass is one sidebar entry, its screens as tabs** (`UpgradesPage`): Grimoire (one page, the bones as small
   tiles over its upgrades), Compass (a tab per path: Elemental, Fighter, Survival, Nomadic, Abominations, the dust over
   each; then Medallions), Tesseract (Upgrades with the tachyons over them, Map Bonuses, a map shown by its monster) and
-  Royal Armory (Upgrades, Resources, Nodes, Royal Statues, Outposts, Lil' Orblet Shop). Their automation is one entry
+  Royal Armory (Upgrades, Resources, each world's as small tiles over the nodes that give them, Royal Statues, Outposts,
+  Lil' Orblet Shop). Their automation is one entry
   in the Automation section, Masterclasses, with a tab per masterclass (Lumi, 2026-11-24); each masterclass page links
   to its own tab beside its title.
 - **An upgrade list is the game's list in its order,** the bonus first, without the game's placeholders. An upgrade
   without a real max (999,999 in the game) shows its level alone and has no Max; Max all fills only the ones with a max.
-- **An outpost opens as a band under its line,** edge to edge, so its rank EXP, type, slots and units sit in the
-  list's columns; a pick starts in the first column. A slot the barracks hasn't opened says so in its place ("Opens at
-  Barracks 3").
-- **A tool's own numbers sit in the tray with it:** Populate's units per outpost are its fields there, one per kind,
-  so the list holds only what saves to the game.
-- **A table tab doesn't take `field-columns`:** it would pull the values off their column names.
+- **An outpost is a map, shown by its monster** (2026-12-24, `royalOutposts.js`), under its world, with everything about
+  it on the right: Glorified, its levels, its type, its slots, then its units and rank EXP under a heading each, two to a
+  line (`under`). Its six slots stand there at once, the kinds for the picked one under them; one the Barracks hasn't
+  opened says the level that opens it ("Barracks 3"). Units are a count per kind, as units of a kind on a map are alike.
+- **What only one page changes at once stands on the right with nothing pressed** (`tools`), its numbers over its buttons:
+  Populate's units per outpost, and Reset to the game's.
+- **A number can have words for one value** (`says`): a node's −1 shows as "Empty". Left as it stands, it saves nothing.
+- **A long cap takes the room of the − and +** on a narrow right side ("250 / 25000", `has-long-cap`), and the
+  room at the picture's sides gives way to a long word: a name never breaks inside a word.
 - **The four masterclasses have their drawings** (Lumi: put all four in): a clasped book with a small skull for the
   Grimoire, a ring and its needle for the Compass, a cube in a cube for the Tesseract, and a knight's helm for the
   Royal Armory.

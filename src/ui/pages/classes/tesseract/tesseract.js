@@ -23,6 +23,7 @@ import {
     readUpgrades,
     spentThings,
     upgradeThings,
+    WORLD_PORTALS,
 } from "../../../components/views/account/masterclassParts.js";
 import { cleanName, toInt } from "../../../components/views/account/accountShared.js";
 
@@ -46,9 +47,7 @@ const CRYSTALS = [
     { key: "yellow", label: "EXP" },
     { key: "blue", label: "AFK" },
 ];
-// Each world's portal, for a map nothing is fought on (a town).
-const PORTALS = ["green", "orange", "blue", "purple", "red", "w6", "w7"].map((name) => `town:${name}`);
-const WORLDS = PORTALS.length;
+const WORLDS = WORLD_PORTALS.length;
 // The game's own names for maps nobody can stand on: only the map one is on counts.
 const NO_MAP = ["PlayerSelect", "Unused", "Z"];
 
@@ -91,7 +90,7 @@ const mapGroups = async (held) => {
                 id: `map-${m}`,
                 name,
                 picture: `mob:${targets[m]}`,
-                instead: PORTALS[w],
+                instead: WORLD_PORTALS[w],
                 lines: ["Kills on its Arcane Crystals"],
                 // Of all three.
                 note: () => amountText(killsOf(`map-${m}`)),

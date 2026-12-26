@@ -623,6 +623,12 @@
     grid-template-columns: clamp(76px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr);
     align-items: center;
 }
+.press-steps > .press-field__word {
+    padding-right: 8px;
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    color: var(--c-text-muted);
+}
 .press-steps .step-picker {
     justify-self: start;
     flex-wrap: wrap;
@@ -670,10 +676,12 @@
 }
 /* On a narrow side a long number takes the room of its − and + (as in a tile, number-input.css), on a small phone any. */
 .viewport [data-press-tight="long"] .press-field .number-input-wrapper[data-signs="most"],
+.viewport [data-press-tight="long"] .press-field .number-input-wrapper.has-long-cap,
 .viewport [data-press-tight="all"] .press-field .number-input-wrapper {
     --room: calc(var(--press-side, 400px) - 166px);
 }
 .viewport [data-press-tight="long"] .press-field .number-input-wrapper[data-signs="most"] > .number-input-btn,
+.viewport [data-press-tight="long"] .press-field .number-input-wrapper.has-long-cap > .number-input-btn,
 .viewport [data-press-tight="all"] .press-field .number-input-wrapper > .number-input-btn {
     display: none;
 }

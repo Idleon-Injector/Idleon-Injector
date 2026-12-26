@@ -130,76 +130,7 @@ afterEach(() => {
     art.clear();
 });
 
-const open = async (file, tab) => {
-    const root = (await importRepo(file)).default.component();
-    if (tab) {
-        await until(() => button(root, tab), `the ${tab} tab`);
-        click(button(root, tab));
-    }
-    const ready = () =>
-        rowsOf(root).length > 0 &&
-        !byClass(root, "account-page-shell__body").some((n) =>
-            String(value(n.attributes.class)).includes("is-hidden-until-ready")
-        );
-    await until(ready, `${file} ${tab ?? ""} to load`);
-    return root;
-};
-
 const LIBRARY = "src/ui/pages/world-3/library/library.js";
-const ARMORY = "src/ui/pages/classes/royal-armory/royal-armory.js";
-const TABS = [
-    [ARMORY, "Resources", "royal"],
-    [ARMORY, "Nodes", "royal"],
-    [ARMORY, "Upgrades", "armory"],
-    [ARMORY, "Royal Statues", "royal-statue"],
-];
-
-for (const [file, tab, kind] of TABS) {
-    const page = `${file.split("/").pop()}${tab ? ` ${tab}` : ""}`;
-
-    test(`${page}: without pictures from the game no row shows a box, and one strip is all that's asked`, async () => {
-        const seen = askGame({ pictures: false });
-        const root = await open(file, tab);
-        assert.equal(rowsOf(root).filter(shows).length, 0);
-        // The menu's own pictures (Stamps' is a stamp, Bundles' an item) are asked beside it, and again while missing.
-        const strips = () =>
-            seen.filter(
-                ([k, ...names]) =>
-                    k === kind && !names.every((name) => MENU.has(name)) && !(k === "class" && names[0] === "1")
-            ).length;
-        await until(() => strips() > 0, "the strip");
-        assert.equal(strips(), 1);
-        assert.ok(rowsOf(root).every((row) => text(byClass(row, "account-row__info")[0]).trim()));
-        assert.equal(byClass(root, "account-row--picture").length, 0, "the save mark stays where it was");
-    });
-
-    test(`${page}: every row shows its own picture; the first are in before the rows show`, async () => {
-        const asked = askGame({});
-        const root = await open(file, tab);
-        const rows = rowsOf(root);
-        assert.ok(rows.length);
-        assert.equal(rows.filter(shows).length, rows.length, "each row has its box from the start");
-        // A row of one value makes room for its save mark on a phone (account.css); a node's table row has its own.
-        const has = (row, name) => String(value(row.attributes.class)).split(" ").includes(name);
-        assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
-        await until(() => rows.every((row) => drawn(row).startsWith(`painted:${kind}:`)), "every picture");
-        assert.ok(asked.every((batch) => batch.length - 1 <= 40));
-        const names = asked.flatMap(([of, ...batch]) => batch.map((name) => `${of}:${name}`));
-        assert.equal(new Set(names).size, names.length, "each picture asked once");
-    });
-}
-
-test("each row's picture is its own: a node by its resource", async () => {
-    askGame({});
-    const nodes = await open(ARMORY, "Nodes");
-    const raw = game.gga.CustomLists.h.RoyalResources;
-    const wanted = raw.map((node) => Number(node[3])).filter((resource) => resource >= 0);
-    const shown = rowsOf(nodes)
-        .filter((row) => /^Node \d+$/.test(text(byClass(row, "account-row__name")[0])))
-        .map((row) => Number(drawn(row).split(":")[2]));
-    assert.deepEqual(shown, wanted);
-});
-
 // World 3's pages show what they have as pictures; a pressed one is big on the right.
 const tilesOf = (root) => byClass(root, "press-tile");
 const openTiles = async (file) => {

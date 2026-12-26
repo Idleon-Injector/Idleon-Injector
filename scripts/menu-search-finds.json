@@ -92,7 +92,7 @@
         { "type": "outposts", "want": ["Classes › Royal Armory › Outposts"] },
         { "type": "militia", "want": ["Classes › Royal Armory › Outposts"] },
         { "type": "clear map", "want": ["Classes › Royal Armory › Outposts"] },
-        { "type": "rg nodes", "want": ["Classes › Royal Armory › Nodes"] },
+        { "type": "rg nodes", "want": ["Classes › Royal Armory › Resources"] },
         { "type": "rg resources", "want": ["Classes › Royal Armory › Resources"] },
         { "type": "orblet shop", "want": ["Classes › Royal Armory › Lil' Orblet Shop"] },
         { "type": "crowns", "want": ["World 5 › Gaming › Rat King"] },

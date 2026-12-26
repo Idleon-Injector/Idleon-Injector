@@ -1,62 +1,84 @@
-/* An opened outpost runs edge to edge under its line, so its fields stay in the list's columns. */
-.viewport .tabbed-list .account-row > .row-detail.outpost-detail {
-    margin-right: calc(-1 * var(--row-pad));
-    margin-left: calc(-1 * var(--row-pad));
-    padding-right: 0;
-    padding-left: 0;
-}
-
-/* A pick starts in the first column and may run across the others; a word saying why it can't be picked yet sits in
-   its place. */
-.outpost-pick__cell {
+/* An outpost's six slots at once, the kinds for the picked one under them. */
+.viewport .press-choices.outpost-slots__all {
+    display: grid;
     grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 10px;
 }
-.outpost-pick__locked {
-    padding-left: 12px;
-    font-size: 0.875rem;
+.viewport .outpost-slots__all .press-choice {
+    padding: 8px 4px;
+    border-radius: 9px;
+    background: var(--c-well-hover);
+}
+.viewport .outpost-slots__all .press-choice:disabled {
+    background: var(--c-panel-dim);
+}
+.outpost-slots__all .press-choice:disabled .press-choice__name {
+    font-weight: 450;
     color: var(--c-text-muted);
 }
-.outpost-add {
-    gap: 6px;
+.outpost-slots__all .press-choice__art {
+    display: none;
 }
-/* A unit's Remove keeps the last column, so the pick still starts in the first. */
-.outpost-pick__cell--short {
-    grid-column: 1 / 3;
+.outpost-slots > div:not(.press-choices) {
+    grid-column: 1 / -1;
 }
-.outpost-pick__extra {
-    grid-column: 3;
-    justify-items: end;
+.outpost-slots .press-steps {
+    grid-template-columns: minmax(0, 1fr);
+}
+/* The picked slot over them says which it is. */
+.outpost-slots .press-steps > .press-field__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+/* Five kinds on one line. */
+.viewport .outpost-slots .press-steps .step-picker {
+    flex-wrap: nowrap;
+    justify-self: stretch;
+}
+.viewport .outpost-slots .step-picker .step-picker__step {
+    padding: 0 4px;
+    font-size: 0.8125rem;
+}
+.outpost-slots .press-steps .press-pick__said {
+    grid-column: 1;
 }
 
-/* A map still to clear has one field, its kills with the game's requirement as the cap ("550 / 4.42K"). On a phone
-   half a line is too narrow for the number, a long cap and its − / +: it takes the whole line. */
-@media (max-width: 760px) {
-    .viewport .outposts-to-clear .value-head .value-cells,
-    .viewport .outpost-kills .value-cells {
-        grid-template-columns: minmax(0, 1fr);
-    }
+/* How many units each outpost gets, and what puts them there. */
+.outpost-count {
+    min-width: 0;
+    margin-bottom: 14px;
 }
-/* The reason runs on one line into the empty room after the column. */
-.outpost-clear .outpost-pick__locked {
-    padding-left: 0;
-    white-space: nowrap;
+.outpost-count .press-field__word {
+    display: block;
+    margin-bottom: 6px;
 }
-
-/* Populate's fields: one label width, so the numbers line up when the tools stack them on a phone. */
-.viewport .tabbed-list__tools .outpost-kind .account-setall-row__label {
-    min-width: 6.5rem;
+.outpost-count .number-input-wrapper {
+    width: 100%;
+    min-width: 0;
 }
-
-/* A resource is one line beside its picture: on a phone its mark and Undo stand at the end of the field's line, as on a
-   narrow window, so the name stays readable. */
-@media (max-width: 600px) {
-    .viewport .account-row--wide-controls.account-row--picture .save-state {
-        top: calc(100% - 28px);
-    }
-    /* As small as on a row of two lines (_account-pages.css), so it stays off the field's + on the narrowest phone. */
-    .viewport .account-row--wide-controls.account-row--picture .save-state__undo {
-        gap: 4px;
-        padding: 0 6px;
-        font-size: 0.75rem;
-    }
+/* "100 / 100" stands whole; a longer number typed scrolls in the field instead of pushing the − and + out. */
+.viewport .press-kinds.outpost-units {
+    column-gap: 8px;
+}
+.viewport .press-page .outpost-count .number-input-wrapper input {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.875rem;
+}
+.outpost-units__run {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+.viewport .outpost-units__run > .account-btn {
+    height: 40px;
+    padding: 0 18px;
+    background: var(--c-btn);
 }
