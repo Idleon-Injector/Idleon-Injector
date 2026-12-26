@@ -139,7 +139,8 @@
 /* A value's word and what it means on the left, its field on the right; what a save says stands in the meaning's place. */
 .viewport .press-values.press-field.cogs-field {
     position: relative;
-    grid-template-rows: auto;
+    grid-template-rows: auto auto;
+    align-content: center;
     grid-template-columns: clamp(104px, calc(var(--press-side, 400px) * 0.4), 168px) minmax(0, 1fr) auto;
     align-items: center;
     min-height: 52px;
@@ -173,9 +174,46 @@
 .viewport .cogs-row--yang .account-row__controls > .pick-in-place__opener {
     display: none;
 }
+.viewport .press-values.press-field.cogs-field > .account-row__controls > .account-btn,
+.viewport .press-values.press-field.cogs-field .number-input-wrapper,
+.viewport .cogs-field .account-row__controls > .pick-in-place__opener,
+.cogs-field .cogs-value {
+    grid-row: 1 / span 2;
+}
 .viewport .press-values.press-field.cogs-field .save-state {
     grid-row: 2;
-    grid-column: 1 / -1;
+    grid-column: 1;
+    justify-self: start;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 8px 0 0;
+    height: auto;
+    min-height: 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: left;
+}
+.viewport
+    .press-values.press-field.cogs-field
+    .save-state:not([class*="save-state--l"]):not([class*="save-state--s"]):not([class*="save-state--e"]) {
+    height: 0;
+    min-height: 0;
+}
+.viewport .cogs-field .save-state--said .save-state__label {
+    padding: 0;
+    line-height: 1rem;
+    text-align: left;
+}
+/* The words alone: the field's red ring marks it already. */
+.viewport .cogs-field .save-state--error .save-state__mark {
+    display: none;
+}
+.cogs-field.is-saving .account-row__bonus + .account-row__name,
+.cogs-field.is-save-failed .account-row__bonus + .account-row__name,
+.cogs-field.is-undo-refused .account-row__bonus + .account-row__name,
+.cogs-field.is-undo-warned .account-row__bonus + .account-row__name,
+.cogs-field.is-undo-offered .account-row__bonus + .account-row__name {
+    display: none;
 }
 .cogs-value {
     grid-column: 2 / -1;

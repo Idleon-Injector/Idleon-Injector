@@ -402,7 +402,7 @@ const CogsEditorRow = ({
             ),
         rowProps: { "data-stat": stat, ...(save?.handlers ?? {}), ...rowProps },
         info: RowTitles(meaning ? { bonus: name, name: meaning } : { name }),
-        controls: [state ? SaveState(state) : null, inputNode],
+        controls: [state ? SaveState({ ...state, className: "save-state--inline" }) : null, inputNode],
     });
 
 // A value the game holds that can't be changed here, as the row's text.
