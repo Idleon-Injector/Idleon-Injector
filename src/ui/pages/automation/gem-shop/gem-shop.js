@@ -2,9 +2,9 @@
  * Automation › Gem shop: which daily and weekly gem shop items the gem shop automation buys, each up to its amount per
  * day or week (empty: the game's limit). There is no Enable all here (Lumi's pick), so no click spends a pile of gems.
  *
- * One tab per group of the game's own gem shop, so each item sits where players know it from: its pages (MTXinfo's
+ * One part per group of the game's own gem shop, so each item sits where players know it from: its pages (MTXinfo's
  * tab.page, named by MTXdescriptions) Cavern (0.0), Time skips (0.1), Time candy (1.0), Resets (1.2), and World 4 to 6
- * (2.2 to 2.4) as one Worlds tab with a section per world, since each of those pages has only two of these items.
+ * (2.2 to 2.4).
  *
  * Reads readComputed("automation", "gemshop") (the gems, every row with today's or this week's buys, its limit, next
  * cost and lock) and saves cheatConfig.automation.gemshop, one { id, on, stopAt } per item.
@@ -15,129 +15,88 @@ import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { setIfChanged } from "../../../utils/index.js";
-import { Said } from "../../../components/inPlace.js";
+import { getOrCreateState, normalCase } from "../../../components/views/account/accountShared.js";
 import {
-    createStaticRowReconciler,
-    getOrCreateState,
-    normalCase,
-} from "../../../components/views/account/accountShared.js";
-import {
-    AutomationPage,
-    AutomationRow,
     AutomationStats,
-    PickRow,
-    automationColumns,
     createAutomationPicks,
     useAutomationTab,
 } from "../../../components/views/account/automation.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
+import {
+    AutomationPress,
+    GroupPart,
+    pickThings,
+    useAutomationPress,
+} from "../../../components/views/account/automationPress.js";
 
-const { div } = van.tags;
+const { div, span } = van.tags;
 
 const CHEAT = "automation gemshop";
-// Each tab's items by the game's ids, in the shop's order; a section's title is null where the tab is one shop page.
-const TABS = [
-    { id: "cavern", label: "Cavern", sections: [[null, ["2_HOUR_LANTERN", "OPAL"]]] },
-    {
-        id: "timeskips",
-        label: "Time skips",
-        sections: [
-            [
-                null,
-                [
-                    "BOTTLED_WIND",
-                    "GAMING_FERTILIZER",
-                    "SAND_OF_TIME",
-                    "COMPOST_BAG",
-                    "SUMMONER_STONE",
-                    "STAMINA_BATTERY",
-                ],
-            ],
-        ],
-    },
-    {
-        id: "candy",
-        label: "Time candy",
-        sections: [[null, ["JUST_ONE,_PLEASE", "BABY'S_FIRST_LOLLY", "KID_IN_A_CANDY_STORE", "ABSOLUTE_SUGAR_MANIAC"]]],
-    },
-    {
-        id: "resets",
-        label: "Resets",
-        sections: [[null, ["REGULAR_TALENT_RESET", "STAR_TALENT_RESET", "PANDORAS_OFFICE_BOX"]]],
-    },
-    {
-        id: "worlds",
-        label: "Worlds",
-        sections: [
-            ["World 4", ["CONSOLE_CHIP", "MAINFRAME_JEWEL"]],
-            ["World 5", ["MIRACLE_CHEST", "ANCIENT_ARTIFACT"]],
-            ["World 6", ["PRISTINE_CHARM", "LIFE_REFILL"]],
-        ],
-    },
+// Each part's items by the game's ids, in the shop's order, with the picture the shop shows (MTXinfo's first column:
+// most are items' own).
+const PARTS = [
+    ["Cavern", { "2_HOUR_LANTERN": "item:Quest90", OPAL: "page:GemP43" }],
+    [
+        "Time skips",
+        {
+            BOTTLED_WIND: "item:Quest72",
+            GAMING_FERTILIZER: "item:Quest73",
+            SAND_OF_TIME: "item:GemP30",
+            COMPOST_BAG: "item:Quest81",
+            SUMMONER_STONE: "item:Quest82",
+            STAMINA_BATTERY: "item:Quest108",
+        },
+    ],
+    [
+        "Time candy",
+        {
+            "JUST_ONE,_PLEASE": "item:Timecandy1",
+            "BABY'S_FIRST_LOLLY": "item:Timecandy2",
+            KID_IN_A_CANDY_STORE: "item:Timecandy3",
+            ABSOLUTE_SUGAR_MANIAC: "item:Timecandy4",
+        },
+    ],
+    [
+        "Resets",
+        {
+            REGULAR_TALENT_RESET: "item:ResetCompleted",
+            STAR_TALENT_RESET: "item:ResetCompletedS",
+            PANDORAS_OFFICE_BOX: "item:ResetBox",
+        },
+    ],
+    ["World 4", { CONSOLE_CHIP: "item:GemQ12", MAINFRAME_JEWEL: "item:GemQ13" }],
+    ["World 5", { MIRACLE_CHEST: "item:GemP20", ANCIENT_ARTIFACT: "page:GemP26" }],
+    ["World 6", { PRISTINE_CHARM: "page:GemP28", LIFE_REFILL: "page:GemP32" }],
 ];
-// The Bought column names the period ("today 3/4", "week 1/10"), so one Amount column fits both; each field's own
-// label says which, where the row folds on a narrow screen and for screen readers.
-const COLUMNS = automationColumns({ values: ["Bought", "Cost"], stopAt: "Amount" });
-const WORD = { day: "today", week: "week" };
+const PICTURES = Object.assign({}, ...PARTS.map(([, items]) => items));
+const WORDS = { day: "today", week: "this week" };
 const PER = { day: "Per day", week: "Per week" };
 
 const GemShopAutomationTab = () => {
     const gems = van.state(null);
     const rows = new Map(); // id -> state of the game's row
-    const lists = TABS.map(() => {
-        const node = div();
-        return { node, reconcile: createStaticRowReconciler(node), switchRow: div() };
-    });
-
-    const ItemRow = ({ id, name, period, limit }) => {
-        const row = getOrCreateState(rows, id, {});
-        return PickRow({
-            picks,
-            id,
-            name: normalCase(name),
-            stopAtTitle: PER[period],
-            stopAtNamed: true,
-            // Empty is the game's limit, as the last read has it (Opal's shrinks near its 60 in total).
-            placeholder: () => String(row.val.limit ?? limit),
-            values: [
-                { name: "Bought", text: () => `${WORD[period]} ${row.val.bought ?? 0}/${row.val.limit ?? limit}` },
-                {
-                    name: "Cost",
-                    quiet: true,
-                    text: () => (row.val.locked ? "Locked" : formatNumber(row.val.cost ?? 0)),
-                },
-            ],
-        });
-    };
+    const page = useAutomationPress();
+    const grids = PARTS.map(([title]) => page.group(title, { three: true }));
+    const body = div(
+        { class: "auto-threes" },
+        ...PARTS.map(([title], i) => GroupPart({ title, hidden: () => !grids[i].ids.val.length }, grids[i].node))
+    );
 
     const tab = useAutomationTab({
         label: "Gem shop automation",
         cheats: [CHEAT],
-        switchColumn: COLUMNS.on,
-        shownIn: lists.slice(1).map(({ switchRow }) => switchRow), // every other tab has its own copy of the switch
+        shownIn: [body],
         read: async (saved) => {
             const data = await readComputed("automation", "gemshop");
+            await page.ready(data.items.map(({ id }) => PICTURES[id]));
             picks.sync(saved.gemshop);
             gems.val = data.gems;
-            const byId = new Map(data.items.map((item) => [item.id, item]));
-            TABS.forEach(({ sections }, i) => {
-                // A row the game no longer has at its place (readRow) is left out.
-                const shown = sections.map(([title, ids]) => [title, ids.filter((id) => byId.has(id))]);
-                lists[i].reconcile(shown.flatMap(([, ids]) => ids).join("|"), () =>
-                    shown.flatMap(([title, ids]) => {
-                        const items = ids.map((id) => ItemRow(byId.get(id)));
-                        return title === null ? items : [AccountSection({ title, body: items })];
-                    })
-                );
-            });
-            // Each copy reads after its click as the first tab's switch does: the switches only, not the items, so an
-            // Off pressed right after never waits behind the gem shop's read.
-            for (const { switchRow } of lists.slice(1))
-                if (!switchRow.firstChild)
-                    switchRow.append(
-                        AutomationRow({ entry: automation, onSwitched: tab.readSwitches, column: COLUMNS.on })
-                    );
             for (const item of data.items) setIfChanged(getOrCreateState(rows, item.id, {}), item);
+            // An item the game no longer has at its place (readRow) is left out.
+            PARTS.forEach(([, items], i) =>
+                grids[i].show(
+                    Object.keys(items).flatMap((id) => data.items.filter((item) => item.id === id).map(itemThing))
+                )
+            );
         },
     });
     const [automation] = tab.entries;
@@ -149,34 +108,54 @@ const GemShopAutomationTab = () => {
         afterSave: tab.afterSave,
         item: "an item",
     });
+    const things = pickThings({ picks, tab });
+
+    const itemThing = ({ id, name, period }) => {
+        const now = () => rows.get(id).val;
+        const { stopAt } = picks.get(id);
+        const word = WORDS[period];
+        // Its amount, or the game's limit as the last read has it (Opal's shrinks near its 60 in total).
+        const most = () => Math.min(stopAt.val ?? Infinity, now().limit);
+        return things.thing({
+            id,
+            name: normalCase(name),
+            picture: PICTURES[id],
+            stopAt: PER[period],
+            placeholder: () => (now().limit ? `Max ${now().limit}` : "None left"),
+            shut: () => Boolean(now().locked),
+            note: () => span(now().limit ? `${now().bought} / ${most()} ${word}` : "None left"),
+            facts: [
+                () => (now().limit ? `${now().bought} of ${now().limit} bought ${word}` : "None left to buy"),
+                () =>
+                    now().locked ? "Not unlocked yet" : now().cost ? `Next one ${formatNumber(now().cost)} gems` : "",
+            ],
+            waits: () => (now().limit && now().bought >= most() ? `Enough for ${word}.` : ""),
+        });
+    };
 
     tab.load();
 
-    return AutomationPage({
+    return AutomationPress({
+        page,
         title: "Gem shop",
-        page: "automation.gemshop",
         description: "Buys switched-on daily and weekly items with gems, each up to its amount.",
         // In full, as the gem shop shows them.
-        total: AutomationStats(() =>
-            gems.val === null ? [] : [["", `Gems: ${Number(gems.val).toLocaleString("en-US")}`]]
-        ),
-        // Each tab is its own table, led by Gem shop's switch: the first tab's from the read, the others a copy.
-        tabs: TABS.map(({ id, label }, i) => ({
-            id,
-            label,
-            columns: COLUMNS,
-            body: [
-                AccountSection({ title: "Settings", body: i === 0 ? tab.switches : lists[i].switchRow }),
-                COLUMNS.head("Item"),
-                lists[i].node,
-            ],
-        })),
-        wrap: true, // five tabs: on a phone the last ones go to a second row, as Farming's do
+        total: AutomationStats(() => (gems.val === null ? [] : [[Number(gems.val).toLocaleString("en-US"), "gems"]])),
+        what: "the gem shop",
+        name: "Gem shop item",
+        views: [
+            {
+                tab,
+                word: (n) => (n === 1 ? "gem shop item" : "gem shop items"),
+                things: page.all,
+                resave: picks.resave,
+            },
+        ],
+        body,
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
         busy: () => tab.loading.val,
-        notices: Said({ said: tab.waiting.over(van.state(null)), className: "said--line" }),
-        what: "the gem shop",
+        clear: things.clear,
     });
 };
 
@@ -185,7 +164,17 @@ export default definePage({
     world: "automation",
     system: "Gem shop",
     description: "Daily and weekly gem shop items bought for you, each up to its amount.",
-    keywords: ["Gem shop", "Gems", "Daily", "Weekly", "Lantern", "Time candy", "Bottled wind", "Talent reset"],
-    tabs: TABS.map(({ id, label }) => ({ id, label })),
+    keywords: [
+        "Gem shop",
+        "Gems",
+        "Daily",
+        "Weekly",
+        "Lantern",
+        "Time candy",
+        "Bottled wind",
+        "Talent reset",
+        "Cavern",
+        "Time skips",
+    ],
     component: GemShopAutomationTab,
 });

@@ -156,11 +156,14 @@ test("a found part is its row on the open page, its tab opened first, and nothin
     const pane = {
         offsetParent: {},
         getAttribute: () => "account.bubba",
-        querySelectorAll: () => [
-            node("Free levels", true, { row }),
-            node("Kill (count)", false, { pane: hiddenPane }),
-            node("Heading", true, {}),
-        ],
+        querySelectorAll: (what) =>
+            what === ".press-tile"
+                ? []
+                : [
+                      node("Free levels", true, { row }),
+                      node("Kill (count)", false, { pane: hiddenPane }),
+                      node("Heading", true, {}),
+                  ],
     };
     globalThis.document = {
         querySelector: () => ({ children: [pane] }),
@@ -206,6 +209,31 @@ test("a line the game names is its own row, not a picture slot that holds it fur
     });
     const line = { bonus: "+10% Total Defence" };
     assert.equal(findPart("w4.lab.chips", "Grounded Nanochip", line), owned);
+});
+
+// Review of #740: 41 of World 2's answers opened the page and showed nothing.
+test("a number that shows only once its picture is pressed is found by that picture", (t) => {
+    const tile = (search) => {
+        const node = { dataset: { search }, offsetParent: {}, querySelector: () => null };
+        return Object.assign(node, { closest: () => node });
+    };
+    const [shop, records] = [tile("Shop Timer Respawn"), tile("Records Best on a warrior")];
+    const pane = {
+        offsetParent: {},
+        getAttribute: () => "w2.killroy",
+        querySelectorAll: (what) => (what === ".press-tile" ? [shop, records] : []),
+    };
+    globalThis.document = {
+        querySelector: () => ({ children: [pane] }),
+        createTreeWalker: () => ({ nextNode: () => null }),
+    };
+    globalThis.NodeFilter = { SHOW_TEXT: 4 };
+    t.after(() => {
+        delete globalThis.document;
+        delete globalThis.NodeFilter;
+    });
+    assert.equal(findPart("w2.killroy", "Best on a warrior"), records);
+    assert.equal(findPart("w2.killroy", "Not there"), null);
 });
 
 // Review of #638: a crop's plot, on another tab, was lit while the Crop Depot's rows were still being made.
@@ -255,6 +283,17 @@ test("a line that names its tab waits for that tab's rows, and never opens anoth
 });
 
 // Review of #632: these stand in the card of a slot or sushi, so lighting them on the page led nowhere.
+test("what stands on the right of a pressed thing only is found as its tab", () => {
+    for (const [query, tab] of [
+        ["rarity", "Sailing › Captains"],
+        ["recruitment pool", "Sailing › Captains"],
+        ["black stars", "Gaming › Palette"],
+        ["forms found", "Gaming › Garden"],
+        ["gold nuggets dug", "Gaming › Imports"],
+    ])
+        assert.equal(listed(query)[0], `World 5 › ${tab}`, `${query}: ${listed(query).join("; ")}`);
+});
+
 test("what stands only in a card is found as its tab, whose line says to press one", async () => {
     const { default: page } = await importRepo("src/ui/pages/world-7/sushi-station/sushi.js");
     const { PAGE_PARTS } = await importRepo("src/ui/menu/pageParts.js");

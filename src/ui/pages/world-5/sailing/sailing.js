@@ -66,6 +66,7 @@ const boatLooks = () => {
     return { read, of: (boat) => `boat:${look(boat).val}` };
 };
 
+const DAVEY_GIVES = "1.50x Boat Speed, Loot Value, Artifact Find and Captain EXP each";
 const readBoats = async ({ held, looks }) => {
     const [rawBoats, davey] = await Promise.all([gga("Boats"), gga("GemItemsPurchased[8]")]);
     const boats = rowsOf(rawBoats);
@@ -80,7 +81,8 @@ const readBoats = async ({ held, looks }) => {
                     id: "davey",
                     name: "Davey Jones Training",
                     picture: "page:GemP53",
-                    lines: ["1.50x Boat Speed, Loot Value, Artifact Find and Captain EXP each", "From the gem shop."],
+                    lines: [DAVEY_GIVES, "From the gem shop."],
+                    search: DAVEY_GIVES,
                     // The buys the game holds, above the shop's 8 too: the field brings them down.
                     fields: [
                         { label: "Bought", path: "GemItemsPurchased[8]", value: toInt(davey, { min: 0 }), max: 8 },
@@ -178,7 +180,7 @@ const readCaptains = async ({ held }) => {
             },
             {
                 key: `amount${n}`,
-                label: "Amount",
+                label: n === 1 ? "First amount" : "Second amount",
                 path: `Captains[${slot}][${n + 4}]`,
                 value: toInt(captain[n + 4], { min: 0 }),
                 // No kind, or one this page doesn't know, has no most.
@@ -192,6 +194,7 @@ const readCaptains = async ({ held }) => {
             looks: CAPTAIN_LOOKS,
             // Two lines for the bonuses either way: the levels stand on one line.
             note: () => noteLines(`Lv ${held(id, "level")}`, bonuses()[0] ?? "\u00a0", bonuses()[1] ?? "\u00a0"),
+            search: () => bonuses().join(" "),
             bare: () => false,
             fields: [
                 { key: "level", path: `Captains[${slot}][3]`, value: toInt(captain[3], { min: 0 }) },
@@ -396,11 +399,22 @@ const readLootPile = async () => {
 
 // ---- The page ----------------------------------------------------------------------------------------------------
 
+// `inCards`: what stands on the right of a pressed one only, so the search opens the tab.
 const TABS = [
     {
         id: "boats",
         label: "Boats",
-        keywords: ["Davey Jones Training", "Davey Jones", "Gem shop", "Limited", "Fomo", "Loot Value", "Boat Speed"],
+        keywords: [
+            "Davey Jones Training",
+            "Davey Jones",
+            "Gem shop",
+            "Limited",
+            "Fomo",
+            "Loot Value",
+            "Boat Speed",
+            "Bought",
+        ],
+        inCards: ["Bought"],
     },
     {
         id: "captains",
@@ -413,13 +427,17 @@ const TABS = [
             "Captain rarity",
             "Remove captain",
             "Artifact Find",
+            "Recruitment pool",
+            "Rarity",
         ],
+        inCards: ["Rarity"],
     },
     { id: "islands", label: "Islands", keywords: ["Clouds", "Sailing map"] },
     {
         id: "artifacts",
         label: "Artifacts",
-        keywords: ["Ancient", "Eldritch", "Sovereign", "Omnipotent", "Transcendent", "Verisimilitude"],
+        keywords: ["Ancient", "Eldritch", "Sovereign", "Omnipotent", "Transcendent", "Verisimilitude", "Tier"],
+        inCards: ["Tier"],
     },
     { id: "lootpile", label: "Loot Pile", keywords: ["Currency", "Treasure", "Gold Bars", "Sailing currency"] },
 ];

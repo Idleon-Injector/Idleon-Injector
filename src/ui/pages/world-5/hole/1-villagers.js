@@ -171,9 +171,9 @@ const TABS = [
                     .map(({ n, bonus }) => ({
                         id: `measurement${n}`,
                         name: bonus.replace(/ %$/, ""),
-                        picture: `hole:Measure${n}`,
                         // Some boost the same thing: each keeps its number.
-                        lines: [`Measurement ${n + 1}`],
+                        full: `${bonus.replace(/ %$/, "")} (Measurement ${n + 1})`,
+                        picture: `hole:Measure${n}`,
                         search: `Measurement ${n + 1}`,
                         fields: [{ path: `Holes[22][${n}]`, value: toNum(data.holes[22]?.[n], 0) }],
                     })),
