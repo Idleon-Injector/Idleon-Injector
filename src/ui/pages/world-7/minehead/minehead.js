@@ -83,7 +83,8 @@ const MineheadPage = () => {
             {
                 id: "upgrades",
                 label: "Upgrades",
-                note: () => `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`,
+                note: () =>
+                    doublers.capacity.val ? `${doublers.selected.val.length} of ${doublers.capacity.val} doubled` : "",
                 things: upgrades,
             },
         ];

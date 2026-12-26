@@ -83,7 +83,7 @@ const isPlace = ({ kind, target }, id) =>
     id && !kind && placeOf(target) === id && !target.tab && !target.part && !target.bonus;
 /** A page's picture, as its title has it: a clicker by itself, any other page by its system. */
 const pictureOf = (page) => PagePicture(page.system === "Clickers" ? page.tab : page.system, PICTURE, page.system);
-/** A cheat's own picture, a setting of no cheat's the Settings page's. */
+/** A cheat's own picture or line icon, a setting of no cheat's the Settings page's. */
 const pictureOfCheat = (command) => {
     const { picture, drawing } = cheatPicture(command);
     return PagePicture(picture, PICTURE, drawing);
@@ -122,7 +122,8 @@ const cheatAnswer = ({ target, command: typed }, { cheatRows }) => {
         // The game writes "|" where a long item name breaks.
         name: picked ? VALUE_COMMANDS[command].says(picked.replace(/\|/g, " ")) : row.label,
         where: typed,
-        picture: () => pictureOfCheat(command),
+        // "Drop Copper" shows the copper.
+        picture: () => pictureOfCheat(picked ? typed : command),
         target,
         // A command that takes its value from a list is a place to go to, until the words pick one.
         row: VALUE_COMMANDS[command] && !picked ? null : row,

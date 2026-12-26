@@ -52,8 +52,8 @@ test("Stamps & Bribes has the stamp and Resource Fund the pig, as pictures and a
     assert.notEqual(drawing("Resource Fund"), drawing("Stamps"));
 });
 
-test("a view outside the menu's pages (History, Save copies) shows its title alone", async () => {
+test("a view outside the menu's pages (History, Backups) shows its title alone", async () => {
     const { AccountTabHeader } = await importRepo("src/ui/components/views/account/components/AccountTabHeader.js");
-    const header = AccountTabHeader({ title: "Save copies" });
+    const header = AccountTabHeader({ title: "Backups" });
     assert.equal(byClass(header, "account-tab-header__icon").length, 0);
 });

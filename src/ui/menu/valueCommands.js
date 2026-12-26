@@ -79,6 +79,12 @@ export const VALUE_COMMANDS = {
     },
 };
 
+// The game's own leftovers among its items and monsters ("ERROR", "Filler", "Not Yet", "_"): no player looks for one.
+const LEFTOVER = /^(error|error item|null|filler.*|not yet|_+)$/i;
+/** Whether an entry of the cheat list is for such a leftover: the search and the fields don't offer it. Its code still runs. */
+export const isLeftover = ({ value, message = "" }) =>
+    /^(drop|nomore|multiplestacks|spawn) /.test(value) && LEFTOVER.test(message);
+
 /** The value command `value` is one entry of ("spawn rift2" -> "spawn"), or "". */
 export const valueCommandOf = (value) =>
     Object.keys(VALUE_COMMANDS).find((command) => value.startsWith(`${command} `)) ?? "";

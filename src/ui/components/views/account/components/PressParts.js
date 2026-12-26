@@ -97,7 +97,8 @@ export const useTiles = (press) => {
         const now = JSON.stringify(key);
         if (now === made) return false;
         made = now;
-        const [at] = [...press.tiles].find(([, { node }]) => node === document.activeElement) ?? [];
+        const before = [...press.tiles];
+        const [at] = before.find(([, { node }]) => node === document.activeElement) ?? [];
         if (press.open.rawVal !== null && !ids.includes(press.open.rawVal)) press.close();
         if (each) {
             side.forget([...had.keys()].filter((id) => each.get(id) !== had.get(id)));
@@ -105,6 +106,9 @@ export const useTiles = (press) => {
             had = each;
         } else side.forget();
         make();
+        // The tiles a page makes once (Arcade's balls over its upgrades) weren't made again and stay known.
+        for (const [id, tile] of before)
+            if (tile.node.isConnected && ids.includes(id) && !press.tiles.has(id)) press.tiles.set(id, tile);
         if (at !== undefined) press.tiles.get(at)?.node.focus({ preventScroll: true });
         return true;
     };
@@ -150,6 +154,9 @@ export const BigPicture = (press, key, scale = null, trim = false) =>
             return now ? pictureIn(now, bigBox(press), scale, trim) : NOTHING;
         },
     });
+
+/** An empty or a closed place where the pressed thing's picture would be: `icon` says which (Icons.Lock). */
+export const PressBlank = (icon) => span({ class: "press-blank" }, span(icon()));
 
 /** A pressed thing that is one level: its head, then the level with its word before it (`row`: ClampedLevelRow's own). */
 export const PressLevel = ({ art, name, lines = [], warning = "", word = "Level", extra = () => [], ...row }) =>

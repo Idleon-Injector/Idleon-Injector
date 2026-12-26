@@ -172,10 +172,11 @@ const PICTURES = {
     "Gem shop": { item: "PremiumGem", light: "#51c6d6" },
     "Item drops": { item: "Grasslands1", light: "#52c46f" },
     Fountain: { item: "PureWater", light: "#51c5d6" },
-    Cogs: { item: "Quest57", light: "#b9936e" },
+    Cogs: { cog: "1A1", light: "#b9936e" },
 };
 
 const placeOf = (name) => {
+    if (!name) return null; // a cheat with a line icon (menu/cheatPictures.js)
     const own = SAME[name] ?? name;
     return own in PICTURES || own.includes(":") ? own : null;
 };
@@ -187,7 +188,7 @@ export const lightOf = (name) => LIGHTS[name] ?? PICTURES[placeOf(name)]?.light 
 // A place's kind and name in the game; a picture named by them is its own.
 const partsOf = (name) => {
     if (!(name in PICTURES)) return name.split(":");
-    const kind = ["town", "page", "item", "card"].find((one) => PICTURES[name][one]);
+    const kind = ["town", "page", "item", "card", "cog"].find((one) => PICTURES[name][one]);
     return [kind, PICTURES[name][kind]];
 };
 const keyOf = (name) => partsOf(name).join(":");

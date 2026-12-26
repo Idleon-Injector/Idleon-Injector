@@ -8,7 +8,7 @@
     --art-scale: 1.5;
 }
 .gifts-page .press-head__art {
-    --art-scale: min(var(--press-big) / 2 - 0.5, var(--press-choice) * 2 - 2);
+    --art-scale: max(1, min(var(--press-big) / 2 - 0.5, var(--press-choice) * 2 - 2));
 }
 .gifts-page .press-stack {
     --art-scale: 1;

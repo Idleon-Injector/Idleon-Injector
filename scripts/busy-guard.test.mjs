@@ -54,8 +54,6 @@ const pressAll = async (root, names) => {
     return rows;
 };
 const tileNames = (root) => byClass(root, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]));
-const switchRows = (root, words) =>
-    byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === words);
 
 async function openPage(file, ready) {
     const root = (await importRepo(file)).default.component();
@@ -335,21 +333,30 @@ test("Hat Rack: a reload asked for while two hat switches save waits for both", 
     });
     gga.Spelunk[46] = [];
     gga.Cards[1] = [];
-    const root = await openPage("src/ui/pages/world-3/hat-rack/hat-rack.js", (r) => switchRows(r, "").length > 1);
-    const [first, second] = switchRows(root, "");
-    const [one, two] = [first, second].map((row) => row.attributes["data-item"]);
+    const root = await openPage(
+        "src/ui/pages/world-3/hat-rack/hat-rack.js",
+        (r) => byClass(r, "press-tile").length > 1
+    );
+    const tiles = byClass(root, "press-tile").slice(0, 2);
+    const [one, two] = tiles.map((tile) => tile.attributes["data-search"].split(" ").at(-1));
+    const flips = [];
+    for (const tile of tiles) {
+        const { box } = (await pressOne(root, text(byClass(tile, "press-tile__name")[0]))).switches["On rack"];
+        flips.push(() => box.listeners.change({ target: { checked: true } }));
+    }
+    const isOn = (tile) => !classes(tile).includes("is-bare");
 
     // Each flip writes the hat, the rack's length and the Slab; each change then reads the rack itself.
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => flip(first, true),
-        second: () => flip(second, true),
+        first: flips[0],
+        second: flips[1],
         pageReads: ["gga.Spelunk[46]"],
     });
-    await until(() => wordsOf(second) === "On rack", "the second hat to show");
+    await until(() => isOn(tiles[1]), "the second hat to show");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.deepEqual([...gga.Spelunk[46]], [one, two], "both flips landed");
-    assert.equal(wordsOf(first), "On rack");
+    assert.ok(isOn(tiles[0]));
 });
 
 test("Construction Buildings: a reload asked for while two level edits save waits for both, then reads", async (t) => {

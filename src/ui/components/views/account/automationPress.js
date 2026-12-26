@@ -226,11 +226,19 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     /**
      * A grid of things: { id, name, picture ("kind:name", or a function), note, bare, trouble, search, detail(page),
      * onTile(node), scale (its own step), whole (never cut) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
-     * there is room. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
+     * there is room; `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
+     * Fire), and a thing's own picture stands on the right. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
      */
     page.group = (
         key,
-        { small = false, three = false, nine = false, box: most = small ? SMALL : box, scale: step = scale } = {}
+        {
+            small = false,
+            three = false,
+            nine = false,
+            words = false,
+            box: most = small ? SMALL : box,
+            scale: step = scale,
+        } = {}
     ) => {
         const tileWide = (width) => tileWidth(width, { three, most: nine ? 9 : 8 });
         const ids = van.state([]);
@@ -263,7 +271,10 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
         };
         const node = BoxGrid({
             box: () => own.val,
-            className: small ? "auto-small" : three ? "auto-three" : nine ? "auto-nine" : "",
+            className: joinClasses(
+                small ? "auto-small" : three ? "auto-three" : nine && "auto-nine",
+                words && "auto-words"
+            ),
         });
         let signature = null;
         const tileOf = (thing) => {
@@ -310,7 +321,7 @@ export const heldText = (value) => formatNumber(value < 1000 ? Math.floor(value)
 
 /**
  * The level a thing is at, and where the automation stops: "587, stops at 800" ("587 to 800" in a tile `width` px wide
- * that has no room for it), "870, done" once it is there, or its max ("587 / 1,394"). At its end the
+ * that has no room for it, "48.9 to 75%"), "870, done" once it is there, or its max ("587 / 1,394"). At its end the
  * number steps back.
  */
 export const levelNote = (level, { stopAt = null, max = null, width = Infinity, text = plain, word = "Lv" }) => {
@@ -318,15 +329,13 @@ export const levelNote = (level, { stopAt = null, max = null, width = Infinity, 
     if (end === null) return span({ class: "auto-level is-short" }, `${word} `, span(text(level)));
     const [now, last] = [text(level), text(end)];
     const fits = (words) => `${now}${words}`.length * 7 < width;
-    const says =
-        end !== stopAt
-            ? ` / ${last}`
-            : level >= end
-              ? ", done"
-              : fits(`, stops at ${last}`)
-                ? `, stops at ${last}`
-                : ` to ${last}`;
-    return span({ class: level >= end ? "auto-level" : "auto-level is-short" }, span(now), says);
+    const short = end === stopAt && level < end && !fits(`, stops at ${last}`);
+    const says = end !== stopAt ? ` / ${last}` : level >= end ? ", done" : short ? ` to ${last}` : `, stops at ${last}`;
+    return span(
+        { class: level >= end ? "auto-level" : "auto-level is-short" },
+        span(short ? now.replace(/%$/, "") : now),
+        says
+    );
 };
 
 /* ---- The lines of a pressed thing, and of the automation itself ---- */
@@ -906,7 +915,13 @@ export const AutomationPress = ({
             stack: () => {
                 const pictured = shown().filter(({ picture }) => resolveValue(picture));
                 const working = pictured.filter((thing) => !thing.bare?.());
-                return working.length ? working : pictured;
+                // Things that share one picture show it once.
+                const looks = new Map();
+                for (const thing of working.length ? working : pictured) {
+                    const look = resolveValue(thing.picture);
+                    if (!looks.has(look)) looks.set(look, thing);
+                }
+                return [...looks.values()];
             },
             tools: (ask) => (bulk ? [bulk.tools(ask)].flat() : []),
             activeId,
