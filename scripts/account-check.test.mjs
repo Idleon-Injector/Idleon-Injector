@@ -437,6 +437,43 @@ test("a check the server can't make says so, and Check again reads it", async (t
     await until(() => /^Your save: /.test(title(page)), "the check");
 });
 
+test("an outpost's link to something it can't link to is found, says where, and Fix takes it off", async () => {
+    const { cleanName } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
+    const links = (map, type, first, second) =>
+        Object.assign([...gga.RoyalMaps[map]], { 8: first, 9: second, 10: type });
+    const saved = [gga.RoyalMaps[1], gga.RoyalMaps[2]];
+    const found = () => checkSave().problems.filter(({ path }) => path.startsWith("RoyalMaps"));
+    try {
+        // What each type may link to: nodes for a depot (0) and a savage (2), outposts for a support camp (1).
+        gga.RoyalMaps[1] = links(1, 0, 3, -1);
+        gga.RoyalMaps[2] = links(2, 1, 1001, 1015);
+        assert.deepEqual(found(), []);
+        gga.RoyalMaps[1] = links(1, 2, 4, 1015);
+        gga.RoyalMaps[2] = links(2, 1, 1001, 7);
+        assert.deepEqual(
+            found().map(({ path, what }) => [path, what]),
+            [
+                ["RoyalMaps[1][9]", "links to something that isn't a node"],
+                ["RoyalMaps[2][9]", "links to something that isn't an outpost"],
+            ]
+        );
+        gga.RoyalMaps[2] = links(2, 1, 1001, -1);
+        // A depot left on what a camp links to: the game's collecting stops there.
+        gga.RoyalMaps[1] = links(1, 0, 1015, 1002);
+        const page = await opened();
+        const line = said(page)[rows(page).indexOf(rowOf(page, "RoyalMaps[1]"))].join(" ");
+        assert.match(line, new RegExp(`The outpost on ${cleanName(globals.cList.MapDispName[1])} links to something`));
+        const [{ path, fix }] = found();
+        assert.equal(path, "RoyalMaps[1][8…9]");
+        writePaths(fix);
+        assert.deepEqual(gga.RoyalMaps[1].slice(8, 10), [-1, -1]);
+        assert.deepEqual(found(), []);
+    } finally {
+        [gga.RoyalMaps[1], gga.RoyalMaps[2]] = saved;
+    }
+});
+
 test("a clean save says no problems; the shadowban alone is a quiet line and leaves the sidebar unmarked", async () => {
     const saved = { ...structuredClone(BROKEN), ItemQuantity: [...gga.ItemQuantity] };
     gga.ItemQuantity = [1, 2, 3, 4];

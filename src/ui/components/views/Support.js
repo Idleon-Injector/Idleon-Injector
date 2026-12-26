@@ -88,6 +88,7 @@ const placeWords = ({ path, place }) => {
     } else if (place.kind === "vial") text = place.name ? normalCase(place.name) : `Vial${many} ${numbers}`;
     else if (place.kind === "stamp")
         text = place.name ? cleanName(place.name) : `Stamp${many} ${numbers} in ${STAMP_TABS[place.tab]}`;
+    else if (place.kind === "outpost") text = `The outpost on ${cleanName(place.name, `map ${place.n}`)}`;
     else text = `Account option ${numbers}`;
     return { text, kind: place.kind };
 };
