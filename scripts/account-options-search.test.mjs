@@ -25,7 +25,7 @@ const page = { label: "Talent Book", where: "World 1", words: [], target: { worl
 const cheat = {
     kind: "Cheat",
     label: "talent points",
-    where: "Cheat · Cheats › General",
+    where: "Cheats › General",
     command: "talent points",
     description: "Free talent points",
     target: { view: "CHEATS", cheat: "talent points" },
@@ -106,8 +106,8 @@ test("the slots are lines of the one list; the keys walk to them and Enter opens
     await type("quick tap");
     await until(() => answers().length > 3, "the slots to show");
     const lines = answers().map(text);
-    assert.equal(lines[0], "#1 Storage Chest - Quick TapAccount Options", "its name, then where it is");
-    assert.match(lines[3], /^\d+ more in Account OptionsOpens them there$/, "the rest is one line");
+    assert.equal(lines[0], "Storage Chest - Quick TapAdvanced › Account Options › #1", "its name, then where it is");
+    assert.match(lines[3], /^\d+ more in Account OptionsAdvanced$/, "the rest is one line");
 
     await key("ArrowDown");
     assert.equal(picked(), lines[1]);

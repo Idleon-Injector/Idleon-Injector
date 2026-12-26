@@ -16,13 +16,13 @@ export const lastUsed = () => {
     }
 };
 
-export const remember = ({ kind, label, where, note, command, target }) => {
+export const remember = ({ kind, label, name, where, command, target }) => {
     const id = JSON.stringify(target);
     const rest = lastUsed().filter((entry) => JSON.stringify(entry.target) !== id);
     try {
         localStorage.setItem(
             KEY,
-            JSON.stringify([{ kind, label, where, note, command, target }, ...rest].slice(0, KEPT))
+            JSON.stringify([{ kind, label, name, where, command, target }, ...rest].slice(0, KEPT))
         );
     } catch {
         // A full or blocked storage: the search goes on without it.

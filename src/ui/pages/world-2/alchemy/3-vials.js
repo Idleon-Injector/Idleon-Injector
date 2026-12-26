@@ -209,7 +209,7 @@ const VialTab = () => {
                             level: known.get(each.id)?.level ?? van.state(now),
                         };
                         // One line each and kept, so a question can tell whether its vials changed while it was open.
-                        vial.line = { vial, valueState: vial.level, max: MAX_VIAL_LEVEL, path: vial.path };
+                        vial.line = { id: vial.id, vial, valueState: vial.level, max: MAX_VIAL_LEVEL, path: vial.path };
                         return vial;
                     });
                     grid.replaceChildren(...vials.val.map(tile));

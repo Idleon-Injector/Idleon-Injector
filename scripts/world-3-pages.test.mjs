@@ -582,6 +582,31 @@ test("Death Note: a kill count saves to the character on its row, whoever is in 
     switchCharacter("Lumi_Main");
 });
 
+test("Death Note: History says a mob's kills as the page shows them, not the game's countdown", async () => {
+    gga.UserInfo[0] = "Lumi_Main";
+    gga.CustomLists.h.MapDetails = gga.CustomLists.h.MapDetails.map((map) => [[Number(map[0][0]), 0, 0]]);
+    const required = gga.CustomLists.h.MapDetails[0][0][0];
+    gga.KillsLeft2Advance[0][0] = required - 2;
+    gga.PlayerDATABASE.h.Lumi_Main.h.KillsLeft2Advance[0][0] = required - 2;
+    const row = playerRow(await pressMob(await openDeathNote()), "Lumi_Main");
+    const [input] = elements(row).filter((node) => node.nodeName === "input");
+    // Key by key, as a player types it: more than the map asks for, so the game's counter goes below 0.
+    const kills = String(required + 5000);
+    for (let n = 1; n <= kills.length; n++) {
+        input.value = kills.slice(0, n);
+        input.listeners.input({ target: input });
+    }
+    row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    await until(() => gga.KillsLeft2Advance[0][0] === -5000, "the kills to save");
+
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { lineOf } = await importRepo("src/ui/services/changeWords.js");
+    const { formatNumber } = await importRepo("src/ui/utils/numberFormat.js");
+    const line = lineOf((await fetchChanges()).actions[0], { cheats: [] });
+    assert.deepEqual(line.change, { before: "2", after: formatNumber(Number(kills)) });
+    assert.match(line.picture, /^mob:/);
+});
+
 // A talent is named once in the game's list, so its name finds its id; a book row is one with a field.
 const { normalCase } = await importRepo("src/ui/components/views/account/accountShared.js");
 const talentNames = gga.CustomLists.h.TalentIconNames.map(normalCase);
@@ -1009,7 +1034,10 @@ const pressed = (node) => {
 const undoOn = (row) => byClass(row, "save-state__undo").some((button) => !isHidden(button));
 // The fake page has no closest(): a skull option answers for the pick it sits in, as in the menu.
 const inPick = (option) =>
-    Object.assign(option, { closest: (selector) => (selector.includes(".pick-in-place") ? {} : null) });
+    Object.assign(option, {
+        closest: (selector) =>
+            selector === ".pick-in-place__option" ? option : /\.pick-in-place(,|$)/.test(selector) ? {} : null,
+    });
 
 test("Death Note: a miniboss's skull follows its own steps, and every miniboss has its slot", async () => {
     setMinibosses([0, 99, 100, 1_000_000]);

@@ -47,6 +47,9 @@ import {
 
 const { div, img, p, span } = van.tags;
 const OWNERSHIP_PATH = "OptionsListAccount[311]";
+// What History says of a save: how many are owned (a letter each); what an item gives only goes along.
+const OWNED = { word: (codes) => `${String(codes ?? "").length} owned` };
+const GIVEN = { beside: true };
 // An item's picture in the game, and how big it is drawn: in the grid and on the right.
 const SIZE = 40;
 const TILE = 2;
@@ -210,10 +213,15 @@ const EventShopTab = () => {
     const own = async (targets, { catalog, ownership }) => {
         const { writes, left } = await readComputed("eventShop", "plan", [targets.map((entry) => entry.index)]);
         if (writes.length > 1)
-            await writeManyVerified(writes).catch((error) => {
+            await writeManyVerified(
+                writes.map((write) => ({
+                    ...write,
+                    says: write.path === writes[writes.length - 1].path ? OWNED : GIVEN,
+                }))
+            ).catch((error) => {
                 throw error.message === "changed since" ? new Error("Changed meanwhile. Try again.") : error;
             });
-        else if (writes.length) await writeVerified(writes[0].path, writes[0].value);
+        else if (writes.length) await writeVerified(writes[0].path, writes[0].value, { says: OWNED });
         const stays = (entry) => left.some(({ index }) => index === entry.index);
         const landed = new Set(targets.filter((entry) => !stays(entry)));
         applySnapshot({
@@ -248,7 +256,7 @@ const EventShopTab = () => {
                     const next = Array.from(snapshot.ownership)
                         .filter((code) => !codes.has(code))
                         .join("");
-                    await writeVerified(OWNERSHIP_PATH, next);
+                    await writeVerified(OWNERSHIP_PATH, next, { says: OWNED });
                     applySnapshot({ catalog: snapshot.catalog, ownership: next });
                 } catch (caught) {
                     // A write that failed may have landed: the list shows what the game holds now. When that can't

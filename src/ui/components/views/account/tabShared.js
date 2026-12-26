@@ -2,7 +2,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { joinClasses, lastRun, toNodes } from "./accountShared.js";
 import { announce, replay } from "../../inPlace.js";
 import { restHeads, standHeads } from "../../standingHeads.js";
-import { labelOf, lastUndone, withAction } from "../../../services/changeLog.js";
+import { captureGesture, labelOf, lastUndone, withAction } from "../../../services/changeLog.js";
 import { onOpenPage } from "../../../menu/openPage.js";
 import { searchHits } from "../../../menu/pageSearch.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
@@ -369,9 +369,11 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
         const now = question.lowers?.();
         const changed =
             now && (now.length !== question.lowered.length || now.some((item, i) => item !== question.lowered[i]));
-        // The change is the asking button's: its Undo all comes up beside it.
-        withAction({ label: labelOf(question.from), anchor: question.from }, () =>
-            changed ? question.again() : pick(question)()
+        // The change is the asking button's: its Undo all comes up beside it, and it is named after the press that asked.
+        question.inGesture(() =>
+            withAction({ label: labelOf(question.from), anchor: question.from }, () =>
+                changed ? question.again() : pick(question)()
+            )
         );
     };
     // An answer that only raises (Set all's "Stop at max", "Go past") is quiet; one that lowers or takes away is red.
@@ -430,6 +432,7 @@ export const ToolsTray = ({ tools, toolsLabel, activeId, busy = null }) => {
             other,
             quiet,
             lowered: lowers?.(),
+            inGesture: captureGesture(),
             byKeyboard,
             askedAt: performance.now(),
         };

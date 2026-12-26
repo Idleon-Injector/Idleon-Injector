@@ -160,10 +160,10 @@ const slotWrites = (character, item) =>
     ]
         .filter((root) => root !== null)
         .flatMap((root) => [
-            { path: `${root}${ORDER_PATH}`, value: item },
-            { path: `${root}${QUANTITY_PATH}`, value: item === NO_ATTIRE ? 0 : 1 },
+            { path: `${root}${ORDER_PATH}`, value: item, says: { name: "Attire", words: [[NO_ATTIRE, "No attire"]] } },
+            { path: `${root}${QUANTITY_PATH}`, value: item === NO_ATTIRE ? 0 : 1, says: { beside: true } },
             // The old attire's upgrades don't belong to the new one.
-            { path: `${root}${MAP_PATH}`, value: {} },
+            { path: `${root}${MAP_PATH}`, value: {}, says: { beside: true } },
         ]);
 
 const changeable = (character) => character.available && ADDRESSABLE.test(character.name);
@@ -842,7 +842,7 @@ const AttireRackPage = () => {
     };
 
     // Nothing pressed: "Give everyone", the outfits to pick from; the one everyone wears is the picked one.
-    const everyone = div({ class: "attire-everyone" });
+    const everyone = div({ class: "attire-everyone", "data-change-label": "Everyone's attire" });
     let askEveryone = null;
     const worn = () => {
         const items = names.val.map((name) => rowStates.get(name)?.item.val);

@@ -26,6 +26,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { art } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
@@ -78,7 +79,9 @@ const writeFound = async (plant, found) => {
         .padEnd(PLANTS, "_")
         .split("");
     now[plant] = LETTERS[found];
-    await writeVerified("Gaming[11]", now.join("").replace(/_+$/, ""));
+    await writeVerified("Gaming[11]", now.join("").replace(/_+$/, ""), {
+        says: { word: (log) => `${Math.max(0, LETTERS.indexOf(String(log ?? "")[plant] ?? "_"))} found` },
+    });
     return found;
 };
 
@@ -242,7 +245,8 @@ const writeCrowns = async (crowns, on) => {
     for (const crown of crowns) on ? next.add(crown) : next.delete(crown);
     await writeVerified(
         CROWNS_PATH,
-        ALL_CROWNS.filter((id) => next.has(id))
+        ALL_CROWNS.filter((id) => next.has(id)),
+        { says: { word: (held) => countWord(held, "crowns") } }
     );
 };
 
@@ -349,7 +353,9 @@ const writeSuperbits = async (letters, on) => {
         next = next.split(letter).join("");
         if (on) next += letter;
     }
-    await writeVerified(SUPERBITS_PATH, next);
+    await writeVerified(SUPERBITS_PATH, next, {
+        says: { word: (held) => `${String(held ?? "").length} unlocked` },
+    });
 };
 
 const readSuperbits = async () => {

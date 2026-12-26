@@ -170,7 +170,9 @@ const EquinoxTab = () => {
                 failure: equinox.failures.of(thing.index),
                 run: async () => {
                     const req = barReq.val;
-                    await writeVerified("Dream[0]", req);
+                    await writeVerified("Dream[0]", req, {
+                        says: { word: (held) => `${Math.floor((toNum(held) / req) * 100)}% full` },
+                    });
                     bar.val = req;
                 },
             }),
@@ -204,7 +206,14 @@ const EquinoxTab = () => {
                         void load();
                         return { cancelled: true };
                     }
-                    await writeVerified(path, thing.required);
+                    await writeVerified(path, thing.required, {
+                        says: {
+                            word: (held) =>
+                                toNum(held) >= thing.required
+                                    ? "Complete"
+                                    : `${fmtInt(toNum(held))} / ${fmtInt(thing.required)}`,
+                        },
+                    });
                     progressOf(thing).val = thing.required;
                 },
             }),
