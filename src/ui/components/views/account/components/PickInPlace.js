@@ -99,6 +99,7 @@ export const PickInPlace = ({
                   if (e.key !== "Enter") return;
                   e.preventDefault();
                   e.stopPropagation();
+                  if (e.repeat) return undefined; // Enter still held from opening the list picks nothing
                   const first = shown().find((option) => !option.disabled);
                   return first ? pick(first.id) : undefined;
               },
