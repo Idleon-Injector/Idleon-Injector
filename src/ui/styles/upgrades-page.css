@@ -110,7 +110,7 @@
     display: none;
 }
 /* Lit or dim says it; a screen reader still hears it. */
-.press-grid--words .press-tile:not(.is-failed) .press-tile__note {
+.press-grid--words:not(.has-levels) .press-tile:not(.is-failed) .press-tile__note {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -149,6 +149,14 @@
 }
 .press-page:not([data-press-sheet]) .press-part > .account-section__header.is-unnamed {
     display: none;
+}
+/* Hundreds of tiles: one that changes lays out and paints itself only. Not content-visibility: Chrome then lays out every
+   tile by itself for the first Tab, 12 seconds of it on the Slab. */
+.press-grid--many .press-tile {
+    contain: content;
+}
+.press-missing {
+    align-self: center;
 }
 .press-level.is-short > span {
     font-weight: 600;

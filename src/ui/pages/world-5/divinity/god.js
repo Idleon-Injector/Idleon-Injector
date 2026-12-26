@@ -3,111 +3,99 @@
  *
  * Data sources:
  *   gga.Divinity[25]        - how many gods are unlocked (up to 10); above 10 it counts God Rank
- *   gga.Divinity[28 + g]    - god g's blessing level (_customBlock_Divinity "BlesssBonus")
- *   cList.GodsInfo[g][0]    - the god's name; [6] its blessing bonus in the game's words
+ *   gga.Divinity[28 + g]    - god g's blessing level
+ *   cList.GodsInfo[g][0]    - the god's name; [6] its blessing's bonus in the game's words
+ *   readComputed("divinity", "BlessingMaxLV") and ("BlesssBonus", [g]) - the blessings' cap, and what one gives now
  *
- * One list: gods unlocked first, then each god's blessing, its bonus first.
+ * How many gods there are over the grid, then the ten gods, each with its blessing.
  */
 
-import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList } from "../../../services/api.js";
+import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
-import {
-    bonusText,
-    cleanName,
-    createIndexedStateGetter,
-    createStaticRowReconciler,
-    toInt,
-    linesOf,
-} from "../../../components/views/account/accountShared.js";
+import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { bonusText, cleanName, linesOf, toInt } from "../../../components/views/account/accountShared.js";
 
-const { div } = van.tags;
-
-const UNLOCKED_PATH = "Divinity[25]";
 const BLESSING_START = 28;
 const GOD_COUNT = 10;
-
-const DivinityTab = () => {
-    const { loading, error, run } = useAccountLoad({ label: "Divinity" });
-    const unlockedState = van.state(0);
-    const getBlessingState = createIndexedStateGetter(0);
-    const pictures = rowPictures({ kind: "god", box: 48, size: 40 });
-    const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
-
-    const unlockedRow = ClampedLevelRow({
-        valueState: unlockedState,
-        writePath: UNLOCKED_PATH,
-        integerMode: "trunc",
-        name: "Gods unlocked",
-        // The number is in the field; the word says which it is.
-        renderBadge: (value) => (toInt(value, { min: 0 }) > GOD_COUNT ? "God Rank" : ""),
-    });
-
-    const load = async () =>
-        run(async () => {
-            const [rawDivinity, rawGods] = await Promise.all([gga("Divinity"), readCList("GodsInfo")]);
-            const divinity = toIndexedArray(rawDivinity ?? []);
-            const gods = toIndexedArray(rawGods ?? [])
-                .slice(0, GOD_COUNT)
-                .map((raw, index) => {
-                    const god = toIndexedArray(raw ?? []);
-                    return { index, name: cleanName(god[0], `God ${index + 1}`), bonus: bonusText(god[6]) };
-                });
-            await pictures.load(gods.map((god) => String(god.index)));
-            reconcileRows(gods.map((god) => god.name).join("|"), () =>
-                gods.map((god) =>
-                    ClampedLevelRow({
-                        valueState: getBlessingState(god.index),
-                        writePath: `Divinity[${BLESSING_START + god.index}]`,
-                        integerMode: "trunc",
-                        name: god.name,
-                        renderInfo: () => [
-                            pictures.of(String(god.index)),
-                            RowTitles({ bonus: god.bonus, name: god.name }),
-                        ],
-                        rowClass: pictures.rowClass,
-                    })
-                )
-            );
-            unlockedState.val = toInt(divinity[25], { min: 0 });
-            gods.forEach(
-                (god) => (getBlessingState(god.index).val = toInt(divinity[BLESSING_START + god.index], { min: 0 }))
-            );
+const UNLOCKED = "unlocked";
+const COUNT = "count";
+const godsOf = (rawGods) =>
+    toIndexedArray(rawGods ?? [])
+        .slice(0, GOD_COUNT)
+        .map((raw, index) => {
+            const god = toIndexedArray(raw ?? []);
+            return { index, name: cleanName(god[0], `God ${index + 1}`), text: god[6] };
         });
 
-    load();
-
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
-        title: "Divinity",
-        description: "Which gods you have (past 10 it counts your God Rank), and each god's blessing.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
-        state: { loading, error },
-        loadingText: "Reading divinity",
-        errorTitle: "Couldn't read divinity",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value" },
-                className: "field-columns",
-                body: [
-                    AccountSection({ title: "Gods", body: unlockedRow }),
-                    AccountSection({ title: "Blessings", body: listNode }),
+const read = async ({ held }) => {
+    const [rawDivinity, rawGods, cap] = await Promise.all([
+        gga("Divinity"),
+        readCList("GodsInfo"),
+        // Upgrades of other worlds raise it. A game that doesn't say leaves the levels without a max.
+        readComputed("divinity", "BlessingMaxLV", [0, 0]).catch(() => null),
+    ]);
+    const divinity = toIndexedArray(rawDivinity ?? []);
+    const max = Number(cap) > 0 ? Math.round(Number(cap)) : null;
+    const isMissing = (index) => held(UNLOCKED, COUNT) <= index;
+    return [
+        {
+            id: "has",
+            small: true,
+            things: [
+                {
+                    id: UNLOCKED,
+                    name: "Gods unlocked",
+                    picture: "god:0",
+                    lines: ["Past 10 it counts your God Rank."],
+                    note: (count) => (count > GOD_COUNT ? `10 · Rank ${count - GOD_COUNT}` : `${count} of 10`),
+                    fields: [
+                        { key: COUNT, label: "Gods", path: "Divinity[25]", value: toInt(divinity[25], { min: 0 }) },
+                    ],
+                },
+            ],
+        },
+        {
+            id: "gods",
+            label: "Blessings",
+            large: true,
+            columns: [5],
+            reset: { label: "Reset all", verb: "Reset", to: "to 0" },
+            things: godsOf(rawGods).map(({ index, name, text }) => ({
+                id: String(index),
+                name,
+                picture: `god:${index}`,
+                words: upgradeWords(text),
+                lines: [() => (isMissing(index) ? "Not unlocked yet." : "")],
+                bare: () => isMissing(index),
+                fields: [
+                    {
+                        path: `Divinity[${BLESSING_START + index}]`,
+                        value: toInt(divinity[BLESSING_START + index], { min: 0 }),
+                        max,
+                    },
                 ],
-            })
+            })),
+        },
+    ];
+};
+
+// What each blessing gives now, by the game's own sum.
+const gives = async () => {
+    const [rawGods, bonuses] = await Promise.all([
+        readCList("GodsInfo"),
+        readComputedMany(
+            "divinity",
+            "BlesssBonus",
+            Array.from({ length: GOD_COUNT }, (_, god) => [god, 0])
         ),
-    });
+    ]);
+    return godsOf(rawGods)
+        .filter(({ index }) => bonuses[index]?.ok)
+        .map(({ index, text }) => [
+            String(index),
+            bonusText(text, Math.round(Number(bonuses[index].value)).toLocaleString("en-US")),
+        ]);
 };
 
 // Its lines, for the menu's search.
@@ -121,5 +109,14 @@ export default definePage({
     description: "Gods unlocked, God Rank and each god's blessing level.",
     keywords: ["God", "Gods", "Blessing", "God Rank"],
     lines,
-    component: DivinityTab,
+    component: () =>
+        UpgradesPage({
+            title: "Divinity",
+            description: "Which gods you have, and the level of each god's blessing.",
+            what: "God",
+            word: (n) => (n === 1 ? "blessing" : "blessings"),
+            read,
+            gives,
+            empty: "No gods found",
+        }),
 });

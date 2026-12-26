@@ -2,7 +2,7 @@
 // in the repo or its tests.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { importRepo, loadUi, pressedRow, pressOne, until, pressNamed } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, pressField, pressNamed, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -114,6 +114,7 @@ const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = 
             }),
             putImageData: (pixels, x) => (node.thing = pixels.strip?.[Math.floor(-x / 10)] ?? pixels.things[-x]),
             clearRect: () => {},
+            fillRect: () => {},
         });
         node.toDataURL = () => `painted:${node.thing}`;
         return node;
@@ -403,6 +404,74 @@ test("World 3: a pressed one's picture is its own, by the place the game draws i
     }
 });
 
+// World 5's: [page, [tab, thing, its picture] ...].
+const WORLD_5 = [
+    ["divinity/god.js", [[null, "Bagur", "god:9"]]],
+    [
+        "sailing/sailing.js",
+        [
+            ["Boats", "Boat 13", "boat:0"],
+            ["Captains", "Captain 7", "captain:6"],
+            // Every island's first treasure is its mark on Islands.
+            ["Islands", "Beachy Coast", "treasure:3"],
+            ["Artifacts", "Moai Head", "artifact:0"],
+            ["Loot Pile", "Gold Bars", "treasure:0"],
+        ],
+    ],
+    [
+        "gaming/gaming.js",
+        [
+            ["Garden", "Evolve", "garden:evolve"],
+            // Its shell grows, and each size has a picture of its own.
+            ["Imports", "Elegant Seashell", "import:3_9"],
+            ["Rat King", "Crown Chance", "gaming:Crown"],
+        ],
+    ],
+    [
+        "hole/1-villagers.js",
+        [
+            ["Villagers", "Engineer", "hole:UIvillager1"],
+            ["Opals", "The Cove", "hole:POI17"],
+            ["Engineer", "Better Buckets", "hole:UIbuildUpg1"],
+            ["Measurer", "Villager EXP Gain", "hole:Measure0"],
+        ],
+    ],
+    [
+        "hole/2-caverns.js",
+        [
+            ["The Well", "Hyper Coral", "hole:WellFill10"],
+            ["The Harp", "E string", "hole:String2"],
+            ["The Jars", "Basic Red Rupie", "hole:JarR0"],
+            // What the game only counts shows its cavern.
+            ["Grotto", "Colonies cleared", "hole:POI8"],
+            ["Fountain", "Water in use", "hole:POI15"],
+        ],
+    ],
+];
+for (const [name, tabs] of WORLD_5) {
+    const file = `src/ui/pages/world-5/${name}`;
+    test(`${name}: pictures are asked once, at most 40 at a time, and a pressed one has its own on the right`, async () => {
+        const asked = askGame({});
+        const root = await openTiles(file);
+        for (const [tab, thing, picture] of tabs) {
+            if (tab) click(button(root, tab));
+            const right = await pressNamed(root, thing);
+            const src = () => value(elements(right).find(({ nodeName }) => nodeName === "img").attributes.src);
+            await until(
+                () => src() === `painted:${picture}`,
+                () => `${thing}'s picture (${src()})`
+            );
+        }
+        assert.ok(asked.every((batch) => batch.length - 1 <= 40));
+        const names = asked.flatMap(([of, ...batch]) => batch.map((each) => `${of}:${each}`));
+        assert.equal(new Set(names).size, names.length, "each picture asked once");
+    });
+    test(`${name}: without pictures from the game the names stand alone`, async () => {
+        askGame({ pictures: false });
+        assert.ok(byClass(await openTiles(file), "no-pictures").length);
+    });
+}
+
 test("Armor Smithy: a set the game no longer lists stays, without a picture's room on the right", async () => {
     const options = game.gga.OptionsListAccount;
     const was = options[379];
@@ -657,48 +726,6 @@ test("Arcade: an upgrade loses its slate tile and a ball its panel, the thing it
 
 // Each of these pages' tabs (the first one opens with the page), the pictures asked when it opens, and one row's own.
 const WORLDS = [
-    ["world-5/divinity/god.js", [[null, { god: 10 }, "Bagur", "god:9"]]],
-    [
-        "world-5/gaming/gaming.js",
-        [
-            ["Garden", { plant: 10 }, "Plant 2", "plant:b5"],
-            ["Imports", { import: 9 }],
-            ["Rat King", { plant: 90 }, "Mutation 9", "plant:a9"],
-            ["Superbits", {}],
-        ],
-    ],
-    [
-        "world-5/hole/1-villagers.js",
-        [
-            ["Villagers", { hole: 6 }, "Engineer", "hole:UIvillager1"],
-            ["Opals", { hole: 18 }, "The Cove", "hole:POI17"],
-            ["Engineer", { hole: 107 }],
-            ["Conjuror", {}],
-        ],
-    ],
-    [
-        "world-5/hole/2-caverns.js",
-        [
-            ["The Well", { hole: 10 }, "Hyper Coral", "hole:WellFill10"],
-            ["Motherlode", {}],
-            ["The Harp", { hole: 10 }],
-            ["The Lamp", { hole: 12 }],
-            ["The Jars", { hole: 62 }, "Black rupies found", "hole:JarR11"],
-            ["Fountain", { hole: 69 }],
-            ["The Cove", { hole: 12 }],
-        ],
-    ],
-    [
-        "world-5/sailing/sailing.js",
-        [
-            ["Boats", { boat: 8 }, "Boat 13", "boat:0"],
-            ["Captains", { captain: 7 }],
-            ["Islands", { treasure: 17 }],
-            ["Artifacts", { artifact: 41 }],
-            // Every island's first treasure is its mark on Islands.
-            ["Loot Pile", { treasure: 18 }, "The Maw treasure 2", "treasure:34"],
-        ],
-    ],
     [
         "world-7/sushi-station/sushi.js",
         [
@@ -717,11 +744,9 @@ for (const [file, tabs] of WORLDS) {
         const asked = askGame({});
         const root = (await importRepo(page)).default.component();
         await until(() => allRowsOf(root).length > 0, "the rows");
-        // The menu asks for a mob of its own now and then, and Caverns for its row of caverns.
+        // The menu asks for a mob of its own now and then.
         const names = () =>
-            asked
-                .flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)))
-                .filter((name) => !(file.endsWith("caverns.js") && name.startsWith("hole:POI")));
+            asked.flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)));
         for (const [i, [tab, wanted, name, picture]] of tabs.entries()) {
             if (i) {
                 asked.length = 0;
@@ -757,41 +782,6 @@ for (const [file, tabs] of WORLDS) {
         }
     });
 }
-
-test("Caverns and Villagers opened on a tab without pictures: the next tab has its boxes before its pictures", async () => {
-    for (const [file, tab, next, count] of [
-        ["world-5/hole/2-caverns.js", "Motherlode", "The Well", 10],
-        ["world-5/hole/1-villagers.js", "Conjuror", "Villagers", 6],
-        ["world-5/hole/1-villagers.js", "Measurer", "Opals", 18],
-    ]) {
-        // The page is built again on the tab it was left on.
-        askGame({});
-        const before = (await importRepo(`src/ui/pages/${file}`)).default.component();
-        await until(() => allRowsOf(before).length > 0 && allRowsOf(before).every(shows), "the rows");
-        // Its own pictures are in first, so they don't count as the next page's.
-        await until(() => rowsOf(before).every((row) => drawn(row).startsWith("painted:")), "its own pictures");
-        click(button(before, tab));
-        art.clear();
-        const asked = askGame({});
-        // Not the row of caverns' own.
-        const holes = () =>
-            asked
-                .filter(([kind]) => kind === "hole")
-                .flatMap(([, ...names]) => names)
-                .filter((name) => !(file.endsWith("caverns.js") && name.startsWith("POI")));
-        const root = (await importRepo(`src/ui/pages/${file}`)).default.component();
-        await until(() => holes().length > 0, `${tab}: whether the game hands pictures over`);
-        await until(() => allRowsOf(root).length > 0 && allRowsOf(root).every(shows), "every tab's boxes");
-        assert.equal(holes().length, 1, `${tab}: one picture tells`);
-        assert.equal(rowsOf(root).length, 0, `${tab}'s own rows have none`);
-        click(button(root, next));
-        await until(() => rowsOf(root).length > 0, `${next} to open`);
-        assert.ok(rowsOf(root).every(shows), `${next}'s boxes are there at once`);
-        await until(() => rowsOf(root).every((row) => drawn(row).startsWith("painted:hole:")), `${next}'s pictures`);
-        assert.ok(holes().length >= count);
-        assert.equal(new Set(holes()).size, holes().length, "each asked once");
-    }
-});
 
 test("Slab: 1983 items ask only for the pictures near the rows on screen; one without a picture keeps its room", async () => {
     const watch = globalThis.IntersectionObserver;
@@ -872,18 +862,18 @@ test("Boats: a boat whose levels change shows its next look at once", async () =
     };
     try {
         askGame({});
-        const root = (await importRepo("src/ui/pages/world-5/sailing/sailing.js")).default.component();
-        await until(() => button(root, "Boats") && allRowsOf(root).length > 0, "the rows");
-        click(button(root, "Boats"));
-        const row = () => rowNamed(root, "Boat 2");
-        await until(() => row() && drawn(row()) === "painted:boat:1", "the first look");
-        const input = elements(row()).find((node) => node.nodeName === "input");
+        const root = await openTiles("src/ui/pages/world-5/sailing/sailing.js");
+        const src = (right) => value(elements(right).find(({ nodeName }) => nodeName === "img").attributes.src);
+        const right = await pressNamed(root, "Boat 2");
+        await until(() => src(right) === "painted:boat:1", "the first look");
+        const row = await pressField(root, "Boat 2", "Loot Value");
+        const input = elements(row).find((node) => node.nodeName === "input");
         input.listeners.focus?.({ target: input });
         input.value = "900";
         input.listeners.input({ target: input });
-        row().listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-        await until(() => drawn(row()) === "painted:boat:5", "the next look");
-        assert.equal(drawn(rowNamed(root, "Boat 3")), "painted:boat:1");
+        row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        await until(() => src(right) === "painted:boat:5", "the next look");
+        assert.equal(src(await pressNamed(root, "Boat 3")), "painted:boat:1");
     } finally {
         computed._customBlock_Sailing = was;
         boats.forEach((boat, i) => game.gga.Boats[i].splice(0, boat.length, ...boat));
@@ -1011,3 +1001,44 @@ for (const [file, name, picture] of [
         const names = asked.flatMap(([of, ...batch]) => batch.map((each) => `${of}:${each}`));
         assert.equal(new Set(names).size, names.length, "each asked once");
     });
+
+test("a grid's pictures are asked a lot after another, without the ones scrolled past meanwhile", async () => {
+    const { usePress, PressTile } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+    const watch = globalThis.IntersectionObserver;
+    let scroll;
+    globalThis.IntersectionObserver = class {
+        constructor(call) {
+            scroll = (tiles, isIntersecting) => call(tiles.map((target) => ({ target, isIntersecting })));
+        }
+        observe() {}
+        disconnect() {}
+    };
+    try {
+        const asked = [];
+        const answers = [];
+        const want = (names) => (asked.push(names), new Promise((resolve) => answers.push(resolve)));
+        const press = usePress({ want, whose: () => "the account" });
+        const [a, b, c, d] = ["a", "b", "c", "d"].map((id) =>
+            PressTile({ press, id, name: id, picture: `item:${id}` })
+        );
+        press.lookIn({ contains: () => true });
+        scroll([a], true);
+        await until(() => asked.length, "the first lot");
+        scroll([b, c], true); // while the first is on its way
+        scroll([b], false);
+        scroll([d], true);
+        answers.shift()();
+        await until(() => asked.length === 2, "the second lot");
+        assert.deepEqual(asked, [["item:a"], ["item:c"]], "b was scrolled past");
+        assert.equal(press.tiles.get("a").near.val, true);
+        // Back at b: it is asked now.
+        answers.shift()();
+        await until(() => asked.length === 3, "the third lot");
+        scroll([b], true);
+        answers.shift()();
+        await until(() => asked.length === 4, "b's");
+        assert.deepEqual(asked.slice(2), [["item:d"], ["item:b"]]);
+    } finally {
+        globalThis.IntersectionObserver = watch;
+    }
+});
