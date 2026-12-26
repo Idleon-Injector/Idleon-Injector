@@ -43,7 +43,7 @@ defineHook(
 export const inPlay = () =>
     !savingToCloud && !!gga.PixelHelperActor?.[0] && gga.FamilyValuesMap?.h.SwapPlayerStatus === "Login";
 
-export const atSelect = () => bEngine.scene?.name === "PlayerSelect";
+export const atSelect = () => bEngine?.scene?.name === "PlayerSelect";
 
 /**
  * Throw the error again outside the frame: it shows in the game's console, the injector's log and the help report as

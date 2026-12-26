@@ -11,6 +11,7 @@ const TROUBLE_S = 600;
 const SAVE_EVERY_S = 240; // CloudSaveCD goes past it only where the game holds its save back: in a dungeon
 
 const SAVE_NOW_MS = 15000;
+const OFFLINE_MS = 3000; // for the game's own save on the PC
 
 // The game's words for the newest save, 0 again as each one begins.
 const ON_ITS_WAY = 0;
@@ -52,27 +53,42 @@ export function cloudSaveBegun() {
     if (asked) asked.sent = true;
 }
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
 /**
  * Has the game make its regular save (cloud and PC) with its next second, as some of its own items do.
- * @returns {Promise<boolean>} true once it got through; false if it was refused or took longer than SAVE_NOW_MS, as it
- *   does offline and in a dungeon, where the game holds its saves back. At character select there is nothing new to
- *   save: true, unless the last one (a logout makes one) is still on its way
+ * @returns {Promise<"saved" | "nothing" | "internet" | "later">} "saved" only once it got through; "nothing" where there
+ *   is nothing to wait for: at character select (a logout's own save is waited for), or no save can go from this page
+ *   (the cloudz cheat, a second account); "internet" if there is none or no answer came within SAVE_NOW_MS; "later" if the game held it
+ *   back, as it does in a dungeon, or it was refused
  */
 export async function saveNow() {
     if (atSelect()) {
         status();
-        return !pending;
+        if (!pending) return "nothing";
+        for (let waited = 0; pending && waited < SAVE_NOW_MS; waited += 500) {
+            await pause(500);
+            status();
+        }
+        if (pending) return "internet";
+        return status() === SAVED ? "saved" : "nothing"; // refused: without a character the game never sends it again
     }
-    if (!gga.CloudSaveCD || cheatState.cloudz || otherAccount()) return false;
+    if (!gga.CloudSaveCD) return "later";
+    if (cheatState.cloudz || otherAccount()) return "nothing";
+    const offline = navigator.onLine === false;
+    if (offline && pending) return "internet"; // that one goes once the internet is back; no need for a heap of them
     gga.CloudSaveCD[0] = SAVE_EVERY_S + 1;
+    const mine = { sent: false };
     let late;
     const through = await new Promise((done) => {
-        asked = { sent: false, done };
-        late = setTimeout(done, SAVE_NOW_MS, false);
+        mine.done = done;
+        asked = mine;
+        late = setTimeout(done, offline ? OFFLINE_MS : SAVE_NOW_MS, null);
     });
     clearTimeout(late);
     asked = null;
-    return through;
+    if (through) return "saved";
+    return offline || (through === null && mine.sent) ? "internet" : "later";
 }
 
 /**
