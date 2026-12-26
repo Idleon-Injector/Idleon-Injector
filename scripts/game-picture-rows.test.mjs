@@ -1011,3 +1011,44 @@ for (const [file, name, picture] of [
         const names = asked.flatMap(([of, ...batch]) => batch.map((each) => `${of}:${each}`));
         assert.equal(new Set(names).size, names.length, "each asked once");
     });
+
+test("a grid's pictures are asked a lot after another, without the ones scrolled past meanwhile", async () => {
+    const { usePress, PressTile } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+    const watch = globalThis.IntersectionObserver;
+    let scroll;
+    globalThis.IntersectionObserver = class {
+        constructor(call) {
+            scroll = (tiles, isIntersecting) => call(tiles.map((target) => ({ target, isIntersecting })));
+        }
+        observe() {}
+        disconnect() {}
+    };
+    try {
+        const asked = [];
+        const answers = [];
+        const want = (names) => (asked.push(names), new Promise((resolve) => answers.push(resolve)));
+        const press = usePress({ want, whose: () => "the account" });
+        const [a, b, c, d] = ["a", "b", "c", "d"].map((id) =>
+            PressTile({ press, id, name: id, picture: `item:${id}` })
+        );
+        press.lookIn({ contains: () => true });
+        scroll([a], true);
+        await until(() => asked.length, "the first lot");
+        scroll([b, c], true); // while the first is on its way
+        scroll([b], false);
+        scroll([d], true);
+        answers.shift()();
+        await until(() => asked.length === 2, "the second lot");
+        assert.deepEqual(asked, [["item:a"], ["item:c"]], "b was scrolled past");
+        assert.equal(press.tiles.get("a").near.val, true);
+        // Back at b: it is asked now.
+        answers.shift()();
+        await until(() => asked.length === 3, "the third lot");
+        scroll([b], true);
+        answers.shift()();
+        await until(() => asked.length === 4, "b's");
+        assert.deepEqual(asked.slice(2), [["item:d"], ["item:b"]]);
+    } finally {
+        globalThis.IntersectionObserver = watch;
+    }
+});

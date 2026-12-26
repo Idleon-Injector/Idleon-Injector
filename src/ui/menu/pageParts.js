@@ -65,6 +65,8 @@ export const PAGE_PARTS = {
         ["Tarrific Resets", ""],
         ["Mongo Multipliers", ""],
         ["King Worm", ""],
+        ["Shiny Fish", ""],
+        ["Spirals", ""],
     ],
     "account.storage-tabs": [
         ["Change item", ""],
@@ -175,6 +177,9 @@ export const PAGE_PARTS = {
         ["Liquid Nitrogen", ""],
         ["Trench Seawater", ""],
         ["Toxic Mercury", ""],
+        ["Draconic cauldrons", ""],
+        ["Vials", ""],
+        ["Player", ""],
         ["Max all upgrades", ""],
     ],
     "w2.islands": [
@@ -244,9 +249,13 @@ export const PAGE_PARTS = {
     "w4.breeding.territory": [
         ["Territories unlocked", ""],
         ["Spice claims today", ""],
+        ["Territories", ""],
     ],
     "w4.breeding.upgrades": [["Dead cells", ""]],
-    "w4.capevine": [["Golden Vines", ""]],
+    "w4.capevine": [
+        ["Golden Vines", ""],
+        ["Capes", ""],
+    ],
     "w4.cooking.mastery": [
         ["Mastery rank", ""],
         ["Mastery EXP", ""],
@@ -257,7 +266,10 @@ export const PAGE_PARTS = {
         ["Fire", ""],
         ["Luck", ""],
     ],
-    "w4.rift": [["Levels completed", ""]],
+    "w4.rift": [
+        ["Levels completed", ""],
+        ["Unlocks", ""],
+    ],
     "w5.divinity": [
         ["Gods unlocked", ""],
         ["Gods", ""],
@@ -268,7 +280,6 @@ export const PAGE_PARTS = {
         ["DNA", ""],
         ["Mutations unlocked", ""],
         ["Evolve", ""],
-        ["Upgrades", ""],
         ["Log Book", ""],
         ["Highest gold nugget", ""],
         ["Gold nuggets dug", ""],
@@ -312,13 +323,19 @@ export const PAGE_PARTS = {
         ["Pearls", ""],
         ["Worker Class", ""],
         ["Scurge", ""],
+        ["Clamworks", ""],
     ],
-    "w7.menagerie": [["Progress", ""]],
+    "w7.coralreef.coralkid": [["Singularity", ""]],
+    "w7.menagerie": [
+        ["Progress", ""],
+        ["The Red Jellyfish's caves", ""],
+    ],
     "w7.spelunking.caves": [
         ["Deepest", ""],
         ["Manic deepest", ""],
         ["Biggest haul", ""],
         ["Grand discoveries", ""],
+        ["Other", ""],
     ],
     "w7.sushistation": [
         ["Bucks", ""],

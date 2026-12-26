@@ -73,7 +73,7 @@ export const useFailures = (press) => {
             const reasons = [...all].filter(([key]) => key.startsWith(start(id))).map(([, { val }]) => val);
             return notSaved(reasons.find((reason) => reason && !isMaybeSaved(reason)) ?? reasons.find(Boolean) ?? "");
         },
-        /** Another way saved the thing: none of its reasons holds any more. */
+        /** Another way saved the thing, or it is gone: none of its reasons holds any more. */
         saved: (id) => {
             for (const [key, failure] of all) if (key.startsWith(start(id))) failure.val = "";
         },
@@ -86,18 +86,24 @@ export const useFailures = (press) => {
 /**
  * Makes the page's tiles again only when its things are others (`key` says which they are), so a save, its Undo and why
  * it failed stay with a thing across a read. `side` is the page's PressSide, `ids` the things there are now. The keys
- * stay on the picture they were on.
+ * stay on the picture they were on. With `each` (id -> what says it is the same one), what the player is doing on the
+ * right with a thing that didn't change stays too, when another one goes.
  */
 export const useTiles = (press) => {
     needWhose(press);
     let made = "";
-    return ({ key, side, ids, make }) => {
+    let had = new Map();
+    return ({ key, side, ids, make, each = null }) => {
         const now = JSON.stringify(key);
         if (now === made) return false;
         made = now;
         const [at] = [...press.tiles].find(([, { node }]) => node === document.activeElement) ?? [];
         if (press.open.rawVal !== null && !ids.includes(press.open.rawVal)) press.close();
-        side.forget();
+        if (each) {
+            side.forget([...had.keys()].filter((id) => each.get(id) !== had.get(id)));
+            press.tiles.clear();
+            had = each;
+        } else side.forget();
         make();
         if (at !== undefined) press.tiles.get(at)?.node.focus({ preventScroll: true });
         return true;
