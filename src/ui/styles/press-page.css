@@ -875,8 +875,12 @@
     margin-left: 8px;
 }
 /* Too narrow for the number and both: on the line kept under them, whose end is Undo all's. */
-.viewport [data-press-tight="long"] .press-values--all .account-setall-row ~ .account-btn,
-.viewport [data-press-tight="all"] .press-values--all .account-setall-row ~ .account-btn {
+.viewport
+    :is([data-press-tight="long"], [data-press-tight="all"])
+    .press-values--all
+    .tabbed-list__tools-row:not(.tabbed-list__answer)
+    > .account-setall-row:not([hidden])
+    ~ .account-btn:not(.is-under) {
     grid-row: 4;
     grid-column: 2 / -1;
     align-self: start;
