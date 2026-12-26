@@ -947,7 +947,7 @@ const AttireRackPage = () => {
                         { class: "press-line", hidden: () => !press.sheet.val },
                         // The right side says it beside the outfits; a sheet covers them, so here it says so too.
                         div({ class: "attire-all__on" }, () => choiceLine()),
-                        PressAll(press, () => `Change all ${outfits.val.length} outfits`)
+                        PressAll(press)
                     ),
                     outfitGrid,
                 ],

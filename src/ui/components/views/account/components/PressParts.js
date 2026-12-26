@@ -398,8 +398,7 @@ export const PressRest = ({
 };
 
 /** The line over the tiles that opens everything at once, where the right side is a sheet. */
-export const PressAllLine = (press, label) =>
-    div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press, label));
+export const PressAllLine = (press) => div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press));
 
 /** A page's list without tabs. `line`: its PressAllLine. */
 export const PressList = ({ line = null, body }) =>

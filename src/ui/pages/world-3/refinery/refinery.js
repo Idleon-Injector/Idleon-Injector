@@ -69,7 +69,7 @@ const RefineryTab = () => {
         word: (n) => `salt${n === 1 ? "" : "s"}`,
         path: (salt) => pathOf(salt, LEVEL),
         setAll: { word: "Level" },
-        note: (_, level) => `Level ${level.toLocaleString("en-US")}`,
+        note: (_, level) => `Lv ${level.toLocaleString("en-US")}`,
         across: [3],
         state: { loading, error },
         reload: () => load(),

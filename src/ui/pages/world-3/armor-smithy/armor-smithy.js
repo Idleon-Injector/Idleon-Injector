@@ -373,7 +373,7 @@ const SmithyTab = () => {
             }),
         ],
     });
-    const list = PressList({ line: PressAllLine(press, () => `Change all ${shown().length}`), body });
+    const list = PressList({ line: PressAllLine(press), body });
     const side = PressSide({ press, list, name: "Armor set", rest, detail, on: () => sets.val.length > 0 });
 
     load();

@@ -47,7 +47,25 @@
     width: 0;
 }
 .press-side__stage {
+    position: relative;
     min-width: 0;
+}
+/* More than the room over the cheats: it scrolls, and they stay. */
+.press-page .press-side__stage.is-long {
+    margin-right: -14px;
+    padding-right: 14px;
+    overflow: hidden auto;
+}
+/* Built only to see how tall it is. */
+.press-side__trial {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    visibility: hidden;
+}
+.press-side.is-measuring .press-side__cheats {
+    visibility: hidden;
 }
 
 /* ---- The grid ---- */
@@ -116,8 +134,10 @@
 .press-tile__name {
     display: -webkit-box;
     flex: 1 0 auto;
-    max-width: calc(100% + 6px);
-    margin: 9px -3px 0;
+    max-width: 100%;
+    margin: 9px 0 0;
+    /* A gap to the next one's, so two names never read as one line. */
+    padding: 0 3px;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -139,8 +159,11 @@
     white-space: nowrap;
 }
 [data-narrow-tiles] .press-tile__name {
+    /* A long word takes the gap rather than break. */
+    max-width: calc(100% + 6px);
+    margin: 8px -3px 0;
+    padding: 0;
     -webkit-line-clamp: 3;
-    margin-top: 8px;
     font-size: 0.8125rem;
     line-height: 1.0625rem;
     letter-spacing: 0;
@@ -187,6 +210,7 @@
     align-self: end;
     max-width: none;
     margin: 0;
+    padding: 0;
 }
 .press-tile--small .press-tile__note {
     align-self: start;
@@ -233,11 +257,6 @@
 .press-few.press-grid {
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     gap: 16px 4px;
-}
-.press-few .press-tile__name {
-    max-width: calc(100% - 8px);
-    margin-right: 0;
-    margin-left: 0;
 }
 .viewport .press-few[data-roomy="true"] .press-tile {
     padding: 14px 6px 10px;
@@ -305,12 +324,25 @@
     gap: var(--press-head-gap);
     min-width: 0;
 }
+/* The room of the page's longest words (PressSide), so the fields under them keep one place. */
+.press-page .press-side__stage.has-head-room .press-side__one .press-head {
+    min-height: var(--head-room);
+}
+/* A long word stays whole: the empty room at the picture's sides gives way first. */
 .press-head__art {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: center;
+    min-width: 56px;
+    overflow: hidden;
+}
+.press-head__art > * {
     flex: none;
 }
 /* Clear of the cross. */
 .press-head__words {
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: min-content;
     padding-right: 28px;
 }
 .press-head .press-head__name {
@@ -805,7 +837,8 @@
 }
 .press-values--all .account-setall-row {
     display: grid;
-    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0;
     grid-row: 3;
     grid-column: 2;
     margin-top: 22px;
@@ -813,13 +846,10 @@
 .press-values--all .account-setall-row__input {
     width: 100%;
 }
-/* Its button has its own place on the line kept under the field, quiet until a number is typed. */
+/* Its button always stands beside it, quiet until a number is typed. */
 .viewport .press-values--all .account-setall-row > .account-btn {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    height: 32px;
-    margin-top: 8px;
+    height: 40px;
+    margin-left: 8px;
     padding: 0 14px;
     background: var(--c-btn);
 }
@@ -843,6 +873,20 @@
 .viewport .press-values--all .account-setall-row ~ .account-btn {
     grid-column: 3;
     margin-left: 8px;
+}
+/* Too narrow for the number and both: on the line kept under them, whose end is Undo all's. */
+.viewport
+    :is([data-press-tight="long"], [data-press-tight="all"])
+    .press-values--all
+    .tabbed-list__tools-row:not(.tabbed-list__answer)
+    > .account-setall-row:not([hidden])
+    ~ .account-btn:not(.is-under) {
+    grid-row: 4;
+    grid-column: 2 / -1;
+    align-self: start;
+    height: 32px;
+    margin: 8px 0 0;
+    padding: 0 14px;
 }
 /* More for all of them (Exalt all, Unexalt all), on a line under the field's. */
 .press-values--all .press-buttons {

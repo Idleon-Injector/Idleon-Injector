@@ -51,7 +51,6 @@ const read = async () => {
     const things = squares.map((square) => ({
         id: String(square.index),
         name: square.name,
-        picture: "",
         place: [columnOf(square) - left, rowOf(square) - top],
         // A square without words of its own says its name again.
         lines: square.bonuses.filter((bonus) => bonus !== square.name),
@@ -64,7 +63,8 @@ const read = async () => {
             },
         ],
     }));
-    return [{ id: "squares", board: Math.max(...squares.map(columnOf)) - left, things }];
+    // The squares have no pictures of their own: on the right the research page's stands for them.
+    return [{ id: "squares", picture: "page:ClassIcons61", board: Math.max(...squares.map(columnOf)) - left, things }];
 };
 
 export default definePage({
