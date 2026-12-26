@@ -729,6 +729,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     let scroller = null;
     let measured = "";
+    let headRoom = 0; // px, the tallest words over the fields among those measured (keepRoom)
     const measure = () => {
         const box = page();
         if (!box?.clientWidth) {
@@ -762,6 +763,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             // Which numbers take the room of their − and + (press-page.css).
             box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
+            headRoom = 0;
+            stage.classList.remove("has-head-room");
             press.sheet.val = sheet;
             press.sizes.val = sizes;
             keepRoom();
@@ -801,7 +804,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     const grew = new ResizeObserver(() => grow(Math.max(...[...stage.children].map((node) => node.offsetHeight))));
     // And as tall as the page's things will need, from the start: of each of its grids the first one, the last one and the
-    // one with the most words, built unseen.
+    // three with the most words, built unseen.
     // ponytail: a taller one between them still moves the cheats, once; measure every thing if a page shows it.
     const usual = () => {
         const grids = new Map();
@@ -813,7 +816,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const picks = [...grids.values()].flatMap((own) => [
             own[0].id,
             own[own.length - 1].id,
-            own.reduce((most, one) => (one.words.length > most.words.length ? one : most)).id,
+            ...[...own]
+                .sort((a, b) => b.words.length - a.words.length)
+                .slice(0, 3)
+                .map(({ id }) => id),
         ]);
         return [...new Set(picks)].slice(0, MEASURED);
     };
@@ -831,6 +837,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
                     )
                 );
                 stage.append(trial);
+                // First the words over the fields: with the same room for all, the fields stand in one place.
+                headRoom = Math.max(
+                    headRoom,
+                    ...[...trial.querySelectorAll(".press-head")].map((node) => node.offsetHeight)
+                );
+                stage.style.setProperty("--head-room", `${headRoom}px`);
+                stage.classList.toggle("has-head-room", headRoom > 0);
                 const tallest = Math.max(...[...trial.children].map((node) => node.offsetHeight));
                 trial.remove();
                 const most = Math.min(tallest, lowest());

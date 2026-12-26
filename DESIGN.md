@@ -529,7 +529,7 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
 - **A code is a name** (Daily Gifts): the code first and big, what it gives small under it, its picture made of the
   things it gives. A used one is dim and says "Redeemed" there. One that gives nothing is a letter, "Just a message".
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
-  over the grid. A question stands where the name was. Set all always shows in its own place under the number, quiet
+  over the grid. A question stands where the name was. Set all always shows beside the number, quiet
   until one is typed (Lumi missed it when it only came with the number). A page whose things each have their own end
   has one button there instead (Max all, Complete all). A change to the settings there has its Undo too (`offerUndo`).
 - **A max is the game's own list's**, never one a normal player can't reach (nine stages for Achievement Hunter). A save
