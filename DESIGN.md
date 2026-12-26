@@ -508,8 +508,8 @@ Statues itself shows pictures since 3.1; Meals, Captains, Caves and the automati
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals, all of World 1 and World 2, World 3's buildings, salts, atoms, armor sets, prayers, talents, traps and dream
-upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+goals, all of World 1 and World 2, World 3's buildings, printer slots, salts, atoms, hats, armor sets, prayers, Death Note mobs,
+talents, traps and dream upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
 number of several, everything at once), `components/PressLevels.js` (a whole page of things with one level each) and
 `styles/press-page.css`.
 
@@ -692,16 +692,19 @@ pieces, and new pages start from them.
 
 World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now shared:
 
-- **A row that holds a list opens in place** with the shared `row-opener` (its name, a small chevron, `aria-expanded`)
-  and `row-detail` (the rows it holds, a step in). Death Note's mobs open their characters' kills.
-  The top bar's search counts only the outer rows; the rows inside go with the row that holds them.
+- **What a thing holds for each character stands on the right** under its own number, one line a character (Death Note's
+  kills): the name, and a field that is quiet until touched. Twelve fit.
 - **A table line can carry a state word** before its values (`ValueTableRow`'s `badge`): Weekly Bosses' "Active".
-- **Something a page either has or hasn't** (a hat on the rack) is one list of all of them, each
-  with a switch, instead of an add pick and Remove buttons. Adding all runs on one press.
+- **Something a page either has or hasn't** (a hat on the rack) is a grid of all of them, the missing ones dim, each
+  with its switch on the right, instead of an add pick and Remove buttons. Adding all runs on one press.
 - **A pick out of a list opens in place** (`PickInPlace`): no dropdown and no popup. Its opener is a soft filled shape
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when
-  the list is long. Up, Down, Enter and Escape work in it. A 3D Printer slot's item is picked this way, under its row,
-  and saves at once.
+  the list is long. Up, Down, Enter and Escape work in it. On the right side it stands in the place of the fields under
+  it while it is open, so nothing moves: a 3D Printer slot's item (Change item), a Death Note mob's skull. A pick saves at
+  once.
+- **The game's own grid of slots keeps its look** (the 3D Printer: every character on a line): a slot is pressed like a
+  picture. With nothing pressed the right side first asks which slots (Samples, Printing), then gives them one amount or
+  empties them.
 - **What a whole page shows is picked from a row of pictures** (`PictureRow`; Lumi's pick, 2026-12-23): always there
   under the title, one press each, nothing that opens. Each is the game's own picture, its name in the ink of a row's
   name and one quiet line (a class, how many cards). The picked one has the ring of a pressed picture, and its name is

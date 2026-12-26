@@ -23,32 +23,42 @@
  * Death Note skulls (the game's DeathNoteRank, drawn with letters "0" to "7" of its font 474):
  *   gga.Rift[0]                                 - Eclipse skulls count once it reaches 20 (the rift's 4th bonus)
  *
- * The game's pages are tabs: Minibosses, then World 1 to World 7. A world's mob opens its characters' kills in place
- * under its row (one open at a time); minibosses are account-wide kill counts. The skulls sit in a short panel above.
- * Each mob shows its picture and the skull its kills earned; the skull opens a pick of the skulls, which sets the kills
- * to that skull's step (a world's mob: on its characters, each keeping its share).
+ * The game's pages are tabs: Minibosses, then World 1 to World 7. Each mob is its picture with the skull its kills earned
+ * and the kills (PressPage.js); pressed, it stands on the right with its skull, whose pick sets the kills to that skull's
+ * step (a world's mob: on its characters, each keeping its share), and its kills: each character's, or a miniboss's own,
+ * which is the account's. The Celestial Skulls, one number of the account, stand under the minibosses.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
-import {
-    deleteGga,
-    fetchGamePictures,
-    fetchMobFrames,
-    gga,
-    mobPictureUrl,
-    readGgaEntries,
-    readGgaMany,
-} from "../../../services/api.js";
+import { deleteGga, fetchGamePictures, gga, readGgaEntries, readGgaMany } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { announce } from "../../../components/inPlace.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { captureGesture, labelOf, withAction } from "../../../services/changeLog.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { MonsterPicture, loadMonsterFrames } from "../../../components/views/account/components/MonsterPicture.js";
+import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
+import {
+    ACCOUNT,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressFrame,
+    PressPart,
+    PressRest,
+    SetAllLevels,
+    useFailures,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import {
     SUCCESS_MS,
@@ -56,7 +66,6 @@ import {
     saveFailureReason,
     saveStateClass,
 } from "../../../components/views/account/autoSave.js";
-import { trayLabel } from "../../../components/views/account/BulkActionBar.js";
 import {
     adjustFormattedIntInput,
     cleanName,
@@ -74,8 +83,7 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel, TabbedList } from "../../../components/views/account/tabShared.js";
+import { TabbedList } from "../../../components/views/account/tabShared.js";
 
 const { button, div, img, span } = van.tags;
 
@@ -104,25 +112,29 @@ const playerDbKillsLeftPath = (playerName, mapIndex) =>
     `PlayerDATABASE.h[${playerName}].h.KillsLeft2Advance[${mapIndex}][0]`;
 const liveKillsLeftPath = (mapIndex) => `KillsLeft2Advance[${mapIndex}][0]`;
 
-const createWorldSignature = (mobs) =>
-    (mobs ?? [])
-        .map((mob) => {
-            const players = Object.keys(mob.perCharacterKills ?? {})
-                .sort()
-                .join(",");
-            return `${mob.mobId}|${players}`;
-        })
-        .join("||");
+/** What the pages show: the mobs of every tab, and whose kills a world's have. Others, and the pictures are made again. */
+const signatureOf = ({ worlds, currentPlayer }) => [
+    currentPlayer,
+    ...Object.entries(worlds).map(([worldKey, mobs]) => [
+        worldKey,
+        ...mobs.map(({ mobId, perCharacterKills }) => [mobId, ...Object.keys(perCharacterKills ?? {}).sort()]),
+    ]),
+];
 
-const createMinibossSignature = (mobs) => (mobs ?? []).map((mob) => String(mob.mobId)).join("|");
-
-const createPaneSignature = (worldKey, snapshot) => {
-    const mobs = snapshot?.worlds?.[worldKey] ?? [];
-    if (worldKey === MINIBOSS_WORLD_KEY) return createMinibossSignature(mobs);
-    return `${snapshot?.currentPlayer ?? ""}::${createWorldSignature(mobs)}`;
-};
-
-const createPaneStore = () => ({ signature: null, listNode: div({ class: "account-page-pane" }), lines: [] });
+/**
+ * The pictures in the grid: how many to a line, their box in px, and how big each looks in it (MonsterPicture's `size`).
+ * The few minibosses are big.
+ */
+const MOBS = { per: 8, box: [92, 92], size: 64, atLeast: 104 };
+const MINIBOSSES = { per: 5, box: [132, 112], size: 88, atLeast: 136 };
+const looksOf = (tabId) => (tabId === "miniboss" ? MINIBOSSES : MOBS);
+/** The Celestial Skull is the ninth letter of the skulls' font. */
+const CELESTIAL = "skull:8";
+/** The page's own sign, at half its size in the grid, where the game hands that letter over to nobody. */
+const DEATH_NOTE = "page:ConTower2";
+const SIGN = [56, 56];
+const celestialArt = () => (art.get(CELESTIAL) ? CELESTIAL : DEATH_NOTE);
+const CELESTIAL_ID = "celestial-skulls";
 
 /*
  * The Death Note's skulls, as the game's DeathNoteRank gives them: the kills each one needs, on every character together
@@ -225,7 +237,13 @@ const loadSkullArt = async () => {
 const Skull = (skull, word = true) =>
     span({ class: () => `dn-skull${skull() < 0 ? " is-none" : ""}`, "aria-hidden": "true" }, () => {
         const art = skull() < 0 ? null : skullArt.val?.[skull()];
-        if (art) return img({ class: "dn-skull__art", src: art.url, width: art.width, height: art.height, alt: "" });
+        if (art)
+            return img({
+                class: "dn-skull__art",
+                src: art.url,
+                style: `--skull-w: ${art.width}px; --skull-h: ${art.height}px`,
+                alt: "",
+            });
         return span({ class: "dn-skull__word" }, skull() < 0 || !word ? "" : SKULL_NAMES[skull()]);
     });
 
@@ -241,9 +259,10 @@ const skullOptions = (steps) => [
 ];
 
 /**
- * The skull a row's kills earned, as the opener of a pick of the skulls, which opens in place under the row. Picking
- * one sets the kills to its step (`save(kills, asked)`); one that lowers them asks first, in the same place, and only its
- * answer saves (`asked`). The skull already earned changes nothing. `panel` and `question` go under the row.
+ * The skull a mob's kills earned, as the opener of a pick of the skulls, which opens in place under it. Picking one sets
+ * the kills to its step (`save(kills, asked)`); one that lowers them asks first, in the same place, and only its answer
+ * saves (`asked`). The skull already earned changes nothing. `panel` and `question` stand in the kills' place while they
+ * are open (`isOpen`), so nothing moves.
  */
 const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
     const skull = () => skullOf(kills(), steps());
@@ -277,7 +296,10 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
     };
     const pick = PickInPlace({
         name: `${name} skull`,
-        opener: Skull(skull),
+        opener: [
+            Skull(skull, false),
+            span({ class: "dn-skull-name" }, () => (skull() < 0 ? "None" : SKULL_NAMES[skull()])),
+        ],
         label: () => (skull() < 0 ? "None" : SKULL_NAMES[skull()]),
         options: () => skullOptions(steps()),
         lazy: true,
@@ -285,7 +307,7 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
         onPick: choose,
         disabled,
         openerClass: "dn-skull-opener",
-        panelClass: "row-detail pick-in-place--columns dn-skull-pick",
+        panelClass: "pick-in-place--columns dn-skull-pick",
     });
     const yes = button(
         { type: "button", class: "account-btn btn-danger btn-sm", onclick: () => answer(true) },
@@ -293,7 +315,7 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
     );
     const question = div(
         {
-            class: "row-detail dn-ask",
+            class: "dn-ask",
             role: "group",
             "aria-label": () => asking.val?.question ?? "",
             hidden: () => !asking.val,
@@ -311,24 +333,23 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
             button({ type: "button", class: "account-btn btn-quiet btn-sm", onclick: () => answer(false) }, "Cancel")
         )
     );
-    return { opener: pick.opener, panel: pick.panel, question };
+    return { opener: pick.opener, panel: pick.panel, question, isOpen: () => pick.isOpen() || Boolean(asking.val) };
 };
 
 const KillCountRow = ({
     killState,
     rowClass = "",
-    controlsClass = "",
     renderInfo,
-    renderBadge = null,
-    badgeClass = "",
     renderExtraActions = null,
     write,
     onWriteError = null,
-    setAll = null,
+    failure,
+    named,
 }) =>
     EditableNumberRow({
         valueState: killState,
-        setAll,
+        failure,
+        more: false,
         normalize: (rawValue) => resolveFormattedIntInput(rawValue, null, { min: 0 }),
         write: async (nextKills) => {
             try {
@@ -339,26 +360,30 @@ const KillCountRow = ({
             }
         },
         renderInfo,
-        renderBadge,
-        badgeClass,
         renderExtraActions,
         adjustInput: (rawValue, delta, currentValue) =>
             adjustFormattedIntInput(rawValue, delta, currentValue ?? 0, { min: 0 }),
         rowClass,
-        controlsClass,
         inputProps: {
             formatter: largeFormatter,
             parser: largeParser,
+            "aria-label": named,
         },
     });
 
 // Its save takes its turn with the skulls' (`queue`), so neither writes over the other.
-const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue }) =>
+const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue, failure }) =>
     KillCountRow({
         killState,
+        failure,
+        named: `${mob.mobName} kills of ${playerName}`,
         rowClass: "dn-player-row",
-        renderInfo: () => span({ class: "account-row__name" }, playerName),
-        renderBadge: isCurrentPlayer ? () => "In play" : null,
+        renderInfo: () =>
+            span(
+                { class: "account-row__name" },
+                playerName,
+                isCurrentPlayer ? span({ class: "dn-player-row__now" }, "In play") : null
+            ),
         write: async (nextKills) => {
             if (
                 !Number.isInteger(mob.mapIndex) ||
@@ -398,20 +423,46 @@ const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue }) =
         },
     });
 
-// A mob and its kills on all characters; its name opens each character's kills in place, under the row. Its skull sets
-// the kills on all of them at once (`setTotal`), said on the row.
-const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, steps, setTotal, queue }) => {
+/** What stands on the right for a mob: its picture, name and kills, its skull with the pick, then `kills` (its fields). */
+const MobView = ({ press, mob, total, skull, saving = null, failure = null, kills }) =>
+    div(
+        { class: "press-lines dn-mob" },
+        PressHead({
+            art: BigPicture(press, `mob:${mob.mobId}`, null, true),
+            name: mob.mobName,
+            lines: [
+                span(
+                    span({ class: "dn-mob__total" }, () => formatNumber(total())),
+                    " kills"
+                ),
+            ],
+        }),
+        div(
+            { class: () => `dn-skull-line ${saving ? saveStateClass(saving.val) : ""}` },
+            span({ class: "press-field__word" }, "Skull"),
+            skull.opener,
+            saving ? SaveState({ status: saving, reason: van.state("") }) : null
+        ),
+        failure ? div({ class: "press-pick__said dn-failed", role: "status" }, () => failure.val) : null,
+        skull.panel,
+        skull.question,
+        div({ class: "dn-kills", hidden: skull.isOpen }, kills)
+    );
+
+/**
+ * A mob's kills on all characters, each a field; its skull sets them on all of them at once (`setTotal`).
+ * `failureOf(name)` keeps why a character's save failed, or without a name the skull's.
+ */
+const WorldMobView = ({ press, mob, total, getKillState, currentPlayer, steps, setTotal, queue, failureOf }) => {
     const playerNames = Object.keys(mob.perCharacterKills);
-    const totalKills = () => playerNames.reduce((sum, name) => sum + toInt(getKillState(mob.mobId, name).val), 0);
-    // Saving… and ✓ beside the total; a failure is said under the row instead, where it stays until the next try, so
-    // the words never lie over the skull the player tries again with.
+    // Saving… and ✓ beside the skull; a failure is said under it instead, where it stays until the next try.
     const saving = useWriteStatus({ successMs: SUCCESS_MS, errorMs: 0 });
     const shown = {
         get val() {
             return saving.status.val === "error" ? null : saving.status.val;
         },
     };
-    const failure = van.state("");
+    const failure = failureOf();
     let tries = 0;
     const save = async (target, asked) => {
         const thisTry = ++tries;
@@ -427,69 +478,41 @@ const MobRow = ({ mob, getKillState, isOpen, onOpen, currentPlayer, picture, ste
     const skull = SkullPick({
         name: mob.mobName,
         steps,
-        kills: totalKills,
+        kills: total,
         save,
-        // A mob with no map has no kills to set (none of its characters' rows can save either).
+        // A mob with no map has no kills to set (none of its characters' fields can save either).
         disabled: () => !writable(mob) || !playerNames.length,
     });
-    // The characters' rows, made when the mob first opens: with every mob's made up front they were most of the page.
-    // From then on they stay mounted (they keep their saves and Undo); closed, they're hidden.
-    const players = div({ class: "row-detail", hidden: () => !isOpen() });
-    const makePlayerRows = () => {
-        if (players.firstChild) return;
-        players.append(
-            ...playerNames.map((name) =>
-                PlayerKillRow({
-                    playerName: name,
-                    killState: getKillState(mob.mobId, name),
-                    isCurrentPlayer: name === currentPlayer,
-                    mob,
-                    queue,
-                })
-            )
-        );
-    };
-    // Made again while open (a character more, pictures that start working): open rows come with it.
-    if (isOpen()) makePlayerRows();
-    const toggle = () => {
-        makePlayerRows();
-        onOpen();
-    };
-    const row = AccountRow({
-        rowClass: () =>
-            `dn-mob-row${picture ? " dn-row--picture" : ""}${isOpen() ? " is-open" : ""} ${saveStateClass(shown.val)}`,
-        rowProps: picture ? { onmouseenter: picture.play, onmouseleave: picture.stop } : {},
-        info: button(
-            { type: "button", class: "row-opener", "aria-expanded": () => String(isOpen()), onclick: toggle },
-            picture?.box ?? null,
-            span({ class: "account-row__name" }, mob.mobName)
+    return MobView({
+        press,
+        mob,
+        total,
+        skull,
+        saving: shown,
+        failure,
+        kills: playerNames.map((name) =>
+            PlayerKillRow({
+                playerName: name,
+                killState: getKillState(mob.mobId, name),
+                isCurrentPlayer: name === currentPlayer,
+                mob,
+                queue,
+                failure: failureOf(name),
+            })
         ),
-        badge: skull.opener,
-        badgeClass: "dn-skull-slot",
-        controls: [
-            SaveState({ status: shown, reason: van.state("") }),
-            span({ class: "dn-mob-row__total" }, () => formatNumber(totalKills())),
-        ],
     });
-    row.append(
-        skull.panel,
-        skull.question,
-        div({ class: "row-detail dn-failed", role: "status", hidden: () => !failure.val }, () => failure.val),
-        players
-    );
-    return { row, kills: totalKills, names: playerNames };
 };
 
-const MinibossRow = ({ mob, killState, picture }) => {
-    const path = `Ninja[105][${mob.mobIndex}]`;
-    // The skull's pick saves through the row's own field save, so the row says it (saving…, ✓, or why not).
+const MinibossView = ({ press, mob, line, failureOf }) => {
+    const { killState, path } = line;
+    // The skull's pick saves through the field's own save, so the field says it (saving…, ✓, or why not).
     let applyValue = null;
     // The kills of a pick that wasn't asked about, until its save starts (LOWERS).
     let raiseTo = null;
     const skull = SkullPick({
         name: mob.mobName,
         steps: () => MINIBOSS_SKULLS,
-        kills: () => toInt(killState.val),
+        kills: line.kills,
         save: (target, asked) => {
             raiseTo = asked ? null : target;
             return applyValue(target);
@@ -497,15 +520,14 @@ const MinibossRow = ({ mob, killState, picture }) => {
     });
     const row = KillCountRow({
         killState,
-        rowClass: picture ? "dn-row--picture" : "",
-        renderInfo: () => [picture?.box ?? null, span({ class: "account-row__name" }, mob.mobName)],
-        renderBadge: () => skull.opener,
-        badgeClass: "dn-skull-slot",
+        failure: failureOf(),
+        named: `${mob.mobName} kills`,
+        rowClass: "press-values press-field",
+        renderInfo: () => span({ class: "press-field__word" }, "Kills"),
         renderExtraActions: (editor) => {
             applyValue = editor.applyValue;
             return null;
         },
-        setAll: { path },
         write: async (nextKills) => {
             const inSave = captureGesture();
             if (raiseTo === nextKills) {
@@ -519,12 +541,8 @@ const MinibossRow = ({ mob, killState, picture }) => {
             return inSave(() => writeVerified(path, nextKills));
         },
     });
-    if (picture) {
-        row.addEventListener("mouseenter", picture.play);
-        row.addEventListener("mouseleave", picture.stop);
-    }
-    row.append(skull.panel, skull.question);
-    return { row, kills: () => toInt(killState.val), killState, path };
+    row.setAttribute("data-change-label", mob.mobName);
+    return MobView({ press, mob, total: line.kills, skull, kills: row });
 };
 
 // A world's mob whose kills can be written: it has a map, and the map a kill count to open its portal.
@@ -630,99 +648,106 @@ const DeathNoteTab = () => {
     const queue = oneAtATime();
     const { loading, error, run } = useAccountLoad({ label: "Death Note", busy: queue.busy });
     const killStates = new Map();
-    // The mob whose characters show, one at a time.
-    const openMob = van.state(null);
-    const paneStores = new Map();
+    const press = usePress({
+        want: (names) => loadArt("mob", names).then(() => moving.forEach((picture) => picture.retry())),
+        whose: ACCOUNT,
+    });
+    const failures = useFailures(press);
+    const makeTiles = useTiles(press);
+    const activeTab = van.state(DN_SUBTABS[0].id);
+    const panes = new Map(DN_SUBTABS.map(({ worldKey }) => [worldKey, div()]));
+    let moving = []; // the mobs' pictures, which show their stills once those are in
+    let currentPlayer = "";
     let staticMeta = null;
-    // Whether the game hands mob pictures over; asked before the rows show, so a row never gains its box later.
-    let pictures = false;
-    const pictureOf = new Map();
-    // One per row (a tab's), kept across rebuilds; the game's frames are asked once per mob.
-    const mobPicture = (worldKey, key) => {
-        const place = `${worldKey}:${key}`;
-        if (!pictureOf.has(place))
-            pictureOf.set(
-                place,
-                MonsterPicture({
-                    key: `mob:${key}`,
-                    stillUrl: mobPictureUrl(key),
-                    fetchFrames: () => fetchMobFrames(key),
-                })
-            );
-        return pictureOf.get(place);
-    };
+    // Whether the game hands mob pictures over; without them the names stand alone.
+    const pictures = van.state(true);
     // Eclipse skulls count once the rift's bonus is on; until then a world's skulls end at Lava.
     const eclipse = van.state(false);
     const worldSteps = () => (eclipse.val ? [...WORLD_SKULLS, ECLIPSE_KILLS] : WORLD_SKULLS);
-    // Goes up as a tab's rows are made, so the tray counts them again.
-    const lines = van.state(0);
+    // Every tab's mobs: their id and tile, their kills, and how they are saved.
+    const lines = van.state([]);
     const skulls = van.state(0);
     const crystalSkulls = van.state(0);
     // The skulls run out with the mobs they target; unknown until the page has read the game.
     const skullCap = van.state(null);
 
-    const skullsRow = EditableNumberRow({
-        valueState: skulls,
-        cap: () => skullCap.val,
-        disabled: () => skullCap.val === null,
-        normalize: (raw) => {
-            const next = resolveFormattedIntInput(raw, null, { min: 0 });
-            if (next !== null && next > skullCap.val) throw new Error(`max ${skullCap.val}`);
-            return next;
-        },
-        write: async (next) => {
-            const [before, crystal] = (await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])).map(readCount);
-            let failed = null;
-            try {
-                // The game already holds it (the player claimed skulls since the read, or a try before saved it).
-                if (before !== next) {
-                    await writeManyVerified([
-                        { path: SKULLS_PATH, value: next },
-                        // A new skull count starts its Crystal Skulls at 0, as claiming a skull does in game.
-                        { path: CRYSTAL_SKULLS_PATH, value: 0 },
-                    ]);
+    const SkullsRow = () =>
+        EditableNumberRow({
+            more: false,
+            failure: failures.of(CELESTIAL_ID),
+            rowClass: "press-values press-field",
+            valueState: skulls,
+            cap: () => skullCap.val,
+            disabled: () => skullCap.val === null,
+            normalize: (raw) => {
+                const next = resolveFormattedIntInput(raw, null, { min: 0 });
+                if (next !== null && next > skullCap.val) throw new Error(`max ${skullCap.val}`);
+                return next;
+            },
+            write: async (next) => {
+                const [before, crystal] = (await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])).map(
+                    readCount
+                );
+                let failed = null;
+                try {
+                    // The game already holds it (the player claimed skulls since the read, or a try before saved it).
+                    if (before !== next) {
+                        await writeManyVerified([
+                            { path: SKULLS_PATH, value: next },
+                            // A new skull count starts its Crystal Skulls at 0, as claiming a skull does in game.
+                            { path: CRYSTAL_SKULLS_PATH, value: 0 },
+                        ]);
+                    }
+                } catch (caught) {
+                    failed = caught;
                 }
-            } catch (caught) {
-                failed = caught;
-            }
-            // The game works out the next skull's mob from the count whenever its copy is gone, so it goes after
-            // every try: whatever count the game holds now, its mob follows, and Undo puts it back the same way.
-            const targetCleared = await deleteGga(SKULL_TARGET_PATH).then(
-                () => true,
-                () => false
-            );
-            if (failed) {
-                // Part of it may have saved: the panel shows what the game holds now.
-                const now = await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])
-                    .then((values) => values.map(readCount))
-                    .catch(() => null);
-                if (now) [skulls.val, crystalSkulls.val] = now;
-                throw failed;
-            }
-            if (!targetCleared) throw new Error("Couldn't set the next skull's mob. Try again.");
-            if (before === next) {
-                skulls.val = before;
-                crystalSkulls.val = crystal;
-                return { cancelled: true };
-            }
-            crystalSkulls.val = 0;
-            return next;
-        },
-        // Progress toward the next skull, not a cap: "of", never a slash. Once the skulls run out it goes, and its line
-        // stays empty so the name doesn't move.
-        renderInfo: () =>
-            RowTitles({
-                name: "Celestial Skulls",
-                note: span(() =>
-                    skullCap.val !== null && skulls.val < skullCap.val
-                        ? `Crystal Skulls · ${formatNumber(crystalSkulls.val)} of ${formatNumber(crystalSkullsNeeded(skulls.val))}`
-                        : "\u00a0"
+                // The game works out the next skull's mob from the count whenever its copy is gone, so it goes after
+                // every try: whatever count the game holds now, its mob follows, and Undo puts it back the same way.
+                const targetCleared = await deleteGga(SKULL_TARGET_PATH).then(
+                    () => true,
+                    () => false
+                );
+                if (failed) {
+                    // Part of it may have saved: the panel shows what the game holds now.
+                    const now = await Promise.all([gga(SKULLS_PATH), gga(CRYSTAL_SKULLS_PATH)])
+                        .then((values) => values.map(readCount))
+                        .catch(() => null);
+                    if (now) [skulls.val, crystalSkulls.val] = now;
+                    throw failed;
+                }
+                if (!targetCleared) throw new Error("Couldn't set the next skull's mob. Try again.");
+                if (before === next) {
+                    skulls.val = before;
+                    crystalSkulls.val = crystal;
+                    return { cancelled: true };
+                }
+                crystalSkulls.val = 0;
+                return next;
+            },
+            renderInfo: () => span({ class: "press-field__word" }, "Skulls"),
+            adjustInput: (raw, delta, current) =>
+                Math.max(
+                    0,
+                    Math.min(skullCap.val, (resolveFormattedIntInput(raw, null, { min: 0 }) ?? current) + delta)
                 ),
+            inputProps: { "aria-label": "Celestial Skulls" },
+        });
+
+    // Progress toward the next skull, not a cap: "of", never a slash. Once the skulls run out it goes.
+    const crystalWords = () =>
+        skullCap.val !== null && skulls.val < skullCap.val
+            ? `Crystal Skulls · ${formatNumber(crystalSkulls.val)} of ${formatNumber(crystalSkullsNeeded(skulls.val))}`
+            : "";
+    const SkullsView = () =>
+        div(
+            { class: "press-lines" },
+            PressHead({
+                art: BigPicture(press, celestialArt, null, true),
+                name: "Celestial Skulls",
+                lines: [crystalWords],
             }),
-        adjustInput: (raw, delta, current) =>
-            Math.max(0, Math.min(skullCap.val, (resolveFormattedIntInput(raw, null, { min: 0 }) ?? current) + delta)),
-        inputProps: { "aria-label": "Celestial Skulls" },
-    });
+            SkullsRow()
+        );
 
     const getKillState = (mobId, playerName) => getOrCreateState(killStates, `${mobId}:${playerName}`);
 
@@ -799,41 +824,106 @@ const DeathNoteTab = () => {
                   }
                   return writes.length ? true : { cancelled: true };
               });
-    const getPaneStore = (worldKey) => {
-        if (!paneStores.has(worldKey)) paneStores.set(worldKey, createPaneStore());
-        return paneStores.get(worldKey);
+    // ---- The tiles ----
+    const lineOf = (tab, mob) => {
+        const id = `${tab.id}:${mob.mobId}`;
+        if (tab.worldKey === MINIBOSS_WORLD_KEY) {
+            const killState = getKillState(mob.mobId, "_");
+            return {
+                id,
+                tab: tab.id,
+                mob,
+                killState,
+                valueState: killState,
+                max: null,
+                path: `Ninja[105][${mob.mobIndex}]`,
+                kills: () => toInt(killState.val),
+            };
+        }
+        const names = Object.keys(mob.perCharacterKills);
+        const kills = () => names.reduce((sum, name) => sum + toInt(getKillState(mob.mobId, name).val), 0);
+        return { id, tab: tab.id, mob, names, kills };
+    };
+    const stepsOn = (tabId) => (tabId === "miniboss" ? MINIBOSS_SKULLS : worldSteps());
+    const tileOf = ({ id, tab, mob, kills }) => {
+        const picture = MobPicture(mob.mobId, looksOf(tab).size);
+        moving.push(picture);
+        const node = PressTile({
+            press,
+            id,
+            name: mob.mobName,
+            note: () =>
+                span(
+                    { class: "dn-note" },
+                    Skull(() => skullOf(kills(), stepsOn(tab))),
+                    formatNumber(kills())
+                ),
+            picture: mob.mobId,
+            drawn: picture.box,
+            failed: () => failures.on(id),
+            bare: () => !kills(),
+        });
+        node.addEventListener("mouseenter", picture.play);
+        node.addEventListener("mouseleave", picture.stop);
+        return node;
+    };
+    // One number of the account's, not one of the minibosses' kills Set all fills: a small picture under them.
+    const skullsTile = () =>
+        PressTile({
+            press,
+            id: CELESTIAL_ID,
+            name: "Celestial Skulls",
+            note: () => `${formatNumber(skulls.val)} / ${formatNumber(skullCap.val ?? 0)}`,
+            search: "Crystal Skulls",
+            art: () =>
+                art.get(CELESTIAL) ? pictureIn(CELESTIAL, SIGN, null, 2) : pictureIn(DEATH_NOTE, SIGN, 0.5, true),
+            failed: () => failures.on(CELESTIAL_ID),
+            small: true,
+        });
+    const showMobs = (snapshot) => {
+        const all = DN_SUBTABS.flatMap((tab) => snapshot.worlds[tab.worldKey].map((mob) => lineOf(tab, mob)));
+        makeTiles({
+            key: signatureOf(snapshot),
+            side,
+            ids: [...all.map(({ id }) => id), CELESTIAL_ID],
+            make: () => {
+                moving = [];
+                currentPlayer = snapshot.currentPlayer;
+                for (const { id, worldKey } of DN_SUBTABS)
+                    panes
+                        .get(worldKey)
+                        .replaceChildren(BoxGrid(looksOf(id), ...all.filter(({ tab }) => tab === id).map(tileOf)));
+                panes
+                    .get(MINIBOSS_WORLD_KEY)
+                    .append(
+                        PressPart(
+                            { title: "Skulls" },
+                            BoxGrid({ box: SIGN, small: true, per: 4, atLeast: 170 }, skullsTile())
+                        )
+                    );
+                lines.val = all;
+            },
+        });
     };
 
-    const reconcilePaneRows = (worldKey, snapshot) => {
-        const paneStore = getPaneStore(worldKey);
-        const signature = `${pictures}::${createPaneSignature(worldKey, snapshot)}`;
-        if (paneStore.signature === signature) return;
-        paneStore.signature = signature;
-
-        const mobs = snapshot.worlds[worldKey] ?? [];
-        const picture = (mob) => (pictures ? mobPicture(worldKey, mob.mobId) : null);
-        // Each row with what All to needs of it: its kills, and how it saves.
-        paneStore.lines =
-            worldKey === MINIBOSS_WORLD_KEY
-                ? mobs.map((mob) =>
-                      MinibossRow({ mob, killState: getKillState(mob.mobId, "_"), picture: picture(mob) })
-                  )
-                : mobs.map((mob) => ({
-                      mob,
-                      ...MobRow({
-                          mob,
-                          getKillState,
-                          isOpen: () => openMob.val === mob.mobId,
-                          onOpen: () => (openMob.val = openMob.val === mob.mobId ? null : mob.mobId),
-                          currentPlayer: snapshot.currentPlayer,
-                          picture: picture(mob),
-                          steps: worldSteps,
-                          setTotal: setTotals,
-                          queue,
-                      }),
-                  }));
-        paneStore.listNode.replaceChildren(...paneStore.lines.map((line) => line.row));
-        lines.val++;
+    // ---- A pressed one ----
+    const detail = (id) => {
+        if (id === CELESTIAL_ID) return SkullsView();
+        const line = lines.rawVal.find((each) => each.id === id);
+        const failureOf = (name = "") => failures.of(id, name);
+        return line.tab === "miniboss"
+            ? MinibossView({ press, mob: line.mob, line, failureOf })
+            : WorldMobView({
+                  press,
+                  mob: line.mob,
+                  total: line.kills,
+                  getKillState,
+                  currentPlayer,
+                  steps: worldSteps,
+                  setTotal: setTotals,
+                  queue,
+                  failureOf,
+              });
     };
 
     const load = async () =>
@@ -841,12 +931,10 @@ const DeathNoteTab = () => {
             // The mobs with their pictures, the skulls' and the kills don't wait for each other.
             const readMobs = async () => {
                 if (!staticMeta) staticMeta = await buildStaticMeta();
-                // Pictures that start working on a Refresh (the game got past character select) rebuild the rows; one
-                // that failed is asked again.
-                const firstMob = staticMeta.worlds.W1?.[0]?.mobId;
-                if (!pictures && firstMob)
-                    pictures = Boolean(await loadMonsterFrames(`mob:${firstMob}`, () => fetchMobFrames(firstMob)));
-                pictureOf.forEach((picture) => picture.retry());
+                // The first tab's pictures come with the page, the others as they come near (usePress).
+                const first = staticMeta.worlds[MINIBOSS_WORLD_KEY].map(({ mobId }) => mobId);
+                await Promise.all([loadArt("mob", first), loadArt("skull", ["8"])]);
+                pictures.val = first.some((mobId) => art.get(`mob:${mobId}`));
             };
             const readSkullArt = async () => (skullArt.val ??= await loadSkullArt());
             const [[currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls, rift]] =
@@ -933,17 +1021,13 @@ const DeathNoteTab = () => {
                 getKillState(mob.mobId, "_").val = toInt(mob.kills);
             }
 
-            const snapshot = { worlds, currentPlayer: currentPlayerName };
-            for (const tab of DN_SUBTABS) {
-                reconcilePaneRows(tab.worldKey, snapshot);
-            }
+            showMobs({ worlds, currentPlayer: currentPlayerName });
+            press.again();
         });
 
-    // The open tab's rows the tray acts on: every one, or those the top bar's search shows.
+    // The open tab's mobs the tools act on: every one, or those the top bar's search shows.
     const linesOn = (tabId) =>
-        (lines.val, getPaneStore(DN_SUBTABS.find((tab) => tab.id === tabId).worldKey).lines).filter((line) =>
-            shownBySearch(line.row)
-        );
+        lines.val.filter(({ tab, id }) => tab === tabId && shownBySearch(press.tiles.get(id)?.node));
     const wordOn = (tabId) => (n) =>
         tabId === "miniboss" ? `miniboss${n === 1 ? "" : "es"}` : `mob${n === 1 ? "" : "s"}`;
     const bulk = useWriteStatus({ errorMs: 0 });
@@ -978,8 +1062,7 @@ const DeathNoteTab = () => {
      * its kills; one above it asks first, in the tray, and goes down to the skull's step.
      */
     const allTo = (activeId, ask) => {
-        const stepsOn = (tabId) => (tabId === "miniboss" ? MINIBOSS_SKULLS : worldSteps());
-        // The skull every row on the tab has, marked in the pick; none when they differ.
+        // The skull every mob on the tab has, marked in the pick; none when they differ.
         const common = () => {
             const steps = stepsOn(activeId.val);
             const all = linesOn(activeId.val).map((line) => idOf(skullOf(line.kills(), steps)));
@@ -992,8 +1075,8 @@ const DeathNoteTab = () => {
             const changing = () => linesOn(tab).filter((line) => idOf(skullOf(line.kills(), steps)) !== id);
             const lowered = () => changing().filter((line) => line.kills() > target);
             const save = async (asked) => {
+                const todo = changing();
                 const result = await bulk.run(() => {
-                    const todo = changing();
                     return tab === "miniboss"
                         ? setMinibosses(todo, target, asked)
                         : setTotals(
@@ -1009,6 +1092,7 @@ const DeathNoteTab = () => {
                 });
                 // Asked now with the game's kills; on another tab by then, nothing changed and nothing is asked.
                 if (result.result?.lowers) return tab === activeId.val ? askOrRun(id) : result;
+                if (result.ok) todo.forEach(({ id: mobId }) => failures.saved(mobId));
                 // A failure is said on the tray's line (and read out) by the tray itself.
                 if (result.ok || result.cancelled) announce("All to: done");
                 return result;
@@ -1023,7 +1107,7 @@ const DeathNoteTab = () => {
                 question: `Lower ${n} ${wordOn(tab)(n)} to ${formatNumber(target)} kills?`,
                 confirmLabel: n === 1 ? "Lower it" : "Lower them",
                 from: pick.opener,
-                lowers: () => lowered().map((line) => line.row),
+                lowers: () => lowered().map((line) => line.id),
                 again: () => askOrRun(id),
                 onConfirm: () => press(lowered()),
             });
@@ -1038,50 +1122,87 @@ const DeathNoteTab = () => {
             openerClass: "dn-all-opener",
             panelClass: "pick-in-place--columns dn-skull-pick dn-skull-pick--tray",
         });
-        return [
-            div(
-                { class: "tabbed-list__tool-group dn-all" },
-                span({ class: "tabbed-list__tool-label" }, "All to"),
-                pick.opener
+        return {
+            isOpen: pick.isOpen,
+            node: div(
+                { class: "press-jobs__row dn-all" },
+                div(
+                    { class: "dn-all__line" },
+                    span({ class: "press-values__label", "aria-hidden": "true" }, "All to"),
+                    pick.opener
+                ),
+                pick.panel
             ),
-            pick.panel,
-        ];
+        };
     };
 
-    const body = div(
-        { class: "account-list account-list--tabbed" },
-        // The skulls are one number of their own, not one of the minibosses' kills Set all fills: their own short panel.
-        // Wrapped like the Player page's money row, so the list's first-row spacing lands on the wrapper, not the row.
-        ListPanel({ className: "dn-skulls", body: div(skullsRow), short: true }),
-        TabbedList({
-            name: "Death Note",
-            wrap: true,
-            // The minibosses' kills are lines Set all types a number into; a world's mobs hold their characters' kills,
-            // so they have none. Every tab's mobs go to one skull with All to.
-            setAll: { word: (n) => `miniboss${n === 1 ? "" : "es"}`, placeholder: "Kills" },
-            tools: allTo,
-            toolsLabel: (activeId) => trayLabel(linesOn(activeId.val).length, wordOn(activeId.val)),
-            busy: () => bulk.status.val === "loading",
-            tabs: DN_SUBTABS.map((tab) => ({
-                id: tab.id,
-                label: tab.label,
-                content: getPaneStore(tab.worldKey).listNode,
-            })),
-        })
-    );
+    // ---- Nothing pressed: every mob of the open tab ----
+    // The minibosses' kills take a number for all; a world's mobs hold their characters' kills, so they have none.
+    const hasKills = () => activeTab.val === "miniboss";
+    const rest = PressRest({
+        press,
+        things: () => linesOn(activeTab.val),
+        word: (n) => wordOn(activeTab.val)(n),
+        artOf: ({ mob }, box) => pictureIn(`mob:${mob.mobId}`, box, null, 3),
+        activeId: activeTab,
+        busy: () => bulk.status.val === "loading",
+        className: "dn-rest",
+        tools: (ask) => {
+            const kills = SetAllLevels({
+                press,
+                ask,
+                bulk,
+                big: true,
+                lines: () => (hasKills() ? linesOn("miniboss") : []),
+                word: wordOn("miniboss"),
+                isLevel: () => false,
+                disabled: () => loading.val || !linesOn("miniboss").length,
+                onDone: (result, all) => {
+                    if (result?.ok) all.forEach(({ id }) => failures.saved(id));
+                },
+            });
+            const skulls = allTo(activeTab, ask);
+            // The skulls stand in the kills' place while one is picked, so nothing moves.
+            const away = () => !hasKills() || skulls.isOpen();
+            van.derive(() => (kills.hidden = away()));
+            return [
+                skulls.node,
+                span({ class: "press-values__label", "aria-hidden": "true", hidden: away }, "Kills"),
+                kills,
+            ];
+        },
+    });
+    const list = TabbedList({
+        name: "Death Note",
+        wrap: true,
+        activeId: activeTab,
+        onTab: press.close,
+        tabs: DN_SUBTABS.map(({ id, label, worldKey }) => ({
+            id,
+            label,
+            content: [PressAllLine(press), panes.get(worldKey)],
+        })),
+    });
+    const side = PressSide({ press, list, name: "Mob", rest, detail });
+    // Only the player's own Refresh takes back what failed.
+    const refresh = () => {
+        failures.clear();
+        rest.clear();
+        return load();
+    };
 
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Death Note",
         description: "Kills of each Death Note mob on every character, miniboss kills and Celestial Skulls.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        reads: "the death note",
+        load: refresh,
         state: { loading, error },
-        loadingText: "Reading the death note",
-        errorTitle: "Couldn't read the death note",
-        initialWrapperClass: "account-list",
-        body,
+        pictures,
+        className: "dn-page",
+        list,
+        side,
     });
 };
 
