@@ -244,6 +244,8 @@
  * now; the pin stays, lavender and filled, once pinned.
  */
 .auto-start {
+    position: relative;
+    z-index: 1; /* the command fading out before it is masked, and would take its presses */
     display: flex;
     grid-area: 1 / 2;
     align-items: center;
