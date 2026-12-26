@@ -12,6 +12,7 @@ import { VIEWS } from "../state/constants.js";
 import { AREAS, pageTitle } from "../menu/menuModel.js";
 import { menuTree } from "../menu/pageRegistry.js";
 import { readGgaMany } from "./api.js";
+import { saysOf, turnOf } from "./changeWords.js";
 
 /**
  * Where the character in play has a PlayerDATABASE field live, when that isn't the top-level key of the same name. From
@@ -105,6 +106,8 @@ const newAction = (label, kind, anchor = null) => {
         kind,
         // The control that made it: a bulk action's Undo all sits beside it.
         anchor,
+        // What that control read before and after ("Off", "On"), for a switch or a pick.
+        turn: anchor && anchor === gesture.target ? gesture.turn : null,
         // Values logged, and values the game took (logged or not: a log that fails doesn't undo a save).
         entries: 0,
         landed: 0,
@@ -120,7 +123,7 @@ export let savesLogged = 0;
 
 let current = null;
 const open = new Set();
-let gesture = { count: 0, label: "", target: null };
+let gesture = { count: 0, label: "", target: null, turn: null };
 let gestureAction = null;
 
 /** The words that name what a click or key landed on: its row's name, the button pressed, or a field's label. */
@@ -138,7 +141,11 @@ export const labelOf = (node) => {
     const control = node.closest("button");
     const controlName =
         control && !control.classList.contains("number-input-btn")
-            ? clean(control.getAttribute("aria-label") || control.textContent)
+            ? clean(
+                  control.getAttribute("aria-label") ||
+                      // A picture's button holds its level and state too: only its name says what it is.
+                      (control.querySelector?.(".press-tile__name, .press-choice__name") ?? control).textContent
+              )
             : "";
     const fieldName = rowName || controlName ? "" : clean(node.getAttribute("aria-label"));
     return [rowName, controlName, fieldName].filter(Boolean).join(" · ").slice(0, 80);
@@ -151,7 +158,12 @@ const noteGesture = (target) => {
         typeof target?.closest === "function"
             ? target.closest(".toggle-switch") || target.closest("button, select, label, input")
             : null;
-    gesture = { count: gesture.count + 1, label: labelOf(target), target: control || target };
+    gesture = {
+        count: gesture.count + 1,
+        label: labelOf(target),
+        target: control || target,
+        turn: turnOf(control),
+    };
 };
 
 /** The control the newest click or key landed on (a switch, a button, a field). */
@@ -314,7 +326,7 @@ const actionForWrite = () => {
  * Before a write: claim its action (synchronously, while the caller's code is still running) and read the old
  * values and who is in play. Resolves to what the write and finishChange need; never rejects, as a log can't stop a save.
  */
-export const startChange = (rawPaths) => {
+export const startChange = (rawPaths, values = []) => {
     const action = actionForWrite();
     const paths = rawPaths.map((path) => String(path).replace(/^gga\./, ""));
     return (async () => {
@@ -349,6 +361,11 @@ export const startChange = (rawPaths) => {
                 // Without who is in play, a top-level key may be a character's (Money): its old value is kept as
                 // unknown, so no Undo puts it back on whoever is in play then.
                 const owned = Boolean(saved) || active !== null;
+                const says = saysOf(path, {
+                    turn: paths.length === 1 ? action.turn : null,
+                    before: read?.ok ? read.value : undefined,
+                    after: values[index],
+                });
                 entries.push({
                     path,
                     slot: saved ? `${saved.field}${saved.rest}` : (live && savedPlaceOf(path)) || path,
@@ -358,6 +375,7 @@ export const startChange = (rawPaths) => {
                     absent: Boolean(owned && read?.ok && read.value === undefined),
                     character: saved ? saved.name : live ? active : null,
                     live,
+                    ...(says && { says }),
                 });
             }
             return { action, entries };

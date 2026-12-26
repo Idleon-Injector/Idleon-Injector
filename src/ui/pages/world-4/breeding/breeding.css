@@ -13,162 +13,41 @@
     grid-template-columns: clamp(86px, calc(var(--press-side, 400px) * 0.25), 104px) minmax(0, 1fr) auto;
 }
 
-/* Fenceyard: the game's yard, 9 slots by 3, on the page's own ground. No tiles: the mobs stand in their places, feet on
-   one line, and a slot shows its shape only while it's pointed at or open. */
-.yard {
-    display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-    gap: 6px;
-    padding: 10px 0 14px;
+/* Fenceyard: every mob stands on the ground of its box, and a Shiny one has its colour. */
+.yard-hue {
+    display: contents;
 }
-.yard-slot {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    min-width: 0;
-    height: 132px;
-    padding: 0 4px 18px;
-    border: 0;
-    border-radius: 12px;
-    background: none;
-    color: var(--c-text-muted);
-    cursor: pointer;
-    transition:
-        background-color var(--dur-hover) var(--ease-soft),
-        color var(--dur-hover) var(--ease-soft);
-}
-.yard-slot:hover {
-    background: var(--c-white-05);
-    color: var(--c-text-main);
-}
-.yard-slot:focus {
-    outline: none;
-}
-.yard-slot:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: -2px;
-}
-.yard-slot.is-open {
-    background: var(--c-accent-dim-solid);
-    color: var(--c-text-main);
-}
-/* Not open in the game; an empty one only keeps its place. */
-.yard-slot.is-closed .yard-slot__mob {
-    opacity: 0.5;
-}
-.yard-slot.is-closed.is-empty {
-    visibility: hidden;
-}
-.yard-slot__mob {
-    display: flex;
-    flex: 1;
-    align-items: flex-end;
-    justify-content: center;
-    min-width: 0;
-    max-width: 100%;
-}
-.yard-slot .monster-picture {
-    align-items: flex-end;
-    width: 84px;
-    height: 84px;
+.yard-page .press-tile__art .monster-picture {
+    width: calc(var(--art-w) * 1px);
+    height: calc(var(--art-h) * 1px);
     margin: 0;
-    /* A Shiny mob's colour, turned as the game turns it. */
-    filter: hue-rotate(var(--mob-hue));
 }
-.yard-slot__name {
-    max-width: 100%;
-    height: 16px; /* a long name's second line stands in the slot's padding, so every mob keeps its height */
-    font-size: 0.8125rem;
-    line-height: 16px;
-    overflow-wrap: break-word;
+.yard-hue img,
+.yard-hue canvas {
+    filter: hue-rotate(var(--mob-hue, 0deg));
 }
-/* An empty slot: a faint mark where the mob would stand, clear once pointed at. */
-.yard-slot__plus svg {
-    display: block;
+.yard-empty {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--c-btn);
+    color: var(--c-text-muted);
+}
+.yard-empty svg {
     width: 16px;
     height: 16px;
-    opacity: 0.55;
-}
-.yard-slot:hover .yard-slot__plus svg,
-.yard-slot:focus-visible .yard-slot__plus svg,
-.yard-slot.is-open .yard-slot__plus svg {
-    opacity: 1;
 }
 
-/* Move to storage, on the slot's own line: quiet words like the trays'. The line keeps its height without it, and how a
-   move went stays there once the slot is empty. */
-.yard-storage {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 32px;
+/* The pressed mob: its gene and what that does, then its power, then what can be done with the mob. */
+.viewport .press-page:not([data-press-sheet]) .yard-page .pick-in-place--notes .pick-in-place__options {
+    height: 190px;
 }
-.yard-storage .btn-sm {
-    height: 32px;
-    padding: 0 12px;
-    background-color: transparent;
-    color: var(--c-text-body);
-}
-.yard-storage .btn-sm:hover:not(:disabled) {
-    background-color: var(--c-white-05);
-    color: var(--c-text-main);
-}
-
-/* The picked slot's mob, gene and power side by side: three things about one mob. */
-.yard-editor {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-    column-gap: 28px;
-}
-/* No arrow where why a pick wasn't saved lies over it, or where nothing opens (a slot the game has closed). */
-.yard-editor .is-save-failed .row-opener::after,
-.yard-editor .row-opener:disabled::after {
-    visibility: hidden;
-}
-
-@media (max-width: 1100px) {
-    .yard {
-        grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-    }
-    .yard-editor {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-@media (max-width: 600px) {
-    .yard {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 2px;
-    }
-    .yard-slot {
-        height: 112px;
-        padding: 0 2px 16px;
-    }
-    .yard-slot .monster-picture {
-        width: 64px;
-        height: 64px;
-    }
-    /* As wide as the slot: "Gelatinous" and "Hedgehog" stay whole. */
-    .yard-slot__name {
-        max-width: none;
-        margin: 0 -2px;
-        font-size: 0.6875rem;
-        letter-spacing: -0.02em;
-    }
-    .yard-storage .btn-sm {
-        padding: 0 8px;
-    }
-    /* Beside the slot's name there is room for two short lines of why a move failed. */
-    .yard-storage .save-state--error .save-state__label {
-        width: 6.5rem;
-        height: auto;
-        padding: 0 4px 0 0;
-        font-size: 0.75rem;
-        line-height: 1.25;
-        text-align: right;
-        white-space: normal;
-        justify-content: flex-end;
-    }
+.yard-does {
+    min-height: 40px;
+    margin: 4px 0 14px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--c-text-muted);
 }

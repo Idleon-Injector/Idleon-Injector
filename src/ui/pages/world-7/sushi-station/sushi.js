@@ -31,6 +31,7 @@ import {
     bonusText,
     cleanName,
     createStaticRowReconciler,
+    getOrCreateState,
     linesOf,
     oneAtATime,
     realMax,
@@ -41,11 +42,11 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
-import { AllToTool, setAllLines } from "../../../components/views/account/BulkActionBar.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
+import { AllToTool } from "../../../components/views/account/BulkActionBar.js";
 import { SimpleNumberRow } from "../../../components/views/account/SimpleNumberRow.js";
+import { LevelNote } from "../../../components/views/account/components/PressLevels.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
-import { doublerRow, useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
+import { useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
 import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { GamePicture, tabPictures } from "../../../components/views/account/components/GamePicture.js";
@@ -53,16 +54,21 @@ import { ItemSlot, widthOf } from "../../../components/views/account/components/
 import {
     ACCOUNT,
     bigBox,
+    failedFlip,
+    notSaved,
     pictureIn,
     PressHead,
     PressSide,
+    PressSwitch,
     PressTile,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import {
+    BigPicture,
     BoxGrid,
     PressAllLine,
     PressAmount,
+    PressField,
     PressFrame,
     PressLevel,
     PressRest,
@@ -153,6 +159,8 @@ const CELL = { most: 104, least: 44 };
 const FIRE_COLUMN = 48; // "Green" whole, where there is no picture
 /** A sushi's picture in the collection. */
 const BOX = [92, 80];
+/** An upgrade's picture, as on the other pages of upgrades (UpgradesPage). */
+const UPGRADE = [80, 76];
 /** A sushi stands small in the middle of its picture, whose empty edges the box may cut: it is drawn in bigger steps. */
 const sushiAt = (index, box) => pictureIn(`sushi:${index}`, box, box[0] >= 120 ? 3 : 2);
 
@@ -227,11 +235,10 @@ function SushiStation() {
     const activeId = van.state(TABS[0].id);
     const picturesOf = tabPictures(activeId);
     const stationPictures = picturesOf("station", { kind: "sushi" });
-    const upgradePictures = picturesOf("upgrades", { kind: "sushi", box: 48, size: 40 });
     const { shown } = stationPictures;
     const Picture = (name, sizes) => GamePicture({ kind: "sushi", name, shown, ...sizes });
 
-    // What is pressed: "slot:4" or "sushi:12". Why a save failed is said on its picture too, once another is pressed.
+    // What is pressed: "slot:4", "upgrade:3" or "sushi:12". Why a save failed is said on its picture too, once another is pressed.
     const press = usePress({ whose: ACCOUNT });
     const failures = useFailures(press);
     const slots = Array.from({ length: COLUMNS * ROWS }, (_, index) => ({
@@ -592,25 +599,61 @@ function SushiStation() {
 
     // ── Upgrades ─────────────────────────────────────────────────────────────
 
-    const upgradeRows = div({ class: "field-columns" });
-    const reconcileUpgrades = createStaticRowReconciler(upgradeRows);
-    const UpgradeRow = (entry) =>
-        (entry.node = ClampedLevelRow({
-            valueState: entry.level,
-            writePath: `Sushi[2][${entry.index}]`,
-            max: entry.maxLevel,
-            integerMode: "round",
-            renderInfo: () => [
-                upgradePictures.of(`Upg${entry.index}`),
-                // The name first and big, as on the pages of pictures; what it gives stands smaller under it.
-                div(
-                    { class: "account-row__name-group" },
-                    span({ class: "account-row__name" }, entry.name),
-                    entry.bonus ? span({ class: "account-row__sub-label" }, entry.bonus) : null
-                ),
-            ],
-            ...doublerRow(entry, doublers, upgradePictures.rowClass),
+    const upgradeTiles = BoxGrid({ box: UPGRADE, longWords: true });
+    const reconcileUpgrades = createStaticRowReconciler(upgradeTiles);
+    // Their pictures are asked for once the tab is looked at.
+    van.derive(() => {
+        if (activeId.val === "upgrades")
+            void loadArt(
+                "sushi",
+                upgrades.val.map(({ index }) => `Upg${index}`)
+            );
+    });
+    const upgradeId = ({ index }) => `upgrade:${index}`;
+    const isDoubled = (index) => doublers.selected.val.includes(index);
+    const flips = new Map(); // index -> why its last flip failed
+    const flipOf = (index) => getOrCreateState(flips, index, null);
+    const UpgradeTile = (entry) => {
+        const id = upgradeId(entry);
+        const picture = `Upg${entry.index}`;
+        return (entry.node = PressTile({
+            press,
+            id,
+            name: entry.name,
+            // A doubled one says so.
+            note: () => span(LevelNote(entry.level.val, entry.maxLevel), isDoubled(entry.index) ? " ×2" : ""),
+            picture,
+            art: () => pictureIn(`sushi:${picture}`, UPGRADE),
+            search: entry.bonus,
+            failed: () => failures.on(id) || notSaved(failedFlip(flipOf(entry.index), isDoubled(entry.index))),
         }));
+    };
+    // The numbers and the doubled ones save by themselves. Only one that can be doubled has the switch.
+    const UpgradeDetail = (index) => {
+        const entry = upgrades.val.find((each) => each.index === index);
+        const head = {
+            art: BigPicture(press, `sushi:Upg${index}`),
+            name: entry.name,
+            lines: entry.bonus ? [entry.bonus] : [],
+        };
+        const level = {
+            valueState: entry.level,
+            writePath: `Sushi[2][${index}]`,
+            max: entry.maxLevel,
+            maxAction: entry.maxLevel === null ? null : true,
+            integerMode: "round",
+            failure: failures.of(upgradeId(entry)),
+        };
+        if (!doublers.eligible.val.includes(index)) return PressLevel({ ...head, ...level });
+        return div(
+            { class: "press-lines" },
+            PressHead(head),
+            PressField({ ...level, thing: entry.name, label: "Level" }),
+            ...doublers
+                .switchesOf(index)
+                .map((own) => PressSwitch({ thing: entry.name, failed: flipOf(index), ...own }))
+        );
+    };
     const upgradeWord = (n) => (n === 1 ? "upgrade" : "upgrades");
     const shownUpgrades = () => upgrades.val.filter((entry) => shownBySearch(entry.node));
     const capped = () => shownUpgrades().filter(({ maxLevel }) => maxLevel !== null);
@@ -622,7 +665,17 @@ function SushiStation() {
             word: upgradeWord,
             bulk: upgradeBulk,
             disabled: () => loading.val,
-            lines: () => setAllLines(upgradeRows),
+            lines: () =>
+                shownUpgrades().map((entry) => ({
+                    row: upgradeId(entry),
+                    id: upgradeId(entry),
+                    valueState: entry.level,
+                    max: entry.maxLevel,
+                    path: `Sushi[2][${entry.index}]`,
+                })),
+            onDone: (result, all) => {
+                if (result?.ok) all.forEach(({ id }) => failures.saved(id));
+            },
         }),
         ActionButton({
             label: "Max all",
@@ -638,6 +691,7 @@ function SushiStation() {
                         getPath: ({ index }) => `Sushi[2][${index}]`,
                     })
                 );
+                if (ok) capped().forEach((entry) => failures.saved(upgradeId(entry)));
                 // Some of it may have landed: the page shows what the game holds.
                 if (!ok && !cancelled) await load();
             },
@@ -763,7 +817,6 @@ function SushiStation() {
                 loadArt("sushi", UI_PICTURES),
                 stationPictures.load([...new Set([...onSlots, ...pictures])]),
                 loadArt("sushi", pictures),
-                upgradePictures.load(nextUpgrades.map((entry) => `Upg${entry.index}`)),
             ]);
             sushi.val = next;
             upgrades.val = nextUpgrades;
@@ -780,14 +833,17 @@ function SushiStation() {
             measureExtent();
 
             reconcileCollection(next.map((entry) => entry.rawName).join("|"), () => next.map(Sushi));
-            reconcileUpgrades(nextUpgrades.map((entry) => entry.rawName).join("|"), () => nextUpgrades.map(UpgradeRow));
+            reconcileUpgrades([...nextUpgrades.map((entry) => entry.rawName), doublers.eligible.val].join("|"), () => {
+                side.forget(nextUpgrades.map(upgradeId));
+                return nextUpgrades.map(UpgradeTile);
+            });
             if (press.open.val?.startsWith("slot:") && slots[press.open.val.slice(5)].plate.val === -1) press.close();
         });
     load();
 
     // ── The page ─────────────────────────────────────────────────────────────
 
-    const contents = { station: Station(), upgrades: upgradeRows, collection };
+    const contents = { station: Station(), upgrades: upgradeTiles, collection };
     const list = TabbedList({
         name: "Sushi Station",
         className: "sushi-list bare-slots",
@@ -811,7 +867,7 @@ function SushiStation() {
         rest,
         detail: (id) => {
             const [kind, index] = id.split(":");
-            return kind === "slot" ? SlotDetail(Number(index)) : SushiDetail(Number(index));
+            return { slot: SlotDetail, sushi: SushiDetail, upgrade: UpgradeDetail }[kind](Number(index));
         },
     });
 
@@ -839,6 +895,7 @@ function SushiStation() {
         reads: "the station",
         load: () => {
             failures.clear();
+            for (const flip of flips.values()) flip.val = null;
             return load();
         },
         busy: () => upgradeBulk.status.val === "loading",
