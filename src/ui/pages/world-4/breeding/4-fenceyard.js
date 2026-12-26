@@ -27,7 +27,7 @@ import { EditableNumberRow } from "../../../components/views/account/EditableNum
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { GamePicture } from "../../../components/views/account/components/GamePicture.js";
+import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
 import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
 import {
@@ -84,19 +84,59 @@ const storageSize = (bought) => 3 * (12 + 4 * bought);
 const isMob = (entry) => Boolean(entry) && String(entry[0] ?? NO_MOB) !== NO_MOB;
 const listOf = (raw) => toIndexedArray(raw ?? []).map((entry) => toIndexedArray(entry ?? []));
 
-// "When_in_Fence_Yard,_increases_...": the game says so of the genes that work here.
-const IN_YARD = /^When in Fence Yard,\s*/i;
+// The game says of each gene where it works: the list's headings, so the lines under them needn't.
+const PLACES = [
+    ["In the Fenceyard", /^When in Fence Yard,\s*/i],
+    ["In combat", /^When in combat,\s*/i],
+    ["While foraging", /^When foraging,\s*/i],
+    ["No bonus", /^No bonus[.,]\s*/i],
+];
+const IN_YARD = PLACES[0][0];
+// The game's longer turns of phrase, shorter: its numbers stay its own, and a line it words anew shows as it is.
+const SHORTER = [
+    [/\bMob(s?)\b/g, "mob$1"],
+    [/all mobs (?:on the team )?contribute (\S+) more Foraging Speed/i, "all mobs forage $1 as fast"],
+    [/this mob contributes (\S+) (?:more )?Foraging Speed/i, "forages $1 as fast"],
+    [
+        /the mobs in the territory above and below contribute (\S+) Foraging Speed/i,
+        "mobs in the territories above and below forage $1 as fast",
+    ],
+    [/if there aren't two mobs of the same type/i, "if no two are of the same type"],
+    [/at least one Forager type \(the Green Leaf type\) mob/i, "a Forager"],
+    [/this mob has (\S+) hp\. Big borger, big health\. @ When foraging, forages/i, "$1 HP. Forages"],
+    [
+        /randomly lays eggs which can be picked up and will appear in your incubator\. Egg laying time takes MANY hours, .* wait\./i,
+        "lays eggs for your incubator. Takes many hours, and they wait until you visit the yard.",
+    ],
+    [
+        /(\S+) chance to not reset trekking progress when claiming, essentially giving you FREE SPICE! Multiple converter mobs won't stack\./i,
+        "$1 chance to keep the progress when claiming. Doesn't stack.",
+    ],
+    [
+        /@ WARNING: Placing this mob in a territory will reset that territory's trekking progress\./i,
+        "Placing it resets the territory's progress.",
+    ],
+    [/(?:the )?(Breedability Multiplier|Shiny Passive Bonus) of this mob species/i, "this mob's $1"],
+    [/the mob in front of this one has ability reset/i, "the mob in front has its ability reset"],
+    [/if mob is in Fence Yard before the start of the day/i, "if it is in the yard before the day starts"],
+    [/^there is an? /i, ""],
+];
+const inShort = (text) => {
+    const short = SHORTER.reduce((words, [from, to]) => words.replace(from, to), text);
+    return short.charAt(0).toUpperCase() + short.slice(1);
+};
 const readGenes = async () =>
     toIndexedArray((await readCList("PetGenes")) ?? []).map((raw, index) => {
         const [name, , , , , , text] = toIndexedArray(raw ?? []);
         const does = cleanName(text ?? "", "");
-        const here = does.replace(IN_YARD, "");
+        const [place, start] = PLACES.find(([, words]) => words.test(does)) ?? ["More genes", ""];
         return {
             index,
             name: cleanName(name, `Gene ${index}`),
             filler: name === "GeneName",
-            works: IN_YARD.test(does),
-            does: here.charAt(0).toUpperCase() + here.slice(1),
+            place,
+            works: place === IN_YARD,
+            does: inShort(does.replace(start, "")),
         };
     });
 
@@ -162,6 +202,11 @@ const FenceyardTab = () => {
         run(async () => {
             const [nextGenes, nextWorlds] = await Promise.all([readGenes(), readMobs()]);
             genes.val = nextGenes;
+            void loadPictures(
+                "gene",
+                nextGenes.filter((gene) => !gene.filler).map((gene) => String(gene.index)),
+                genePictures
+            );
             nextWorlds.flat().forEach((mob) => names.set(mob.id, mob.name));
             worlds.val = nextWorlds;
             await readYard();
@@ -282,21 +327,28 @@ const FenceyardTab = () => {
     // Only a Shiny mob has a colour of its own.
     const hue = (entry) => (toInt(entry[1]) === SHINY ? toNum(entry[3], 0) : 0);
     const genePicks = () =>
-        [true, false].flatMap((works) =>
+        [...PLACES.map(([place]) => place), "More genes"].flatMap((place) =>
             genes.val
-                .filter((gene) => !gene.filler && gene.works === works)
+                .filter((gene) => !gene.filler && gene.place === place)
                 .map((gene) => ({
                     id: String(gene.index),
                     label: gene.name,
                     note: gene.does,
-                    group: works ? "Work in the Fenceyard" : "For territories and fights",
+                    art: () => genePicture(gene.index, 44),
+                    group: place,
                 }))
         );
+    const genePictures = van.state(false);
+    const genePicture = (index, size) =>
+        GamePicture({ kind: "gene", name: String(index), shown: genePictures, box: size, size });
+    // The gene as its opener shows it: its picture and its name.
+    const geneNow = (index) => () =>
+        span({ class: "yard-gene__now" }, genePicture(index(), 22), genes.val[index()]?.name || "None");
     const GENE_PICK = {
         options: genePicks,
         search: true,
         placeholder: "Search genes",
-        panelClass: "press-items pick-in-place--notes",
+        panelClass: "press-items",
     };
 
     // ---- The right side: the pressed slot ----
@@ -310,7 +362,7 @@ const FenceyardTab = () => {
         // Its own, so a move asked for while a pick saves waits its turn instead of being lost.
         const forMove = useSlotSave();
         saves[index].val = [forMob.autoSave, forGene.autoSave, forMove.autoSave];
-        const small = (id) => () => GamePicture({ kind: "mob", name: id, shown: { val: true }, box: 40, size: 30 });
+        const small = (id) => () => GamePicture({ kind: "mob", name: id, shown: { val: true }, box: 44, size: 36 });
         const mob = PickInPlace({
             name: `Slot ${index + 1} mob`,
             label: () => (filled(index) ? nameOf(slot.val[0]) : "Empty"),
@@ -328,7 +380,7 @@ const FenceyardTab = () => {
                                         label: nameOf(entry[0]),
                                         note: `${geneName(entry)} · Power ${largeFormatter(toNum(entry[2], 0))}`,
                                         art: small(entry[0]),
-                                        group: filled(index) ? "Swap with one in storage" : "From storage",
+                                        group: filled(index) ? "Swap with storage" : "From storage",
                                     }
                                   : []
                           ),
@@ -337,7 +389,7 @@ const FenceyardTab = () => {
                                   id: `mob:${each.id}`,
                                   label: each.name,
                                   art: small(each.id),
-                                  group: `${filled(index) ? "Change to" : "New"}, World ${w + 1}`,
+                                  group: `World ${w + 1}`,
                               }))
                           ),
                       ],
@@ -362,13 +414,13 @@ const FenceyardTab = () => {
             // Every mob in storage and in the four worlds.
             limit: 300,
             startOpen: !filled(index) && !gone(index),
-            panelClass: "press-items pick-in-place--pictures",
+            panelClass: "press-items",
         });
         const gene = PickInPlace({
             ...GENE_PICK,
             name: `Slot ${index + 1} gene`,
             label: () => geneName(slot.val),
-            opener: () => geneName(slot.val) || "None",
+            opener: geneNow(() => toInt(slot.val[1])),
             openerClass: "press-pick-opener",
             picked: () => String(slot.val[1]),
             onPick: (id) => {
@@ -403,7 +455,6 @@ const FenceyardTab = () => {
                 ],
             }),
             div(
-                { class: "press-room" },
                 div(
                     { class: "yard-gene", hidden: () => !filled(index) || mob.isOpen() },
                     div(
@@ -549,7 +600,8 @@ const FenceyardTab = () => {
         const pick = PickInPlace({
             ...GENE_PICK,
             name: "Gene for all",
-            opener: () => (common() && geneName([null, common()])) || "Pick one",
+            opener: () => (common() ? geneNow(() => toInt(common()))() : "Pick one"),
+            label: () => (common() && geneName([null, common()])) || "Pick one",
             picked: common,
             onPick: askFor,
             disabled: () => bulk.status.val === "loading" || !lines().length,

@@ -162,6 +162,7 @@ const PICTURE_KINDS = [
     "spice",
     "egg",
     "breeding-upgrade",
+    "gene",
     "chip",
     "jewel",
     "mob",

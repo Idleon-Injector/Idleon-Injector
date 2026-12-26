@@ -128,11 +128,11 @@ export const useNinjaItems = () => {
                     id: code,
                     label: normalCase(cleanName(defs[code][2])),
                     note: kind,
-                    art: () => ItemPicture(code.replace(/^Nj/, ""), { box: 28, size: 24 }, PICTURE),
+                    art: () => ItemPicture(code.replace(/^Nj/, ""), { box: 44, size: 34 }, PICTURE),
                 })),
             picked: () => "",
             onPick: (code) => put(EMPTY, [code, best[levelKind(defs[code])] ?? 0], false),
-            panelClass: "storage-items", // the list of items as Storage has it
+            panelClass: "press-items",
         });
         return [
             was

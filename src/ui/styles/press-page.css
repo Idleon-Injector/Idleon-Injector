@@ -21,14 +21,15 @@
 }
 .press-page .press-side {
     --side-top: 24px;
+    --side-air: 14px; /* a row's ground reaches this far past its words, on both sides */
     position: absolute;
     top: var(--side-top);
-    right: 0;
+    right: calc(0px - var(--side-air));
     bottom: 0;
     z-index: 5;
     box-sizing: border-box;
-    width: var(--press-side);
-    padding-bottom: 24px;
+    width: calc(var(--press-side) + 2 * var(--side-air));
+    padding: 0 var(--side-air) 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -297,7 +298,7 @@
 .viewport .press-side__close {
     position: absolute;
     top: 0;
-    right: 0;
+    right: var(--side-air);
     z-index: 2;
     display: grid;
     place-items: center;
@@ -1002,9 +1003,70 @@
     padding-right: 0;
     padding-left: 0;
 }
+/* The words, the values and the switches stand on the column's lines; a row's ground reaches past them. */
 .press-page .press-side__cheats .system-cheats__row {
-    padding-right: 0;
-    padding-left: 0;
+    margin: 0 calc(0px - var(--side-air));
+    padding-right: var(--side-air);
+    padding-left: var(--side-air);
+}
+/* How strong a cheat is (SystemCheats.js), in the cheats' place while that is enough, else in the whole side: what stood
+   there waits unseen where it was. */
+.press-side__cheats .system-cheats > .tabbed-list {
+    overflow: visible;
+}
+.press-side__cheats .strength__row.strength__row {
+    min-height: 42px;
+}
+/* In a narrow side the field gives the names what it can spare. */
+.press-page[data-press-tight="long"] .strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper,
+.press-page[data-press-tight="all"] .strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper {
+    --words-room: 5.375rem;
+    width: 8.75rem;
+}
+.press-page[data-press-tight="long"] .strength__row.strength__row .number-input-wrapper > .number-input-btn,
+.press-page[data-press-tight="all"] .strength__row.strength__row .number-input-wrapper > .number-input-btn {
+    width: 26px;
+    margin: 0;
+}
+/* Closer than in a list of its own, so the longest one (Sailing's) fits a full-size window. */
+.press-side__cheats .strength__group + .strength__group {
+    margin-top: 4px;
+}
+.press-side__cheats .strength__title {
+    padding-top: 10px;
+}
+.press-side__cheats .strength-pane__head {
+    padding-bottom: 10px;
+}
+.press-side__cheats .system-cheats.is-deep > .tabbed-list {
+    display: block;
+    visibility: hidden;
+}
+.press-side__cheats .strength-pane {
+    --row-pad: var(--side-air);
+    position: absolute;
+    right: 0;
+    left: 0;
+    z-index: 3;
+}
+.press-side__cheats .strength-pane__body {
+    padding-bottom: 0;
+    scrollbar-width: none;
+}
+.press-side__cheats .strength-pane__body::-webkit-scrollbar {
+    width: 0;
+}
+.press-side.is-cheat {
+    overflow: hidden;
+}
+.press-side.is-cheat .press-side__stage {
+    position: static;
+}
+.press-side.is-cheat-full > * {
+    visibility: hidden;
+}
+.press-side.is-cheat-full .strength-pane {
+    visibility: visible;
 }
 
 /* ---- A pick in the right side ---- */
@@ -1058,61 +1120,235 @@
 .viewport .press-acts > .pick-in-place__opener {
     background: var(--c-btn);
 }
-/* The items stand in the amount's place while one is picked, each with its picture. */
-.viewport .press-items {
+/*
+ * A list to pick from (pickInSide.js): one ground of its own from under its opener to the side's end, over the cheats and
+ * over what stands under the opener, which stay where they are. A sheet and a low window give it the whole side.
+ */
+.viewport .press-side .pick-in-place.press-items {
+    position: absolute;
+    right: var(--side-air);
+    left: var(--side-air);
+    z-index: 4;
+    gap: 0;
+    box-sizing: border-box;
     margin: 0;
-    padding: 0;
-    background: none;
+    padding: 8px 8px 0;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-group);
+    background: var(--c-panel);
+    animation: press-items-in 200ms var(--ease-soft);
+}
+.viewport .press-side .pick-in-place.press-items[hidden] {
+    display: none;
+}
+@keyframes press-items-in {
+    from {
+        clip-path: inset(0 0 70% 0 round 16px);
+        opacity: 0;
+    }
+    to {
+        clip-path: inset(0 0 0 0 round 16px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .viewport .press-side .pick-in-place.press-items {
+        animation: none;
+    }
+}
+.press-side.is-picking {
+    overflow: hidden;
+}
+/* Its place is the side's, however the page's own parts stand. */
+.press-side.is-picking .press-side__stage {
+    position: static;
+}
+.press-side.is-picking .press-side__cheats,
+.press-side.is-covered > * {
+    visibility: hidden;
+}
+.press-side.is-covered .press-items {
+    visibility: visible;
+}
+.viewport .press-side .pick-in-place__opener[aria-expanded="true"] {
+    background: var(--c-btn-hover);
+}
+
+.press-items .pick-in-place__head {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
 }
 .press-items .pick-in-place__search {
-    box-sizing: border-box;
-    width: 100%;
-    height: 40px;
-    border-radius: 10px;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    background: none;
 }
-/* The caret shows where the typing goes; the ring is for the keyboard only. */
-html:not([data-keyboard]) .viewport .press-items .pick-in-place__search:focus {
-    outline: none;
-    box-shadow: none;
+.press-items .pick-in-place__name {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 44px;
+}
+.viewport .press-items .pick-in-place__close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--c-text-muted);
+}
+.viewport .press-items .pick-in-place__close:hover {
+    background: var(--c-panel-hover);
+    color: var(--c-text-main);
+}
+.press-items .pick-in-place__close:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+.press-items .pick-in-place__close svg {
+    width: 32px;
+    height: 32px;
+}
+.press-items .pick-in-place__close path {
+    stroke-width: 1.2;
+}
+/* A short list says what it picks only where it lies over its opener. */
+.press-side:not(.is-covered) .pick-in-place--columns .pick-in-place__head {
+    display: none;
+}
+.press-side:not(.is-covered) .pick-in-place--columns .pick-in-place__list {
+    margin-top: -8px;
+    border-top: 0;
+}
+
+/* The list scrolls under the head's line, its bar clear of the ground's edge. */
+.press-items .pick-in-place__list {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 8px -8px 0;
+    padding: 0 8px;
+    border-top: 1px solid var(--c-hairline);
+    border-radius: 0 0 var(--radius-group) var(--radius-group);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y proximity;
+}
+.press-items .pick-in-place__list::-webkit-scrollbar-track {
+    margin: 8px 0 12px;
+}
+.press-items .pick-in-place__list::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-left-width: 0;
+    background-clip: padding-box;
 }
 .viewport .press-items .pick-in-place__options {
-    /* Half of the next row shows, so it's seen to scroll. */
-    height: 242px;
     max-height: none;
-    margin: 8px -4px 0;
-    overflow-y: auto;
+    padding: 8px 0;
+    overflow: visible;
 }
-/* On a sheet the pressed slot stays in sight over it. */
-.viewport [data-press-sheet] .press-items .pick-in-place__options {
-    height: 154px;
+.press-items .pick-in-place__group:first-child {
+    margin-top: -8px;
+}
+/* The pictures, the headings and the search's words begin on one line. */
+.viewport .press-items .pick-in-place__group {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 14px 12px 8px;
+    background: var(--c-panel);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 1.375rem;
+    color: var(--c-text-main);
 }
 .viewport .press-items .pick-in-place__option {
     display: flex;
     flex: none;
     align-items: center;
-    gap: 12px;
-    height: 44px;
-    padding: 0 10px 0 4px;
+    gap: 14px;
+    min-height: 56px;
+    padding: 6px 12px;
     font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    scroll-snap-align: start;
 }
-.viewport .press-items.pick-in-place--notes .pick-in-place__option {
-    display: block;
-    height: auto;
-    padding: 8px 4px;
+.press-items .pick-in-place__option:focus-visible {
+    outline-offset: -2px;
 }
-.press-items.pick-in-place--notes .pick-in-place__option.is-picked::before {
-    display: none;
+.press-items .pick-in-place__option-text {
+    flex: 1 1 0;
+    gap: 0;
+}
+.press-items .pick-in-place__option-label {
+    font-weight: 600;
+    white-space: normal;
+}
+.press-items .pick-in-place__option-note {
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.125rem;
+    white-space: normal;
 }
 .viewport .press-items .pick-in-place__option .game-picture {
     margin: 0;
 }
-
-/* What such a list stands in: as tall as with it open, so the cheats under it stay where they are. */
-.press-page:not([data-press-sheet]) .press-room {
-    min-height: 286px;
+/* The picked one has its own ground and a tick at the end of its line. */
+.viewport .press-items .pick-in-place__option.is-picked {
+    background: var(--c-accent-dim);
 }
-.viewport .press-page:not([data-press-sheet]) .press-room > .press-items .pick-in-place__options {
-    height: 230px;
+.viewport .press-items .pick-in-place__option.is-picked::before {
+    position: static;
+    flex: none;
+    order: 1;
+    width: 6px;
+    height: 11px;
+    margin: -4px 6px 0 auto;
+    border: solid var(--c-accent);
+    border-width: 0 2px 2px 0;
+    border-radius: 0;
+    background: none;
+    transform: rotate(45deg);
+}
+/* At rest none stands cut in half: what doesn't fit whole waits for the next scroll. */
+.press-items .pick-in-place__option,
+.press-items .pick-in-place__group {
+    transition:
+        opacity 120ms linear,
+        background-color var(--dur-hover) var(--ease-soft);
+}
+.press-items [data-cut] {
+    opacity: 0;
+}
+.press-items .pick-in-place__none {
+    padding: 18px 12px;
+}
+
+/* On a sheet it is the sheet, with its cross where the sheet's was. */
+.press-page[data-press-sheet] .press-side.is-tall {
+    height: 62vh;
+}
+.viewport .press-page[data-press-sheet] .pick-in-place.press-items {
+    padding: 14px 12px 0 16px;
+    border-width: 0;
+    border-radius: 20px 20px 0 0;
+}
+.press-page[data-press-sheet] .press-items .pick-in-place__list {
+    margin: 6px -12px 0 -16px;
+    padding: 0 12px 0 16px;
+    border-radius: 0;
 }
 /* How the last save of it went, with its Undo: a line whose room is kept. */
 .press-outcome {
@@ -1144,6 +1380,7 @@ html:not([data-keyboard]) .viewport .press-items .pick-in-place__search:focus {
 
 /* ---- The sheet ---- */
 .press-page[data-press-sheet] .press-side {
+    --side-air: 0px;
     position: fixed;
     top: auto;
     right: 0;
@@ -1243,6 +1480,14 @@ html:not([data-keyboard]) .viewport .press-items .pick-in-place__search:focus {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px 6px;
+}
+/* The Steam game's first window: twelve on two lines. */
+.viewport [data-press-short] .press-faces .press-choices {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px 4px;
+}
+[data-press-short] .press-faces {
+    margin-top: 8px;
 }
 .press-faces .press-choice__art {
     margin: 0 auto;
