@@ -14,28 +14,29 @@ import { bonusText, largeFormatter, toInt } from "../../../components/views/acco
 
 const PEARLS = 454;
 const WORKER_CLASS = 464;
-// Their names as the game's pages write them, and the thing each is about: it has no pictures for them.
+// Their names as the game's pages write them. It has no pictures for them: the clam stands for them on the right.
+const CLAM = "town:Musselini";
 const CLAMWORKS = [
-    { name: "Pearl Value", picture: "item:ClamPearl0" },
-    { name: "Clam Comrades", picture: "town:Musselini" },
-    { name: "Lucky Day", picture: "item:Pearl6" },
-    { name: "Multi-Scalping", picture: "skull:0" },
-    { name: "Frugality", picture: "page:Coins3" },
-    { name: "Pure Pearls", picture: "item:ClamPearl1" },
-    { name: "Encystation Up", picture: "item:Pearl2" },
-    { name: "Shinier Pearls", picture: "item:Pearl5" },
-    { name: "Anti Inflation", picture: "page:Pigbank" },
+    "Pearl Value",
+    "Clam Comrades",
+    "Lucky Day",
+    "Multi-Scalping",
+    "Frugality",
+    "Pure Pearls",
+    "Encystation Up",
+    "Shinier Pearls",
+    "Anti Inflation",
 ];
 const SCURGE = [
-    { name: "Reckoning", picture: "skull:4" },
-    { name: "Pearl Infection", picture: "item:Pearl1" },
-    { name: "Self Affliction", picture: "skull:6" },
-    { name: "Cost Dissolving", picture: "page:Coins3" },
-    { name: "Even Better", picture: "skull:5" },
-    { name: "Cross Culting", picture: "page:Pigbank" },
-    { name: "Gravestart", picture: "skull:2" },
-    { name: "Swarming", picture: "class:0" },
-    { name: "True Scurge", picture: "item:Pearl4" },
+    "Reckoning",
+    "Pearl Infection",
+    "Self Affliction",
+    "Cost Dissolving",
+    "Even Better",
+    "Cross Culting",
+    "Gravestart",
+    "Swarming",
+    "True Scurge",
 ];
 const SLOTS = CLAMWORKS.length;
 
@@ -58,17 +59,15 @@ const read = async () => {
         path: `OptionsListAccount[${index}]`,
         value: Math.max(0, Number(options[index]) || 0),
     });
-    const upgrades = CLAMWORKS.map(({ name, picture }, slot) => ({
+    const upgrades = CLAMWORKS.map((name, slot) => ({
         id: `clam-${slot}`,
         name,
-        picture,
         words: upgradeWords(texts[slot]),
         fields: [option(PEARLS + 1 + slot)],
     }));
-    const scurge = SCURGE.map(({ name, picture }, slot) => ({
+    const scurge = SCURGE.map((name, slot) => ({
         id: `scurge-${slot}`,
         name,
-        picture,
         words: upgradeWords(texts[SLOTS + slot]),
         fields: [{ path: `Menagerie[5][${slot}]`, value: toInt(levels[slot], { min: 0 }) }],
     }));
@@ -77,6 +76,8 @@ const read = async () => {
         {
             id: "has",
             small: true,
+            words: true,
+            picture: CLAM,
             things: [
                 {
                     id: "pearls",
@@ -90,7 +91,6 @@ const read = async () => {
                           {
                               id: "scurge",
                               name: "Scurge",
-                              picture: "skull:4",
                               lines: ["A Clamworks promotion takes its EXP, level and upgrades back to 0."],
                               fields: [
                                   { key: "level", path: "Menagerie[0][8]", value: toInt(core[8], { min: 0 }) },
@@ -107,13 +107,23 @@ const read = async () => {
                     : []),
             ],
         },
-        { id: "clamworks", label: "Clamworks", columns: [SLOTS, 5], word, things: upgrades },
+        {
+            id: "clamworks",
+            label: "Clamworks",
+            words: true,
+            columns: [SLOTS, 5],
+            picture: CLAM,
+            word,
+            things: upgrades,
+        },
         ...(started
             ? [
                   {
                       id: "scurge-upgrades",
                       label: "Scurge",
+                      words: true,
                       columns: [SLOTS, 5],
+                      picture: CLAM,
                       word: (n) => `Scurge ${word(n)}`,
                       things: scurge,
                   },

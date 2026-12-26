@@ -19,6 +19,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { gga, readGgaMany } from "../../../../services/api.js";
+import { tellPath } from "../../../../services/changeWords.js";
 import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
@@ -37,6 +38,7 @@ import {
     toInt,
     toNodes,
     useWriteStatus,
+    writeManyVerified,
     writeVerified,
 } from "../accountShared.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
@@ -77,7 +79,10 @@ import {
 const { div, h2, h3, img, input, label: labelTag, span } = van.tags;
 
 /** A number under a picture: in full below 100,000, shortened above it (3.48T), as on Cards. */
-export const amountText = (n) => (n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n));
+export const amountText = (n) => {
+    if (n < 0) return `-${amountText(-n)}`;
+    return n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n);
+};
 /** A tile's quiet lines where one number doesn't say it. */
 export const noteLines = (...lines) => span({ class: "press-note" }, ...lines.map((line) => span(line)));
 // A field without a max shows its number in full, up to one too long to read, and − and + move it by one.
@@ -173,7 +178,7 @@ const SLICE = 40;
 /** The pick that changes every group of a tab. */
 const ALL = "all";
 /** A group's picture on the right, where the group to change is picked: as many stand on one line, up to five. */
-const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66, 66] : [56, 66]);
+const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66, 66] : n < 9 ? [56, 66] : [50, 66]);
 
 /**
  * @param {object} opts
@@ -213,7 +218,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
  *   `missing`: the words of a switch over the grid that leaves only the things that are off ("Missing only");
- *   `words`: its things have no pictures in the game: tiles of their names, with a level under those that have one;
+ *   `words`: its things have no pictures in the game: tiles of their names, with a level or their note under those that have one;
  *     `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
  *   `box`: its pictures' room in a tile ([width, height]), for ones that lie flat;
@@ -257,7 +262,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * the ones `under` a word stand two to a line with that word over them, at the end; `says(value)` is what its box shows
  * where the bare number means nothing (-1, "Empty"). `min` 0 when
  * not given, `locked` the number that says it's locked: a tool for all leaves those out and gives none that number, `max` null for none, `limit` the most the save can take where the game has no max (it only refuses more), `about` a
- * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `steps`
+ * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `missing`
+ * what it counts as while the game has no place for it yet (a crop never held: 0), so Undo can put it back, `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
  * runs in turn with the page's other saves, and resolves to the value). A `max` or `min` that depends on what the page holds
  * is a function.
@@ -445,7 +451,7 @@ export const UpgradesPage = ({
             press,
             id: thing.id,
             name: thing.name,
-            small: Boolean(group.small),
+            small: Boolean(group.small && !group.words),
             note: () => {
                 if (group.board) return square(thing);
                 if (!has(thing)) return noteOf(thing);
@@ -637,7 +643,7 @@ export const UpgradesPage = ({
                     group.columns && "press-grid--own",
                     group.board && "press-grid--board",
                     group.words && "press-grid--words",
-                    group.words && group.things.some(has) && "has-levels",
+                    group.words && group.things.some((thing) => has(thing) || thing.note) && "has-levels",
                     isMany && "press-grid--many",
                     group.wraps && "press-grid--wraps"
                 ),
@@ -718,7 +724,12 @@ export const UpgradesPage = ({
     // In turn with the page's other saves: the game ends on the last one, and a tool for all starts from what this one left.
     const save = async (thing, field, next) => {
         const saved = await inTurn(async () => {
-            const value = await (field.write ? field.write(next) : writeVerified(field.path, next));
+            const write = async () => {
+                if (field.missing === undefined) return writeVerified(field.path, next);
+                await writeManyVerified([{ path: field.path, value: next, missing: field.missing }]);
+                return next;
+            };
+            const value = await (field.write ? field.write(next) : write());
             if (!value?.cancelled) valueOf(thing, field).val = value;
             return value;
         });
@@ -918,7 +929,11 @@ export const UpgradesPage = ({
             entries: plan.filter(({ line }) => line.path),
             getTargetValue: ({ value }) => value,
             getValueState: ({ line }) => line.valueState,
-            getPath: ({ line }) => line.path,
+            // `missing`: what a value the game has no place for yet counts as, so Undo knows what to put back.
+            getWrites: ({ entry: { line }, currentValue, targetValue }) =>
+                Number(currentValue) === targetValue
+                    ? []
+                    : { path: line.path, value: targetValue, missing: line.field.missing },
         });
         let failed = null;
         for (const { line, value } of plan.filter(({ line }) => !line.path)) {
@@ -1098,20 +1113,26 @@ export const UpgradesPage = ({
     const jobPicker = () => {
         const all = jobs();
         if (all.length < 2) return span({ hidden: true });
+        // A pick has a picture only where the game has one of the very thing (a colour's essence), and then all have: one
+        // of its things in its place would say something else. Without, they are words, as the menu's other tabs are.
+        // Two picks with one picture say nothing apart either. "All" beside them shows one of all it changes.
+        const signs = all.map(({ id, group, set, things: own }) => {
+            if (id === ALL) return standsFor(own[0]);
+            const alone = all.filter((other) => other.id !== ALL && other.group === group).length === 1;
+            return (set ?? group.flip)?.picture ?? (alone ? group.picture : null);
+        });
+        const own = signs.filter((_, i) => all[i].id !== ALL);
+        const words = !signs.every(Boolean) || new Set(own).size < own.length;
         const box = choiceBox(all.length);
+        const many = all.length === 3 ? "is-three" : all.length > 3 && "is-many";
         return PressChoices({
             name: "Change all of",
-            className: joinClasses("press-jobs", all.length === 3 && "is-three", all.length > 3 && "is-many"),
-            options: all.map(({ id, group, things: own, label, set }, i) => {
-                // What the pick is (a kitchen's Fire), its group's sign, or one of its things: two picks of one group show two.
-                const nth = all.slice(0, i).filter((other) => other.group === group).length;
-                const src = () => {
-                    const sign = id !== ALL && ((set ?? group.flip)?.picture ?? group.picture);
-                    const thing = own[Math.min(nth, own.length - 1)];
-                    return wholeIn(sign || standsFor(thing), box, !sign && Boolean(thing.trim));
-                };
-                return { id, art: img({ alt: "", src }), label };
-            }),
+            className: joinClasses("press-jobs", words ? "is-words" : many, !words && all.length > 8 && "is-crowd"),
+            options: all.map(({ id, label }, i) => ({
+                id,
+                art: words ? null : img({ alt: "", src: () => wholeIn(signs[i], box) }),
+                label,
+            })),
             picked: () => job()?.id,
             onPick: (id) => (pickedNow().val = id),
             disabled: (id) => isSearching() && !shownOf(all.find((each) => each.id === id)).length,
@@ -1274,6 +1295,23 @@ export const UpgradesPage = ({
             group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))
         );
         for (const { thing, field } of fields) valueOf(thing, field).val = field.value;
+        // What History calls a value saved here, by itself or with all the others.
+        for (const { things } of found)
+            for (const { name, full = name, picture, fields: own = [], on } of things) {
+                const about = { name: full, ...(typeof picture === "string" && { picture }) };
+                for (const { path, label } of own)
+                    if (path)
+                        tellPath(path, own.length > 1 && label ? { ...about, name: `${full} · ${label}` } : about);
+                const [off, held] = on?.held ?? [0, 1];
+                if (on?.path)
+                    tellPath(on.path, {
+                        ...about,
+                        words: [
+                            [off, on.off ?? "Off"],
+                            [held, on.label ?? "On"],
+                        ],
+                    });
+            }
         for (const { thing, field } of fields)
             if (typeof field.max !== "function") maxOf(thing, field).val = field.max ?? null;
         // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.

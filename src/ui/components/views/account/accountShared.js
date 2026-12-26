@@ -355,7 +355,7 @@ export const writeVerified = (
     if (character !== undefined) return writeManyVerified([{ path, value }], { character }).then(() => value);
     // Claimed now, while the caller's code runs, so the save joins the user action that made it. A custom writer
     // (a row handing the write to its page) saves through writeVerified itself, so only the game write logs.
-    const change = write === gga ? startChange([path]) : null;
+    const change = write === gga ? startChange([path], [value]) : null;
     return (async () => {
         const logged = change && (await change);
         if (logged) {
@@ -473,7 +473,13 @@ export const readCharacterInPlay = (expected) =>
  */
 export const writeManyVerified = (writes, { log = true, undo, clear, after, character } = {}) => {
     if (!writes.length) return Promise.resolve({ ok: true, results: [] });
-    const change = undo || !log ? null : startChange(writes.map((entry) => entry.path));
+    const change =
+        undo || !log
+            ? null
+            : startChange(
+                  writes.map((entry) => entry.path),
+                  writes.map((entry) => entry.value)
+              );
     return writeManyLogged(writes, change, { character, undo, clear, after });
 };
 

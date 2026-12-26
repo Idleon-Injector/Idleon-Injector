@@ -11,22 +11,23 @@ import { UpgradesPage, upgradeWords } from "../../../components/views/account/co
 import { bonusText, toInt, writeManyVerified } from "../../../components/views/account/accountShared.js";
 
 const UNLOCKS = [426, 433];
-// The game gives them no names and no pictures: each is named by what it gives and shows the thing it is about.
+// The game gives them no names and no pictures: each is named by what it gives, and he stands for them on the right.
+const KID = "town:CoralBoi";
 const UPGRADES = [
-    { option: 427, name: "Divinity EXP", picture: "god:0" },
-    { option: 428, name: "Max Blessing LV", picture: "god:1" },
-    { option: 429, name: "God Rank Class EXP", picture: "page:ClassSwap" },
-    { option: 430, name: "Minor Link Bonuses", picture: "god:2" },
-    { option: 431, name: "Divinity PTS", picture: "god:3" },
-    { option: 432, name: "Daily Coral", picture: "reef:z1" },
+    { option: 427, name: "Divinity EXP" },
+    { option: 428, name: "Max Blessing LV" },
+    { option: 429, name: "God Rank Class EXP" },
+    { option: 430, name: "Minor Link Bonuses" },
+    { option: 431, name: "Divinity PTS" },
+    { option: 432, name: "Daily Coral" },
 ];
 const SINGULARITY = [
-    { option: 616, name: "Transmute", picture: "god:4" },
-    { option: 617, name: "Transmute Value", picture: "god:5" },
-    { option: 618, name: "Singular Divinity EXP", picture: "god:6" },
-    { option: 619, name: "Time Elapsed", picture: "item:Timecandy5" },
-    { option: 620, name: "Lumi Gain", picture: "page:LumiJel" },
-    { option: 621, name: "God Rank DMG", picture: "god:7" },
+    { option: 616, name: "Transmute" },
+    { option: 617, name: "Transmute Value" },
+    { option: 618, name: "Singular Divinity EXP" },
+    { option: 619, name: "Time Elapsed" },
+    { option: 620, name: "Lumi Gain" },
+    { option: 621, name: "God Rank DMG" },
 ];
 const ALL = [...UPGRADES, ...SINGULARITY];
 
@@ -39,7 +40,6 @@ const read = async () => {
     const thingOf = (upgrade) => ({
         id: String(upgrade.option),
         name: upgrade.name,
-        picture: upgrade.picture,
         words: upgradeWords(said[ALL.indexOf(upgrade)]),
         fields: [{ path: `OptionsListAccount[${upgrade.option}]`, value: toInt(options[upgrade.option], { min: 0 }) }],
     });
@@ -52,7 +52,7 @@ const read = async () => {
                 {
                     id: "unlock",
                     name: "Coral Kid",
-                    picture: "town:CoralBoi",
+                    picture: KID,
                     note: (on) => (on ? "Unlocked" : "Locked"),
                     on: {
                         label: "Unlocked",
@@ -66,11 +66,21 @@ const read = async () => {
                 },
             ],
         },
-        { id: "upgrades", label: "Upgrades", columns: [6, 3], word, things: UPGRADES.map(thingOf) },
+        {
+            id: "upgrades",
+            label: "Upgrades",
+            words: true,
+            columns: [6, 3],
+            picture: KID,
+            word,
+            things: UPGRADES.map(thingOf),
+        },
         {
             id: "singularity",
             label: "Singularity",
+            words: true,
             columns: [6, 3],
+            picture: KID,
             word: (n) => `singularity ${word(n)}`,
             things: SINGULARITY.map(thingOf),
         },
