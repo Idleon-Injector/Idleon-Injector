@@ -155,7 +155,7 @@ test("territory: the spice claims field shows and saves a count below 0, and has
         row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
         await until(() => ola[100] === value, `${value} to save`);
     };
-    assert.equal(String(input.value ?? input.attributes.value), "-50", "the game's value shows as it is");
+    assert.equal(String(input.value ?? input.attributes.value), "None", "below 0 none is used");
     await save(-75);
     await save(150);
     ola[100] = 0;
@@ -193,6 +193,22 @@ const grantFailed = (root) =>
     byClass(root, "press-pick__said")
         .map(text)
         .find((said) => /grant/.test(said)) ?? "";
+
+test("pets.js: the Other tab is there only while a pet is in it, for the arrow keys too", async () => {
+    const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
+    const tabs = elements(root).filter((node) => node.attributes.role === "tab");
+    const isHidden = (node) => Boolean(node.hidden ?? node.attributes.hidden);
+    const other = tabs.find((tab) => text(tab) === "Other");
+    assert.ok(other && isHidden(other), "none in it but pets the game doesn't have");
+    let at = null;
+    tabs.forEach((tab) => (tab.focus = () => (at = tab)));
+    tabs[0].parentNode.listeners.keydown({ key: "End", preventDefault() {} });
+    assert.notEqual(at, other);
+    const all = byClass(root, "press-switch").find((row) => /Show unavailable/.test(text(row)));
+    const box = elements(all).find((node) => node.attributes.role === "switch");
+    box.listeners.change({ target: { checked: true } });
+    await until(() => !isHidden(other), "the tab with its pets");
+});
 
 test("pets.js: removing a pet token saves the list without it", async () => {
     ola[606] = "2,5";

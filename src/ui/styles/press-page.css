@@ -710,6 +710,10 @@
 .viewport .press-values.press-field .number-input-wrapper .number-input-btn {
     margin: 0 clamp(2px, calc(var(--press-side, 400px) * 0.0125), 5px);
 }
+/* "8000 / 8000" whole between them. */
+.viewport [data-press-tight="long"] .press-values.press-field .number-input-wrapper--capped .number-input-btn {
+    margin: 0 1px;
+}
 .viewport .press-values.press-field .save-state {
     grid-row: 2;
 }
