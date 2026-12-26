@@ -667,7 +667,9 @@ function SushiStation() {
             word: upgradeWord,
             where: () =>
                 doublersRead.val
-                    ? `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`
+                    ? doublers.capacity.val
+                        ? `${doublers.selected.val.length} of ${doublers.capacity.val} doubled`
+                        : ""
                     : "Couldn't read the 2×. Refresh tries again.",
             fieldWord: "Level",
             className: "press-pair",

@@ -263,6 +263,10 @@
     grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
     gap: 14px 6px;
 }
+/* Summoning's nine stay on one line of a sheet. */
+.viewport .press-values .press-choices.press-jobs.is-crowd {
+    grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+}
 .upgrades-page .press-jobs .press-choice__art,
 .upgrades-page .press-jobs .press-choice__art img {
     --art-w: 96;
@@ -276,6 +280,10 @@
 .upgrades-page .press-jobs.is-many .press-choice__art,
 .upgrades-page .press-jobs.is-many .press-choice__art img {
     --art-w: 56;
+}
+.upgrades-page .press-jobs.is-crowd .press-choice__art,
+.upgrades-page .press-jobs.is-crowd .press-choice__art img {
+    --art-w: 50;
 }
 .upgrades-page .press-values--all .account-setall-row[hidden] {
     display: none;

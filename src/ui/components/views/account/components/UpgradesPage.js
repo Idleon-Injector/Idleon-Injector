@@ -77,7 +77,10 @@ import {
 const { div, h2, h3, img, input, label: labelTag, span } = van.tags;
 
 /** A number under a picture: in full below 100,000, shortened above it (3.48T), as on Cards. */
-export const amountText = (n) => (n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n));
+export const amountText = (n) => {
+    if (n < 0) return `-${amountText(-n)}`;
+    return n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n);
+};
 /** A tile's quiet lines where one number doesn't say it. */
 export const noteLines = (...lines) => span({ class: "press-note" }, ...lines.map((line) => span(line)));
 // A field without a max shows its number in full, up to one too long to read, and − and + move it by one.
@@ -173,7 +176,7 @@ const SLICE = 40;
 /** The pick that changes every group of a tab. */
 const ALL = "all";
 /** A group's picture on the right, where the group to change is picked: as many stand on one line, up to five. */
-const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66, 66] : [56, 66]);
+const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66, 66] : n < 9 ? [56, 66] : [50, 66]);
 
 /**
  * @param {object} opts
@@ -1101,7 +1104,12 @@ export const UpgradesPage = ({
         const box = choiceBox(all.length);
         return PressChoices({
             name: "Change all of",
-            className: joinClasses("press-jobs", all.length === 3 && "is-three", all.length > 3 && "is-many"),
+            className: joinClasses(
+                "press-jobs",
+                all.length === 3 && "is-three",
+                all.length > 3 && "is-many",
+                all.length > 8 && "is-crowd"
+            ),
             options: all.map(({ id, group, things: own, label, set }, i) => {
                 // What the pick is (a kitchen's Fire), its group's sign, or one of its things: two picks of one group show two.
                 const nth = all.slice(0, i).filter((other) => other.group === group).length;
