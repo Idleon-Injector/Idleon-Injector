@@ -70,6 +70,8 @@ const FILES = {
     "ninja-upgrade": "NjUpgI",
     "jade-upgrade": "NjJupg",
     charm: "NjTrP",
+    // Any of Sneaking's items by its code without "Nj": "Item3" (a hat), "Wep0", "Gl0", "Tr9", "TrP1", "Gem0", "Sym0".
+    "ninja-item": "Nj",
     "summon-upgrade": "SumUpgIc",
     essence: "SummC",
     statue: "Statue",
