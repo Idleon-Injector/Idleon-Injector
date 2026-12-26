@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { importRepo, loadUi, pressField, pressNamed, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
-import { COSMO_UPGRADES, FOUNTAIN_UPGRADES, RANDO_LISTO_2 } from "./page-shots/data/world-5-game.mjs";
+import { COSMO_UPGRADES, FOUNTAIN_UPGRADES, HOLES_BUILDINGS, RANDO_LISTO_2 } from "./page-shots/data/world-5-game.mjs";
 
 const VILLAGERS = "src/ui/pages/world-5/hole/1-villagers.js";
 const CAVERNS = "src/ui/pages/world-5/hole/2-caverns.js";
@@ -451,7 +451,10 @@ test("Villagers › Engineer: Unlock all waits for a switch's save, never writin
     } finally {
         held();
     }
-    await until(() => gga.Holes[13].every((built) => built === 1), "every schematic unlocked");
+    // The game's list ends on a row it hasn't written yet: the page has no such schematic and leaves its place alone.
+    const filler = HOLES_BUILDINGS.findIndex((row) => /^(Name)+$/.test(String(row[0]).replace(/_/g, "")));
+    await until(() => gga.Holes[13].every((built, i) => built === (i === filler ? 0 : 1)), "every schematic unlocked");
+    assert.ok(filler > 0);
 });
 
 test("Caverns: one Cavern pick in the game's order, and Fountain's parts are groups in its list, not tabs", async () => {

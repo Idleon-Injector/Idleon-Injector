@@ -678,4 +678,7 @@ test("a tile says the level and where it stops: the stop-at, else the max, and s
     assert.equal(says(587, { stopAt: 2000, max: 1394 }), "587 / 1,394", "a stop-at past the max never stops it");
     assert.equal(says(200, { max: 150 }), "200 / 150", "past its max, as the game has it");
     assert.equal(says(14, {}), "Lv 14");
+    const percent = { stopAt: 75, text: (n) => `${n}%` };
+    assert.equal(says(48.9, { ...percent, width: 80 }), "48.9 to 75%");
+    assert.equal(says(48.9, percent), "48.9%, stops at 75%");
 });
