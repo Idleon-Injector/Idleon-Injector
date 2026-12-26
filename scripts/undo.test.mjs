@@ -749,7 +749,7 @@ test('History keeps "N more" open when the log refreshes', async () => {
     const { changesVersion } = await importRepo("src/ui/services/changeLog.js");
     const indexes = [300, 301, 302, 303, 304, 305, 306, 307];
     await withAction({ label: "eight" }, () =>
-        writeManyVerified(indexes.map((i) => ({ path: `OptionsListAccount[${i}]`, value: ola[i] })))
+        writeManyVerified(indexes.map((i) => ({ path: `OptionsListAccount[${i}]`, value: ola[i] + 1 })))
     );
     store.app.activeTab = "history-tab";
     const root = History();

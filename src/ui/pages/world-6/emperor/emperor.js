@@ -242,7 +242,7 @@ const EmperorTab = () => {
                 askAtProgress(`lower showdowns won from ${before.progress} to ${next}: their rewards go too`);
             const totals = baseRewards(next, before.metadata);
             await writeVerified(PROGRESS_PATH, next);
-            await writeVerified(CACHE_PATH, totals);
+            await writeVerified(CACHE_PATH, totals, { says: { beside: true } });
             const actual = await readSnapshot();
             showSnapshot(actual);
             if (actual.progress !== next || !cacheMatches(actual))
@@ -253,7 +253,7 @@ const EmperorTab = () => {
         save(async (before) => {
             if (before.cheatEnabled) throw new Error("Turn off the w6 emperor cheat first.");
             if (next > before.capacity) throw new Error(`max ${before.capacity}`);
-            await writeVerified(ENTRIES_PATH, 1 - next);
+            await writeVerified(ENTRIES_PATH, 1 - next, { says: { word: (used) => String(1 - (used ?? 0)) } });
             const actual = await readSnapshot();
             showSnapshot(actual);
             if (actual.remaining !== next) throw new Error("The entries changed while saving. Try again.");

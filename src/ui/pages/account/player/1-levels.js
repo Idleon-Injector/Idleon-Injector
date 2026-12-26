@@ -119,10 +119,10 @@ const PlayerTab = () => {
                 if (index !== null) {
                     const required = await readComputed("player", "expRequired", [index, next]);
                     if (!Number.isFinite(required)) throw new Error("The game sent a bad XP need. Refresh.");
-                    writes.push({ path: `${root}Exp0[${index}]`, value: 0 });
-                    writes.push({ path: `${root}ExpReq0[${index}]`, value: required });
+                    writes.push({ path: `${root}Exp0[${index}]`, value: 0, says: { beside: true } });
+                    writes.push({ path: `${root}ExpReq0[${index}]`, value: required, says: { beside: true } });
                 }
-                writes.push({ path: `${root}${fieldOf(index)}`, value: next });
+                writes.push({ path: `${root}${fieldOf(index)}`, value: next, thing: idOf(index) });
             }
             // The game writes only while `active` is still in play, checked as it writes.
             await inOwnAction(() => writeManyVerified(writes, { character: active }));

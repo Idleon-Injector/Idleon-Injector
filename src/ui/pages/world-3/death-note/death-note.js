@@ -37,7 +37,7 @@ import { art, loadArt } from "../../../services/gamePictures.js";
 import { paintFrame, toIndexedArray } from "../../../utils/index.js";
 import { announce } from "../../../components/inPlace.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
-import { captureGesture, labelOf, withAction } from "../../../services/changeLog.js";
+import { captureGesture, withAction } from "../../../services/changeLog.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { MobPicture } from "../../../components/views/account/components/MobPicture.js";
 import {
@@ -83,6 +83,7 @@ import {
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
+import { trayLabel } from "../../../components/views/account/BulkActionBar.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 
 const { button, div, img, span } = van.tags;
@@ -110,6 +111,12 @@ const readCount = (raw) => {
 
 const playerDbKillsLeftPath = (playerName, mapIndex) =>
     `PlayerDATABASE.h[${playerName}].h.KillsLeft2Advance[${mapIndex}][0]`;
+/** What History says of a mob's kills, which the game keeps as the ones left to open the next map. */
+const saysKills = ({ mobId, mobName, required }) => ({
+    name: mobName,
+    picture: `mob:${mobId}`,
+    word: (left) => formatNumber(required - left),
+});
 const liveKillsLeftPath = (mapIndex) => `KillsLeft2Advance[${mapIndex}][0]`;
 
 /** What the pages show: the mobs of every tab, and whose kills a world's have. Others, and the pictures are made again. */
@@ -403,11 +410,11 @@ const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue, fai
                 // game checks again as it writes, so a switch meanwhile refuses the save instead of changing another's
                 // kills.
                 if ((await readCharacterInPlay()) === playerName) {
-                    const live = [{ path: liveKillsLeftPath(mob.mapIndex), value: newKillsLeft }];
+                    const live = [{ path: liveKillsLeftPath(mob.mapIndex), value: newKillsLeft, says: saysKills(mob) }];
                     await inSave(() => writeManyVerified(live, { character: playerName }));
                 }
 
-                await inSave(() => writeVerified(dbPath, newKillsLeft));
+                await inSave(() => writeVerified(dbPath, newKillsLeft, { says: saysKills(mob) }));
                 return nextKills;
             });
         },
@@ -426,7 +433,7 @@ const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue, fai
 /** What stands on the right for a mob: its picture, name and kills, its skull with the pick, then `kills` (its fields). */
 const MobView = ({ press, mob, total, skull, saving = null, failure = null, kills }) =>
     div(
-        { class: "press-lines dn-mob" },
+        { class: "press-lines dn-mob", "data-change-label": mob.mobName },
         PressHead({
             art: BigPicture(press, `mob:${mob.mobId}`, null, true),
             name: mob.mobName,
@@ -695,9 +702,9 @@ const DeathNoteTab = () => {
                     // The game already holds it (the player claimed skulls since the read, or a try before saved it).
                     if (before !== next) {
                         await writeManyVerified([
-                            { path: SKULLS_PATH, value: next },
+                            { path: SKULLS_PATH, value: next, says: { name: "Celestial Skulls" } },
                             // A new skull count starts its Crystal Skulls at 0, as claiming a skull does in game.
-                            { path: CRYSTAL_SKULLS_PATH, value: 0 },
+                            { path: CRYSTAL_SKULLS_PATH, value: 0, says: { beside: true } },
                         ]);
                     }
                 } catch (caught) {
@@ -811,9 +818,9 @@ const DeathNoteTab = () => {
                           if (before[p][c] === null) return;
                           const kills = next.shift();
                           if (kills === before[p][c]) return;
-                          const left = mob.required - kills;
-                          if (name === inPlay) writes.push({ path: liveKillsLeftPath(mob.mapIndex), value: left });
-                          writes.push({ path: playerDbKillsLeftPath(name, mob.mapIndex), value: left });
+                          const left = { value: mob.required - kills, says: saysKills(mob) };
+                          if (name === inPlay) writes.push({ path: liveKillsLeftPath(mob.mapIndex), ...left });
+                          writes.push({ path: playerDbKillsLeftPath(name, mob.mapIndex), ...left });
                       });
                   });
                   try {
@@ -1101,8 +1108,7 @@ const DeathNoteTab = () => {
             };
             // The change is the opener's, asked first or not: its Undo all comes up beside it, and its next try takes
             // its failure away.
-            const press = (asked) =>
-                withAction({ label: labelOf(pick.opener), anchor: pick.opener }, () => save(asked));
+            const press = (asked) => withAction({ anchor: pick.opener }, () => save(asked));
             const n = lowered().length;
             if (!n) return press([]);
             return ask({
@@ -1127,7 +1133,16 @@ const DeathNoteTab = () => {
         return {
             isOpen: pick.isOpen,
             node: div(
-                { class: "press-jobs__row press-all-pick" },
+                {
+                    class: "press-jobs__row press-all-pick",
+                    "data-change-label": () => {
+                        const { label } = DN_SUBTABS.find(({ id }) => id === activeId.val);
+                        const word = wordOn(activeId.val);
+                        return trayLabel(linesOn(activeId.val).length, (n) =>
+                            activeId.val === "miniboss" ? word(n) : `${label} ${word(n)}`
+                        );
+                    },
+                },
                 div(
                     { class: "press-pick-line" },
                     span({ class: "press-values__label", "aria-hidden": "true" }, "All to"),

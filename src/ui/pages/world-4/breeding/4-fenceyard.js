@@ -174,6 +174,14 @@ const FenceyardTab = () => {
             });
         });
 
+    /** For History: the mob that stands there now, or what of it changed. A storage slot only goes along with the yard's. */
+    const saysOf = (path, [was, gene], [mob, nextGene]) => {
+        if (path.startsWith("PetsStored")) return { beside: true };
+        if (was !== mob) return null;
+        const word = (entry) =>
+            gene === nextGene ? `Power ${largeFormatter(toNum(entry?.[2], 0))}` : geneName(entry ?? EMPTY);
+        return { name: nameOf(mob), picture: `mob:${mob}`, word };
+    };
     /**
      * Writes places of the yard and the storage in one go: `plan()` gives `[path, what the page shows there, next]` for
      * each, or throws why it can't. All of them land, or none does when the game holds something else in one.
@@ -182,7 +190,13 @@ const FenceyardTab = () => {
         inTurn(async () => {
             const writes = plan()
                 .filter(([, seen, next]) => JSON.stringify(seen) !== JSON.stringify(next))
-                .map(([path, seen, next]) => ({ path, value: next, expect: seen, together: true }));
+                .map(([path, seen, next]) => ({
+                    path,
+                    value: next,
+                    expect: seen,
+                    together: true,
+                    says: saysOf(path, seen, next),
+                }));
             if (!writes.length) return { cancelled: true };
             let failed = null;
             try {
