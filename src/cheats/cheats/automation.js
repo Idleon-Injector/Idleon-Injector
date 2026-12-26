@@ -53,6 +53,7 @@ defineCheat({
             name: "fountain",
             message: "claim the W5 Fountain's full coin stacks and buy switched-on Fountain upgrades with coins",
         },
+        { name: "advicefish", message: "buy switched-on Advice Fish upgrades with the character's coins" },
         { name: "bubba", message: "buy switched-on Bubba upgrades with meat once the run's gift is picked" },
         { name: "grimoire", message: "buy switched-on Grimoire upgrades with bones" },
         { name: "compass", message: "buy switched-on Compass upgrades the Compass shows with dust" },
@@ -261,6 +262,11 @@ defineCheat({
             description:
                 "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
         },
+        advicefish: {
+            default: [],
+            description: `Automation: Advice Fish upgrades to buy with the character's coins, { id: row, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
+        },
+        advicefishSaving: saving("Advice Fish"),
         vault: {
             default: [],
             description:

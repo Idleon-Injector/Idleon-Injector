@@ -172,6 +172,7 @@ export const WORLDS = [
             "Sneaking",
             "Summoning",
             "Sushi Station",
+            "Advice Fish",
             "Clickers",
             "Masterclasses",
             "Shops",

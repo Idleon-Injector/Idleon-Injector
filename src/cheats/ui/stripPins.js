@@ -5,6 +5,12 @@
 // Flags: "?" needs a value or a second press, or answers with a list, so the menu opens; "1" only the picture's largest part.
 
 export const PINS = {
+    "automation advicefish": [
+        "Buy switched-on Advice Fish upgrades with the character's coins",
+        "page:W7_fish",
+        "Advice Fish",
+        "",
+    ],
     "automation armory": [
         "Buy switched-on Royal Armory upgrades with royal resources and roll switched-on statues with parchments",
         "page:ClassIcons16",
@@ -498,7 +504,7 @@ export const PINS = {
     "w6 summoning": ["Summoning boosts", "essence:1", "Summoning", ""],
     "w6 sumunit": ["Always the same unit", "summon-unit:0", "Summoning", "?"],
     "w6 windwalker": ["Windwalker boosts", "dust:0_x1", "Compass", ""],
-    "w7 bigfish": ["Free Big Fish upgrades", "page:W7_fish", "Coral Reef", ""],
+    "w7 bigfish": ["Free Big Fish upgrades", "item:Fish5", "Coral Reef", ""],
     "w7 bubba": ["Bubba boosts", "bubba:Smokedmeat0", "Clickers", ""],
     "w7 clam": ["Clam boosts", "town:Musselini", "Clam Work", ""],
     "w7 coralkid": ["Free Coral Kid upgrades", "item:StampC27", "Coral Reef", ""],
@@ -590,6 +596,8 @@ export const PINS = {
 };
 
 export const LINES = {
+    "Advice Fish":
+        '<path d="M5 12c2.4-3.4 5.2-5 8.2-5 3 0 5.2 1.8 6.8 5-1.6 3.2-3.8 5-6.8 5-3 0-5.8-1.6-8.2-5z"></path><path d="M5 12 2.8 8.8M5 12l-2.2 3.2"></path><circle cx="15.6" cy="11" r="0.9"></circle>',
     "Royal Armory":
         '<path d="M6 20.5v-7.5a6 6 0 0 1 12 0v7.5z"></path><path d="M6 13.5h12"></path><path d="M9.5 16.5h5"></path><path d="M12 7V3.5"></path>',
     Clickers:

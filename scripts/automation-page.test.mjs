@@ -231,6 +231,7 @@ const ALL_LABELS = [
     "Summoning",
     "Summoning Autoplay",
     "Sushi Auto Play",
+    "Advice Fish",
     "Orion",
     "Poppy",
     "Bubba",
@@ -245,6 +246,7 @@ const ALL_LABELS = [
 ];
 // Their cheats, in the order the game lists (and Disable all switches) them.
 const ALL_CHEATS = [
+    "automation advicefish",
     "automation armory",
     "automation bubba",
     "automation bubbles",

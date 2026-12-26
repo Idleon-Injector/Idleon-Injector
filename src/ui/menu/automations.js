@@ -71,6 +71,7 @@ export const AUTOMATIONS = {
         does: "Plays the battle you open",
     },
     "w7 sushitools": { place: "Sushi Station", page: "sushi", does: "Plays the Sushi board" },
+    "automation advicefish": { place: "Advice Fish", page: "advicefish", does: BUYS },
     "automation orion": { place: "Orion", drawing: "Clickers", page: "clickers", tab: "orion", does: BUYS },
     "automation poppy": { place: "Poppy", drawing: "Clickers", page: "clickers", tab: "poppy", does: BUYS },
     "automation bubba": { place: "Bubba", drawing: "Clickers", page: "clickers", tab: "bubba", does: BUYS },

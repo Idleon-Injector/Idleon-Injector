@@ -277,7 +277,7 @@ export const CHEAT_PICTURES = {
     "w7 gallery": "Gallery",
     "w7 reef": "Coral Reef",
     "w7 coralkid": "item:StampC27",
-    "w7 bigfish": "Advice Fish",
+    "w7 bigfish": "item:Fish5",
     "w7 clam": "Clam Work",
     "w7 fastclusters": "item:Quest110",
     "w7 zenith": "Zenith Market",
