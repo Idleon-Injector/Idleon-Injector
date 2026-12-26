@@ -11,6 +11,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
 import { setIfChanged } from "../../../utils/index.js";
 import { getOrCreateState, joinClasses, useWriteStatus } from "../../../components/views/account/accountShared.js";
+import { useSaid } from "../../../components/inPlace.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import {
     AutomationStats,
@@ -56,6 +57,7 @@ const FarmingAutomationTab = () => {
     // ---- The plots: in, or left out ----
     const isOut = (number) => [skip.get().value.val ?? []].flat().map(Number).includes(number);
     const failure = van.state({}); // plot number -> why its last press wasn't saved
+    const pressSaid = useSaid(); // the same in the page's own line
     // As the picks of the other automations, for Enable all and Disable all: every save sends the whole list.
     const picks = {
         get: (number) => ({ on: { val: !isOut(number) }, row: page.press.tiles.get(`plots/${number}`)?.node }),
@@ -64,6 +66,7 @@ const FarmingAutomationTab = () => {
             try {
                 await skip.set(null, on ? others : [...others, ...numbers].sort((a, b) => a - b), onLate);
                 failure.val = {};
+                pressSaid.clear();
             } catch (error) {
                 if (!error.fileOnly)
                     failure.val = {
@@ -102,7 +105,10 @@ const FarmingAutomationTab = () => {
             search: () => cropName(now.val.crop),
             bare: () => isOut(number),
             trouble: { says: () => notSaved(failure.val[number] ?? "") },
-            onPress: () => void pressing.run(() => picks.setAll([number], isOut(number), tab.waiting.onLate)),
+            onPress: () =>
+                void pressing.run(() => picks.setAll([number], isOut(number), tab.waiting.onLate), {
+                    onError: (error) => pressSaid.say("failed", `Plot ${number}: ${saveFailureReason(error)}`),
+                }),
             onTile: (node) => {
                 const at = number - 1;
                 node.style.gridArea = `${lines() - Math.floor(at / WIDTH)} / ${(at % WIDTH) + 1}`;
@@ -250,7 +256,14 @@ const FarmingAutomationTab = () => {
         views: [
             {
                 tab,
-                bulk,
+                bulk: {
+                    ...bulk,
+                    said: {
+                        get val() {
+                            return pressSaid.said.val ?? bulk.said.val;
+                        },
+                    },
+                },
                 word: (n) => (n === 1 ? "plot" : "plots"),
                 where: () => `${grid.things().filter((plot) => !plot.bare()).length} in use`,
                 things: grid.things,
@@ -276,7 +289,10 @@ const FarmingAutomationTab = () => {
         state: { loading: tab.loading, error: tab.error },
         load: tab.load,
         busy: () => tab.loading.val,
-        clear: () => (failure.val = {}),
+        clear: () => {
+            failure.val = {};
+            pressSaid.clear();
+        },
     });
 };
 

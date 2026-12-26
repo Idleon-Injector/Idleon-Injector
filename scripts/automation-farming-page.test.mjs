@@ -47,6 +47,7 @@ test("a press the game refuses says so on its plot and puts it back", async () =
     press(5);
     await until(() => note(tab, "Plot 5") === "Not saved", "the failure");
     assert.equal(isIn(5), "true");
+    assert.match(text(tab), /Plot 5: \S+/, "and why, in the page's line");
     kit.fake.refuseUpdates = false;
     press(5);
     await until(() => sent("farmingSkipPlots").includes(5), "the save");
