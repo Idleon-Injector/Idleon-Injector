@@ -235,7 +235,11 @@ const FarmingAutomationTab = () => {
             div({ class: "press-pick-line" }, span({ class: "press-field__word" }, "Then grow"), pick.opener),
             pick.panel,
             p(
-                { class: () => joinClasses("press-switch__note", reason.val && "is-failed"), role: "status" },
+                {
+                    class: () => joinClasses("press-switch__note", reason.val && "is-failed"),
+                    role: "status",
+                    hidden: pick.isOpen, // the list's round corner would show its first letter
+                },
                 () => reason.val || "On every plot, once every crop has the goal"
             )
         );
