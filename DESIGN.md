@@ -225,10 +225,10 @@ The drawings:
 | pin      | a push pin: a cap, a soft body and the needle; the body fills when the cheat is pinned                     | `<path d="M8.8 4.5h6.4"/><path d="M10.3 4.5h3.4v4.4q0 1.1.8 1.9l1.9 1.9q.9 1-.4 1.1H8q-1.3-.1-.4-1.1l1.9-1.9q.8-.8.8-1.9z"/><path d="M12 13.8v5.7"/>`                                                                                                                                                                                                                |
 | key rows | Keys: four keys over three, staggered, above a short space bar; the warning mark's dot and bar             | `<circle cx="4" cy="6.6" r="1.75"/><circle cx="9.33" cy="6.6" r="1.75"/><circle cx="14.67" cy="6.6" r="1.75"/><circle cx="20" cy="6.6" r="1.75"/><circle cx="6.67" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="17.33" cy="12" r="1.75"/><path d="M7.5 17.6h9" stroke-width="2.8"/>`, the dots `fill="currentColor" stroke="none"`                |
 
-**What a cheat does** (3.1) has seventeen drawings in the systems' thinner line (1.7), one for each meaning, in `icons.js`:
+**What a cheat does** (3.1) has eighteen drawings in the systems' thinner line (1.7), one for each meaning, in `icons.js`:
 Drop (into a tray), Add (a plus), More (a rising line), Faster (two bends), Sure (a target), No limit (a lying eight), Free
 (a price tag), Unlock (an open lock), Again (a loop), Fix (a wrench), Wipe (a bin), Stop (a struck circle), Hide (a struck
-eye), and four the menu had: the settings' sliders for a value to set, the controller for minigames, the skull and the
+eye), and five the menu had: the settings' sliders for a value to set, the controller for minigames, a figure, the skull and the
 ticked list. A new cheat takes one of these before it gets a new one.
 
 Rejected, so the design pass doesn't drift back:
