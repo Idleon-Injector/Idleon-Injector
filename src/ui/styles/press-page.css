@@ -959,7 +959,11 @@
 .press-values__line {
     grid-row: 4;
     grid-column: 1 / -1;
-    height: 32px;
+    height: 32px; /* Max all can stand on this line too; the empty part must not take its clicks. */
+    pointer-events: none;
+}
+.press-values__line > * {
+    pointer-events: auto;
 }
 
 /* ---- The cheats under it ---- */
