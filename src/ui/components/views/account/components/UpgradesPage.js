@@ -613,7 +613,7 @@ export const UpgradesPage = ({
     const partOf = (group) => {
         const isMany = group.things.length > MANY;
         const jobHere = group.small ? null : jobIdOf(group);
-        const all = jobHere ? PressAll(press, "Change all") : null;
+        const all = jobHere ? PressAll(press) : null;
         all?.addEventListener("click", () => (pickedNow().val = jobHere));
         const grid = PressGrid(
             {
@@ -661,7 +661,7 @@ export const UpgradesPage = ({
     const ownPage = ({ id, label, part }) => {
         const failed = unreadParts.get(id);
         van.derive(() => (part.content.hidden = failed.val !== null));
-        const line = part.rest && div({ hidden: () => failed.val !== null }, PressAllLine(press, "Change all"));
+        const line = part.rest && div({ hidden: () => failed.val !== null }, PressAllLine(press));
         return div(line, part.content, () =>
             failed.val === null
                 ? span({ hidden: true })

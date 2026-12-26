@@ -280,10 +280,7 @@ const Regions = ({ press, regions, region, onPick }) => {
             again: true,
             onPick,
         }),
-        div(
-            { class: "press-line", hidden: () => !press.sheet.val },
-            PressAll(press, () => `Change all ${counted(region.val)}`)
-        )
+        div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press))
     );
 };
 

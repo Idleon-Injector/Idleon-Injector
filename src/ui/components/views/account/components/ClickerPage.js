@@ -184,7 +184,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                     art: () => pictureIn(field.picture, fit.val.box, fit.val.scale),
                 })
             );
-        const all = PressAll(press, "Change all");
+        const all = PressAll(press);
         all.addEventListener("click", () => (picked.get(tab.id).val = part.id));
         return div(
             { class: "account-section press-part clicker-part" },
