@@ -22,7 +22,13 @@ const setGame = ({ money = 100, levels = [0, 0, 0], unlocked = [1, 1, 1] } = {})
     });
     const spelunk = Array.from({ length: 20 }, () => []);
     spelunk[11] = [...levels];
-    Object.assign(gga, { CurrentMap: 3, Money: money, MoneyBANK: 1e9, Spelunk: spelunk });
+    Object.assign(gga, {
+        CurrentMap: 3,
+        Money: money,
+        MoneyBANK: 1e9,
+        Spelunk: spelunk,
+        KillsLeft2Advance: Array.from({ length: 300 }, () => [0]),
+    });
     counted = 0;
     context["scripts.ActorEvents_579"]._customBlock_Spelunk = (kind, i) => {
         const level = Number(gga.Spelunk[11][i]) || 0;
@@ -97,6 +103,19 @@ test("its status says why nothing buys", async () => {
     assert.equal(fish().status, "Waiting for a character to be in game");
     tick();
     assert.equal(gga.Spelunk[11][0], 0);
+});
+
+test("a character who hasn't reached World 7 buys nothing, though the game never locks the first one", async () => {
+    setGame({ money: 1e6 });
+    gga.KillsLeft2Advance[250][0] = 40;
+    setItems([{ id: "0", on: true }]);
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.Spelunk[11], [0, 0, 0]);
+    assert.equal(fish().status, "Waiting for a character who has reached World 7");
+    gga.KillsLeft2Advance[250][0] = 0;
+    tick();
+    assert.ok(gga.Spelunk[11][0] > 0);
 });
 
 test("the page's read has the coins and every upgrade with its bonus, price and lock", () => {

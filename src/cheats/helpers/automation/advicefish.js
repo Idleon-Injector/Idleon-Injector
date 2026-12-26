@@ -10,6 +10,7 @@
 
 import { cList, events, gga } from "../../core/globals.js";
 import { bonusPart, masterclass } from "./masterclass.js";
+import { reached } from "./shops.js";
 
 const spelunk = (name, i) => events(579)._customBlock_Spelunk(name, i, 0);
 const partsOf = (i) => String(cList.Spelunky[18][i]).split(",");
@@ -26,6 +27,8 @@ export const adviceFish = masterclass({
     cost,
     currency: () => 0,
     owned: () => gga.Money,
+    // The game's own lock leaves the first one open to everybody: only who can walk to the fish may pay it.
+    paused: () => (reached(7) ? null : "Waiting for a character who has reached World 7"),
     open: () => (i) => spelunk("isBigFishUpgUnlocked", i) === 1,
     buy: (i) => {
         const price = cost(i);
