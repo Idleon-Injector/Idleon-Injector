@@ -431,11 +431,10 @@ function releaseMenuFrame() {
 
 /**
  * Find the Idleon executable on Windows
+ * @param {object} [injectorConfig] - The first start asks before the config is loaded, with config.js's own
  * @returns {string|null} Path to the executable or null if not found
  */
-function findIdleonExe() {
-    const injectorConfig = getInjectorConfig();
-
+function findIdleonExe(injectorConfig = getInjectorConfig()) {
     if (injectorConfig.gameExePath && existsSync(injectorConfig.gameExePath)) {
         return injectorConfig.gameExePath;
     }
@@ -612,6 +611,7 @@ async function closeGame(timeout = 10000) {
 
 module.exports = {
     attachToTarget,
+    findIdleonExe,
     releaseMenuFrame,
     gameIsOpen,
     closeGame,

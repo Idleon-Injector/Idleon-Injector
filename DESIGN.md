@@ -55,6 +55,8 @@ The window the injector starts in, in the same black and greys as the menu (`src
   command white and bold.
 - **Small windows:** under 100 columns the automations go under the cheats, or away when the window is lower than 30 rows;
   under 20 rows the block loses its empty rows. A name or description ends after a whole word, with "…".
+- **The first start** asks its two questions under the block: where the player plays (Steam first where the game is found,
+  then Browser; the picked one is a `#1e1e21` row) and whether the menu shows in the game (Y or N).
 - **The stop screen** keeps the block without the lists: what happened, what to do, Enter and Esc, and the log file at the
   bottom.
 

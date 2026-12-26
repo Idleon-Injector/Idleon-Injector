@@ -33,7 +33,7 @@ const LOOK = { wait: "q", work: "m", done: "x,b", off: "m", warn: "w,b", fail: "
 const LEFT = 3;
 const CHEATS = 38;
 
-let mode = "off"; // off: not started (setup wizard, self-check, tests); tty: the board; plain: plain lines
+let mode = "off"; // off: not started (self-check, tests); tty: the board; plain: plain lines
 let web = false;
 let parts = [];
 let state = "start"; // start, ready or stop
@@ -352,10 +352,10 @@ const closeByCtrlC = () => require("../shutdown").exitAfterWrites(130);
 // The board reads the keys itself for as long as it runs, so the console never writes them into the window, and keeps
 // raw mode on: switching it off and on between two prompts lost keys on Windows (checked 2026-12-20 in Windows Terminal:
 // 1 batch in 5 lost). The prompts read `keys`: what is typed while none is open waits in it for the next one. During the
-// start keys go nowhere. With no prompt open, Ctrl+C, which a raw console sends as a key, closes the injector here.
+// start keys go nowhere, except to the first start's questions. With no prompt open, Ctrl+C, which a raw console sends as a key, closes the injector here.
 function onKeys(data) {
     if (!prompt && String(data).includes("\x03")) closeByCtrlC();
-    else if (state === "ready") keys.write(data);
+    else if (prompt || state === "ready") keys.write(data);
 }
 function holdKeys() {
     if (keys) return;
@@ -588,6 +588,18 @@ function drawBy(p, frame, answered) {
     };
 }
 
+/** A row of a list to pick from: its name and, `column` further on, what it does. The picked one stands out. */
+function choiceRow(picked, name, column = 0, about = "") {
+    const n = cols() - 1;
+    const row = cells(n);
+    const end = Math.min(n - 1, Math.max(80, 7 + column + columnsOf(about)));
+    if (picked) for (let c = 2; c < end; c++) row[c].bg = "h";
+    put(row, 5, name, picked ? "x,b" : "body");
+    put(row, 5 + column, about, "m");
+    while (row.at(-1).c === " " && !row.at(-1).bg) row.pop();
+    return serialize(row);
+}
+
 /** Give the cheat prompt (an Enquirer autocomplete) the board's look; without the board it keeps Enquirer's. */
 function stylePrompt(p) {
     if (mode !== "tty") return;
@@ -613,15 +625,8 @@ function stylePrompt(p) {
             const column = Math.max(20, longest(named) + 3);
             const left = n - 7 - column;
             shown.forEach((choice, i) => {
-                const picked = i === this.index;
                 const about = left >= 10 ? clip(choice.displayMessage || "", left) : "";
-                const row = cells(n);
-                const end = Math.min(n - 1, Math.max(80, 7 + column + columnsOf(about)));
-                if (picked) for (let c = 2; c < end; c++) row[c].bg = "h";
-                put(row, 5, named[i], picked ? "x,b" : "body");
-                put(row, 5 + column, about, "m");
-                while (row.at(-1).c === " " && !row.at(-1).bg) row.pop();
-                rows.push(serialize(row));
+                rows.push(choiceRow(i === this.index, named[i], column, about));
             });
             const more = this.choices.length - shown.length;
             if (!shown.length) hint("Press Enter to run it as typed.");
@@ -648,6 +653,20 @@ function stylePrompt(p) {
         const command = `   ${paint("f", "›")} ${paint("body", clip(this.focused?.value ?? this.input, cols() - 6))}`;
         return { ...BLANK, rows: [command], running: true };
     });
+}
+
+/** Give a question with a few answers (an Enquirer select) the board's look: the question, its answers, the keys. */
+function styleChoices(p) {
+    if (mode !== "tty") return;
+    const frame = function () {
+        const answers = this.visible.map((choice, i) => choiceRow(i === this.index, choice.message));
+        const rows = [...hanging("   ", 3, "x,b", this.options.message), "", ...answers];
+        // The lowest windows leave the keys out, so the question and its answers show.
+        if (rows.length + 2 < screenRows() - blockHeight)
+            rows.push("", `   ${paint("x,b", "Enter")}  ${paint("x", "Next")}        ${paint("m", "↑ ↓  Change")}`);
+        return { ...BLANK, rows, at: rows.length - 1 };
+    };
+    drawBy(p, frame, () => BLANK);
 }
 
 /** Give a yes-or-no question (an Enquirer confirm) the board's look: the question, then what each key does. */
@@ -678,6 +697,7 @@ module.exports = {
     stopText,
     handoff,
     stylePrompt,
+    styleChoices,
     styleQuestion,
     setPrompt: (p) => (prompt = p),
     /** Where a prompt reads its keys; undefined without the board: the console's own input. */
