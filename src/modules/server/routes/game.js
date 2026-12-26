@@ -221,6 +221,7 @@ const PICTURE_KINDS = [
     "reef",
     "minehead",
     "observation",
+    "research-square",
     "sushi",
     "jelly",
     "menagerie",
