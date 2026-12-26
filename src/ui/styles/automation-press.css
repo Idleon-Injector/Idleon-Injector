@@ -164,6 +164,13 @@
 .viewport .auto-press .press-grid.auto-nine {
     grid-template-columns: repeat(auto-fill, minmax(max(80px, calc((100% - 8 * 2px) / 9)), 1fr));
 }
+/* A farm's plots, as its field has them: nine to a line at any width. */
+.viewport .auto-press .press-grid.auto-plots {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+.viewport .auto-press .auto-plots .press-tile {
+    padding-inline: 0;
+}
 .auto-three .press-tile__name {
     padding: 0 6px;
 }
@@ -389,6 +396,19 @@
     height: 36px;
     padding: 0 16px;
     background: var(--c-btn);
+}
+/* A pick out of a list: its word, what is picked, and under it what it means. */
+.auto-crop .press-switch__note {
+    margin: 6px 0 0;
+}
+.auto-crop__now {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+.auto-settings > .auto-crop + .press-switch {
+    margin-top: 18px;
 }
 /* A number: its word, the field across the rest, and under it what it means, where a save says how it went. */
 .viewport .press-values.auto-field {

@@ -122,6 +122,7 @@ const computed = {
         ExoticBonusQTY: 12,
         GrowthRate: GROWTH_RATE,
         CropsOnVine: 5,
+        MedalSeedsAvailable: 0,
     },
     _customBlock_MenagerieStuff: { OrganicLabelOwned: 4, OmniJadeDailyLVs: 3 },
     _customBlock_Thingies: { MaxEmperorAttemptStack: 3, DailyEmperorTries: 2 },
