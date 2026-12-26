@@ -165,6 +165,7 @@ export const CHEAT_PICTURES = {
     "w6 grimoire": "bone:0_x1",
     "w6 royal": "royal:0",
     "w6 arcane": "tachyon:0_x1",
+    "w6 bestdrops": "item:EquipmentWandsArc0",
 
     // World 1
     "w1 owl": "item:Weight6",

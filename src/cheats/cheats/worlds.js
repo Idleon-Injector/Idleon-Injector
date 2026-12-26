@@ -816,6 +816,11 @@ defineCheat({
         { name: "grimoire", message: "grimoire cheats" },
         { name: "windwalker", message: "windwalker cheats" },
         { name: "arcane", message: "arcane cultist cheats" },
+        {
+            name: "bestdrops",
+            category: "Items & drops",
+            message: "Wind Walker bows and rings, Arcane Cultist wands and rings drop with their best stats",
+        },
         { name: "royal", message: "royal guardian cheats" },
         { name: "emperor", message: "unlimited emperor tries" },
         { name: "endless", message: "easy endless runs for summoning" },

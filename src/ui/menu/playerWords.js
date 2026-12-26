@@ -62,6 +62,7 @@ export const PLAYER_WORDS = {
     "wide guild": ["Guild bonuses"],
     "wide perfectequipped": ["Best gear"],
     "wide perfectobols": ["Obols"],
+    "w6 bestdrops": ["Perfect rolls", "Tempest bow", "Tempest ring", "Arcane wand", "Arcane ring"],
     "w6 ninjaItem": ["Sneaking item", "Ninja item"],
     "wide noanim": ["Skip animations", "Lag"],
     "wide fastballoons": ["Hold to use", "Use balloons"],
