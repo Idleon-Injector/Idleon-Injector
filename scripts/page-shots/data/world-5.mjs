@@ -74,6 +74,7 @@ const holes = () => {
 
 // The Fountain's blocks, priced from the start levels; Green Water (the third) waits for its unlock.
 const computed = {
+    _customBlock_Divinity: { BlessingMaxLV: 120, BlesssBonus: (god) => 12.5 * (god + 1) },
     _customBlock_Holes: { CavernsOwned: 16 },
     _customBlock_Holes2: {
         Cost_FountainUPG: (w, n) => Number(fountainRow(w, n)[4]) * Number(fountainRow(w, n)[5]) ** fountainLevel(w, n),

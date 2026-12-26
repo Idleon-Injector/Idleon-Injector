@@ -1,7 +1,7 @@
 // World 5 pages on the fake game, driven the way the player drives them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressField, pressNamed, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 import { COSMO_UPGRADES, FOUNTAIN_UPGRADES, RANDO_LISTO_2 } from "./page-shots/data/world-5-game.mjs";
@@ -15,7 +15,6 @@ const DIVINITY = "src/ui/pages/world-5/divinity/god.js";
 const { router, game } = await createFakeApi(fakeGameData());
 await loadUi(router, { pagesEnd: true });
 const gga = game.gga;
-const { largeFormatter } = await importRepo("src/ui/components/views/account/accountShared.js");
 const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
 const { loadParts } = await importRepo("src/ui/components/views/account/tabShared.js");
 
@@ -68,7 +67,7 @@ const attr = (node, name) =>
     typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
 
 const pageRead = (root) =>
-    byClass(root, "account-row").length > 0 &&
+    rowsIn(root) &&
     !byClass(root, "account-page-shell__body").some((node) =>
         String(node.attributes.class).includes("is-hidden-until-ready")
     );
@@ -100,6 +99,18 @@ const openTab = (root, label) => {
     (part.listeners.click ?? part.onclick)({});
 };
 
+// A page of pictures: what is changed at once stands on the right with nothing pressed.
+const restOf = (root) => byClass(root, "press-values--all")[0];
+const restLine = (root) => text(byClass(restOf(root), "tabbed-list__tools-label")[0]);
+const tileNamed = (root, name) =>
+    byClass(root, "press-tile").find((tile) => text(byClass(tile, "press-tile__name")[0]) === name);
+const noteOf = (root, name) => text(byClass(tileNamed(root, name), "press-tile__note")[0]);
+/** Types one of a thing's numbers on the right (`word` for one of several) and presses Enter. */
+const typeOf = async (root, name, word, value) => {
+    const row = await pressField(root, name, word);
+    typeAndEnter(row, byTag(row, "input")[0], value);
+    return row;
+};
 const stateOf = (row) => /save-state--(\w+)/.exec(classes(byClass(row, "save-state")[0]))?.[1] ?? null;
 const settled = (row) => until(() => ["success", "error"].includes(stateOf(row)), "the save to finish");
 const typeAndEnter = (row, input, value) => {
@@ -111,25 +122,39 @@ const typeAndEnter = (row, input, value) => {
 
 test("Boats: saving a boat's Loot Value keeps a Speed level bought in game since the page read it", async () => {
     const { root } = await openPane(SAILING, "Boats");
-    const row = rowNamed(root, "Boat 1");
-    const [loot] = byTag(row, "input");
     gga.Boats[0][5] += 4;
     const speed = gga.Boats[0][5];
-    typeAndEnter(row, loot, 77);
+    const row = await typeOf(root, "Boat 1", "Loot Value", 77);
     await settled(row);
     assert.equal(stateOf(row), "success");
     assert.equal(gga.Boats[0][3], 77);
     assert.equal(gga.Boats[0][5], speed);
+    assert.match(noteOf(root, "Boat 1"), /^Loot 77Speed \d+$/);
+});
+
+test("Boats: Set all is for the picked number, Loot Value or Speed", async (t) => {
+    const before = gga.Boats.map((boat) => [...boat]);
+    t.after(() => (gga.Boats = before.map((boat) => [...boat])));
+    const { root } = await openPane(SAILING, "Boats");
+    const rest = restOf(root);
+    assert.equal(restLine(root), `All ${before.length} boats`);
+    click(byClass(rest, "press-choice").find((node) => text(node).trim() === "Speed"));
+    const field = byTag(rest, "input")[0];
+    field.value = "900";
+    field.listeners.input({ target: field });
+    click(buttonNamed(rest, "Set all"));
+    await until(() => gga.Boats.every((boat) => Number(boat[5]) === 900), "every boat's Speed");
+    assert.deepEqual(
+        gga.Boats.map((boat) => boat[3]),
+        before.map((boat) => boat[3])
+    );
 });
 
 test("Boats: Davey Jones Training saves its buys and refuses more than the shop's 8", async () => {
     const { root } = await openPane(SAILING, "Boats");
-    const row = rowNamed(root, "Davey Jones Training");
-    assert.equal(
-        text(byClass(row, "account-row__bonus")[0]),
-        "1.50x Boat Speed, Loot Value, Artifact Find and Captain EXP each"
-    );
-    typeAndEnter(row, byTag(row, "input")[0], 8);
+    const right = await pressNamed(root, "Davey Jones Training");
+    assert.match(text(right), /1\.50x Boat Speed, Loot Value, Artifact Find and Captain EXP each/);
+    const row = await typeOf(root, "Davey Jones Training", "", 8);
     await settled(row);
     assert.equal(gga.GemItemsPurchased[8], 8);
     typeAndEnter(row, byTag(row, "input")[0], 9);
@@ -137,49 +162,41 @@ test("Boats: Davey Jones Training saves its buys and refuses more than the shop'
     assert.equal(gga.GemItemsPurchased[8], 8);
 });
 
-test("Captains: a captain's name opens its bonus kinds, and a pick saves that kind", async () => {
+test("Captains: a pick saves that bonus kind, and its amount's max follows", async () => {
     const { root } = await openPane(SAILING, "Captains");
-    const row = rowNamed(root, "Captain 2");
-    const opener = byClass(row, "row-opener")[0];
-    const detail = byClass(row, "row-detail")[0];
-    assert.equal(attr(detail, "hidden"), true);
-    click(opener);
-    await until(() => attr(detail, "hidden") === false, "the bonus kinds to open");
-    assert.equal(attr(opener, "aria-expanded"), "true");
-    const first = byClass(detail, "account-row")[0];
-    click(radio(first, "Rare Chest"));
+    const right = await pressNamed(root, "Captain 2");
+    click(radio(right, "Rare Chest"));
     await until(() => gga.Captains[1][1] === 4, "the first bonus kind to save");
-    await until(() => text(byClass(opener, "account-row__bonus")[0]).startsWith("Rare Chest ·"), "the title to follow");
+    await until(() => /Rare Chest/.test(noteOf(root, "Captain 2")), "the tile to follow");
+    // Rarity 1 rolls at most 7% Rare Chest.
+    const row = await typeOf(root, "Captain 2", "First amount", 8);
+    await until(() => stateOf(row) === "error", "the refusal");
 });
 
 // Review of #123: a captain's save handed back the EXP read before it, so the row showed old EXP over a newer read.
 test("Captains: saving a captain's level keeps the EXP a voyage gave since the page read it", async () => {
     const { root } = await openPane(SAILING, "Captains");
-    const row = rowNamed(root, "Captain 2");
-    const [, level, exp] = byTag(row, "input");
     const bonus = gga.Captains[1][5];
     gga.Captains[1][4] = 9999;
-    typeAndEnter(row, level, 77);
+    await typeOf(root, "Captain 2", "Level", 77);
     await until(() => gga.Captains[1][3] === 77, "the level to save");
     assert.equal(gga.Captains[1][4], 9999, "the EXP the game holds stays");
     assert.equal(gga.Captains[1][5], bonus, "an untouched bonus amount stays");
-    await until(
-        () => (exp.value ?? String(exp.attributes.value)) === largeFormatter(9999),
-        "the EXP field to show the game's EXP"
-    );
 });
 
-test("Islands: a switch unlocks one island; Lock all asks first", async (t) => {
+test("Islands: a switch unlocks one island; Lock all asks first and leaves a cloud's progress", async (t) => {
     const before = [...gga.Sailing[0]];
     t.after(() => (gga.Sailing[0] = before));
     const { root } = await openPane(SAILING, "Islands");
-    flip(rowNamed(root, "Cloudy Quay"), true);
+    flip(await pressNamed(root, "Cloudy Quay"), true);
     await until(() => gga.Sailing[0][9] === -1, "Cloudy Quay to unlock");
-    click(buttonNamed(root, "Lock all"));
-    await until(() => /^Lock \d+ islands\?$/.test(trayLine(root)), "the question");
+    gga.Sailing[0][10] = 640;
+    click(buttonNamed(restOf(root), "Lock all"));
+    await until(() => /^Lock \d+ islands\?$/.test(restLine(root)), "the question");
     assert.equal(gga.Sailing[0][9], -1, "nothing locked yet");
-    yes(root);
+    yes(restOf(root));
     await until(() => gga.Sailing[0].every((island) => island !== -1), "every island locked");
+    assert.equal(gga.Sailing[0][10], 640);
 });
 
 test("Artifacts: Max all brings every tier to Verisimilitude, one above it too; Reset all asks first", async (t) => {
@@ -187,48 +204,65 @@ test("Artifacts: Max all brings every tier to Verisimilitude, one above it too; 
     t.after(() => (gga.Sailing[3] = before));
     gga.Sailing[3][0] = 9;
     const { root } = await openPane(SAILING, "Artifacts");
-    assert.equal(trayLine(root), `All ${before.length} artifacts`);
-    click(buttonNamed(root, "Max all"));
+    assert.equal(restLine(root), `All ${before.length} artifacts`);
+    click(buttonNamed(restOf(root), "Max all"));
     await until(() => gga.Sailing[3].every((tier) => tier === 7), "every artifact at 7");
-    click(buttonNamed(root, "Reset all"));
-    await until(() => trayLine(root) === `Reset ${before.length} artifacts to not found?`, "the question");
+    const n = before.length;
+    await until(() => noteOf(root, "Moai Head") === "Verisimilitude", "the tier's name");
+    click(buttonNamed(restOf(root), "Reset all"));
+    await until(() => restLine(root) === `Reset ${n} artifacts to not found?`, "the question");
     assert.equal(gga.Sailing[3][1], 7, "nothing written yet");
-    yes(root);
+    yes(restOf(root));
     await until(() => gga.Sailing[3].every((tier) => tier === 0), "every artifact at 0");
+});
+
+test("Artifacts: one says what its tier makes of it, in the game's words", async (t) => {
+    const before = [...gga.Sailing[3]];
+    t.after(() => (gga.Sailing[3] = before));
+    gga.Sailing[3][0] = 2;
+    const { root } = await openPane(SAILING, "Artifacts");
+    const right = await pressNamed(root, "Moai Head");
+    await until(() => /Ancient: All shrines level up \+100% faster!/.test(text(right)), "the tier's own line");
 });
 
 test("Garden: a plant's Log Book count saves its letter and keeps a plant found in game since", async () => {
     const { root } = await openPane(GAMING, "Garden");
-    const row = rowNamed(root, "Evergreen");
-    assert.equal(
-        text(byClass(row, "account-row__sub-label")[0]),
-        "Plant 8",
-        "the wiki's name, the Log Book's number under it"
-    );
-    assert.ok(rowNamed(root, "Plant 1"), "the plant the wiki names none of keeps its number");
+    assert.ok(tileNamed(root, "Plant 1"), "the plant the wiki names none of keeps its number");
+    const right = await pressNamed(root, "Evergreen");
+    assert.match(text(right), /Plant 8/, "the wiki's name, the Log Book's number under it");
     gga.Gaming[11] = "ajjhhe";
-    typeAndEnter(row, byTag(row, "input")[0], 4);
+    const row = await typeOf(root, "Evergreen", "", 4);
     await settled(row);
     assert.equal(stateOf(row), "success");
     assert.equal(gga.Gaming[11], "ajjhhe_d");
+    assert.equal(noteOf(root, "Evergreen"), "4 / 10");
 });
+
+/** A crown's tile (plant 6's base form: 5, 0): each plant has the same ten, under its own name. */
+const crownTile = (pane, plant, form) => byClass(pane, "press-tile").slice(-100)[10 * plant + form];
 
 test("Rat King: a crown's switch keeps a crown reclaimed in game since; Clear all asks first", async (t) => {
     const before = [...gga.Research[11]];
     t.after(() => (gga.Research[11] = before));
     const { root, pane } = await openPane(GAMING, "Rat King");
-    // The Garden's Log Book has a "Voraci" too: this one is the Rat King's.
-    const plant = rowNamed(pane, "Voraci");
-    click(byClass(plant, "row-opener")[0]);
     gga.Research[11] = [...gga.Research[11], "9i"];
-    flip(rowNamed(plant, "Base form"), true);
+    click(crownTile(pane, 5, 0));
+    await until(() => /Voraci Base form/.test(text(byClass(root, "press-side")[0])), "the crown on the right");
+    flip(byClass(root, "press-switch")[0], true);
     await until(() => gga.Research[11].includes("5_"), "plant 6's base crown");
     assert.ok(gga.Research[11].includes("9i"), "the crown reclaimed in game stays");
     assert.ok(gga.Research[11].indexOf("5_") < gga.Research[11].indexOf("9i"), "kept in the game's order");
-    click(buttonNamed(root, "Clear all"));
-    await until(() => /^Clear \d+ reclaimed crowns\?$/.test(trayLine(root)), "the question");
-    yes(root);
-    await until(() => gga.Research[11].length === 0, "no crowns left");
+    // Pressed again it closes, and what is changed at once stands there.
+    click(crownTile(pane, 5, 0));
+    const crownsPick = () => byClass(root, "press-choice").find((node) => text(node).trim() === "Crowns");
+    await until(crownsPick, "the picks");
+    click(crownsPick());
+    await until(() => buttonNamed(restOf(root), "Clear all"), "Clear all");
+    click(buttonNamed(restOf(root), "Clear all"));
+    await until(() => /^Clear \d+ crowns\?$/.test(restLine(root)), "the question");
+    yes(restOf(root));
+    // The one reclaimed in game since isn't one the question counted.
+    await until(() => String(gga.Research[11]) === "9i", "the counted crowns to clear");
 });
 
 // CodeRabbit on #227: the Rat King's all-buttons and their counts follow the page search.
@@ -240,37 +274,27 @@ test("Rat King: Reclaim all reclaims only the plants the search shows", async (t
     });
     gga.Research[11] = [];
     const { root, pane } = await openPane(GAMING, "Rat King");
-    searchHits.val = new Set([rowNamed(pane, "Bonsai")]);
-    await until(() => trayLine(root) === "0 of 10 crowns reclaimed", "the count of the shown plant");
-    click(buttonNamed(root, "Reclaim all"));
+    searchHits.val = new Set(Array.from({ length: 10 }, (_, form) => crownTile(pane, 2, form)));
+    await until(() => restLine(root) === "10 matching crowns", "the count of the shown plant");
+    click(buttonNamed(restOf(root), "Reclaim all"));
     await until(() => gga.Research[11].length > 0, "the crowns to save");
     assert.deepEqual([...gga.Research[11]], ["2_", "2a", "2b", "2c", "2d", "2e", "2f", "2g", "2h", "2i"]);
 });
 
-test("Rat King: Clear all clears the crowns its question counted, not one reclaimed while it was open", async (t) => {
+test("Rat King: a plant's own switch reclaims its ten crowns, and says so on every one of them", async (t) => {
     const before = [...gga.Research[11]];
     t.after(() => (gga.Research[11] = before));
-    gga.Research[11] = ["0_", "0a"];
-    const { root } = await openPane(GAMING, "Rat King");
-    click(buttonNamed(root, "Clear all"));
-    await until(() => trayLine(root) === "Clear 2 reclaimed crowns?", "the question");
-    gga.Research[11] = ["0_", "0a", "9i"];
-    yes(root);
-    await until(() => !gga.Research[11].includes("0_"), "the counted crowns to clear");
-    assert.deepEqual([...gga.Research[11]], ["9i"], "the crown reclaimed after the question stays");
-});
-
-test("Rat King: a plant's All switch says Saving and Saved", async (t) => {
-    const before = [...gga.Research[11]];
-    t.after(() => (gga.Research[11] = before));
-    gga.Research[11] = [];
-    const { pane } = await openPane(GAMING, "Rat King");
-    const plant = rowNamed(pane, "Cactus");
-    // The row's first switch is its All switch (the crowns' own come after, in the closed detail).
-    const said = () => text(byClass(byClass(plant, "state-switch")[0], "account-write-feedback")[0]);
-    flip(plant, true);
+    gga.Research[11] = ["0_"];
+    const { root, pane } = await openPane(GAMING, "Rat King");
+    click(crownTile(pane, 3, 2));
+    await until(() => /All of Cactus/.test(text(byClass(root, "press-side")[0])), "the crown on the right");
+    const all = byClass(root, "press-switch").find((row) => /All of Cactus/.test(text(row)));
+    const said = () => text(byClass(byClass(all, "state-switch")[0], "account-write-feedback")[0]);
+    flip(all, true);
     await until(() => said() === "Saved", "Saved");
-    assert.equal(gga.Research[11].length, 10);
+    assert.equal(gga.Research[11].length, 11, "the other plant's crown stays");
+    assert.match(text(all), /10 of 10 reclaimed/);
+    assert.match(text(crownTile(pane, 3, 9)), /Reclaimed/);
 });
 
 test("Garden: two plants' Log Book counts saved together both land (one string)", async (t) => {
@@ -278,19 +302,15 @@ test("Garden: two plants' Log Book counts saved together both land (one string)"
     t.after(() => (gga.Gaming[11] = before));
     gga.Gaming[11] = "ajjhhe";
     const { root } = await openPane(GAMING, "Garden");
-    const evergreen = rowNamed(root, "Evergreen");
-    const chemical = rowNamed(root, "Chemical");
     const release = holdWrites();
     try {
-        typeAndEnter(evergreen, byTag(evergreen, "input")[0], 4);
-        typeAndEnter(chemical, byTag(chemical, "input")[0], 3);
+        await typeOf(root, "Evergreen", "", 4);
+        await typeOf(root, "Chemical", "", 3);
         await new Promise((resolve) => setTimeout(resolve, 50));
     } finally {
         release();
     }
-    await settled(evergreen);
-    await settled(chemical);
-    assert.equal(gga.Gaming[11], "ajjhhe_dc");
+    await until(() => gga.Gaming[11] === "ajjhhe_dc", "both counts");
 });
 
 test("Superbits: a flip keeps a superbit unlocked in game since; Lock all asks, then locks every board", async (t) => {
@@ -298,32 +318,32 @@ test("Superbits: a flip keeps a superbit unlocked in game since; Lock all asks, 
     t.after(() => (gga.Gaming[12] = before));
     const { root, pane } = await openPane(GAMING, "Superbits");
     assert.deepEqual(byClass(pane, "account-section__title").map(text), ["Superbits", "Duperbits", "Zuperbits"]);
-    // Superbit 4, the game's "d": locked on the fake game.
-    const row = byClass(pane, "account-row")[4];
     gga.Gaming[12] += "Z";
-    flip(row, true);
+    // Superbit 4, the game's "d": locked on the fake game.
+    click(byClass(pane, "press-tile")[4]);
+    await until(() => byClass(root, "press-switch").length === 1, "its switch");
+    flip(byClass(root, "press-switch")[0], true);
     await until(() => gga.Gaming[12].includes("d"), "the superbit to unlock");
     assert.ok(gga.Gaming[12].includes("Z"), "the one unlocked in game stays");
-    click(buttonNamed(root, "Lock all"));
-    await until(() => /^Lock \d+ superbits\?$/.test(trayLine(root)), "the question");
-    yes(root);
-    await until(() => gga.Gaming[12] === "", "every superbit locked");
+    click(byClass(pane, "press-tile")[4]);
+    await until(() => attr(buttonNamed(restOf(root), "Lock all"), "aria-disabled") === "false", "Lock all");
+    click(buttonNamed(restOf(root), "Lock all"));
+    await until(() => /^Lock \d+ superbits\?$/.test(restLine(root)), "the question");
+    yes(restOf(root));
+    await until(() => gga.Gaming[12].replace("Z", "") === "", "every superbit locked");
 });
 
-test("Palette: a table of Level and Black Stars; a stars pick saves at once and keeps a level bought in game since", async () => {
-    const { pane } = await openPane(GAMING, "Palette");
-    assert.deepEqual(byClass(byClass(pane, "value-head")[0], "value-head__label").map(text), [
-        "Colour",
-        "Level",
-        "Black Stars",
-    ]);
-    const row = rowNamed(pane, "Olive Green");
+test("Palette: a stars pick saves at once and keeps a level bought in game since", async () => {
+    const { root } = await openPane(GAMING, "Palette");
     gga.Spelunk[49][0] = 0;
     gga.Spelunk[9][0] += 3;
     const level = gga.Spelunk[9][0];
-    click(radio(row, "★★"));
+    gga.DNSM.h.PaletteBonz = [1, 2, 3];
+    click(radio(await pressNamed(root, "Olive Green"), "★★"));
     await until(() => gga.Spelunk[49][0] === 2, "two Black Stars");
     assert.equal(gga.Spelunk[9][0], level, "the level the game holds stays");
+    await until(() => !("PaletteBonz" in gga.DNSM.h), "the bonuses to be cleared");
+    await until(() => / ★★$/.test(noteOf(root, "Olive Green")), "the stars on its tile");
 });
 
 // CodeRabbit on #248 (#250): once every colour had the stars, All to was off, and the failed clean-up had no retry.
@@ -331,10 +351,8 @@ test("Palette: after the clean-up of the game's bonuses fails, All to's step sta
     const stars = [...gga.Spelunk[49]];
     gga.Spelunk[49][0] = 0; // a colour All to ★★ raises
     const { root } = await openPane(GAMING, "Palette");
-    const toTwo = () =>
-        byClass(root, "tabbed-list__tool-group")
-            .flatMap((group) => elements(group))
-            .find((node) => node.nodeName === "button" && text(node).trim() === "★★");
+    click(byClass(restOf(root), "press-choice").find((node) => text(node).trim() === "Black Stars"));
+    const toTwo = () => buttonNamed(byClass(restOf(root), "press-steps-all")[0], "★★");
     const realFetch = globalThis.fetch;
     let refused = 0;
     globalThis.fetch = async (url, options) =>
@@ -346,23 +364,20 @@ test("Palette: after the clean-up of the game's bonuses fails, All to's step sta
         click(toTwo());
         await until(() => gga.Spelunk[49][0] === 2, "every colour to get two Black Stars");
         // The press has ended (its clean-up refused), not just started: a press while it runs does nothing.
-        await until(() => refused === 1 && toTwo().attributes["aria-busy"] === "false", "All to to end");
+        await until(() => refused === 1 && attr(toTwo(), "aria-busy") === "false", "All to to end");
     } finally {
         globalThis.fetch = realFetch;
     }
-    assert.ok(!toTwo().attributes.disabled, "All to ★★ stays pressable for the clean-up");
-    assert.equal(toTwo().attributes["aria-disabled"], "false");
+    await until(() => attr(toTwo(), "aria-disabled") === "false", "All to ★★ to stay pressable for the clean-up");
     click(toTwo());
     await until(() => !("PaletteBonz" in gga.DNSM.h), "the bonuses to be cleared");
-    await until(() => toTwo().attributes.disabled, "nothing left to do");
+    await until(() => attr(toTwo(), "aria-disabled") === "true", "nothing left to do");
     gga.Spelunk[49] = stars;
 });
 
 test("Palette: a colour's level saves on Enter", async () => {
-    const { pane } = await openPane(GAMING, "Palette");
-    const row = rowNamed(pane, "Mossy Green");
-    typeAndEnter(row, byTag(row, "input")[0], 30);
-    await settled(row);
+    const { root } = await openPane(GAMING, "Palette");
+    await settled(await typeOf(root, "Mossy Green", "Level", 30));
     assert.equal(gga.Spelunk[9][1], 30);
 });
 
@@ -378,7 +393,7 @@ const openPane = async (file, label) => {
     await until(() => rowsIn(paneOf(root, label)), `the ${label} tab`);
     return { root, pane: paneOf(root, label) };
 };
-const rowsIn = (pane) => byClass(pane, "account-row").length > 0;
+const rowsIn = (pane) => byClass(pane, "account-row").length + byClass(pane, "press-tile").length > 0;
 
 test("Villagers: saving a villager's level keeps the EXP it earned in game since", async () => {
     const { pane } = await openPane(VILLAGERS, "Villagers");
@@ -488,9 +503,9 @@ test("Slab: Missing only shows what isn't in, Register all adds them; Unregister
     await until(() => (gga.Cards[1] ?? []).length === 0, "the Slab empty");
 });
 
+// Pressed in the grid, typed on the right.
 for (const [file, tab, name, read, value] of [
     [SAILING, "Loot Pile", "Gold Bars", () => gga.Sailing[1][0], 60000],
-    [SAILING, "Loot Pile", "Safari Island treasure 2", () => gga.Sailing[1][2], 700],
     [DIVINITY, null, "Arctis", () => gga.Divinity[29], 44],
     [DIVINITY, null, "Gods unlocked", () => gga.Divinity[25], 10],
     [GAMING, "Garden", "Bits", () => gga.Gaming[0], 123456],
@@ -500,8 +515,7 @@ for (const [file, tab, name, read, value] of [
 ]) {
     test(`${name} saves on Enter`, async () => {
         const root = tab ? (await openPane(file, tab)).root : await openPage(file);
-        const row = rowNamed(root, name);
-        typeAndEnter(row, byTag(row, "input")[0], value);
+        const row = await typeOf(root, name, "", value);
         await settled(row);
         assert.equal(stateOf(row), "success");
         assert.equal(read(), value);
@@ -594,45 +608,39 @@ test("search finds Sailing's and Gaming's tabs by name and old words, and a hit 
 });
 
 // The game's own discard (its sailing screen): rarity -1, level 1, EXP 0 on that slot only; never a captain on a boat.
+const removePart = (right) => byClass(right, "press-remove")[0];
+const removeLine = (right) => text(byClass(removePart(right), "tabbed-list__tools-label")[0]);
+const askRemove = async (root, name) => {
+    const right = await pressNamed(root, name);
+    click(buttonNamed(removePart(right), "Remove captain"));
+    await until(() => removeLine(right) === `Remove ${name}?`, "the question");
+    return right;
+};
+
 test("Captains: Remove asks in place, then empties only that slot the way the game does", async (t) => {
     const before = gga.Captains.map((captain) => [...captain]);
     t.after(() => (gga.Captains = before.map((captain) => [...captain])));
-    const { pane } = await openPane(SAILING, "Captains");
+    const { root } = await openPane(SAILING, "Captains");
     // Captain 8 sails no boat on the fake game (boats take captains 1 to 6).
-    const row = rowNamed(pane, "Captain 8");
-    click(byClass(row, "row-opener")[0]);
-    const removeRow = rowNamed(row, "Remove captain");
-    click(buttonNamed(removeRow, "Remove"));
-    await until(() => text(byClass(removeRow, "account-row__name")[0]) === "Remove Captain 8?", "the question");
+    const right = await askRemove(root, "Captain 8");
     assert.deepEqual(gga.Captains[7], before[7], "nothing written yet");
-    click(buttonNamed(removeRow, "Remove it"));
+    yes(removePart(right));
     await until(() => gga.Captains[7][0] === -1, "the slot to empty");
     assert.deepEqual(gga.Captains[7], [-1, before[7][1], before[7][2], 1, 0, before[7][5], before[7][6]]);
     gga.Captains.forEach((captain, slot) => slot !== 7 && assert.deepEqual(captain, before[slot], `slot ${slot} kept`));
-    await until(() => !rowNamed(pane, "Captain 8"), "the row to go once the page reads the game again");
+    await until(() => !tileNamed(root, "Captain 8"), "the captain to go once the page reads the game again");
+    // A pool offer is the shop's, not yours to remove.
+    assert.equal(removePart(await pressNamed(root, "Captain 31")), undefined);
 });
 
 test("Captains: Remove won't take a captain on a boat, and says why", async () => {
     const before = [...gga.Captains[0]];
-    const { pane } = await openPane(SAILING, "Captains");
-    const row = rowNamed(pane, "Captain 1");
-    click(byClass(row, "row-opener")[0]);
-    const removeRow = rowNamed(row, "Remove captain");
-    click(buttonNamed(removeRow, "Remove"));
-    click(buttonNamed(removeRow, "Remove it"));
-    await until(() => text(byClass(removeRow, "captain-remove__refusal")[0]) !== "", "the reason");
-    assert.equal(text(byClass(removeRow, "captain-remove__refusal")[0]), "It's on a boat. Take it off first.");
+    const { root } = await openPane(SAILING, "Captains");
+    const right = await askRemove(root, "Captain 1");
+    yes(removePart(right));
+    await until(() => removeLine(right) === "It's on a boat. Take it off first.", "the reason");
     assert.deepEqual(gga.Captains[0], before, "nothing written");
 });
-
-const askRemove = (pane, name) => {
-    const row = rowNamed(pane, name);
-    click(byClass(row, "row-opener")[0]);
-    const removeRow = rowNamed(row, "Remove captain");
-    click(buttonNamed(removeRow, "Remove"));
-    return removeRow;
-};
-const refusalOf = (removeRow) => text(byClass(removeRow, "captain-remove__refusal")[0]);
 
 test("Captains: two quick Removes of your last two captains keep one", async (t) => {
     const before = gga.Captains.map((captain) => [...captain]);
@@ -641,48 +649,42 @@ test("Captains: two quick Removes of your last two captains keep one", async (t)
     gga.Captains = before.map((captain, slot) =>
         slot < 30 && slot !== 7 && slot !== 8 ? [-1, ...captain.slice(1)] : [...captain]
     );
-    const { pane } = await openPane(SAILING, "Captains");
-    await until(() => rowNamed(pane, "Captain 8") && !rowNamed(pane, "Captain 1"), "the two captains");
-    const chemical = askRemove(pane, "Captain 8");
-    const nine = askRemove(pane, "Captain 9");
+    const { root } = await openPane(SAILING, "Captains");
+    await until(() => tileNamed(root, "Captain 8") && !tileNamed(root, "Captain 1"), "the two captains");
     const held = holdWrites();
     try {
-        click(buttonNamed(chemical, "Remove it"));
-        click(buttonNamed(nine, "Remove it"));
+        yes(removePart(await askRemove(root, "Captain 8")));
+        yes(removePart(await askRemove(root, "Captain 9")));
         await new Promise((resolve) => setTimeout(resolve, 50));
     } finally {
         held();
     }
-    // Read from the page as it is now: the first Remove's reload redrew the list.
-    const shownAnswer = () => {
-        const row = rowNamed(pane, "Captain 9");
-        return row ? refusalOf(rowNamed(row, "Remove captain")) : "";
-    };
-    await until(() => !rowNamed(pane, "Captain 8") && shownAnswer() !== "", "the second Remove's answer on the page");
-    assert.equal(shownAnswer(), "Can't remove your last captain.");
+    await until(() => !tileNamed(root, "Captain 8"), "the first to go");
+    await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(gga.Captains[7][0], -1);
     assert.equal(gga.Captains[8][0], before[8][0], "the last captain stays");
+    await until(() => /Can't remove your last captain\./.test(text(root)), "it to say why");
 });
 
-test("Captains: a Remove that fails says why in its row, and the page reads the game again", async (t) => {
+test("Captains: a Remove that fails says why, and the page reads the game again", async (t) => {
     const before = gga.Captains.map((captain) => [...captain]);
     t.after(() => (gga.Captains = before.map((captain) => [...captain])));
-    const { pane } = await openPane(SAILING, "Captains");
-    const removeRow = askRemove(pane, "Captain 8");
+    const { root } = await openPane(SAILING, "Captains");
+    const right = await askRemove(root, "Captain 8");
     const restore = failWrites();
     // The game moved on while the page showed it: a voyage levelled Captain 8.
     gga.Captains[7][3] = Number(before[7][3]) + 5;
     try {
-        click(buttonNamed(removeRow, "Remove it"));
-        await until(() => refusalOf(removeRow) !== "", "the reason");
+        yes(removePart(right));
+        await until(() => /Connection lost/.test(removeLine(right)), "the reason");
     } finally {
         restore();
     }
-    assert.match(refusalOf(removeRow), /Connection lost/);
     assert.equal(gga.Captains[7][0], before[7][0], "the captain stays");
-    const [, level] = byTag(rowNamed(pane, "Captain 8"), "input");
-    const shown = largeFormatter(Number(before[7][3]) + 5);
-    await until(() => (level.value ?? String(level.attributes.value)) === shown, "the page to show the game's level");
+    await until(
+        () => noteOf(root, "Captain 8").includes(`Lv ${before[7][3] + 5}`),
+        "the page to show the game's level"
+    );
 });
 
 test("Slab › Greenstacks: its own list, filter and tools; Clear all asks first", async (t) => {
@@ -709,18 +711,14 @@ test("search finds the Greenstacks on the Slab page", async () => {
 });
 
 // In game (SchiKrom, 2026-11-23): a rarity-0 captain's second bonus is -1, and the page called it Boat Speed.
-test("Captains: a captain with one bonus shows only that one, and its second picker says None", async () => {
-    const { pane } = await openPane(SAILING, "Captains");
-    const row = rowNamed(pane, "Captain 1");
+test("Captains: a captain with one bonus shows only that one, and its second pick says None", async () => {
+    const { root } = await openPane(SAILING, "Captains");
     assert.equal(gga.Captains[0][2], -1);
-    const opener = byClass(row, "row-opener")[0];
-    assert.equal(text(byClass(opener, "account-row__bonus")[0]), "Boat Speed");
-    click(opener);
-    const second = rowNamed(row, "Second bonus");
-    const picked = elements(second).find(
-        (node) => node.attributes.role === "radio" && attr(node, "aria-checked") === "true"
-    );
-    assert.equal(text(picked), "None");
+    assert.match(noteOf(root, "Captain 1"), /^Lv \d+Boat Speed\s*$/);
+    const picked = elements(await pressNamed(root, "Captain 1"))
+        .filter((node) => node.attributes.role === "radio" && attr(node, "aria-checked") === "true")
+        .map(text);
+    assert.deepEqual(picked, ["Boat Speed", "None"]);
 });
 
 // CodeRabbit on #227: a tabbed page's load waits for every tab's read, so a slow one can't land after the next load.

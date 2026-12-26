@@ -466,21 +466,28 @@ const buttonIn = (root, label) =>
 test("Sailing: a reload asked for while two captain removals run waits for both", async (t) => {
     const before = gga.Captains.map((captain) => [...captain]);
     t.after(() => (gga.Captains = before.map((captain) => [...captain])));
-    const captains = (r) => byClass(paneOf(r, "captains"), "account-row");
-    const named = (r, name) => captains(r).find((row) => rowName(row) === name);
-    const root = await openPage("src/ui/pages/world-5/sailing/sailing.js", (r) => named(r, "Captain 8"));
-    // Captains 7 and 8 sail no boat on the fake game (boats take captains 1 to 6). "Remove it" removes without the
-    // question once it shows.
-    const removeOf = (name) => buttonIn(named(root, name), "Remove it");
-    const [seven, eight] = [removeOf("Captain 7"), removeOf("Captain 8")];
+    const tile = (r, name) =>
+        byClass(r, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
+    const root = await openPage("src/ui/pages/world-5/sailing/sailing.js", (r) => tile(r, "Captain 8"));
+    // Captains 7 and 8 sail no boat on the fake game (boats take captains 1 to 6).
+    const removeOf = async (name) => {
+        const right = await pressNamed(root, name);
+        clickOn(buttonIn(right, "Remove captain"));
+        await until(() => buttonIn(right, "Remove it"), "the question");
+        return buttonIn(right, "Remove it");
+    };
+    // A question goes once another thing is pressed, so the second is asked once the first is answered.
+    const eight = await removeOf("Captain 8");
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => clickOn(eight),
-        second: () => clickOn(seven),
+        second: async () => {
+            clickOn(await removeOf("Captain 7"));
+        },
         pageReads: ["gga.Captains"],
     });
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both removals");
-    assert.deepEqual([gga.Captains[6][0], gga.Captains[7][0]], [-1, -1], "both removals landed");
-    await until(() => !named(root, "Captain 7") && !named(root, "Captain 8"), "both rows to go");
+    await until(() => gga.Captains[6][0] === -1 && gga.Captains[7][0] === -1, "both removals to land");
+    await until(() => !tile(root, "Captain 7") && !tile(root, "Captain 8"), "both to go");
 });
 
 // One Gaming page for its three tests: a page opened before reads again at the reload too, and isn't busy.
@@ -494,13 +501,20 @@ const openGaming = async () => {
     return gaming;
 };
 
+/** The switch of one of a tab's tiles, on the right once it is pressed. */
+const switchOn = async (root, tile, named) => {
+    clickOn(tile);
+    const own = () =>
+        byClass(root, "press-side__one").find((one) => text(byClass(one, "press-head__name")[0]).trim() === named);
+    await until(own, named);
+    return byClass(own(), "press-switch")[0];
+};
+const isOff = (tile) => classes(tile).includes("is-bare");
+
 test("Gaming: a reload asked for while two Log Book counts save waits for both", async (t) => {
     keep(t, gga.Gaming, 11, "");
     const root = await openGaming();
-    const book = byClass(root, "account-section").find((section) =>
-        text(byClass(section, "account-section__title")[0]).includes("Log Book")
-    );
-    const [first, second] = byClass(book, "account-row");
+    const [first, second] = [await pressField(root, "Plant 1"), await pressField(root, "Fungi")];
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => commit(first, 1),
         second: () => commit(second, 2),
@@ -514,8 +528,10 @@ test("Gaming: a reload asked for while two Log Book counts save waits for both",
 test("Gaming: a reload asked for while two Rat King crowns save waits for both", async (t) => {
     keep(t, gga.Research, 11, []);
     const root = await openGaming();
-    // Two plants' base-form crowns (each plant's first switch, All, sets every crown of it).
-    const [first, second] = switchRows(paneOf(root, "ratking"), "").filter((row) => rowName(row) === "Base form");
+    // Two plants' base-form crowns.
+    const crowns = byClass(paneOf(root, "ratking"), "press-tile").filter((tile) => /^Base form/.test(text(tile)));
+    const first = await switchOn(root, crowns[0], "Plant 1 Base form");
+    const second = await switchOn(root, crowns[1], "Fungi Base form");
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
         second: () => flip(second, true),
@@ -523,13 +539,16 @@ test("Gaming: a reload asked for while two Rat King crowns save waits for both",
     });
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.equal(gga.Research[11].length, 2, "both flips landed");
-    await until(() => wordsOf(first) === "Reclaimed" && wordsOf(second) === "Reclaimed", "both rows to show it");
+    await until(() => !isOff(crowns[0]) && !isOff(crowns[1]), "both pictures to show it");
 });
 
 test("Gaming: a reload asked for while two superbits save waits for both", async (t) => {
     keep(t, gga.Gaming, 12, "");
     const root = await openGaming();
-    const [first, second] = switchRows(paneOf(root, "superbits"), "");
+    const bits = byClass(paneOf(root, "superbits"), "press-tile").slice(2, 4);
+    const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
+    const first = await switchOn(root, bits[0], nameOf(bits[0]));
+    const second = await switchOn(root, bits[1], nameOf(bits[1]));
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
         second: () => flip(second, true),
@@ -537,7 +556,7 @@ test("Gaming: a reload asked for while two superbits save waits for both", async
     });
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.equal(String(gga.Gaming[12]).length, 2, "both flips landed");
-    await until(() => wordsOf(first) === "Unlocked" && wordsOf(second) === "Unlocked", "both rows to show it");
+    await until(() => !bits.some(isOff), "both names to show it");
 });
 
 test("Villagers: a reload asked for while two schematic switches save waits for both", async (t) => {
