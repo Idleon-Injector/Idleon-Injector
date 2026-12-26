@@ -28,6 +28,8 @@ const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
 const SIZES = { tile: 2, big: 5, choice: 2 };
 /** The right side needs this much page beside the sidebar; under it, it is a sheet. */
 const SIDE_FROM = 760;
+/** Under this window height (px) a sheet draws smaller, so its fields stay over the edge. */
+const SHORT_UNDER = 640;
 /** The pictures painted in one go: one takes up to 16 ms, and a step longer than 50 ms can be felt. */
 const AT_ONCE = 2;
 /** The pressed things whose right side is kept, the last ones pressed: all of a page's would add up to thousands of nodes. */
@@ -143,8 +145,8 @@ export const layersIn = (layers, size, [width, height], scale = null) => {
     });
 };
 
-const boxFor = (big) => (big >= 5 ? [170, 190] : big === 4 ? [130, 190] : [112, 150]);
-const stackFor = (big) => [big >= 5 ? 128 : 88, boxFor(big)[1]];
+const boxFor = (big) => (big >= 5 ? [170, 190] : big === 4 ? [130, 190] : big === 3 ? [112, 150] : [92, 104]);
+const stackFor = (big) => [big >= 5 ? 128 : big >= 3 ? 88 : 72, boxFor(big)[1]];
 /** The right side's box for such a picture, and the narrower one where three stand behind one another (`press-boxed`). */
 export const bigBox = (press) => boxFor(press.sizes.val.big);
 export const stackBox = (press) => stackFor(press.sizes.val.big);
@@ -312,10 +314,11 @@ export const onOther = (what, then) => {
 };
 
 // The game's longest words get the place they may break (a soft hyphen); a % and a numeral ("Accuracy II") stay with their word.
+const LONG_WORDS =
+    /\b(Intellecto(?=stampo)|Wasabai(?=samarama)|Prowes(?=essary)|Dread(?=naught)|Globo(?=hopper)|Grand(?=frogger)|Snaken(?=hotep)|Woahter(?=melon))[a-z]+/g;
 const breakable = (name) =>
     name
-        .replace("Intellectostampo", "Intellecto\u00adstampo")
-        .replace("Wasabaisamarama", "Wasabai\u00adsamarama")
+        .replace(LONG_WORDS, (word, start) => `${start}\u00ad${word.slice(start.length)}`)
         .replace(/ (?=%|[IVX]{1,4}$)/g, "\u00a0");
 
 /**
@@ -767,8 +770,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const gap = Math.round(Math.max(28, Math.min(50, width * 0.032)));
         const wide = press.sideWidth?.(width, gap) ?? Math.max(300, Math.min(418, width * 0.264));
         const own = Math.round(sheet ? Math.min(width, 520) : wide);
-        const big = sheet ? 3 : own >= 400 && tall >= 880 ? 5 : tall >= 740 ? 4 : 3;
-        const sizes = { tile: 2, big, choice: own >= 356 ? 2 : 1.5 };
+        // The Steam game's first window is 572 px high: a sheet with big pictures there leaves its field under the edge.
+        const short = sheet && tall < SHORT_UNDER;
+        const big = short ? 2 : sheet ? 3 : own >= 400 && tall >= 880 ? 5 : tall >= 740 ? 4 : 3;
+        const sizes = { tile: 2, big, choice: own >= 356 && !short ? 2 : 1.5 };
         const at = JSON.stringify([sheet, own, sizes]);
         if (at !== measured) {
             measured = at;
@@ -779,11 +784,12 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             box.style.setProperty("--press-box-w", String(boxFor(big)[0]));
             box.style.setProperty("--press-box-h", String(boxFor(big)[1]));
             box.style.setProperty("--press-stack-w", String(stackFor(big)[0]));
-            box.style.setProperty("--press-stack-step", big >= 5 ? "30px" : "22px");
+            box.style.setProperty("--press-stack-step", big >= 5 ? "30px" : big >= 3 ? "22px" : "14px");
             const roomy = own >= 400 && !sheet;
             box.style.setProperty("--press-name", roomy ? "1.625rem" : "1.375rem");
             box.style.setProperty("--press-head-gap", roomy ? "24px" : "18px");
             box.toggleAttribute("data-press-sheet", sheet);
+            box.toggleAttribute("data-press-short", short);
             // Which numbers take the room of their − and + (press-page.css).
             box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";

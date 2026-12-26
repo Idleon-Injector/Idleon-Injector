@@ -321,7 +321,7 @@ export const heldText = (value) => formatNumber(value < 1000 ? Math.floor(value)
 
 /**
  * The level a thing is at, and where the automation stops: "587, stops at 800" ("587 to 800" in a tile `width` px wide
- * that has no room for it), "870, done" once it is there, or its max ("587 / 1,394"). At its end the
+ * that has no room for it, "48.9 to 75%"), "870, done" once it is there, or its max ("587 / 1,394"). At its end the
  * number steps back.
  */
 export const levelNote = (level, { stopAt = null, max = null, width = Infinity, text = plain, word = "Lv" }) => {
@@ -329,15 +329,13 @@ export const levelNote = (level, { stopAt = null, max = null, width = Infinity, 
     if (end === null) return span({ class: "auto-level is-short" }, `${word} `, span(text(level)));
     const [now, last] = [text(level), text(end)];
     const fits = (words) => `${now}${words}`.length * 7 < width;
-    const says =
-        end !== stopAt
-            ? ` / ${last}`
-            : level >= end
-              ? ", done"
-              : fits(`, stops at ${last}`)
-                ? `, stops at ${last}`
-                : ` to ${last}`;
-    return span({ class: level >= end ? "auto-level" : "auto-level is-short" }, span(now), says);
+    const short = end === stopAt && level < end && !fits(`, stops at ${last}`);
+    const says = end !== stopAt ? ` / ${last}` : level >= end ? ", done" : short ? ` to ${last}` : `, stops at ${last}`;
+    return span(
+        { class: level >= end ? "auto-level" : "auto-level is-short" },
+        span(short ? now.replace(/%$/, "") : now),
+        says
+    );
 };
 
 /* ---- The lines of a pressed thing, and of the automation itself ---- */

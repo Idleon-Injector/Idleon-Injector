@@ -111,6 +111,7 @@ const readDepot = async () => {
                         label: "Amount",
                         path: `FarmCrop.h[${id}]`,
                         value: Math.max(0, toNum(held[id], 0)),
+                        missing: 0,
                         running: true,
                     },
                 ],
