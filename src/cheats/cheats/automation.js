@@ -63,6 +63,10 @@ defineCheat({
             message:
                 "buy switched-on Royal Armory upgrades with royal resources and roll switched-on statues with parchments",
         },
+        {
+            name: "outposts",
+            message: "collect every resource node with your depots and spend outpost points on switched-on upgrades",
+        },
         { name: "traps", message: "claim done critter traps with whoever is in play, as the Trapper Drone does" },
     ],
     config: {
@@ -260,6 +264,11 @@ defineCheat({
             default: [],
             description:
                 "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
+        },
+        // On: collecting the nodes is what Outposts is for.
+        outposts: {
+            default: [{ id: "collect", on: true }],
+            description: `Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
         },
         vault: {
             default: [],

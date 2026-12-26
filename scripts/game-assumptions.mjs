@@ -341,6 +341,15 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/cheats/helpers/automation/outposts.js (UPGRADES)",
+        what: "upgrades an outpost's points buy",
+        actual: (game) => game.match(/\["Expanded_Barracks"[^\]]*\]/)?.[0].match(/\w+/g) ?? [],
+        expected: (src) =>
+            src("src/cheats/helpers/automation/outposts.js")
+                .match(/UPGRADES = \[([^\]]*)\]/)[1]
+                .match(/\w+/g),
+    },
+    {
         where: "src/ui/components/views/account/placeNames.js (PLACE_NAMES)",
         what: "places the menu's search knows by name (cList.MapDispName)",
         actual: (game, src) => {

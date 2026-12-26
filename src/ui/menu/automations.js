@@ -83,6 +83,11 @@ export const AUTOMATIONS = {
         tab: "armory",
         does: "Buys upgrades and rolls statues",
     },
+    "automation outposts": {
+        place: "Outposts",
+        page: "outposts",
+        does: "Collects nodes and spends points",
+    },
     "automation shops": { place: "Shops", page: "shops", does: "Buys the shop items you picked" },
     "automation gemshop": { place: "Gem shop", page: "gemshop", does: "Buys the items you picked" },
     "automation vault": { place: "Upgrade Vault", page: "vault", does: BUYS },
