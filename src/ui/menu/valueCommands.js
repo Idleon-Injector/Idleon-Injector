@@ -80,11 +80,12 @@ export const VALUE_COMMANDS = {
     },
 };
 
-// The game's own leftovers among its items and monsters ("ERROR", "Filler", "Not Yet", "_"): no player looks for one.
-const LEFTOVER = /^(error|error item|null|filler.*|not yet|_+)$/i;
+// The game's own leftovers among its items, monsters and classes ("ERROR", "Filler", "Not Yet", "_"): no player looks for one.
+const LEFTOVER = /^(error|error item|null|nope|filler.*|not yet|_+)$/i;
 /** Whether an entry of the cheat list is for such a leftover: the search and the fields don't offer it. Its code still runs. */
 export const isLeftover = ({ value, message = "" }) =>
-    /^(drop|nomore|multiplestacks|spawn) /.test(value) && LEFTOVER.test(message);
+    /^(drop|nomore|multiplestacks|spawn|class) /.test(value) &&
+    LEFTOVER.test(value.startsWith("class ") ? VALUE_COMMANDS.class.name(message, "") : message);
 
 /**
  * What running `command` with a value does, in words ("Drop Copper Ore"). A card goes by its monster's name, or by the ore it

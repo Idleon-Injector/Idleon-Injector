@@ -447,7 +447,7 @@ test("a setting goes by its panel name, its cheat and heading at the end of its 
     assert.equal(
         of("cheatConfig.w1.forge.capacity").where,
         "World 1 › Forge › Faster, bigger forge",
-        "no heading the place already says"
+        "no heading where one name is enough"
     );
     assert.equal(
         of("cheatConfig.godlike.respawn").where,

@@ -695,6 +695,8 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         return { name: rowName(cheat.value, cheat), ...entry };
     });
     const byValue = new Map(cheats.map((cheat) => [cheat.value, cheat]));
+    const settings = [];
+    const lineOf = ({ label, where }) => `${label} ${where}`;
     for (const [key, description] of Object.entries(descriptions)) {
         const at = placeOfSetting(key);
         if (!at || at.settings || at.page) continue;
@@ -712,21 +714,29 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             ? { world: onCheat.world.id, page: onCheat.page.id }
             : { view: at.cheat ? "CHEATS" : "RAW" };
         const subject = description.match(/^([^:]{1,30}):\s/)?.[1] ?? "";
-        // Its heading among the cheat's settings ("Fountain") ends the place, unless the name or the place says it.
-        const ofCheat = [place, at.cheat && rowName(at.cheat, byValue.get(at.cheat))].join(" › ");
-        const title = strengthRow(key)?.title ?? "";
-        const heading =
-            title && !`${label} ${ofCheat}`.toLowerCase().includes(title.toLowerCase()) ? ` › ${title}` : "";
-        out.push({
+        const ofCheat = at.cheat && `${place} › ${rowName(at.cheat, byValue.get(at.cheat))}`;
+        const { title = "" } = strengthRow(key) ?? {};
+        // The heading it stands under is a thing of its own there ("Fountain" of the Hole's).
+        const isThing = subject && title.includes(subject) && !`${label} ${ofCheat}`.includes(title);
+        settings.push({
             kind: "Setting",
             group: groups.get(path[0]),
             label,
             words: [path[path.length - 1], subject, at.cheat].filter(Boolean),
-            where: at.cheat ? ofCheat + heading : "Advanced › Raw settings",
+            where: ofCheat || "Advanced › Raw settings",
+            title,
+            isThing,
             command: "",
             description,
             target: { ...target, cheat: at.cheat ?? "", setting: key },
         });
+    }
+    // Of a cheat's settings with one name each ends with its heading too.
+    const times = new Map();
+    for (const setting of settings) times.set(lineOf(setting), (times.get(lineOf(setting)) ?? 0) + 1);
+    for (const { title, isThing, ...setting } of settings) {
+        const more = isThing || (title && times.get(lineOf(setting)) > 1);
+        out.push(more ? { ...setting, where: `${setting.where} › ${title}` } : setting);
     }
     return out;
 };

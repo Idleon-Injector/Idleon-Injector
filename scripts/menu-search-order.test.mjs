@@ -133,11 +133,16 @@ test("every answer reads the same: a name, and under it only where it is", () =>
         }
 });
 
-test("two answers never read the same but for a game's own names", () => {
-    const lines = search("inventory bag").map(read);
-    assert.equal(new Set(lines).size, lines.length, lines.join("\n"));
-    const copper = search("copper", menu, 60).map(read);
-    assert.equal(new Set(copper).size, copper.length, copper.join("\n"));
+test("no two answers read the same", () => {
+    const seen = new Map();
+    for (const entry of menu) {
+        const line = read({ name: entry.name ?? entry.label, where: entry.where });
+        const own = entry.command || entry.target.setting || JSON.stringify(entry.target);
+        // The game has several maps, cards and unnamed slots of one name.
+        if (entry.target.bonus !== undefined || (entry.target.fill && !/^(bags|chests) /.test(own))) continue;
+        assert.ok(!seen.has(line), `${line}: ${own} and ${seen.get(line)}`);
+        seen.set(line, own);
+    }
 });
 
 test("a mistyped word finds what the right one finds", () => {
@@ -178,6 +183,7 @@ test("half words, any order, plurals, missing spaces and hyphens find the same",
         ["deathnote", "World 3 › Death Note"],
         ["stamp", "World 1 › Stamps"],
         ["lab chips", "World 4 › Laboratory › Chips"],
+        ["laboratory chips", "World 4 › Laboratory › Chips"],
         ["breeding eggs", "World 4 › Breeding › Eggs"],
     ])
         assert.ok(search(query).slice(0, 3).map(nameOf).includes(want), `${query}: ${first(query)}`);

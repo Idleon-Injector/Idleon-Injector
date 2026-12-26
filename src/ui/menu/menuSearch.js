@@ -165,7 +165,7 @@ const rankOf = (entry) => {
     if (entry.kind && entry.command.startsWith("wipe ")) return 8;
     if (entry.kind) return entry.target.fill ? -25 : 18;
     if (entry.target.part) return 6;
-    if (isAutomation(entry)) return entry.target.tab ? 14 : 18;
+    if (isAutomation(entry)) return entry.target.tab ? 14 : 17;
     return entry.target.tab ? 18 : 24;
 };
 
@@ -224,10 +224,13 @@ function* buildIndex(entries) {
                 if (!isValue && read.words.length > 1 && read.words.length < 4) put(read.glued, weight * 0.97);
                 return read;
             });
-        const texts = { names: putAll(nameTexts, NAME), also: putAll(also, ALSO), place: [], gives: null };
+        const texts = { names: putAll(nameTexts, NAME), also: putAll(also, ALSO), place: [], gives: null, full: null };
         // A page's in any order, what stands on it only when it is all of it: "compass dust" is more than "De Dust I".
-        const least = isPart(entry) ? TIERS.EXACT : TIERS.WORDS;
-        texts.full = path.length > 1 ? { text: textOf(`${path[path.length - 1]} ${entry.label}`), least } : null;
+        const on = path[path.length - 1];
+        if (path.length > 1)
+            texts.full = isPart(entry)
+                ? { text: textOf(`${entry.label} ${on}`), least: TIERS.EXACT }
+                : { text: textOf(`${on} ${entry.label}`), least: TIERS.WORDS };
         // Its other full names, old ones too: "Owl" is Orion.
         const isOwn = (_, i) => i >= (entry.words ?? []).length || (!entry.kind && goBy.get(also[i]) <= MAX_NAMED);
         texts.known = texts.also.filter(isOwn);
