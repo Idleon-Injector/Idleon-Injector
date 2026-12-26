@@ -49,8 +49,8 @@ const OutpostsAutomationTab = () => {
         const away = world.outOfReach ? `, ${world.outOfReach} out of reach` : "";
         return `World ${w + 1}: ${world.empty} of ${plural(world.nodes, "node")} empty${away}`;
     };
-    const nodesThing = () =>
-        things.thing({
+    const nodesThing = () => ({
+        ...things.thing({
             id: "collect",
             name: "Resource nodes",
             verb: "Collect them",
@@ -63,7 +63,9 @@ const OutpostsAutomationTab = () => {
             note: () => span("On"),
             stopAt: null,
             save: false,
-        });
+        }),
+        scale: 2, // a small file, drawn on its tile as big as the others
+    });
     const upgradeThing = ({ id, name }) => {
         const state = upgrades.get(String(id));
         const levels = () => {
