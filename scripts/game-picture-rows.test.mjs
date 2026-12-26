@@ -38,7 +38,17 @@ const rowsOf = (root) => {
     return allRowsOf(root).filter((row) => !closed.has(row));
 };
 // The items and the card beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
-const MENU = new Set(["StampA1", "Quest91", "Quest89", "Quest52", "PremiumGem", "PureWater", "Quest57", "A0"]);
+const MENU = new Set([
+    "StampA1",
+    "Quest91",
+    "Quest89",
+    "Quest52",
+    "PremiumGem",
+    "Grasslands1",
+    "PureWater",
+    "Quest57",
+    "A0",
+]);
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
