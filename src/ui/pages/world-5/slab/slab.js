@@ -4,14 +4,15 @@
  * Data sources:
  *   gga.Cards[1]        - the items the Slab has registered
  *   gga.GreenStacks     - the items greenstacked (the game shows them on the Slab: "Added greenstack display to Slab")
- *   cList.SlabItemSort  - every item, in the Slab's order
+ *   cList.SlabItemSort  - every item, in the Slab's order, also ones whose update isn't out yet: those (what Storage
+ *                         can't add either) are left away, unless a list has one already
  *
  * One page, two tabs: the Slab's registrations and the Greenstacks, every item's own picture in the Slab's order, dark
  * while it is missing. The game holds each as one list of items, so one switch writes the whole list, read again first.
  */
 
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { gga, readCList, readComputed, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { cleanName, writeVerified } from "../../../components/views/account/accountShared.js";
 import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
@@ -75,8 +76,16 @@ const readItems = async () => {
         .filter(Boolean);
     if (!ids.length) throw new Error("Couldn't read the Slab items.");
     const itemIds = [...new Set(ids)];
-    const definitions = await readGgaEntries("ItemDefinitionsGET.h", itemIds, ["displayName"]);
-    return itemIds.map((itemId) => ({ itemId, name: cleanName(definitions[itemId]?.displayName, itemId) }));
+    const [definitions, known] = await Promise.all([
+        readGgaEntries("ItemDefinitionsGET.h", itemIds, ["displayName"]),
+        readComputed("storage", "items"),
+    ]);
+    const notOut = new Set(known.filter(({ out }) => !out).map(({ item }) => item));
+    return itemIds.map((itemId) => ({
+        itemId,
+        name: cleanName(definitions[itemId]?.displayName, itemId),
+        isOut: !notOut.has(itemId),
+    }));
 };
 
 const Slab = () =>
@@ -106,19 +115,21 @@ const Slab = () =>
                             );
                         },
                     },
-                    things: items.map(({ itemId, name }) => ({
-                        id: `${id}-${itemId}`,
-                        itemId,
-                        name,
-                        picture: `item:${itemId}`,
-                        on: {
-                            label: words[0],
-                            off: words[1],
-                            path,
-                            value: has.has(itemId),
-                            write: (isIn) => setItems(tab, [itemId], isIn),
-                        },
-                    })),
+                    things: items
+                        .filter(({ itemId, isOut }) => isOut || has.has(itemId))
+                        .map(({ itemId, name }) => ({
+                            id: `${id}-${itemId}`,
+                            itemId,
+                            name,
+                            picture: `item:${itemId}`,
+                            on: {
+                                label: words[0],
+                                off: words[1],
+                                path,
+                                value: has.has(itemId),
+                                write: (isIn) => setItems(tab, [itemId], isIn),
+                            },
+                        })),
                 };
             });
         },

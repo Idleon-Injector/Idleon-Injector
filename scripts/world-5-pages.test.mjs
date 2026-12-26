@@ -508,6 +508,29 @@ test("Caverns › Fountain: a water upgrade's level saves and keeps the marbles 
 const SLAB = "src/ui/pages/world-5/slab/slab.js";
 const shownTiles = (pane) => byClass(pane, "press-tile").filter((tile) => !attr(tile, "hidden"));
 
+test("Slab: an item whose update isn't out is left away, unless a list has it already", async (t) => {
+    const { CustomLists, Cards, GreenStacks } = gga;
+    const lists = CustomLists.h;
+    const before = [lists.ItemToCraftNAME, lists.ItemToCraftEXP, [...Cards[1]], [...GreenStacks]];
+    t.after(() => {
+        [lists.ItemToCraftNAME, lists.ItemToCraftEXP] = before;
+        [gga.Cards[1], gga.GreenStacks] = before.slice(2);
+    });
+    const itemId = lists.SlabItemSort[0];
+    [lists.ItemToCraftNAME, lists.ItemToCraftEXP] = [[[itemId]], [[0]]];
+    const without = (list) => list.filter((id) => id !== itemId);
+    [gga.Cards[1], gga.GreenStacks] = [without(Cards[1]), [...without(GreenStacks), itemId]];
+    const tilesIn = (root, tab) => byClass(paneOf(root, tab), "press-tile").length;
+    const root = await openPage(SLAB);
+    openTab(root, "Greenstacks");
+    await until(() => tilesIn(root, "Greenstacks") === lists.SlabItemSort.length, "every item, it has this one");
+    openTab(root, "Slab");
+    await until(() => tilesIn(root, "Slab") === lists.SlabItemSort.length - 1, "all but the one that isn't out");
+    click(buttonNamed(restOf(root), "Register all"));
+    await until(() => gga.Cards[1].length >= lists.SlabItemSort.length - 1, "every item registered");
+    assert.ok(!gga.Cards[1].includes(itemId));
+});
+
 test("Slab: Missing only shows what isn't in, Register all adds just those; Unregister all asks first", async (t) => {
     const before = gga.Cards[1];
     t.after(() => (gga.Cards[1] = before));
