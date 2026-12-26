@@ -52,6 +52,15 @@ const open = async (tab = "station") => {
 };
 const slotOf = (root, index) => byClass(byClass(root, "sushi-board")[0], "item-slot")[index];
 const sushiOf = (root, index) => byClass(byClass(root, "sushi-collection")[0], "press-tile")[index];
+const upgradesOf = (root) =>
+    elements(root).filter(
+        (node) =>
+            classes(node).includes("press-tile") &&
+            node.nodeName === "button" &&
+            !byClass(root, "sushi-collection")[0].childNodes.includes(node)
+    );
+const upgradeOf = (root, name) =>
+    upgradesOf(root).find((node) => text(byClass(node, "press-tile__name")[0]).replace(/\s/g, " ") === name);
 const noteOf = (tile) => text(byClass(tile, "press-tile__note")[0]);
 /** The right side of what is pressed: the ones pressed before stay, hidden, and what stands there with nothing pressed too. */
 const card = (root) =>
@@ -510,10 +519,9 @@ test("All to raises at once and asks before it lowers any", async () => {
 
 test("a Max upgrade fills to its limit and the shop's order is the game's", async () => {
     const root = await open("upgrades");
-    const rows = byClass(root, "field-columns").flatMap((list) => byClass(list, "account-row"));
-    assert.ok(rows.length >= 40);
-    const slots = rows.find((row) => text(row).includes("Sushi Slot"));
-    click(button(slots, "Max"));
+    assert.ok(upgradesOf(root).length >= 40);
+    await openCard(root, upgradeOf(root, "Sushi Slot"));
+    click(button(card(root), "Max"));
     await until(() => Sushi[2][0] === 50, "the 50 slots");
 });
 
@@ -609,13 +617,15 @@ test("the 2x that can't be read close only themselves: the tab says so, and Refr
     const head = () => text(rest(root));
     assert.ok(attrOf(slotOf(root, 0), "aria-label"), "the station is there");
     assert.match(head(), /Couldn't read the 2×\. Refresh tries again/);
-    const doubles = byClass(root, "field-columns")
-        .flatMap((list) => elements(list))
-        .filter((node) => node.nodeName === "button" && /2×/.test(text(node)));
-    assert.ok(doubles.length && doubles.every((node) => attrOf(node, "disabled")));
+    await openCard(root, upgradeOf(root, "Fuel Capacity I"));
+    const doubled = () =>
+        elements(card(root) ?? root).find((node) => node.nodeName === "input" && attrOf(node, "type") === "checkbox");
+    assert.match(text(card(root)), /Fuel/);
+    assert.equal(doubled(), undefined, "no switch while the 2x are unknown");
     globalThis.fetch = realFetch;
     click(button(root, "Refresh"));
-    await until(() => /\d+ of \d+ doubled/.test(head()), "the 2x");
+    await until(() => /\d+ of \d+ doubled/.test(head() || text(root)), "the 2x");
+    await until(doubled, "its switch");
 });
 
 test("a locked slot isn't seen, so no search finds it", async () => {

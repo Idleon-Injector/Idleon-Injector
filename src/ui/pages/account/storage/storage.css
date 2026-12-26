@@ -42,27 +42,6 @@
 .storage-slot:focus {
     outline: none;
 }
-/* An empty or a closed slot in the picture's place. */
-.storage-blank,
-.storage-blank > span {
-    display: grid;
-    place-items: center;
-}
-.storage-blank {
-    width: calc(var(--art-w) * 1px);
-    height: calc(var(--art-h) * 1px);
-}
-.storage-blank > span {
-    width: 96px;
-    height: 96px;
-    border-radius: 14px;
-    background: var(--c-white-05);
-    color: var(--c-text-muted);
-}
-.storage-blank svg {
-    width: 34px;
-    height: 34px;
-}
 .storage-buttons {
     display: flex;
     flex-wrap: wrap;

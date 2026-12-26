@@ -151,6 +151,9 @@ export const BigPicture = (press, key, scale = null, trim = false) =>
         },
     });
 
+/** An empty or a closed place where the pressed thing's picture would be: `icon` says which (Icons.Lock). */
+export const PressBlank = (icon) => span({ class: "press-blank" }, span(icon()));
+
 /** A pressed thing that is one level: its head, then the level with its word before it (`row`: ClampedLevelRow's own). */
 export const PressLevel = ({ art, name, lines = [], warning = "", word = "Level", extra = () => [], ...row }) =>
     ClampedLevelRow({

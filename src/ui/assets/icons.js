@@ -273,6 +273,43 @@ const SYSTEM_ICONS = {
     Home: ["M4 10.5 12 4l8 6.5", "M6 9v10.5h4.5V15h3v4.5H18V9"],
     // The settings: two sliders, each at its own place.
     Settings: ["M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9", [9.4, 8, 2.6], [15, 16, 2.6]],
+    // What a cheat does, where the game has no picture of the very thing (menu/cheatPictures.js): one drawing per meaning.
+    Drop: ["M12 4.5v9.2", "M8.2 10.2 12 14l3.8-3.8", "M4.5 15v2.7a2.3 2.3 0 0 0 2.3 2.3h10.4a2.3 2.3 0 0 0 2.3-2.3V15"],
+    Add: ["M12 5.5v13M5.5 12h13"],
+    More: ["M4 17l5.4-5.4 3.6 3.6 6.8-7.4", "M14.8 7.5h5.2v5.2"],
+    Faster: ["M5.5 6.5 11 12l-5.5 5.5", "M13 6.5l5.5 5.5-5.5 5.5"],
+    Sure: [
+        [12, 12, 7.8],
+        [12, 12, 3.6],
+        [12, 12, 0.4],
+    ],
+    "No limit": [
+        "M12 12c1.9-2.7 3.4-4.1 5.3-4.1a4.1 4.1 0 0 1 0 8.2c-1.9 0-3.4-1.4-5.3-4.1s-3.4-4.1-5.3-4.1a4.1 4.1 0 0 0 0 8.2c1.9 0 3.4-1.4 5.3-4.1z",
+    ],
+    Free: [
+        "M4.5 6.2v5.1a2.2 2.2 0 0 0 .65 1.55l6.4 6.4a2.2 2.2 0 0 0 3.1 0l4.6-4.6a2.2 2.2 0 0 0 0-3.1l-6.4-6.4a2.2 2.2 0 0 0-1.55-.65H6.2a1.7 1.7 0 0 0-1.7 1.7z",
+        [8.7, 8.7, 0.6],
+    ],
+    Unlock: [
+        "M8 11h8a2.5 2.5 0 0 1 2.5 2.5v4A2.5 2.5 0 0 1 16 20H8a2.5 2.5 0 0 1-2.5-2.5v-4A2.5 2.5 0 0 1 8 11z",
+        "M8.5 11V7.8a3.5 3.5 0 0 1 6.8-1.2",
+    ],
+    Again: ["M19.4 12a7.4 7.4 0 1 1-2.2-5.3", "M19.4 4.3v4.1h-4.1"],
+    Fix: [
+        "M19.6 7.4a4.8 4.8 0 0 1-6.3 5.9l-6 6a1.9 1.9 0 0 1-2.7-2.7l6-6a4.8 4.8 0 0 1 5.9-6.3L13.6 7.2l.5 2.7 2.7.5z",
+    ],
+    Wipe: [
+        "M4.5 7.2h15",
+        "M9.3 7.2V5.7A1.7 1.7 0 0 1 11 4h2a1.7 1.7 0 0 1 1.7 1.7v1.5",
+        "M6.6 7.2l.6 10.7A2.2 2.2 0 0 0 9.4 20h5.2a2.2 2.2 0 0 0 2.2-2.1l.6-10.7",
+        "M10.3 11v5M13.7 11v5",
+    ],
+    Stop: [[12, 12, 7.8], "M6.6 6.6l10.8 10.8"],
+    Hide: [
+        "M3.5 12c2-3.8 4.9-5.7 8.5-5.7s6.5 1.9 8.5 5.7c-2 3.8-4.9 5.7-8.5 5.7S5.5 15.8 3.5 12z",
+        [12, 12, 2.5],
+        "M5.5 19 18.5 5",
+    ],
     // Every cheat not on a page: a game controller, its cross and two buttons.
     Cheats: [
         "M8 7h8a5 5 0 0 1 4.9 4l.8 4.4a2.35 2.35 0 0 1-4.1 2L15.4 15H8.6l-2.2 2.4a2.35 2.35 0 0 1-4.1-2L3.1 11A5 5 0 0 1 8 7z",
@@ -280,9 +317,7 @@ const SYSTEM_ICONS = {
         "M14.4 12.1h.01M16.8 9.9h.01",
     ],
     // A copy of the save at each cloud save (History): a clock whose hand runs back.
-    "Save copies": ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M12 8v4.2l2.9 1.8"],
-    // A copy of the settings at each change (History): the same loop back, round one of Settings' sliders.
-    "Config history": ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M8.3 12h1.2M14.5 12h1.2", [12, 12, 2.1]],
+    Backups: ["M4 12a8 8 0 1 0 2.35-5.65L4 8.7", "M4 4.5v4.2h4.2", "M12 8v4.2l2.9 1.8"],
     // Work that repeats (the glossary's automation): two arrows chasing each other round a loop.
     Automation: [
         "M16.5 3.5 19.5 6.5l-3 3",
@@ -652,7 +687,7 @@ const SYSTEM_ICONS = {
         "M8.5 9.3h7M8.5 12.7h4.2",
     ],
     // History's Changes: a timeline, each change a dot with its line.
-    Changes: [
+    Game: [
         [6.5, 6.5, 1.8],
         [6.5, 12, 1.8],
         [6.5, 17.5, 1.8],
