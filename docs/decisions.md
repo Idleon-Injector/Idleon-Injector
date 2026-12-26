@@ -181,14 +181,15 @@ pictures are gone (the last two: two checks, 10 seconds apart). After two reload
 and says so.
 
 Why: none of these heals by itself. In the first two nothing saves, so a reload loses nothing more; in the third the
-game still runs, so it makes one more save first. Nothing is judged by time or by how the screen looks: the loop is
+game still runs, so it saves first, and only a save that got through lets it be loaded again. Until then (offline, in a
+dungeon) it plays on unseen and the save is tried again every minute. Nothing is judged by time or by how the screen looks: the loop is
 asked, and lost pictures are told by a canvas of our own and a sample of the game's, painted before and empty now. So a
 slow, loading or saving game is never taken for a dead one.
 
 Alternative: heal the pictures in place. The cut frames could be cut again, but text, map layers and pictures the game
 painted itself exist nowhere else.
 
-Trade-off: a run that no save keeps (a dungeon) ends with the reload. `injectorConfig.crashRescue` turns it off.
+Trade-off: a player who stays offline keeps the black screen until they load the game again themselves; the log says so. `injectorConfig.crashRescue` turns it off.
 
 Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js),
 [picture watch](../src/cheats/core/pictureWatch.js).

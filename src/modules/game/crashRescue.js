@@ -6,7 +6,8 @@
  * - The page is alive, but the game's picture loop has ended (core/frameWatch.js says so twice, 10 s apart). Nothing
  *   starts that loop again, and the game's saves run in it.
  * - The game runs, but its pictures are gone: a black or white screen (core/pictureWatch.js says so twice, 10 s apart).
- *   The game makes one more save first.
+ *   The game saves first. Without a save through (offline, in a dungeon) it isn't loaded again: it plays on unseen, and
+ *   the save is tried again every minute.
  * It never judges by time: a game that is slow, loading or saving still has its loop, and a hidden one isn't judged.
  *
  * It gives up after two reloads in a row, says so, and leaves the game as it is. In a row: less than 10 minutes apart.
@@ -23,11 +24,12 @@ const WAIT_MS = 3000;
 const CHECK_MS = 10000;
 const COPY_MS = 5000;
 const SAVE_MS = 20000; // the game's side (saveNow in core/cloudSave.js) gives up earlier
+const SAVE_AGAIN_CHECKS = 6; // a save that didn't get through is tried again after a minute
 
 // One question for both: true for an ended loop, "pictures" for lost pictures.
 const QUESTION = `(async () => (await window.gameStopped?.()) || (window.picturesLost?.() && "pictures"))()`;
 
-/** Waits for `promise`, but not for longer than `ms`, and not for its success. */
+/** Waits for `promise`, but not for longer than `ms`, and not for its success: undefined then. */
 const atMost = (promise, ms) =>
     Promise.race([Promise.resolve(promise).catch(() => {}), new Promise((resolve) => setTimeout(resolve, ms))]);
 
@@ -45,10 +47,11 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
     let trouble = false; // the newest check's answer
     let stopped = 0; // checks in a row with that same trouble
     let page = 0; // counts the pages: a reload is for the page it was decided on
+    let unsaved = false; // this page lost its pictures and couldn't save yet
     let asking = false;
     let closed = false;
 
-    /** `before` runs first, on the page that is about to go. */
+    /** `before` runs first, on the page that is about to go; false from it means not now. */
     const bringBack = async (what, before) => {
         if (closed || !injectorConfig.crashRescue) return; // since the crash or the check
         if (Date.now() - lastReload > CALM_MS) reloads = 0;
@@ -56,12 +59,12 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
             log.warn(`The game ${what} again. Close it and start the injector again.`);
             return;
         }
+        const troubled = page;
+        const ready = await before?.();
+        if (ready === false || closed || page !== troubled || !injectorConfig.crashRescue) return; // meanwhile
         reloads++;
         lastReload = Date.now();
         log.warn(`The game ${what}. Loading it again.`);
-        const troubled = page;
-        await before?.();
-        if (closed || page !== troubled || !injectorConfig.crashRescue) return; // meanwhile
         try {
             await Page.reload({ ignoreCache: true });
         } catch (error) {
@@ -71,9 +74,18 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
 
     // The page still answers, and a reload would lose the copy. Not for longer than a moment.
     const keepCopy = () => atMost(keepSaveCopy(), COPY_MS);
-    const saveOnce = async () => {
-        await atMost(Runtime.evaluate({ expression: "window.saveNow()", awaitPromise: true }), SAVE_MS);
-        await keepCopy();
+    const saveFirst = async () => {
+        const troubled = page;
+        const saving = Runtime.evaluate({ expression: "window.saveNow()", awaitPromise: true, returnByValue: true });
+        const through = (await atMost(saving, SAVE_MS))?.result?.value === true;
+        if (closed || page !== troubled) return false;
+        if (through) await keepCopy();
+        else if (!unsaved)
+            log.warn(
+                "The game lost its pictures, but can't save right now. It's loaded again once a save gets through."
+            );
+        unsaved = !through;
+        return through;
     };
 
     const check = async () => {
@@ -94,10 +106,12 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
         } finally {
             asking = false;
         }
-        if (stopped !== 2) return; // once for each page: `stopped` goes on counting until a new one loads
+        // Once for each page: `stopped` goes on counting until a new one loads. Only a save is tried again.
+        const saveAgain = unsaved && trouble === "pictures" && stopped % SAVE_AGAIN_CHECKS === 2;
+        if (stopped !== 2 && !saveAgain) return;
         if (trouble === "pictures") {
-            noteGameError("The game lost its pictures: its canvases came back empty");
-            await bringBack("lost its pictures", saveOnce);
+            if (!unsaved) noteGameError("The game lost its pictures: its canvases came back empty");
+            await bringBack("lost its pictures", saveFirst);
         } else {
             noteGameError("The game froze: its picture loop ended");
             await bringBack("froze", keepCopy);
@@ -110,6 +124,7 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
         clearTimeout(waiting);
         waiting = null;
         stopped = 0;
+        unsaved = false;
         page++;
     };
     Inspector.targetCrashed(() => {

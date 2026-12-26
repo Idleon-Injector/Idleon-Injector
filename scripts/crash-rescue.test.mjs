@@ -12,7 +12,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 function watch(t, config = { crashRescue: true }, keepCopy = async () => {}) {
     t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1e12 });
     const client = new EventEmitter();
-    const answers = { stopped: async () => false, asked: 0, save: async () => {}, saves: 0 };
+    const answers = { stopped: async () => false, asked: 0, save: async () => true, saves: 0 };
     const reloads = [];
     const on = (name) => (listener) => client.on(name, listener);
     Object.assign(client, {
@@ -26,7 +26,7 @@ function watch(t, config = { crashRescue: true }, keepCopy = async () => {}) {
             evaluate: async ({ expression }) => {
                 if (expression.includes("saveNow")) {
                     answers.saves++;
-                    return answers.save();
+                    return { result: { value: await answers.save() } };
                 }
                 answers.asked++;
                 return { result: { value: await answers.stopped() } };
@@ -213,7 +213,7 @@ test("a game closed while its save copy is kept isn't opened again", async (t) =
 test("a game that lost its pictures saves once, then is loaded again; two checks have to say so", async (t) => {
     const order = [];
     const { client, answers, reloads, errors, wait, said } = watch(t, undefined, async () => void order.push("copy"));
-    answers.save = async () => void order.push(`save, ${reloads.length} reloads`);
+    answers.save = async () => !!order.push(`save, ${reloads.length} reloads`);
     answers.stopped = async () => "pictures";
     await wait(10_000);
     assert.deepEqual([answers.saves, reloads.length], [0, 0], "one check isn't enough");
@@ -237,14 +237,35 @@ test("lost pictures in one check and an ended loop in the next are two first sig
     assert.equal(reloads.length, 0);
 });
 
-test("a save that never ends doesn't hold up the reload for more than 20 s", async (t) => {
-    const { answers, reloads, wait } = watch(t);
-    answers.save = () => new Promise(() => {});
+for (const [what, save] of [
+    ["is refused", async () => false],
+    ["never ends", () => new Promise(() => {})],
+    ["can't be asked for", async () => Promise.reject(new Error("no game"))],
+]) {
+    test(`while a save ${what} the game isn't loaded again; it is once one got through`, async (t) => {
+        const { answers, errors, reloads, wait, said } = watch(t);
+        answers.save = save;
+        answers.stopped = async () => "pictures";
+        await wait(10 * MINUTE);
+        assert.deepEqual([reloads.length, answers.saves, errors.length], [0, 10, 1]);
+        assert.equal(said().length, 1);
+        assert.match(said()[0], /can't save right now/);
+        answers.save = async () => true;
+        await wait(MINUTE);
+        assert.equal(reloads.length, 1);
+        assert.match(said().at(-1), /Loading it again/);
+    });
+}
+
+test("a game that lost its pictures, couldn't save and then freezes is loaded again all the same", async (t) => {
+    const { answers, reloads, wait, said } = watch(t);
+    answers.save = async () => false;
     answers.stopped = async () => "pictures";
-    await wait(39_000);
-    assert.equal(reloads.length, 0);
-    await wait(2000);
+    await wait(MINUTE);
+    answers.stopped = async () => true;
+    await wait(20_000);
     assert.equal(reloads.length, 1);
+    assert.match(said().at(-1), /froze/);
 });
 
 for (const [what, happens] of [

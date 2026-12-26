@@ -8,7 +8,7 @@
 import { gameContext } from "./globals.js";
 import { setupDone } from "./state.js";
 import { minimized } from "./fpsLimit.js";
-import { inPlay } from "./freezeGuard.js";
+import { atSelect, inPlay } from "./freezeGuard.js";
 
 const SAMPLE = 8;
 const SIDE = 16; // a picture is looked at this small
@@ -50,7 +50,7 @@ let sample = [];
 
 /**
  * True only if our own canvas and every sampled picture of the game, all seen with something in them before, are empty,
- * while a canvas painted now still shows what was painted. Only with a character in play and the game in sight.
+ * while a canvas painted now still shows what was painted. Only with a character in play or at character select, and the game in sight.
  */
 export function picturesLost() {
     if (!setupDone) return false;
@@ -59,6 +59,6 @@ export function picturesLost() {
         if (sample.length < SAMPLE) sample = gamePictures();
         return false;
     }
-    if (!sample.length || document.hidden || minimized() || !inPlay()) return false;
+    if (!sample.length || document.hidden || minimized() || !(inPlay() || atSelect())) return false;
     return hasInk(painted()) && !sample.some(hasInk);
 }

@@ -204,3 +204,18 @@ test("a save asked for that can't get through: a no, at the latest after 15 s", 
     set("cloudz");
     assert.equal(await saveNow(), false);
 });
+
+test("at character select there is nothing to save, but a logout's save on its way is waited for", async () => {
+    const { engine } = context["com.stencyl.Engine"];
+    engine.scene = { name: "PlayerSelect" };
+    const before = begun;
+    assert.equal(await saveNow(), true);
+    assert.equal(begun, before, "none is asked for");
+
+    answer = 0;
+    cloudSave();
+    assert.equal(await saveNow(), false, "on its way");
+    status = 1;
+    assert.equal(await saveNow(), true);
+    engine.scene = { name: "vSpiritaTown" };
+});

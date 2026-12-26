@@ -5,6 +5,7 @@
  */
 import { firebase, gga } from "./globals.js";
 import { cheatState } from "./state.js";
+import { atSelect } from "./freezeGuard.js";
 
 const TROUBLE_S = 600;
 const SAVE_EVERY_S = 240; // CloudSaveCD goes past it only where the game holds its save back: in a dungeon
@@ -33,9 +34,13 @@ export const onCloudSaveTrouble = (show) => {
 // The save asked for by saveNow: whether the game sent it, and who waits for it.
 let asked = null;
 
+// Whether the newest save is still on its way; the game's own word for that is also its word for "none yet".
+let pending = false;
+
 const status = () => {
     const now = firebase.saveStatus?.();
     if (now === SAVED) saved = begun;
+    if (now !== ON_ITS_WAY) pending = false;
     if (asked?.sent && now !== ON_ITS_WAY) asked.done(now === SAVED);
     return now;
 };
@@ -43,15 +48,21 @@ const status = () => {
 /** The game sent a save (hooks/firebase.js). */
 export function cloudSaveBegun() {
     begun = played;
+    pending = true;
     if (asked) asked.sent = true;
 }
 
 /**
  * Has the game make its regular save (cloud and PC) with its next second, as some of its own items do.
  * @returns {Promise<boolean>} true once it got through; false if it was refused or took longer than SAVE_NOW_MS, as it
- *   does offline and in a dungeon, where the game holds its saves back
+ *   does offline and in a dungeon, where the game holds its saves back. At character select there is nothing new to
+ *   save: true, unless the last one (a logout makes one) is still on its way
  */
 export async function saveNow() {
+    if (atSelect()) {
+        status();
+        return !pending;
+    }
     if (!gga.CloudSaveCD || cheatState.cloudz || otherAccount()) return false;
     gga.CloudSaveCD[0] = SAVE_EVERY_S + 1;
     const through = await new Promise((done) => {

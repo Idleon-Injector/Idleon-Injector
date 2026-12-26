@@ -69,14 +69,19 @@ test("the game's own pictures emptied by the game itself are no loss", () => {
     for (const { canvas } of pictures) canvas.ink = true;
 });
 
-test("the graphics process died: yes in play, and only there", () => {
+test("the graphics process died: yes in play and at character select, and only there", () => {
     inPlay(true);
     graphicsProcessDies();
     assert.equal(picturesLost(), true);
     assert.equal(picturesLost(), true, "looking doesn't paint it again");
 
     inPlay(false);
-    assert.equal(picturesLost(), false, "character select or loading");
+    const { engine } = context["com.stencyl.Engine"];
+    engine.scene = { name: "PlayerSwap" };
+    assert.equal(picturesLost(), false, "loading");
+    engine.scene = { name: "PlayerSelect" };
+    assert.equal(picturesLost(), true, "character select");
+    engine.scene = { name: "vSpiritaTown" };
     inPlay(true);
     document.hidden = true;
     assert.equal(picturesLost(), false, "hidden");

@@ -10,7 +10,7 @@
  * (src/modules/game/crashRescue.js) loads it again.
  */
 import { cheatConfig } from "./state.js";
-import { events, gameContext, gga } from "./globals.js";
+import { bEngine, events, gameContext, gga } from "./globals.js";
 import { defineHook } from "./hooks.js";
 
 const TELL_AGAIN_MS = 5000;
@@ -42,6 +42,8 @@ defineHook(
  */
 export const inPlay = () =>
     !savingToCloud && !!gga.PixelHelperActor?.[0] && gga.FamilyValuesMap?.h.SwapPlayerStatus === "Login";
+
+export const atSelect = () => bEngine.scene?.name === "PlayerSelect";
 
 /**
  * Throw the error again outside the frame: it shows in the game's console, the injector's log and the help report as
