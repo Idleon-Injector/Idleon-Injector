@@ -1,4 +1,4 @@
-// Advanced › DevTools: a new Chrome refuses to be framed, so the page opens it in a window of its own (live test of the
+// Advanced › DevTools: a new Chrome refuses to be framed, so the page opens it in a globalThis.window of its own (live test of the
 // new pages, 2026-12-26: a broken frame).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -9,8 +9,8 @@ const { router } = await createFakeApi();
 await loadUi(router);
 const { DevTools } = await importRepo("src/ui/components/views/DevTools.js");
 
-window.location ??= { port: "8080" };
-window.parent ??= window;
+globalThis.window.location ??= { port: "8080" };
+globalThis.window.parent ??= globalThis.window;
 
 const elements = (node, out = []) => {
     if (node?.nodeType !== 1) return out;
@@ -20,16 +20,16 @@ const elements = (node, out = []) => {
 };
 const text = (node) => (typeof node === "string" ? node : (node.data ?? (node.childNodes ?? []).map(text).join("")));
 
-test("DevTools opens in its own window on a press, never in a frame, and says why when it can't", async () => {
+test("DevTools opens in its own globalThis.window on a press, never in a frame, and says why when it can't", async () => {
     const page = DevTools();
     const all = elements(page);
     assert.ok(!all.some((node) => /^iframe$/i.test(node.nodeName)));
     const buttons = all.filter((node) => /^button$/i.test(node.nodeName) && text(node) !== "More");
     assert.deepEqual(buttons.map(text), ["Open DevTools"]);
     const opened = [];
-    window.open = (url) => opened.push(url);
+    globalThis.window.open = (url) => opened.push(url);
     buttons[0].listeners.click({});
-    await until(() => opened.length === 1, "the window");
+    await until(() => opened.length === 1, "the globalThis.window");
     assert.match(opened[0], /devtools/);
 
     const realFetch = globalThis.fetch;
