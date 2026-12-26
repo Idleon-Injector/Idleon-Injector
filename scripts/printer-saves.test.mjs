@@ -645,11 +645,14 @@ test("Set all gives every filled print of a kind one amount and leaves the empty
     click(byClass(rest, "press-choice")[1]);
     await until(() => /prints/.test(asks(rest)), "the prints to be picked");
     const amount = inputs(rest)[0];
-    amount.value = "2M";
-    amount.listeners.input({ target: amount });
+    // Key by key, as a player types: the point stays.
+    for (const key of "1.2M") {
+        amount.value += key;
+        amount.listeners.input({ target: amount });
+    }
     click(button(rest, "Set all"));
-    await until(() => Number(gga.Printer[prints + 1]) === 2e6, "the amount");
-    assert.deepEqual(gga.Printer.slice(prints, prints + 4), [first, 2e6, ...EMPTY]);
+    await until(() => Number(gga.Printer[prints + 1]) !== 900, "the amount");
+    assert.deepEqual(gga.Printer.slice(prints, prints + 4), [first, 1.2e6, ...EMPTY]);
     assert.deepEqual(gga.Printer.slice(samples, samples + 4), [first, 900, second, 50]);
 });
 
