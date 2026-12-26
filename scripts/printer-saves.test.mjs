@@ -646,6 +646,7 @@ test("Set all gives every filled print of a kind one amount and leaves the empty
     await until(() => /prints/.test(asks(rest)), "the prints to be picked");
     const amount = inputs(rest)[0];
     // Key by key, as a player types: the point stays.
+    amount.value = "";
     for (const key of "1.2M") {
         amount.value += key;
         amount.listeners.input({ target: amount });
