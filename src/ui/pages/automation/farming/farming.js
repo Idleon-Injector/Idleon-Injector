@@ -273,7 +273,7 @@ const FarmingAutomationTab = () => {
                         setting: instagrow,
                         word: "Use Instagrows",
                         thing: "Farming",
-                        note: "Only on Medal crops, which grow in one column",
+                        note: "Only on Medal crops, in one column of plots",
                     }),
                     SettingSwitch({
                         setting: beans,
