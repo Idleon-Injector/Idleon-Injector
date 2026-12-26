@@ -1616,7 +1616,7 @@ const attr = (node, name) => {
 };
 const openCogs = async () => {
     const root = await openPage(COGS, (r) => byClass(r, "cogs-slot").length > 0);
-    // The editor opens in place, under the board.
+    // The pressed cog on the page's right side.
     const popup = byClass(root, "cogs-editor")[0];
     const slot = (index) => byClass(root, "cogs-slot").find((node) => attr(node, "data-spot") === index);
     // `detail` 0 is a press from the keyboard; a mouse press counts its clicks.
@@ -1631,6 +1631,12 @@ const keepCog = (t) => {
         gga.CogMap[1].h = before.stats;
     });
 };
+// An option of one of the editor's lists, which stands under its row.
+const pickIn = (popup, list, label) =>
+    byClass(popup, "pick-in-place__list")
+        .filter((node) => attr(node, "aria-label") === list)
+        .flatMap((node) => byClass(node, "pick-in-place__option"))
+        .find((node) => text(node) === label);
 const statRow = (popup, code) => byClass(popup, "account-row").find((row) => row.attributes["data-stat"] === code);
 const enterStat = async (row, value) => {
     const input = elements(row).find((node) => node.nodeName === "input");
@@ -1692,28 +1698,25 @@ test("Cogs: opening and closing the reach's list after a Refresh writes nothing"
     assert.deepEqual([gga.CogOrder[1], gga.CogMap[1].h.h], ["Cog2ri", "right"]);
 });
 
-// #251: the editor opens in place under the board, as one group of the page's value rows, never over the page.
-test("Cogs: a cog opens its editor in place under the board; the same cog again closes it", async () => {
-    const before = new Set(globalThis.document.body.childNodes);
+// The board is the game's own, and its pressed cog stands on the right as on every press page (2026-12-26).
+test("Cogs: a cog opens on the right side; the same cog again closes it", async () => {
     const { root, popup, open, slot } = await openCogs();
-    assert.deepEqual(
-        globalThis.document.body.childNodes.filter((node) => !before.has(node)),
-        [],
-        "nothing is put on the page's body"
-    );
     const tab = byClass(root, "cogs-tab")[0];
-    const board = byClass(tab, "cogs-scroll")[0];
-    assert.deepEqual([tab.childNodes.indexOf(board), tab.childNodes.indexOf(popup)], [0, 1], "the board, then it");
+    assert.equal(byClass(tab, "cogs-slot").length, 120, "12 by 8, and 12 tiny ones down each side");
+    assert.deepEqual(
+        byClass(tab, "cogs-side").map((side) => byClass(side, "cogs-slot").map((node) => attr(node, "data-spot"))),
+        [96, 108].map((from) => Array.from({ length: 12 }, (_, i) => from + i))
+    );
     assert.ok(editorShut(popup), "shut until a cog is pressed");
 
     open(1);
     await until(() => !editorShut(popup) && statRow(popup, "a"), "the editor to open");
-    assert.equal(attr(slot(1), "aria-expanded"), "true");
-    assert.equal(byClass(popup, "account-section").length, 1, "one group of rows");
-    assert.ok(byClass(popup, "account-row--value").includes(statRow(popup, "a")), "a stat is a value row");
+    assert.equal(attr(slot(1), "aria-pressed"), "true");
+    const side = byClass(root, "press-side").find((node) => attr(node, "aria-label") === "Cog");
+    await until(() => elements(side).includes(popup), "it to stand on the right side");
     open(1);
     await until(() => editorShut(popup), "the same cog to close it");
-    assert.equal(attr(slot(1), "aria-expanded"), "false");
+    assert.equal(attr(slot(1), "aria-pressed"), "false");
 });
 
 test("Cogs: a slot's state is plain words, and only the change it can take shows", async (t) => {
@@ -1723,7 +1726,7 @@ test("Cogs: a slot's state is plain words, and only the change it can take shows
     gga.FlagUnlock[flagged] = 2000;
     gga.CogOrder[flagged] = "Blank";
     const { popup, open } = await openCogs();
-    const words = () => text(byClass(popup, "cogs-editor__state")[0]);
+    const words = () => text(byClass(popup, "press-head__line")[0]);
     open(flagged);
     await until(() => words().includes("Unlocking"), "the slot's state");
     const where = `Row ${Math.floor(flagged / 12) + 1} · spot ${(flagged % 12) + 1}`;
@@ -1733,7 +1736,7 @@ test("Cogs: a slot's state is plain words, and only the change it can take shows
     assert.equal(byClass(popup, "cogs-selection-state").length, 0, "no badge");
 });
 
-test("Cogs: a character's rates show as text, with no field or pick, and Lock is off", async (t) => {
+test("Cogs: a character's rates show as text, with no field, pick or Lock", async (t) => {
     keepCog(t);
     const unlock = gga.FlagUnlock[1];
     t.after(() => (gga.FlagUnlock[1] = unlock));
@@ -1750,45 +1753,27 @@ test("Cogs: a character's rates show as text, with no field or pick, and Lock is
     assert.equal(elements(popup).filter((node) => node.nodeName === "input").length, 0, "no field");
     assert.equal(byClass(popup, "step-picker").length + byClass(popup, "pick-in-place__opener").length, 0, "no pick");
     assert.equal(text(byClass(statRow(popup, "a"), "cogs-value")[0]), "11");
-    assert.ok(attr(buttonIn(popup, "Lock"), "disabled"), "Lock is off");
+    assert.ok(attr(buttonIn(popup, "Lock"), "hidden"), "a spot with something in it has no Lock");
     assert.match(text(popup), /A character's rates come from the character/);
 });
 
-test("Cogs: from the keyboard, Enter takes focus into the editor and Escape gives it back to the cog", async (t) => {
+// The right side's own Escape (PressSide) then closes it: it leaves an Escape that only took back what was typed.
+test("Cogs: Escape on a typed stat puts the game's value back", async (t) => {
     keepCog(t);
     gga.CogOrder[1] = "Cog2B1";
     gga.CogMap[1].h = { a: 11, b: 1 };
-    const { root, popup, open, slot } = await openCogs();
-    const tab = byClass(root, "cogs-tab")[0];
-    const escape = (target, row = null) => {
-        const event = {
-            key: "Escape",
-            target,
-            defaultPrevented: false,
-            preventDefault: () => (event.defaultPrevented = true),
-        };
-        // As the browser runs them: the tab's capture, the row's own Escape, then the tab's.
-        const [capture, bubble] = tab.handlers.keydown;
-        capture(event);
-        row?.listeners.keydown(event);
-        bubble(event);
-        return event;
-    };
-    open(1, 0);
-    await until(() => globalThis.document.activeElement === popup, "focus to go to the editor");
-
-    // Escape on a draft puts the game's value back and keeps the editor; the next Escape closes it.
+    const { popup, open } = await openCogs();
+    open(1);
+    await until(() => statRow(popup, "a"), "the cog's stats");
     const row = statRow(popup, "a");
     const field = elements(row).find((node) => node.nodeName === "input");
     field.listeners.focus?.({ target: field });
     field.value = "50";
     field.listeners.input?.({ target: field });
-    escape(field, row);
+    row.listeners.keydown({ key: "Escape", target: field, preventDefault() {} });
     assert.equal(field.value, "11", "the draft goes");
     assert.ok(!editorShut(popup), "the editor stays");
-    escape(field, row);
-    await until(() => editorShut(popup), "Escape to close the editor");
-    assert.equal(globalThis.document.activeElement, slot(1), "focus is back on the cog");
+    assert.equal(gga.CogMap[1].h.a, 11);
 });
 
 // Review of #207: one tab's failed read hid the whole Workbench, the other tab's rows with it.
@@ -2100,7 +2085,7 @@ test("Cogs: after Lock and Unlock, focus goes to the button shown now", async ()
     gga.FlagUnlock[6] = -11;
     gga.CogOrder[6] = "Blank";
     try {
-        const { popup, open } = await openCogs();
+        const { popup, open, slot } = await openCogs();
         open(6);
         const lock = buttonIn(popup, "Lock");
         const unlock = buttonIn(popup, "Unlock");
@@ -2111,7 +2096,7 @@ test("Cogs: after Lock and Unlock, focus goes to the button shown now", async ()
         click(unlock);
         await until(() => gga.FlagUnlock[6] === -11 && globalThis.document.activeElement === lock, "focus on Lock");
         // Focus the player moved while it saved stays there.
-        const cog = byClass(popup.parentNode, "cogs-slot")[0];
+        const cog = slot(0);
         const hold = holdWrites();
         click(lock);
         await until(() => hold.held() === 1, "the Lock to reach the game");
@@ -2167,6 +2152,32 @@ test("Cogs: Unlock takes the flag off first, and either half failing leaves Unlo
         gga.FlagsPlaced.splice(0, flagsBefore.length, ...flagsBefore);
         gga.FlagUnlock[flagged] = slotBefore;
         gga.CogOrder[flagged] = cogBefore;
+    }
+});
+
+// Review of #782: Unlock took off the flag at the place the page had read, which another spot's flag may have by then.
+test("Cogs: Unlock takes off this spot's own flag, wherever the game has it by now", async () => {
+    const [flagged, other] = [gga.FlagsPlaced[0], 7];
+    const before = [[...gga.FlagsPlaced], gga.FlagUnlock[flagged], gga.CogOrder[flagged]];
+    gga.FlagUnlock[flagged] = 2000;
+    gga.CogOrder[flagged] = "Blank";
+    try {
+        const { popup, open } = await openCogs();
+        open(flagged);
+        const unlock = buttonIn(popup, "Unlock");
+        await until(() => !isDisabled(unlock), "the flagged slot's Unlock");
+        [gga.FlagsPlaced[0], gga.FlagsPlaced[1]] = [other, flagged];
+        click(unlock);
+        await until(() => gga.FlagUnlock[flagged] === -11, "the Unlock");
+        assert.deepEqual(gga.FlagsPlaced.slice(0, 2), [other, -1], "the other spot keeps its flag");
+        // The press's Undo floats beside the button for a while: it hides over another spot (cogs.css).
+        const acts = byClass(popup, "cogs-acts")[0];
+        await until(() => !/is-another/.test(classes(acts)), "its own spot's Undo");
+        open(other);
+        await until(() => /is-another/.test(classes(acts)), "no Undo over another spot");
+    } finally {
+        gga.FlagsPlaced.splice(0, before[0].length, ...before[0]);
+        [gga.FlagUnlock[flagged], gga.CogOrder[flagged]] = before.slice(1);
     }
 });
 
@@ -2241,7 +2252,7 @@ test("Cogs: a reach or kind picked for a cog that moved isn't written to the one
 
     await until(() => statRow(popup, "kind") && text(statRow(popup, "a")).length, "the cog there now");
     gga.CogOrder[1] = "Cog1A1"; // and moved again
-    click(buttonIn(statRow(popup, "kind"), "Ultimate"));
+    click(pickIn(popup, "Kind", "Ultimate"));
     await until(() => boardStatus(popup) === "Cogs moved. Not saved.", "the reason again");
     assert.deepEqual([gga.CogOrder[1], gga.CogMap[1].h], ["Cog1A1", { a: 12, b: 1 }], "nothing was written");
 });
@@ -2390,6 +2401,17 @@ test("Cogs: a reach covers the spots the game's matrices say, cut at the board's
     assert.deepEqual(reachOf(undefined, spot, MATRICES), []);
 });
 
+test("Cogs: Left and Right go to the spot beside, over the board's edges to its tiny sides", () => {
+    const { spotBeside } = COG_PAGE;
+    assert.deepEqual([spotBeside(14, 1), spotBeside(14, -1)], [15, 13]);
+    // The left side beside the first and the last row, and back.
+    assert.deepEqual([spotBeside(0, -1), spotBeside(84, -1)], [96, 107]);
+    assert.deepEqual([spotBeside(96, 1), spotBeside(107, 1)], [0, 84]);
+    assert.deepEqual([spotBeside(11, 1), spotBeside(95, 1)], [108, 119]);
+    assert.deepEqual([spotBeside(108, -1), spotBeside(119, -1)], [11, 95]);
+    assert.deepEqual([spotBeside(96, -1), spotBeside(119, 1)], [null, null]);
+});
+
 // The game's writes as the page sends them: one write-many each.
 const recordWrites = () => {
     const realFetch = globalThis.fetch;
@@ -2412,14 +2434,14 @@ const openCog = async (t, name, stats, index = 1) => {
     await until(() => statRow(cogs.popup, "kind") && statRow(cogs.popup, "a"), "the cog's rows");
     return cogs;
 };
-const stepPicked = (row) => text(byClass(row, "is-picked")[0]);
+const stepPicked = (row) => text(byClass(row, "pick-in-place__opener")[0]);
 
 test("Cogs: a kind picked renames the cog and drops a reach it can't have, in one write, and says so", async (t) => {
     const { popup } = await openCog(t, "Cog1le", { a: 20, h: "left", e: 12 });
     assert.equal(stepPicked(statRow(popup, "kind")), "Decent");
     const writes = recordWrites();
     t.after(writes.stop);
-    click(buttonIn(statRow(popup, "kind"), "Nooby"));
+    click(pickIn(popup, "Kind", "Nooby"));
     await until(() => rowSaved(statRow(popup, "kind")), "the kind to save");
     assert.equal(gga.CogOrder[1], "Cog0A0");
     assert.deepEqual({ ...gga.CogMap[1].h }, { a: 20 });
@@ -2453,7 +2475,7 @@ test("Cogs: a jeweled cog keeps only its stats, shows its gem, and a gem picked 
     const { popup } = await openCog(t, "Cog2ro", { a: 20, c: 4, h: "row", g: 9, e: 6 });
     const gemRow = statRow(popup, "gem");
     assert.ok(attr(gemRow, "hidden"), "no gem for a Superb cog");
-    click(buttonIn(statRow(popup, "kind"), "Jeweled"));
+    click(pickIn(popup, "Kind", "Jeweled"));
     await until(() => rowSaved(statRow(popup, "kind")), "the kind to save");
     assert.equal(gga.CogOrder[1], "CogCry0");
     assert.deepEqual({ ...gga.CogMap[1].h }, { a: 20, h: "row", e: 6 });
@@ -2461,8 +2483,8 @@ test("Cogs: a jeweled cog keeps only its stats, shows its gem, and a gem picked 
         text(byClass(statRow(popup, "kind"), "save-state__label")[0]),
         /^Jeweled cogs can't have Flaggy rate or Flaggy rate boost/
     );
-    await until(() => !attr(gemRow, "hidden") && text(byClass(gemRow, "is-picked")[0]) === "Topaz", "the gem row");
-    click(buttonIn(gemRow, "Garnet"));
+    await until(() => !attr(gemRow, "hidden") && stepPicked(gemRow) === "Topaz", "the gem row");
+    click(pickIn(popup, "Gem", "Garnet"));
     await until(() => rowSaved(gemRow), "the gem to save");
     assert.deepEqual([gga.CogOrder[1], { ...gga.CogMap[1].h }], ["CogCry3", { a: 20, h: "row", e: 6 }]);
     await until(() => text(popup).includes("Garnet Cog"), "the game's name for it");
@@ -2470,7 +2492,7 @@ test("Cogs: a jeweled cog keeps only its stats, shows its gem, and a gem picked 
 
 test("Cogs: a Yang cog reaches around it, and the boosts the game sets are shown, not changed", async (t) => {
     const { root, popup } = await openCog(t, "Cog2B1", { a: 20, c: 4 });
-    click(buttonIn(statRow(popup, "kind"), "Yang"));
+    click(pickIn(popup, "Kind", "Yang"));
     await until(() => rowSaved(statRow(popup, "kind")), "the kind to save");
     assert.deepEqual([gga.CogOrder[1], { ...gga.CogMap[1].h }], ["CogY", { a: 20, c: 4, h: "around" }]);
     assert.equal(text(byClass(statRow(popup, "reach"), "cogs-value")[0]), "Around it");
@@ -2493,7 +2515,7 @@ test("Cogs: a Yang cog reaches around it, and the boosts the game sets are shown
     );
     // Made Superb, its reach pick comes back saying what it reaches now.
     click(byClass(popup, "cogs-add__opener")[0]);
-    click(buttonIn(statRow(popup, "kind"), "Superb"));
+    click(pickIn(popup, "Kind", "Superb"));
     await until(() => rowSaved(statRow(popup, "kind")) && String(gga.CogOrder[1]).startsWith("Cog2"), "Superb to save");
     const reachRow = statRow(popup, "reach");
     await until(() => attr(byClass(reachRow, "cogs-value")[0], "hidden"), "Around it to go");
@@ -2541,9 +2563,9 @@ test("Cogs: kinds picked fast save in turn, the last one standing, with no moved
     const { popup } = await openCog(t, "Cog1A1", { a: 20, c: 3 });
     const hold = holdWrites();
     const kind = () => statRow(popup, "kind");
-    click(buttonIn(kind(), "Nooby"));
-    click(buttonIn(kind(), "Superb"));
-    click(buttonIn(kind(), "Ultimate"));
+    click(pickIn(popup, "Kind", "Nooby"));
+    click(pickIn(popup, "Kind", "Superb"));
+    click(pickIn(popup, "Kind", "Ultimate"));
     await until(() => stepPicked(kind()) === "Ultimate", "the last pick to show while the first saves");
     await until(() => hold.held() === 1, "the first save to reach the game");
     hold.release();
@@ -2556,7 +2578,7 @@ test("Cogs: kinds picked fast save in turn, the last one standing, with no moved
 test("Cogs: a reach picked while the cog is made a kind that can't have it isn't written", async (t) => {
     const { popup } = await openCog(t, "Cog2B1", { a: 20, c: 4 });
     const hold = holdWrites();
-    click(buttonIn(statRow(popup, "kind"), "Nooby"));
+    click(pickIn(popup, "Kind", "Nooby"));
     click(byClass(statRow(popup, "reach"), "pick-in-place__opener")[0]);
     pickOption(popup, "column");
     await until(() => hold.held() === 1, "the kind's save to reach the game");
@@ -2586,7 +2608,7 @@ test("Cogs: a pick waiting its turn isn't saved to a cog a Refresh found in its 
     gga.CogMap[2].h = { a: 5 };
     const { root, popup, open } = await openCog(t, "Cog2B1", { a: 20, c: 4 });
     const hold = holdWrites();
-    click(buttonIn(statRow(popup, "kind"), "Nooby")); // spot 1's save holds the turn
+    click(pickIn(popup, "Kind", "Nooby")); // spot 1's save holds the turn
     open(2);
     await until(() => statRow(popup, "reach") && text(statRow(popup, "a")).length, "spot 2's rows");
     click(byClass(statRow(popup, "reach"), "pick-in-place__opener")[0]);
@@ -2621,11 +2643,11 @@ test("Cogs: a kind saved with only its answer lost counts as saved, and the next
     };
     const kind = () => statRow(popup, "kind");
     await quietly(async () => {
-        click(buttonIn(kind(), "Nooby"));
+        click(pickIn(popup, "Kind", "Nooby"));
         await until(() => rowSaved(kind()) && stepPicked(kind()) === "Nooby", "the kind to be saved");
     });
     assert.equal(gga.CogOrder[1], "Cog0B1");
-    click(buttonIn(kind(), "Decent"));
+    click(pickIn(popup, "Kind", "Decent"));
     await until(() => gga.CogOrder[1] === "Cog1B1", "the next kind to save");
     assert.equal(boardStatus(popup), "");
 });
@@ -2649,12 +2671,12 @@ test("Cogs: a kind saved with its answer and the read after it lost reads the bo
     const kind = () => statRow(popup, "kind");
     const before = kind();
     await quietly(async () => {
-        click(buttonIn(kind(), "Nooby"));
+        click(pickIn(popup, "Kind", "Nooby"));
         // The read finds the cog the write left, so the editor is built again for it.
         await until(() => kind() !== before && stepPicked(kind()) === "Nooby", "the read to show what the game holds");
     });
     assert.equal(gga.CogOrder[1], "Cog0B1", "the write landed");
-    click(buttonIn(kind(), "Decent"));
+    click(pickIn(popup, "Kind", "Decent"));
     await until(() => rowSaved(kind()), "the next kind to save");
     assert.equal(gga.CogOrder[1], "Cog1B1");
     assert.equal(boardStatus(popup), "");
@@ -2893,9 +2915,9 @@ test("Cogs: a tiny cog save's saving and failure stay with the slot it was for",
     open(96);
     await until(editor, "slot 96's tiny editor");
     const first = editor();
-    // The type is a step picker (Flaggy, Build, XP: the game's _, a and b); a pick saves at once.
+    // The type is a pick (Flaggy, Build, XP: the game's _, a and b); a pick saves at once.
     const hold = holdWrites({ fail: true });
-    click(byClass(first, "step-picker__step")[2]);
+    click(byClass(first, "pick-in-place__option")[2]);
     await until(() => hold.held() === 1, "the save to reach the game");
     open(97);
     await until(() => editor() && editor() !== first, "slot 97's tiny editor");
@@ -2926,7 +2948,7 @@ test("Cogs: a tiny cog tier committed while its type saves still saves after ano
     const first = editor();
     const [tierInput] = elements(first).filter((node) => node.nodeName === "input");
     const hold = holdWrites();
-    click(byClass(first, "step-picker__step")[2]); // b
+    click(byClass(first, "pick-in-place__option")[2]); // b
     await until(() => hold.held() === 1, "the type save to reach the game");
     tierInput.value = "3";
     tierInput.listeners.input({ target: tierInput });
