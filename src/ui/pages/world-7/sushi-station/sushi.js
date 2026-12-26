@@ -150,7 +150,7 @@ const TALL = 940;
 const STRIP = 560;
 const CELL = { most: 104, least: 44 };
 // A turned station's fires stand at its lines' ends, in a narrow column of their own.
-const FIRE_COLUMN = 28;
+const FIRE_COLUMN = 38; // "Green" whole, where there is no picture
 /** A sushi's picture in the collection. */
 const BOX = [92, 80];
 /** A sushi stands small in the middle of its picture, whose empty edges the box may cut: it is drawn in bigger steps. */
