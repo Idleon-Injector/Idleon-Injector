@@ -264,12 +264,12 @@ const gameValueOf = (editor, value) => {
     return writeValue === undefined || Number.isNaN(writeValue) ? null : writeValue;
 };
 
-const writeEditableValue = async ({ name, editor }, nextValue) => {
+const writeEditableValue = async ({ index, name, editor }, nextValue) => {
     const writeValue = gameValueOf(editor, nextValue);
     if (writeValue === null) throw new Error(`Can't be ${nextValue}.`);
     // The game keeps some records turned around (1000 less, 1 / x): History says them as the page does.
     const word = (kept) => largeFormatter(editor.toShow?.(Number(kept ?? 0)) ?? kept ?? 0);
-    await writeVerified(editor.path, writeValue, { says: { name, word } });
+    await writeVerified(editor.path, writeValue, { says: { name, picture: pictureOf(index), word } });
     // What the record shows for it: a Set all that went past a cap shows the cap, as the game does.
     return typeof editor.normalize === "function" ? editor.normalize(nextValue) : nextValue;
 };
