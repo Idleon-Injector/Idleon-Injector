@@ -225,6 +225,12 @@ The drawings:
 | pin      | a push pin: a cap, a soft body and the needle; the body fills when the cheat is pinned                     | `<path d="M8.8 4.5h6.4"/><path d="M10.3 4.5h3.4v4.4q0 1.1.8 1.9l1.9 1.9q.9 1-.4 1.1H8q-1.3-.1-.4-1.1l1.9-1.9q.8-.8.8-1.9z"/><path d="M12 13.8v5.7"/>`                                                                                                                                                                                                                |
 | key rows | Keys: four keys over three, staggered, above a short space bar; the warning mark's dot and bar             | `<circle cx="4" cy="6.6" r="1.75"/><circle cx="9.33" cy="6.6" r="1.75"/><circle cx="14.67" cy="6.6" r="1.75"/><circle cx="20" cy="6.6" r="1.75"/><circle cx="6.67" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="17.33" cy="12" r="1.75"/><path d="M7.5 17.6h9" stroke-width="2.8"/>`, the dots `fill="currentColor" stroke="none"`                |
 
+**What a cheat does** (3.1) has eighteen drawings in the systems' thinner line (1.7), one for each meaning, in `icons.js`:
+Drop (into a tray), Add (a plus), More (a rising line), Faster (two bends), Sure (a target), No limit (a lying eight), Free
+(a price tag), Unlock (an open lock), Again (a loop), Fix (a wrench), Wipe (a bin), Stop (a struck circle), Hide (a struck
+eye), and five the menu had: the settings' sliders for a value to set, the controller for minigames, a figure, the skull and the
+ticked list. A new cheat takes one of these before it gets a new one.
+
 Rejected, so the design pass doesn't drift back:
 
 - **Stock line icons** (the Lucide style the WebUI has now) were "very loud in what is happening instead of easy to
@@ -302,10 +308,14 @@ game's.
       own.
     - **Empty** lists say so in one line: "Nothing pinned yet. Pin the cheats you use often.", "No cheat is on." with
       Open Cheats, "No automation is on yet." with Open Automation; without the game, "Not connected to the game." once.
-- **Every cheat has a picture of its own** (`menu/cheatPictures.js`), the same on Home and in search, and no two share
-  one: what it gives, or whom it is about. A cheat without an entry there takes its page's picture, else its world's
-  portal, else the one for all the rest. An automation has its page's, or its own (`menu/automations.js`). Until the
-  game gives a picture, the page's line icon holds its room.
+- **A picture is the thing itself, or it isn't there** (Lumi, 2026-12-26, picked from a now and a new picture: "I think
+  it's just confusing when I search something and I see a peanut"). A cheat has the game's picture only where that is
+  what it is about (Orion for Orion boosts, a jar for jars, a page's own system); the question to ask is whether a player
+  who searches the picture's own name would mean this cheat. Every other cheat has a quiet grey line icon that says what
+  it does (Icons, below the table). No stamp, quest item or food stands in for a cheat, and several cheats may share a
+  picture or an icon: the name tells them apart, in the game's top bar on hover. "Drop Copper Ore" shows the ore. The same
+  on Home, in search and in the bar (`menu/cheatPictures.js`). An automation has its page's picture, or its own
+  (`menu/automations.js`). Until the game gives a picture, a line icon holds its room. _test (cheat-pictures)_
 - **Every cheat row has a pin and Autostart** (a page's cheats panel, the Cheats area, Home; its Cheats have no pin):
   their rooms are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so
   nothing moves. On a touch screen both wait behind the row's "…".
@@ -429,7 +439,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   all, Max all, Reset all, All to, the tray's tools) or a one-click wipe (Reset, Clear, Relock, × remove). Not after a
   switch or a row toggle (Omni Jade, 2×), the − / + beside a field, a step pick or a dropdown pick: using it again
   undoes it. A row with a switch and fields (Research's observations) follows the control that saved it. History >
-  Changes keeps every change with its own Undo (Lumi, #81).
+  Game keeps every change with its own Undo (Lumi, #81).
 - **Undo and the ✓ never cover a row's name.** In a row with a small line under the name they stand level with that line,
   at its right end.
 - **Undo all** comes up at the free right end of the tray's line, never over a control (`data-undo-at-end`). When the
@@ -508,8 +518,8 @@ Statues itself shows pictures since 3.1; Meals, Captains, Caves and the automati
 
 For a page of things the game shows as pictures (Cards, the Attire Rack's characters, the Upgrade Vault, the Task
 Board, Orion's and Poppy's upgrades, the Event Shop, Daily Gifts, a character's Levels, the Wardrobe's
-goals, all of World 1 and World 2, World 3's buildings, salts, atoms, armor sets, prayers, talents, traps and dream
-upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
+goals, all of World 1 and World 2, World 3's buildings, printer slots, salts, atoms, hats, armor sets, prayers, Death Note mobs,
+talents, traps and dream upgrades). The pieces are `components/PressPage.js`, `components/PressParts.js` (the whole page around it, one level, one
 number of several, everything at once), `components/PressLevels.js` (a whole page of things with one level each) and
 `styles/press-page.css`.
 
@@ -544,18 +554,21 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   given a pick of their own, the last one ("Bones"); what several tabs share (the Compass's dust) stands over whichever
   is open. Reset all stands at the end of the line
   under the number, and Undo all takes the line under that. Where several
-  groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
+  groups can be changed at once, the right side first has a pick of which. A thing the
   game has a sentence for shows a short name of ours, and on the right the sentence with the number at this level where
   the page can work it out as the game does; one it can't keeps the words alone. A second button for all takes away
   ("Reset all", "Lock all") and asks first; a pick out of a few steps (a star, a kind) is a row of buttons, and "All to"
-  for everyone. Things the game has no pictures of are tiles of their names alone. _test (upgrades-page)_
+  for everyone. Things the game has no pictures of are tiles of their names alone (the
+  Arena's bonuses, Coral Kid's and Clam Work's upgrades, Killroy's shops), with the page's own picture on the right.
+  _test (upgrades-page, world-4-pages)_
 - **Things that open one after another have switches too** (`openedBy`: territories, what the Rift unlocks, the arena's
   bonuses). The game keeps one number for them; a switch moves it, and the line under its word says what goes with it
   ("The ones before it come with it."). The number itself is a small tile over them. _test (upgrades-page)_
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
 - **A tab with several groups can start its pick with "All"** (Summoning's colours, the crop seeds), picked at rest; a
-  group shows its own sign there (a colour's essence stone). A tab that is no list of things (Farming's field) keeps its
+  group shows its own sign there (a colour's essence stone). Picks the game has no true picture of (a kitchen's Speed,
+  Fire and Luck; Insight Lv and Unlocks) are small tabs of words, never one of their things in its place (3.1). A tab that is no list of things (Farming's field) keeps its
   own page (Farming's field): what changes all of it still stands on the right, the cheats under it, so no tab moves
   them. A long name takes a line more, never a cut. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
@@ -692,16 +705,19 @@ pieces, and new pages start from them.
 
 World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now shared:
 
-- **A row that holds a list opens in place** with the shared `row-opener` (its name, a small chevron, `aria-expanded`)
-  and `row-detail` (the rows it holds, a step in). Death Note's mobs open their characters' kills.
-  The top bar's search counts only the outer rows; the rows inside go with the row that holds them.
+- **What a thing holds for each character stands on the right** under its own number, one line a character (Death Note's
+  kills): the name, and a field that is quiet until touched. Twelve fit.
 - **A table line can carry a state word** before its values (`ValueTableRow`'s `badge`): Weekly Bosses' "Active".
-- **Something a page either has or hasn't** (a hat on the rack) is one list of all of them, each
-  with a switch, instead of an add pick and Remove buttons. Adding all runs on one press.
+- **Something a page either has or hasn't** (a hat on the rack) is a grid of all of them, the missing ones dim, each
+  with its switch on the right, instead of an add pick and Remove buttons. Adding all runs on one press.
 - **A pick out of a list opens in place** (`PickInPlace`): no dropdown and no popup. Its opener is a soft filled shape
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when
-  the list is long. Up, Down, Enter and Escape work in it. A 3D Printer slot's item is picked this way, under its row,
-  and saves at once.
+  the list is long. Up, Down, Enter and Escape work in it. On the right side it stands in the place of the fields under
+  it while it is open, so nothing moves: a 3D Printer slot's item (Change item), a Death Note mob's skull. A pick saves at
+  once.
+- **The game's own grid of slots keeps its look** (the 3D Printer: every character on a line): a slot is pressed like a
+  picture. With nothing pressed the right side first asks which slots (Samples, Printing), then gives them one amount or
+  empties them.
 - **What a whole page shows is picked from a row of pictures** (`PictureRow`; Lumi's pick, 2026-12-23): always there
   under the title, one press each, nothing that opens. Each is the game's own picture, its name in the ink of a row's
   name and one quiet line (a class, how many cards). The picked one has the ring of a pressed picture, and its name is
@@ -865,21 +881,20 @@ stays as it was (Lumi: keep the structure until she decides on on-page tabs): Sp
 Reef keep their parts as sidebar entries; Jelly Operator and Menagerie keep theirs as tabs, now `TabbedList` tabs found
 by search, and Sushi Station is one page like the game's (below). Menagerie's first tab is "Overview" (Lumi's pick).
 
-- **Its lists are pages of pictures** (2026-12-24, `UpgradesPage`; Sushi Station stays "like the game", Lumi's pick):
+- **Its lists are pages of pictures** (2026-12-24, `UpgradesPage`; Sushi Station stays "like the game", Lumi's
+  pick, with its upgrades as the same pictures):
   the Zenith Market, Clam Work, Coral Reef, Glimbo, Legend Talents, Minehead, Jelly Operator, Menagerie, Advice Fish,
   Gallery, Research, Spelunking and The Button. Research's grid keeps the game's board: a square has no picture, so it
   shows its level, filled as far as it goes. _test (world-7-saves, world-7a-pages, game-picture-rows)_
-- **A board picks, a row edits** (the cog board's way, #251): picking a square opens its row under the board in the same
-  panel (`createBoardEditor`). The same one again or Escape closes it, and Escape gives focus back to the square; a press
-  from the keyboard takes focus into the row. On a phone the row comes into view, as it opens below the screen there.
-- **The Fenceyard is the game's yard** (Lumi, 2026-12-22): 9 slots by 3, the mobs standing on
-  the page's black with their name under them, the gene and power when pointed at, no tiles; an empty slot is a faint +. A slot opens its mob, gene and
-  power under the yard, side by side. Every change writes the slot's four values as one, and a move writes both its
-  places in one go or neither. _test (fenceyard-page)_
+- **The Fenceyard is the game's yard** (Lumi, 2026-12-22): the mobs standing on the page's black, nine to a line, their
+  gene under their name; an empty slot is a faint +, one the game has closed a padlock. A slot opens on the right side
+  (2026-12-26): its mob big, its gene and what that does, its power, Change mob and Move to storage; with nothing pressed
+  the gene and the power of all. Every change writes a slot's four values as one, and a move writes both its places in
+  one go or neither. _test (fenceyard-page)_
 - **Has or hasn't is a clear or a dim picture**: Gallery's trophies ("In gallery"), Menagerie's unlocks and Caves'
   destroyed objects ("Discovered", grouped by cave), its switch on the right, and Add all or Unlock all with none pressed.
 - **A doubler is a switch under the level** ("Doubled", with "1 of 3 used"), and a doubled one says ×2 after its level.
-  "2 of 3 doubled" sits on the upgrades' heading. The Sushi Station's rows keep theirs after Max ("2×", `doublerRow`).
+  "2 of 3 doubled" sits on the upgrades' heading. The Sushi Station's too.
 - **A placeholder max is no max:** where the game writes 9,999 or 99,999 for "none" (Minehead, the Sushi and Spelunking
   shops, the Jelly Operator), the level shows alone, without a slash or Max (`realMax`), and the list has Set all.
 - **A sushi's state is a step picker** (Not made | Made | Perfect) where it is pressed, and All to them stands
@@ -916,7 +931,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **Characters are pictures of what they wear** (What you press shows on the right), as big as all of them fit. An outfit
   is picked as its picture; with no one pressed the same place is Give everyone, which asks before it replaces.
 - **The Wardrobe is a grid of goals** (What you press shows on the right): each ready-made set is a picture of what it is
-  for, with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
+  for (a skill's sign or tool, the monster, what stands for money or damage), with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
   them, in places kept for them. Under the goals come "What <character> wears now" (Make it perfect, Save as a set) and
   Your sets.
 - **What a goal costs shows beside what it brings:** Also better in green, Gets worse in the soft red, the four biggest of
@@ -983,11 +998,14 @@ and Wardrobe and the three Clickers stay sidebar entries.
   _test (sushi-page)_
 - **Chips shows the lab as the game's lab screen does** (Lumi picked "like the game", 2026-12-22): a column for each
   character, however many the game has, their seven slots from top to bottom, and the chips the account owns under them in
-  the same columns, each with its amount. The slots stand on the page like the printer's. A press opens a slot: its line
-  (what the chip does, Take out) lies over the owned chips' head, so nothing moves, and pressing a chip puts it in. One the
-  character may only have once is dimmed. A slot of a higher lab level has a padlock and can still be filled. Names break
-  between their words, never cut. A lower window gets smaller slots; a narrower one a line per character, with the open
-  slot's line and the chips to pick right under it.
+  pictures of their own. The slots stand on the page like the printer's. A pressed slot has its chip on the right side
+  (2026-12-26), with Change chip (one the character may only have once says so) and Take out, and a pressed chip how many
+  of it there are; with nothing pressed one amount for all. A slot of a higher lab level has a padlock and can still be
+  filled. Names break between their words, never cut. A lower window gets smaller slots; a narrower one a line per
+  character. _test (chip-saves)_
+- **The Tome's records are words** (2026-12-26): the game has no pictures for them, so each is its name with its value
+  under it, four to a line. The ones that can be changed come first and open on the right; the ones the game only counts
+  follow under their own heading, quieter, and aren't pressed. _test (world-4-pages)_
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
   beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
   each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
@@ -1036,11 +1054,21 @@ and Wardrobe and the three Clickers stay sidebar entries.
 
 ### History (decided 2026-12-24)
 
-- **Three lists, one shape:** Changes, Save copies and Config history. From 1280 px the picked line's detail stands
+- **Three lists, one shape:** Game (what the pages saved), Backups (earlier saves) and Settings (the menu's own). Each
+  stands under its days. History opens Game right away. From 1280 px the picked line's detail stands
   beside the list, where Raw settings has its picked setting (`detailSide.js`), and stays in view while the page
   scrolls. Nothing in the list moves. In a smaller window it opens under its line.
 - **The newest change shows there** until another is picked; what the player touches there stays when a newer one comes.
-  Save copies says to pick one: a compare reads the whole save.
+  Backups says to pick one: a compare reads the whole save.
+- **A change is a picture and words:** what it is, then what it was and is ("4_Fiona · Chip slot 2", "Empty → Poker
+  Chip"). A shared page says its thing's name and picture (`tellPath`), a slot that holds a code is read in
+  `changeWords.js`. A value nobody has words for says "Changed". Never a path, a code or -1.
+- **What nobody did isn't listed** (the golden food the Wardrobe notes by itself), and Undo all sends only what its line
+  shows.
+- **Backups is for when something broke:** the picked one has Go back to this on top, then what is different now, what
+  can be put back first. Going back replaces the whole save, so it asks in the note's place (`ToolsTray`), and nothing
+  under it moves. _test (save-copies-page)_ "Your settings before 3.0" asks the same way, on its line.
+  _test (config-history-page)_
 - **A line's values are drawn once it is picked,** so a full log (300 actions, thousands of values) opens at once.
 - **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list,
   at its top; the line says "Not undone". A question it asks is gone once another line is picked.

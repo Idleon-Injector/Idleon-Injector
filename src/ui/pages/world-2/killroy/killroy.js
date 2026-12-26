@@ -54,15 +54,16 @@ import {
 } from "../../../components/views/account/components/PressParts.js";
 import { cleanName, toNum, useWriteStatus, writeVerified } from "../../../components/views/account/accountShared.js";
 
-const { div, img } = van.tags;
+const { div } = van.tags;
 
-// Each of Killroy's own places: its picture in the menu's town, its numbers and its switch. `lead` is the number its tile
-// shows; the others are what "change all" sets there (`all`).
+// Each of Killroy's own places, a tile of its name (the game has no picture of them): its numbers and its switch. `lead` is the
+// number its tile shows; the others are what "change all" sets there (`all`). His skull stands for them on the right.
+const SKULL = "town:Skull";
 const PLACES = [
     {
         id: "shop",
         name: "Shop",
-        picture: "item:Timecandy1",
+        picture: SKULL,
         word: (n) => (n === 1 ? "shop upgrade" : "shop upgrades"),
         note: "skulls",
         lead: { index: 105, label: "Killroy skulls" },
@@ -79,7 +80,7 @@ const PLACES = [
     {
         id: "skull-shop",
         name: "Skull Shop",
-        picture: "town:Skull",
+        picture: SKULL,
         word: (n) => (n === 1 ? "Skull Shop item" : "Skull Shop items"),
         says: "How many times each was bought.",
         note: "bought",
@@ -97,7 +98,7 @@ const PLACES = [
     {
         id: "records",
         name: "Records",
-        picture: "town:Tome",
+        picture: SKULL,
         word: (n) => (n === 1 ? "record" : "records"),
         note: "runs",
         lead: { index: 112, label: "Finished runs" },
@@ -110,7 +111,6 @@ const PLACES = [
 ];
 const PLACE_BOX = [72, 72];
 const MOB_BOX = [88, 76];
-const CHOICE = [48, 48];
 const KILLS = "kills";
 const mobWord = (n) => `monster${n === 1 ? "" : "s"}`;
 
@@ -150,7 +150,6 @@ const KillroyTab = () => {
                 };
                 return `${val.toLocaleString("en-US")} ${place.note}`;
             },
-            art: () => pictureIn(place.picture, PLACE_BOX),
             search: [...allOf(place), place.flip].map((each) => each?.label ?? "").join(" "),
             failed: () =>
                 failures.on(place.id) || (place.flip ? notSaved(failedFlip(place.flip.failed, place.flip.on.val)) : ""),
@@ -170,7 +169,13 @@ const KillroyTab = () => {
     const worlds = div();
     const list = PressList({
         line: PressAllLine(press, "Change all of one kind"),
-        body: [BoxGrid({ box: PLACE_BOX, atLeast: 96 }, ...places.map(placeTile)), worlds],
+        body: [
+            BoxGrid(
+                { box: PLACE_BOX, atLeast: 96, className: "press-grid--words has-levels" },
+                ...places.map(placeTile)
+            ),
+            worlds,
+        ],
     });
 
     // ---- A pressed one ----
@@ -229,12 +234,6 @@ const KillroyTab = () => {
             ? [...places.filter(isShown).flatMap(({ fields }) => fields), ...mobs.val.filter(isShown)]
             : (groupNow()?.fields ?? mobs.val);
     const word = (n) => (isSearching() ? (n === 1 ? "line" : "lines") : (groupNow()?.word ?? mobWord)(n));
-    const choice = (id, label, key) => ({
-        id,
-        label,
-        art: img({ alt: "", src: () => (key() ? pictureIn(key(), CHOICE) : "") }),
-    });
-    const firstMob = () => mobs.val[0] && `mob:${mobs.val[0].mobId}`;
     const rest = PressRest({
         press,
         things,
@@ -246,11 +245,12 @@ const KillroyTab = () => {
         tools: (ask) => [
             PressChoices({
                 name: "Change all of",
-                box: CHOICE,
-                options: [
-                    choice(KILLS, "Best kills", firstMob),
-                    ...places.map(({ id, name, picture }) => choice(id, name, () => picture)),
-                ],
+                className: "press-jobs is-words",
+                options: [{ id: KILLS, name: "Best kills" }, ...places].map(({ id, name }) => ({
+                    id,
+                    label: name,
+                    art: null,
+                })),
                 picked: () => (isSearching() ? null : group.val),
                 onPick: (id) => (group.val = id),
                 disabled: isSearching,
@@ -285,7 +285,7 @@ const KillroyTab = () => {
                 ),
                 gga("KRbest.h"),
                 readCList("DeathNoteMobs"),
-                Promise.all([loadArt("item", ["Timecandy1"]), loadArt("town", ["Skull", "Tome"])]),
+                loadArt("town", ["Skull"]),
             ]);
             const seen = new Set();
             const all = toIndexedArray(byWorld).flatMap((group, world) =>
@@ -311,7 +311,7 @@ const KillroyTab = () => {
                 "mob",
                 read.slice(0, 3).map(({ mobId }) => mobId)
             );
-            pictures.val = Boolean(art.get("town:Skull") || (read[0] && art.get(`mob:${read[0].mobId}`)));
+            pictures.val = Boolean(art.get(SKULL) || (read[0] && art.get(`mob:${read[0].mobId}`)));
             for (const { index, valueState } of numbers) valueState.val = toNum(held?.[String(index)], 0);
             for (const { index, on } of flips) on.val = toNum(held?.[String(index)], 0) !== 0;
             const known = new Map(mobs.val.map((mob) => [mob.mobId, mob]));

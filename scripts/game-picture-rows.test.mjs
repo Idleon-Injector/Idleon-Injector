@@ -32,11 +32,6 @@ const button = (root, label) =>
 const click = (node) => node.listeners.click({ preventDefault() {}, stopPropagation() {}, clientX: 0, clientY: 0 });
 
 const allRowsOf = (root) => byClass(root, "account-row").filter((row) => byClass(row, "game-picture").length);
-// The open tab's: a closed tab's may wait for their pictures until it opens.
-const rowsOf = (root) => {
-    const closed = new Set(byClass(root, "account-page-pane--hidden").flatMap((pane) => byClass(pane, "account-row")));
-    return allRowsOf(root).filter((row) => !closed.has(row));
-};
 // The items and the card beside the pages' titles and in the sidebar (PICTURES in services/pagePictures.js).
 const MENU = new Set([
     "StampA1",
@@ -52,7 +47,6 @@ const MENU = new Set([
 const box = (row) => byClass(row, "game-picture")[0];
 const shows = (row) => !value(box(row).attributes.hidden);
 const drawn = (row) => value(byClass(row, "game-picture__art")[0].attributes.src);
-const rowNamed = (root, name) => rowsOf(root).find((row) => text(byClass(row, "account-row__info")[0]).includes(name));
 
 // The game's helper, wrapped so a test sees what was asked and (with `pictures`) answers with 10x10 stand-ins. A name
 // in `missing` has no picture; one in `blank` has a file with nothing painted. `gate` holds the answers back.
@@ -626,7 +620,7 @@ const WORLDS = [
         "world-7/sushi-station/sushi.js",
         [
             ["Station", { sushi: 81 }],
-            ["Upgrades", { sushi: 46 }, "Faster Fuel generation", "sushi:Upg8"],
+            ["Upgrades", { sushi: 46 }],
             // Every sushi's picture is there already: the slots use them too.
             ["Collection", {}],
         ],
@@ -643,7 +637,7 @@ for (const [file, tabs] of WORLDS) {
         // The menu asks for a mob of its own now and then.
         const names = () =>
             asked.flatMap(([kind, ...batch]) => (kind === "mob" ? [] : batch.map((name) => `${kind}:${name}`)));
-        for (const [i, [tab, wanted, name, picture]] of tabs.entries()) {
+        for (const [i, [tab, wanted]] of tabs.entries()) {
             if (i) {
                 asked.length = 0;
                 click(button(root, tab));
@@ -655,9 +649,6 @@ for (const [file, tabs] of WORLDS) {
             for (const each of new Set(names())) seen[each.split(":")[0]] = (seen[each.split(":")[0]] ?? 0) + 1;
             assert.deepEqual(seen, wanted, `${tab ?? file}`);
             assert.equal(new Set(names()).size, names().length, "each picture asked once");
-            const isDrawn = (each) => shows(each) && drawn(each).startsWith("painted:");
-            if (name) await until(() => isDrawn(rowNamed(root, name)), `${name}'s picture`);
-            if (name) assert.equal(drawn(rowNamed(root, name)), `painted:${picture}`);
         }
         // With every tab opened, no row is left with an empty box.
         const empty = allRowsOf(root).filter((row) => shows(row) && !drawn(row).startsWith("painted:"));

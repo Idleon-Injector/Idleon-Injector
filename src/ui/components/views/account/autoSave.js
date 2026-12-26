@@ -152,6 +152,8 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
     // `quiet`: a switch, − / +, a step pick or a dropdown pick made it, so it offers no Undo.
     const runNow = (task, by, quiet, savedFor = subject?.(), named = label) =>
         withAction({ label: named, kind: "row" }, async (action) => {
+            // A field left for a switch saves under that switch's click: "Off → On" isn't what the field's number did.
+            if (!quiet) action.turn = null;
             const outcome = await track(task, by);
             if (held) held.action ??= outcome.error?.action;
             // No Undo beside the field's failure: it would offer to put back another write.

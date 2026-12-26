@@ -64,6 +64,23 @@ const newestSaves = () => {
     };
 };
 
+const MAX_WORDS = 20;
+const isText = (value) => typeof value === "string" && value.length <= 200;
+/** `{ says }` with only what History reads, each part short and flat, so it can't make the log unreadable; {} for none. */
+const saysOf = (says) => {
+    const { name, picture, words } = says ?? {};
+    const pairs = (Array.isArray(words) ? words : [])
+        .filter((pair) => Array.isArray(pair) && Object(pair[0]) !== pair[0] && isText(pair[1]))
+        .slice(0, MAX_WORDS)
+        .map(([value, word]) => [value, word]);
+    const kept = {
+        ...(isText(name) && { name }),
+        ...(isText(picture) && { picture }),
+        ...(pairs.length && { words: pairs }),
+    };
+    return Object.keys(kept).length ? { says: kept } : {};
+};
+
 function createChangeLog() {
     // Oldest first; each { id, page, label, place, time, after?, entries: [{ index, path, slot, before, hasBefore, after,
     // character, live, undone, still, unless, waiting?, unsure?, undo? }] }. `index` is an entry's own number, higher
@@ -110,6 +127,9 @@ function createChangeLog() {
                 ...(entry.together === true && { together: true }),
                 // Runs on by itself (a plant's growth): Undo puts it back though it moved.
                 ...(entry.runs === true && { runs: true }),
+                // What the page knew of it, for History to say: its thing's name and picture, a value's word ({ name,
+                // picture, words: [[value, word]] }).
+                ...saysOf(entry.says),
                 // The game hasn't answered yet.
                 waiting: true,
             };

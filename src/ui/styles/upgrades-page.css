@@ -96,6 +96,9 @@
         minmax(max(76px, var(--word, 0px) + 14px, calc((100% - 7 * 4px) / 8)), 1fr)
     );
 }
+.upgrades-page .press-grid.press-grid--words.press-grid--own {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
 .viewport .press-grid--words .press-tile {
     align-content: center;
     min-height: 64px;
@@ -263,6 +266,31 @@
     grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
     gap: 14px 6px;
 }
+/* Summoning's nine stay on one line of a sheet. */
+.viewport .press-values .press-choices.press-jobs.is-crowd {
+    grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
+}
+/* Picks the game has no picture of: small tabs of words, the open one white (_world-tabs.css). */
+.viewport .press-values .press-choices.press-jobs.is-words {
+    gap: 4px 0;
+    margin-left: -12px;
+}
+.viewport .press-jobs.is-words .press-choice {
+    min-height: 40px;
+    justify-content: center;
+    padding: 0 12px;
+    border-radius: 11px;
+}
+.press-jobs.is-words .press-choice__name {
+    margin-top: 0;
+    font-weight: 500;
+    color: var(--c-text-muted);
+    transition: color var(--dur-hover) var(--ease-soft);
+}
+.press-jobs.is-words .press-choice:hover .press-choice__name,
+.press-jobs.is-words .press-choice.is-picked .press-choice__name {
+    color: var(--c-text-main);
+}
 .upgrades-page .press-jobs .press-choice__art,
 .upgrades-page .press-jobs .press-choice__art img {
     --art-w: 96;
@@ -276,6 +304,10 @@
 .upgrades-page .press-jobs.is-many .press-choice__art,
 .upgrades-page .press-jobs.is-many .press-choice__art img {
     --art-w: 56;
+}
+.upgrades-page .press-jobs.is-crowd .press-choice__art,
+.upgrades-page .press-jobs.is-crowd .press-choice__art img {
+    --art-w: 50;
 }
 .upgrades-page .press-values--all .account-setall-row[hidden] {
     display: none;
