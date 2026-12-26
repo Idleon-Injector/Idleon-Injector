@@ -44,6 +44,16 @@ const pageRead = (root) =>
     );
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
 const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
+const isOn = (row) => Boolean(switchOf(row).attributes.checked);
+// Presses each in turn: what a page shows on the right for it.
+const pressAll = async (root, names) => {
+    const rows = [];
+    for (const name of names) {
+        await until(() => pressedRow(root, name), `${name} on the right`);
+        rows.push(pressedRow(root, name));
+    }
+    return rows;
+};
 const switchRows = (root, words) =>
     byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === words);
 
@@ -167,9 +177,12 @@ test("Bribes: a reload asked for while two switches save waits for both, then re
     const before = bribes.slice();
     t.after(() => bribes.splice(0, before.length, ...before));
     bribes.splice(0, 4, 1, 1, 0, 0);
-    const root = await openPage("src/ui/pages/world-1/bribes/bribes.js", (r) => findRow(r, "Sleeping on the Job"));
-    const [first, second] = ["Mandatory Fire Sale", "Sleeping on the Job"].map((name) => findRow(root, name));
-    const owned = switchRows(root, "Owned")[0]; // bribe 0
+    const root = await openPage("src/ui/pages/world-1/bribes/bribes.js", (r) => pressedRow(r, "Insider Trading"));
+    const [owned, first, second] = await pressAll(root, [
+        "Insider Trading", // bribe 0
+        "Mandatory Fire Sale",
+        "Sleeping on the Job",
+    ]);
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -177,12 +190,12 @@ test("Bribes: a reload asked for while two switches save waits for both, then re
         afterWrites: () => (bribes[0] = 0),
         pageReads: ["gga.BribeStatus"],
     });
-    await until(() => wordsOf(owned) === "", "the reload to read after both edits");
+    await until(() => !isOn(owned), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.deepEqual(bribes.slice(2, 4), [1, 1], "both flips landed");
-    assert.equal(wordsOf(first), "Owned");
-    assert.equal(wordsOf(second), "Owned");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Event Shop: a reload asked for while two switches save waits for both, then reads", async (t) => {
@@ -214,9 +227,9 @@ test("Event Shop: a reload asked for while two switches save waits for both, the
 test("Stamps: a reload asked for while two exalted switches save waits for both, then reads", async (t) => {
     const before = gga.Compass[4];
     t.after(() => (gga.Compass[4] = before));
-    const root = await openPage("src/ui/pages/world-1/stamps/stamps.js", (r) => findRow(r, "Sword Stamp"));
-    // Not exalted, the first page's first three in its order: codes _0, _2 and _3 (_1 is exalted).
-    const [first, second, third] = switchRows(root, "");
+    const root = await openPage("src/ui/pages/world-1/stamps/stamps.js", (r) => pressedRow(r, "Sword Stamp"));
+    // Not exalted, in the first page's order: codes _0, _2 and _3 (_1 is exalted).
+    const [first, second, third] = await pressAll(root, ["Sword Stamp", "Mana Stamp", "Tomahawk Stamp"]);
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -224,15 +237,15 @@ test("Stamps: a reload asked for while two exalted switches save waits for both,
         afterWrites: () => (gga.Compass[4] = [...gga.Compass[4], "_3"]),
         pageReads: ["gga.StampLevel"],
     });
-    await until(() => wordsOf(third) === "Exalted", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.ok(
         ["_0", "_2"].every((code) => gga.Compass[4].includes(code)),
         "both flips landed"
     );
-    assert.equal(wordsOf(first), "Exalted");
-    assert.equal(wordsOf(second), "Exalted");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Bubbles: a reload asked for while two Prisma switches save waits for both, then reads", async (t) => {

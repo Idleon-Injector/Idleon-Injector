@@ -174,17 +174,25 @@ test("territory: a spice claims value that isn't a number is refused, not shown 
 });
 
 // Pets: the token list in OptionsListAccount[606] and the missing token sources.
-const petRow = (root, id) =>
-    byClass(root, "pet-row").find((row) => String(row.attributes["data-pet-id"]) === String(id));
+const petName = (id) =>
+    game.gga.MonsterDefinitionsGET.h[game.gga.CustomLists.h.CompanionDB[id][0]].h.Name.replaceAll("_", " ");
+const petRow = (root, id) => pressedRow(root, petName(id));
 const petsLoaded = (root) => Boolean(petRow(root, 2));
-const alertText = (root) => text(elements(root).find((node) => node.attributes.role === "alert") ?? "");
-// A pet's token is the switch on its row.
+// A pressed pet's token is the switch on the right; why it failed stands under its word.
 const clickToken = (root, id) => {
-    const box = elements(petRow(root, id)).find((node) =>
-        String(node.attributes["aria-label"]).startsWith("Pet token for")
-    );
-    return box.listeners.change({ target: box });
+    const box = elements(petRow(root, id)).find((node) => node.attributes.role === "switch");
+    return box.listeners.change({ target: { checked: !box.attributes.checked } });
 };
+const tokenFailed = (root, id) =>
+    byClass(petRow(root, id), "press-switch__note")
+        .filter((node) => String(node.attributes.class).includes("is-failed"))
+        .map(text)
+        .join("");
+// Why granting tokens failed: with nothing pressed, over its button.
+const grantFailed = (root) =>
+    byClass(root, "press-pick__said")
+        .map(text)
+        .find((said) => /grant/.test(said)) ?? "";
 
 test("pets.js: removing a pet token saves the list without it", async () => {
     ola[606] = "2,5";
@@ -192,7 +200,7 @@ test("pets.js: removing a pet token saves the list without it", async () => {
     const since = requests.length;
     await clickToken(root, 2);
     await until(() => ola[606] === "5" && requests.slice(since).includes("POST /api/config/save"), "the token save");
-    assert.equal(alertText(root), "");
+    assert.equal(tokenFailed(root, 2), "");
 });
 
 test("pets.js: a token list the game doesn't keep shows the save failed", async () => {
@@ -202,8 +210,8 @@ test("pets.js: a token list the game doesn't keep shows the save failed", async 
     try {
         const saves = requests.filter((entry) => entry === "POST /api/config/save").length;
         await clickToken(root, 2);
-        await until(() => alertText(root), "the failure banner");
-        assert.equal(alertText(root), "Could not save pet token picks");
+        await until(() => tokenFailed(root, 2), "the reason");
+        assert.equal(tokenFailed(root, 2), "Could not save pet token picks");
         assert.equal(ola[606], "2,5");
         // The pet tiers aren't applied after a failed token save.
         assert.equal(requests.filter((entry) => entry === "POST /api/config/save").length, saves);
@@ -227,9 +235,9 @@ const grantButton = (root) =>
 test("pets.js: granting the missing tokens writes every source in one batch", async () => {
     grantFixture();
     const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
-    assert.equal(grantButton(root).attributes.hidden, false);
+    assert.equal(grantButton(root).parentNode.attributes.hidden, false);
     const writes = requests.length;
-    const outcome = await grantButton(root).listeners.click();
+    const outcome = await grantButton(root).listeners.click({ preventDefault() {} });
     assert.equal(outcome.ok, true);
     assert.equal(ola[605], 1);
     assert.equal(ola[615], 1);
@@ -237,7 +245,7 @@ test("pets.js: granting the missing tokens writes every source in one batch", as
         requests.slice(writes).filter((entry) => entry.includes("write")),
         ["POST /api/game/gga/write-many"]
     );
-    assert.equal(alertText(root), "");
+    assert.equal(grantFailed(root), "");
 });
 
 test("pets.js: a batch save of a value the game keeps raising shows success", async () => {
@@ -245,9 +253,9 @@ test("pets.js: a batch save of a value the game keeps raising shows success", as
     const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
     const stop = tickBetweenCalls(ola, 615, 1);
     try {
-        const outcome = await grantButton(root).listeners.click();
+        const outcome = await grantButton(root).listeners.click({ preventDefault() {} });
         assert.equal(outcome.ok, true);
-        assert.equal(alertText(root), "");
+        assert.equal(grantFailed(root), "");
     } finally {
         stop();
     }
@@ -258,10 +266,10 @@ test("pets.js: a grant the game doesn't keep shows as failed", async () => {
     const root = await openPage("src/ui/pages/world-1/pets/pets.js", petsLoaded);
     const restore = refuseWrites(ola, 615);
     try {
-        const outcome = await grantButton(root).listeners.click();
+        const outcome = await grantButton(root).listeners.click({ preventDefault() {} });
         assert.equal(outcome.ok, false);
-        await until(() => alertText(root), "the failure banner");
-        assert.equal(alertText(root), "Could not grant the missing pet tokens");
+        await until(() => grantFailed(root), "the reason");
+        assert.equal(grantFailed(root), "Could not grant the missing pet tokens");
         assert.equal(ola[615], 0);
     } finally {
         restore();

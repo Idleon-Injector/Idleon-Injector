@@ -133,12 +133,11 @@ export const PAGE_PARTS = {
         ["Bonus Exp", ""],
         ["Speed/hr", ""],
         ["Capacity", ""],
-        ["Points", ""],
-        ["Spent on", ""],
+        ["Max both bought", ""],
     ],
     "w1.bribes": [
-        ["Disable all", ""],
-        ["Enable all", ""],
+        ["Unpay all", ""],
+        ["Pay all for free", ""],
     ],
     "w1.forge": [
         ["New Forge Slot", ""],
@@ -148,16 +147,11 @@ export const PAGE_PARTS = {
         ["Bar Bonanza", ""],
         ["Puff Puff Go", ""],
     ],
-    "w1.oremunchers": [
-        ["Muncher", ""],
-        ["Foods", ""],
-    ],
     "w1.pets": [["Grant missing tokens", ""]],
     "w1.stamps": [
-        ["Relock", ""],
+        ["Exalted Stamp uses", ""],
         ["Unexalt all", ""],
         ["Exalt all", ""],
-        ["Gem shop", ""],
     ],
     "w1.starsigns": [["Randomize all", ""]],
     "w1.statues": [["Max Flair", ""]],

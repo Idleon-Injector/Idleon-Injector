@@ -2,10 +2,10 @@
 // clearing them takes it off the list. Startup cheats toggle, so with "w1" (every W1 cheat) listed it isn't added.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi, saveToSession } from "./page-shots/fake-api.mjs";
 
-const { router } = await createFakeApi();
+const { router, game } = await createFakeApi();
 await loadUi(router);
 // Click again places its tooltip on the next frame and on <body>, as in the menu.
 globalThis.requestAnimationFrame = () => {};
@@ -33,23 +33,28 @@ const byClass = (root, name) =>
     elements(root).filter((node) => String(node.attributes.class).split(" ").includes(name));
 
 const page = (await importRepo("src/ui/pages/world-1/pets/pets.js")).default.component();
-// A pet is a row: its tier a step picker (Off | Normal | Pets+), its token a switch.
-const rows = () => byClass(page, "pet-row");
+// A pet is a picture; pressed, its tier is a step picker on the right (Off | Normal | Pets+). Named by its name here.
+const tiles = () => byClass(page, "press-tile");
+const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
 const stepsOf = (row) => byClass(row, "step-picker__step");
-const tierOf = (row) => text(stepsOf(row).find((step) => step.attributes["aria-checked"] === "true"));
-const hasToken = (row) =>
-    elements(row).find((node) => String(node.attributes["aria-label"]).startsWith("Pet token for"))?.checked;
-// Pets left off, without a token: picking Normal on one chooses it.
+const tierOf = (name) =>
+    text(stepsOf(pressedRow(page, name)).find((step) => step.attributes["aria-checked"] === "true"));
+// Pets left off, without a token (their picture says that instead) and not owned.
 const plainPets = () =>
-    rows()
-        .filter((row) => tierOf(row) === "Off" && !hasToken(row))
-        .map((row) => stepsOf(row).find((step) => text(step) === "Normal"));
-await until(() => rows().length > 3, "the pets to load");
-// The row a tier step belongs to, and its pet's id.
-const rowOf = (step) => rows().find((row) => stepsOf(row).includes(step));
-const idOf = (step) => Number(rowOf(step).attributes["data-pet-id"]);
+    tiles()
+        .filter((tile) => text(byClass(tile, "press-tile__note")[0]) === "Off")
+        .map(nameOf);
+await until(() => tiles().length > 3, "the pets to load");
+const { CompanionDB } = game.gga.CustomLists.h;
+const petName = (id) => game.gga.MonsterDefinitionsGET.h[CompanionDB[id][0]].h.Name.replaceAll("_", " ");
+const idOf = (name) => CompanionDB.findIndex((_, id) => petName(id) === name);
 const buttonNamed = (name) => elements(page).find((node) => node.nodeName === "button" && text(node) === name);
 const press = (button) => button.listeners.click({ preventDefault() {}, stopPropagation() {}, currentTarget: button });
+// Picking Normal on a pet chooses it.
+const choose = async (name) => {
+    await until(() => pressedRow(page, name), `${name} on the right`);
+    return press(stepsOf(pressedRow(page, name)).find((step) => text(step) === "Normal"));
+};
 const saved = async (click) => {
     const count = saves.length;
     await click();
@@ -65,7 +70,7 @@ test("turning every chosen pet off asks in the tray, then takes w1 companion off
         cheatConfig: { w1: { companion: { companions: "0:0,1:1" } } },
     });
     const count = saves.length;
-    await press(buttonNamed("Off")); // the tray's All to Off
+    await press(buttonNamed("All off")); // nothing pressed: everything at once
     await new Promise((resolve) => setTimeout(resolve, 30));
     assert.match(text(byClass(page, "tabbed-list__tools-label")[0]), /^Turn off \d+ pets? in Set 1\?$/, "it asks");
     assert.equal(saves.length, count, "nothing is saved before the answer");
@@ -82,19 +87,19 @@ test("choosing a pet adds w1 companion to the startup cheats, once", async () =>
     await until(() => plainPets().length >= 3, "unselected pets");
     [first, second, third] = plainPets();
     await updateSessionConfig({ startupCheats: ["godlike reach"] });
-    assert.deepEqual(await saved(() => press(first)), ["godlike reach", "w1 companion"]);
+    assert.deepEqual(await saved(() => choose(first)), ["godlike reach", "w1 companion"]);
     await updateSessionConfig({ startupCheats: ["godlike reach", "w1 companion"] });
-    assert.deepEqual(await saved(() => press(second)), ["godlike reach", "w1 companion"]);
+    assert.deepEqual(await saved(() => choose(second)), ["godlike reach", "w1 companion"]);
 });
 
 test("with every W1 cheat on at start, choosing a pet adds nothing that would toggle it back off", async () => {
     await updateSessionConfig({ startupCheats: ["w1"] });
-    assert.deepEqual(await saved(() => press(third)), ["w1"]);
+    assert.deepEqual(await saved(() => choose(third)), ["w1"]);
 });
 
-// The file and the session took the choice and the game didn't: the reason is said on the page, and the row shows the
+// The file and the session took the choice and the game didn't: the reason is said on the page, and its tier shows the
 // read after it, what the file holds.
-test("a pet choice the game didn't take is said on the page, and its row shows what was saved", async () => {
+test("a pet choice the game didn't take is said on the page, and its tier shows what was saved", async () => {
     await until(() => plainPets().length >= 1, "an unselected pet");
     const [pet] = plainPets();
     const routes = router.routes.POST;
@@ -108,9 +113,9 @@ test("a pet choice the game didn't take is said on the page, and its row shows w
     });
     const count = saves.length;
     try {
-        await press(pet);
+        await choose(pet);
         await until(() => /The game is busy/.test(text(page)), "the reason on the page");
-        await until(() => tierOf(rowOf(pet)) === "Normal", "the row to show the saved choice");
+        await until(() => tierOf(pet) === "Normal", "its tier to show the saved choice");
         assert.equal(saves.length, count + 1, "the file took it first");
     } finally {
         routes.set("/api/config/save", save);
@@ -142,14 +147,14 @@ test("the read after a failed pet save can't put back what a newer save changed"
         return res.json(answer);
     });
     try {
-        press(failing);
+        choose(failing);
         await until(() => /The disk is full/.test(text(page)), "the failed save's reason");
         POST.set("/api/config/save", save);
-        await saved(() => press(chosen));
-        await until(() => tierOf(rowOf(chosen)) === "Normal", "the newer save's row to show it");
+        await saved(() => choose(chosen));
+        await until(() => tierOf(chosen) === "Normal", "the newer save's pet to show it");
         release();
         await new Promise((resolve) => setTimeout(resolve, 50));
-        assert.equal(tierOf(rowOf(chosen)), "Normal", "the older read is dropped");
+        assert.equal(tierOf(chosen), "Normal", "the older read is dropped");
     } finally {
         release();
         POST.set("/api/config/save", save);
@@ -179,7 +184,7 @@ test("a pet click keeps a pet Raw settings saved between its read and its save",
     t.after(() => router.routes.GET.set("/api/config", config));
 
     const count = saves.length;
-    press(clicked);
+    choose(clicked);
     await until(() => saves.length > count, "the config save");
     const saved = saves.at(-1).cheatConfig.w1.companion.companions.split(",");
     assert.ok(saved.includes(`${idOf(clicked)}:0`), "the clicked pet");

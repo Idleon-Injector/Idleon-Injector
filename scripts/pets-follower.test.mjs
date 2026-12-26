@@ -3,7 +3,7 @@
 // page reads back.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, request, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, request, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
@@ -37,11 +37,16 @@ const info = (root) => text(one(root, "character-picker__info"));
 const saveState = (root) => text(one(one(root, "follower-picker"), "save-state"));
 const options = (root) => byClass(one(root, "follower-picker"), "pick-in-place__option");
 const optionNames = (root) => options(root).map((node) => text(one(node, "pick-in-place__option-label")));
-// The pets whose row says "Follows you".
-const tagged = (root) =>
-    byClass(root, "pet-row__follows")
-        .filter((node) => !isHidden(node))
-        .map((node) => text(one(node.parentNode.parentNode.parentNode.parentNode, "account-row__name")));
+// Of a few pets, the ones that say "Follows you" once pressed.
+const tagged = async (root) => {
+    const says = [];
+    for (const name of ["Glunko Supreme", "Frog", "Bloque", "Sheepie"]) {
+        await until(() => pressedRow(root, name), `${name} on the right`);
+        const lines = byClass(pressedRow(root, name), "press-head__line");
+        if (lines.some((line) => !isHidden(line) && text(line).includes("Follows you"))) says.push(name);
+    }
+    return says;
+};
 // A pick resolves once its save ended (saved, failed or cancelled).
 const pick = (root, name) =>
     options(root)
@@ -111,7 +116,7 @@ const openPage = async (cheatOn, follower = "4,0,0,0,1", current = "11") => {
         body: JSON.stringify({ cheatConfig: { w1: { companion: { current } } } }),
     });
     root = (await importRepo("src/ui/pages/world-1/pets/pets.js")).default.component();
-    await until(() => followerName(root) && byClass(root, "pet-row").length, "the pets page");
+    await until(() => followerName(root) && byClass(root, "press-tile").length, "the pets page");
 };
 const sent = () => {
     const calls = [];
@@ -129,12 +134,12 @@ test("cheat on: any pet can be picked; the pick is saved in the config and the g
     assert.equal(followerName(root), "Glunko Supreme");
     assert.equal(info(root), "Any pet while the companion cheat is on.");
     assert.ok(optionNames(root).length > 50);
-    assert.deepEqual(tagged(root), ["Glunko Supreme"]);
+    assert.deepEqual(await tagged(root), ["Glunko Supreme"]);
     const calls = sent();
     await pick(root, "Frog");
     assert.equal(saveState(root), "saved");
     assert.equal(followerName(root), "Frog");
-    assert.deepEqual(tagged(root), ["Frog"]);
+    assert.deepEqual(await tagged(root), ["Frog"]);
     assert.equal(await configCurrent(), "10");
     assert.ok(requests.includes("POST /api/config/save"));
     assert.deepEqual(calls, []);
@@ -154,7 +159,7 @@ test("cheat off: only owned pets; the game's server sets the follower and the pa
     assert.deepEqual(calls, [3]);
     assert.equal(fixture.follower, "9,0,0,0,0");
     assert.equal(followerName(root), "Bloque");
-    assert.deepEqual(tagged(root), ["Bloque"]);
+    assert.deepEqual(await tagged(root), ["Bloque"]);
 });
 
 test("picking the pet that already follows asks nothing", async () => {
@@ -515,33 +520,30 @@ test("keyboard: Enter in the search picks the first pet that matches", async () 
 test("cheat on with no pick of the injector's: the line shows the game's own follower", async () => {
     await openPage(true, "4,0,0,0,1", "");
     assert.equal(followerName(root), "Sheepie");
-    assert.deepEqual(tagged(root), ["Sheepie"]);
+    assert.deepEqual(await tagged(root), ["Sheepie"]);
     await pick(root, "Frog");
     assert.equal(saveState(root), "saved");
     assert.equal(followerName(root), "Frog");
     assert.equal(await configCurrent(), "10");
 });
 
-test("the page says the game shows your own pets, and where to show the cheat's", async () => {
+test("the page says pets from here don't show in the game", async () => {
     await openPage(true);
-    assert.ok(
-        text(root).includes(
-            "Pets from here give their bonuses without showing in the game. Turn on Show in the pet menus to see them there."
-        )
-    );
+    assert.ok(text(root).includes("Pets from here give their bonuses without showing in the game."));
 });
 
 test("Show in the pet menus saves its setting, says what it costs, and goes back when it couldn't save", async () => {
-    const box = () => elements(one(root, "pets-show-in-game")).find((node) => node.nodeName === "input");
-    const note = () => text(one(root, "pets-show-in-game__note"));
+    const row = () =>
+        byClass(root, "press-switch").find((node) => text(one(node, "press-switch__word")) === "Show in the pet menus");
+    const box = () => elements(row()).find((node) => node.nodeName === "input");
+    const note = () => text(one(row(), "press-switch__note"));
     const stored = async () => (await request(router, "GET", "/api/config")).body.cheatConfig.w1.companion.showInGame;
     const flip = async (checked) => {
-        const target = { checked };
-        await box().listeners.change({ target });
-        return target.checked;
+        await box().listeners.change({ target: { checked } });
+        return Boolean(box().attributes.checked);
     };
     await openPage(true);
-    assert.equal(note(), "");
+    assert.equal(note(), "The game's menus show your own pets only.");
     assert.equal(await flip(true), true);
     assert.equal(await stored(), true);
     await until(() => note() === "No free pet pulls while it's on.", "what it costs");
@@ -566,5 +568,5 @@ test("Show in the pet menus saves its setting, says what it costs, and goes back
     assert.equal(await flip(true), true);
     assert.equal(await flip(false), false);
     assert.equal(await stored(), false);
-    await until(() => note() === "" && !/Couldn't save/.test(text(root)), "all calm again");
+    await until(() => /show your own pets only/.test(note()) && !/Couldn't save/.test(text(root)), "all calm again");
 });

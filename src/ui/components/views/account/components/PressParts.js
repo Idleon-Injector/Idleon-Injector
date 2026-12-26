@@ -73,6 +73,10 @@ export const useFailures = (press) => {
             const reasons = [...all].filter(([key]) => key.startsWith(start(id))).map(([, { val }]) => val);
             return notSaved(reasons.find((reason) => reason && !isMaybeSaved(reason)) ?? reasons.find(Boolean) ?? "");
         },
+        /** Another way saved the thing: none of its reasons holds any more. */
+        saved: (id) => {
+            for (const [key, failure] of all) if (key.startsWith(start(id))) failure.val = "";
+        },
         clear: () => {
             for (const failure of all.values()) failure.val = "";
         },
@@ -102,11 +106,14 @@ export const useTiles = (press) => {
 
 /**
  * A grid of tiles whose pictures stand in the middle of one box of `[width, height]` px each (the same as `pictureIn`'s).
- * Eight to a line, or `per`, and fewer where the boxes would touch; `small` keeps room beside each for its words
+ * Eight to a line, or `per`, and fewer where the boxes would touch or a tile would get narrower than `atLeast` px; `small` keeps room beside each for its words
  * (PressTile's `small`). In a narrow window `longWords` writes all its names a step smaller, so the longest word stays
  * whole, and `wraps` gives every note two lines, for the ones that don't fit on one.
  */
-export const BoxGrid = ({ box, per = 8, small = false, longWords = false, wraps = false, className = "" }, ...tiles) =>
+export const BoxGrid = (
+    { box, per = 8, small = false, atLeast = 76, longWords = false, wraps = false, className = "" },
+    ...tiles
+) =>
     PressGrid(
         {
             className: joinClasses(
@@ -117,7 +124,7 @@ export const BoxGrid = ({ box, per = 8, small = false, longWords = false, wraps 
             ),
             style: () => {
                 const [width, height] = boxOf(box);
-                const cell = small ? width + 112 : Math.max(76, width + 4);
+                const cell = small ? width + 112 : Math.max(atLeast, width + 4);
                 return `--art-w: ${width}; --art-h: ${height}; --press-per: ${per}; --press-cell: ${cell}px`;
             },
         },
@@ -198,22 +205,38 @@ export const PressAmount = ({ thing, label, max = Infinity, float = false, ...ro
 
 /**
  * A pick out of pictures that belongs to a pressed thing (a statue's tier): PressChoices, and under it a line for why the
- * last pick failed, whose room is always kept. A pick shows at once; one while another saves waits for its turn. `box` is the pictures' size,
- * `save(id)` writes the pick; `failure` as in useFailures.
+ * last pick failed, whose room is always kept. A pick shows at once; one while another saves waits for its turn. `box` is
+ * the pictures' size, `save(id)` writes the pick; `failure` as in useFailures, or what gives an option's own where each is
+ * a save by itself (PressFaces), with `said` for the line.
  */
-export const PressPick = ({ thing, label, box, failure, save, picked, className = "", ...choices }) => {
+export const PressPick = ({
+    thing,
+    label,
+    box,
+    failure,
+    save,
+    picked,
+    said = () => failure.val,
+    className = "",
+    ...choices
+}) => {
     const { run } = useWriteStatus();
     const inTurn = oneAtATime();
     const newest = van.state(null);
     const pick = async (id) => {
+        const alone = typeof failure === "function";
+        const own = alone ? failure(id) : failure;
         const mine = { id };
-        failure.val = "";
+        own.val = "";
         newest.val = mine;
-        const { ok, error } = await run(() => inTurn(() => save(id)));
+        const { ok, cancelled, error } = await run(() => inTurn(() => save(id)));
+        // Nothing left to change (a second press, or the game did it meanwhile) is no failure.
+        const reason = ok || cancelled ? "" : saveFailureReason(error);
+        if (alone) own.val = reason;
         // One picked meanwhile says how it went by itself.
         if (newest.rawVal !== mine) return;
         newest.val = null;
-        failure.val = ok ? "" : saveFailureReason(error);
+        own.val = reason;
     };
     return div(
         {
@@ -223,11 +246,11 @@ export const PressPick = ({ thing, label, box, failure, save, picked, className 
         },
         PressChoices({
             ...choices,
-            picked: () => (newest.val ? newest.val.id : picked()),
+            ...(picked && { picked: () => (newest.val ? newest.val.id : picked()) }),
             name: `${thing} ${label.toLowerCase()}`,
             onPick: pick,
         }),
-        p({ class: "press-pick__said", role: "status" }, () => failure.val)
+        p({ class: "press-pick__said", role: "status" }, said)
     );
 };
 
