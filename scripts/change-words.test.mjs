@@ -154,6 +154,7 @@ test("a pick out of a list goes by the option's name, without its quiet line, cl
         onPick: (id) => (picked.val = id),
         search: true,
     });
+    van.tags.div(panel); // on its page
     const option = (id) => panel.querySelector(`[data-id="${id}"]`);
     assert.deepEqual(turnOf(option("eclipse")), ["Lava", "Eclipse"]);
     assert.equal(turnOf(option("lava")), null, "the picked one again turns nothing");
