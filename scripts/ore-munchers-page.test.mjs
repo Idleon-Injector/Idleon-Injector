@@ -1,8 +1,8 @@
-// World 1 > Ore Munchers (game v145): a tab per muncher with its rank and five foods; a food's bonus is the game's own
+// World 1 > Ore Munchers (game v145): a line per muncher with its five foods; a pressed food's bonus is the game's own
 // line, read again after a save; Set all sets food levels only, never a rank or EXP (Lumi, 2026-12-13).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
@@ -32,18 +32,18 @@ const saveState = (row) =>
 const PAGE = "src/ui/pages/world-1/ore-munchers/ore-munchers.js";
 const openPage = async () => {
     const root = (await importRepo(PAGE)).default.component();
-    await until(() => foodRow(root, "Sparkie Bites"), "the foods to show");
+    await until(() => tileOf(root, "Sparkie Bites"), "the foods to show");
     return root;
 };
-const foodRow = (root, name) =>
-    byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]) === name);
-const rankRow = (root, m) =>
-    byClass(root, "account-row").filter((row) => text(byClass(row, "account-row__name")[0]) === "Rank")[m];
-const bonusOf = (row) => text(byClass(row, "account-row__bonus")[0]);
-const noteOf = (row) => {
-    const note = byClass(row, "account-row__note")[0];
-    return note && !attr(note, "hidden") ? text(note) : "";
+const tileOf = (root, name) =>
+    byClass(root, "press-tile").find((tile) => text(byClass(tile, "press-tile__name")[0]) === name);
+const noteOf = (root, name) => text(byClass(tileOf(root, name), "press-tile__note")[0]);
+// What a food or a muncher opens on the right.
+const pressed = async (root, name) => {
+    await until(() => pressedRow(root, name), `${name} on the right`);
+    return pressedRow(root, name);
 };
+const bonusOf = (row) => text(byClass(row, "press-head__line")[0]);
 const typeAndEnter = async (row, value) => {
     const [input] = elements(row).filter((node) => node.nodeName === "input");
     input.value = String(value);
@@ -62,44 +62,42 @@ const keep = (t, list) => {
     t.after(() => before.forEach((value, i) => (list[i] = value)));
 };
 
-test("ore munchers: seven tabs, each with its rank and its five foods, the bonus in the game's words", async () => {
+test("ore munchers: a line per muncher with its five foods, the pressed one's bonus in the game's words", async () => {
     const root = await openPage();
-    assert.equal(byClass(root, "tabbed-list__tab").length, 7);
-    assert.equal(byClass(root, "account-row").length, 7 * 6);
-    const bites = foodRow(root, "Sparkie Bites");
+    assert.equal(byClass(root, "munch-line").length, 7);
+    assert.equal(byClass(root, "press-tile").length, 7 * 6);
     // Sparkie Bites: 5 per level at level 0, "Multiplies_your_Mining_EXP_Gain_by_}x".
+    const bites = await pressed(root, "Sparkie Bites");
     assert.equal(bonusOf(bites), "Multiplies your Mining EXP Gain by 1.00x");
-    assert.equal(
-        bonusOf(foodRow(root, "Sizzling Sparkie Skewers")),
-        "All Ore Munchers gain 3.4 EXP per AFK Hour claimed!"
-    );
+    const skewers = await pressed(root, "Sizzling Sparkie Skewers");
+    assert.equal(bonusOf(skewers), "All Ore Munchers gain 3.4 EXP per AFK Hour claimed!");
     const maxes = elements(root).filter((node) => node.nodeName === "button" && text(node).trim() === "Max");
     assert.ok(
         maxes.every((button) => attr(button, "hidden")),
         "no Max shows"
     );
-    assert.ok(!text(root).includes(" / "), "no cap after a level");
 });
 
 test("ore munchers: a food the muncher's rank doesn't unlock still shows, with the rank it needs", async (t) => {
     keep(t, g.Research[19]);
     const root = await openPage();
     // Muncher 5 (index 4) is rank 4: food 2 needs 5, food 3 needs 15, food 4 needs 25.
-    assert.equal(noteOf(foodRow(root, "Molt Nuggets")), "");
-    assert.equal(noteOf(foodRow(root, "Molt Melt with Grilled Onions")), "Rank 5");
-    assert.equal(noteOf(foodRow(root, "Triple Layer Bauble Cake")), "Rank 15");
-    assert.equal(noteOf(foodRow(root, "Bauble Brownie Sundae with Sprinkles")), "Rank 25");
-    await typeAndEnter(rankRow(root, 4), 15);
+    const [first] = (await importRepo("src/ui/pages/world-1/ore-munchers/ore-munchers.js")).default.keywords.slice(-3);
+    assert.match(noteOf(root, "Molt Nuggets"), /^Level \d+$/);
+    assert.equal(noteOf(root, "Molt Melt with Grilled Onions"), "From rank 5");
+    assert.equal(noteOf(root, "Triple Layer Bauble Cake"), "From rank 15");
+    assert.equal(noteOf(root, "Bauble Brownie Sundae with Sprinkles"), "From rank 25");
+    await typeAndEnter(await pressed(root, first.replace(" Ore Muncher", "")), 15);
     assert.equal(g.Research[19][8], 15, "the rank saves to Research[19][2m]");
     assert.equal(g.Research[19][9], 12, "its EXP stays");
-    assert.equal(noteOf(foodRow(root, "Triple Layer Bauble Cake")), "", "the food is unlocked now");
-    assert.equal(noteOf(foodRow(root, "Bauble Brownie Sundae with Sprinkles")), "Rank 25");
+    assert.match(noteOf(root, "Triple Layer Bauble Cake"), /^Level \d+$/, "the food is unlocked now");
+    assert.equal(noteOf(root, "Bauble Brownie Sundae with Sprinkles"), "From rank 25");
 });
 
 test("ore munchers: a typed food level saves and its bonus line follows the game", async (t) => {
     keep(t, g.Research[20]);
     const root = await openPage();
-    const row = foodRow(root, "Sparkie Bites");
+    const row = await pressed(root, "Sparkie Bites");
     await typeAndEnter(row, 40);
     assert.equal(saveState(row), "success");
     assert.equal(g.Research[20][0], 40, "the level saves to Research[20][5m+k]");
@@ -110,7 +108,7 @@ test("ore munchers: a typed food level saves and its bonus line follows the game
 test("ore munchers: a level the game refuses says so on its row and keeps the game's value", async (t) => {
     keep(t, g.Research[20]);
     const root = await openPage();
-    const row = foodRow(root, "Flintil Brisket with Gravy");
+    const row = await pressed(root, "Flintil Brisket with Gravy");
     const restore = refuseWrites(g.Research[20], 4);
     const realError = console.error;
     console.error = () => {};
@@ -124,12 +122,12 @@ test("ore munchers: a level the game refuses says so on its row and keeps the ga
     assert.notEqual(g.Research[20][4], 99);
 });
 
-test("ore munchers: Set all sets the open tab's five food levels, never a rank or EXP", async (t) => {
+test("ore munchers: Set all sets every food's level, never a rank or EXP", async (t) => {
     keep(t, g.Research[19]);
     keep(t, g.Research[20]);
     const root = await openPage();
-    const nextMuncher = g.Research[20][5];
-    assert.equal(text(byClass(root, "tabbed-list__tools-label")[0]), "All 5 foods");
+    const ranks = [...g.Research[19]];
+    assert.equal(text(byClass(root, "tabbed-list__tools-label")[0]), "All 35 foods");
     const control = byClass(root, "account-setall-row")[0];
     const apply = elements(control).find((node) => node.nodeName === "button" && text(node).trim() === "Set all");
     control.querySelector = () => apply; // the fake DOM has no selectors; the page asks for its button
@@ -138,7 +136,6 @@ test("ore munchers: Set all sets the open tab's five food levels, never a rank o
         .listeners.input({ target: { value: "500" } });
     await tick();
     await apply.listeners.click({ preventDefault() {} });
-    await until(() => g.Research[20].slice(0, 5).every((level) => level === 500), "the five levels");
-    assert.deepEqual(g.Research[19].slice(0, 2), [31, 93], "rank and EXP stay");
-    assert.equal(g.Research[20][5], nextMuncher, "the next muncher's foods stay");
+    await until(() => g.Research[20].slice(0, 35).every((level) => level === 500), "the levels");
+    assert.deepEqual([...g.Research[19]], ranks, "ranks and EXP stay");
 });

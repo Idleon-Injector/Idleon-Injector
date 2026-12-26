@@ -877,6 +877,17 @@
     padding: 0 18px;
     background: var(--c-btn);
 }
+/* Four of them on one line; where that is too narrow two and two, so none stands alone on a second line. */
+.press-values--all .press-buttons.is-four {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(calc(50% - 4px), max(calc(25% - 6px), calc((384px - 100%) * 999))), 1fr)
+    );
+}
+.viewport .press-values--all .press-buttons.is-four > .account-btn {
+    padding: 0 6px;
+}
 /* With no field over them they stand where the number is. */
 .press-values--all .press-buttons.is-alone {
     grid-row: 3;
@@ -940,6 +951,10 @@
 }
 .no-pictures .press-values--all {
     column-gap: 0;
+}
+/* What a picture would say stands after the number ("250 · Exalted"). */
+.no-pictures .press-tile__note {
+    white-space: normal;
 }
 /* The number under its name still. */
 .viewport .no-pictures .press-tile--small {

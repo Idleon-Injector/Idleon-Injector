@@ -151,7 +151,7 @@ const STACK = [15, 7, 0];
 const BallotMeritocracyPage = () => {
     // The cheat isn't an automation, so its entry is the page's: what the cheat states say, read with the page.
     const main = van.state(null);
-    const mainNode = div({ class: "votes-main" });
+    const mainNode = div({ class: "auto-main" });
     const bonuses = new Map(); // id -> { id, kind, name, picture, text, gain, gives, stands, failed, refused, tile }
     const ids = van.state([]);
     const pictures = van.state(false);
@@ -185,7 +185,7 @@ const BallotMeritocracyPage = () => {
                     counts(bonus)
                         ? ""
                         : span(
-                              { class: "votes-off" },
+                              { class: "press-off" },
                               counts(bonus) === null ? " Not known if it counts" : " Doesn't count"
                           )
                 ),
@@ -432,7 +432,7 @@ const BallotMeritocracyPage = () => {
     };
     const tray = ToolsTray({ activeId: van.state(""), toolsLabel: bulk.label, tools: (_, ask) => bulk.tools(ask) });
     const rest = div(
-        { class: "press-values press-values--all" },
+        { class: "press-values press-values--all auto-rest" },
         div(
             { class: "press-head__art press-stack", "aria-hidden": "true" },
             ...STACK.map((at) =>
@@ -444,12 +444,13 @@ const BallotMeritocracyPage = () => {
             )
         ),
         div(
-            {
-                class: () => joinClasses("press-values__where", said.val?.kind === "failed" && "is-said"),
-                hidden: () => Boolean(tray.asking.val),
-            },
-            span({ role: "status" }, () => said.val?.text ?? countLine()),
-            SaveAgain()
+            { class: "auto-rest__title" },
+            bulk.label,
+            div(
+                { class: () => joinClasses("press-values__where", said.val?.kind === "failed" && "is-said") },
+                span({ role: "status" }, () => said.val?.text ?? countLine()),
+                SaveAgain()
+            )
         ),
         mainNode,
         tray.node
@@ -459,7 +460,7 @@ const BallotMeritocracyPage = () => {
     // is a sheet (over the list).
     const Notice = (here) =>
         div(
-            { class: "votes-notice", hidden: () => !said.val || !here() },
+            { class: "auto-notice", hidden: () => !said.val || !here() },
             Said({ said, className: "said--line" }),
             SaveAgain()
         );
@@ -512,7 +513,7 @@ const BallotMeritocracyPage = () => {
             {
                 class: () =>
                     joinClasses(
-                        "account-list account-list--tabbed press-boxed votes-page",
+                        "account-list account-list--tabbed press-boxed auto-press votes-page",
                         !pictures.val && "no-pictures"
                     ),
             },

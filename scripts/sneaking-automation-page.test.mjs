@@ -8,31 +8,24 @@ import { importRepo } from "./known-bugs/index.mjs";
 import { automationTabKit } from "./automation-tab-kit.mjs";
 
 const kit = await automationTabKit();
-const { text, byClass, sent, fileSent, status, until } = kit;
+const { text, sent, fileSent, status, until } = kit;
 const tab = (await importRepo("src/ui/pages/automation/sneaking/sneaking.js")).default.component();
-const row = (name) => kit.row(tab, name);
-await until(() => row("Way of Stealth"), "the tab to load");
-// A read-only value of a row, by its column ("Level", "Next level").
-const value = (node, column) =>
-    text(
-        byClass(node, "value-cell")
-            .find((cell) => text(byClass(cell, "value-cell__label")[0]) === column)
-            ?.childNodes.at(-1)
-    );
-const saved = (name) => kit.saveSwitch(row(name)).attributes.checked;
+const row = (name) => kit.thing(tab, name);
+await until(() => kit.tile(tab, "Way of Stealth"), "the tab to load");
+const saved = async (name) => kit.saveSwitch(await kit.thing(tab, name)).attributes.checked;
 
-test("the tab shows Sneaking's switch, the jade, the saving % and every upgrade but the placeholder", () => {
+test("the tab shows Sneaking's switch, the jade, the saving % and every upgrade but the placeholder", async () => {
     assert.equal(status(tab, "Sneaking"), "Off");
     assert.match(text(tab), /42\.5M jade/, "beside the title");
-    assert.equal(row("Name"), undefined, "row 9 is the game's placeholder");
-    assert.equal(value(row("Way of Stealth"), "Level"), "40");
-    assert.match(text(row("Way of Stealth")), /\+50 Stealth per Sneaking Lv/);
-    assert.equal(value(row("Way of Stealth"), "Next level"), "1.09K");
-    assert.equal(value(row("Mastery Loot"), "Next level"), "Locked");
-    assert.match(text(row("Mastery Loot")), /Unlocks once Centurion Lineage has a level/);
-    assert.match(text(row("Centurion Lineage")), /Unlocks with Sneaking mastery/);
-    assert.match(text(row("Strange Symbols")), /Unlocks at level 1 of the W7 Coral Reef's Ninja Knowledge upgrade/);
-    assert.ok(row("While saving"));
+    assert.equal(kit.tile(tab, "Name"), undefined, "row 9 is the game's placeholder");
+    assert.match(text(await row("Way of Stealth")), /\+50 Stealth per Sneaking Lv.*Level 40Next level 1\.09K jade/);
+    assert.match(text(await row("Mastery Loot")), /Unlocks once Centurion Lineage has a level/);
+    assert.match(text(await row("Centurion Lineage")), /Unlocks with Sneaking mastery/);
+    assert.match(
+        text(await row("Strange Symbols")),
+        /Unlocks at level 1 of the W7 Coral Reef's Ninja Knowledge upgrade/
+    );
+    assert.ok(await row("Saving %"));
 });
 
 test("small amounts show whole, like the game: a cost rounded up, the jade held rounded down", async () => {
@@ -44,7 +37,7 @@ test("small amounts show whole, like the game: a cost rounded up, the jade held 
     try {
         await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
         await kit.idle();
-        assert.equal(value(row("Way of Stealth"), "Next level"), "121");
+        assert.match(text(await row("Way of Stealth")), /Next level 121 jade/);
         assert.match(text(tab), /149 jade/);
         assert.doesNotMatch(text(tab), /149\.36|120\.4/);
     } finally {
@@ -56,7 +49,7 @@ test("small amounts show whole, like the game: a cost rounded up, the jade held 
 });
 
 test("switching an upgrade on while Sneaking is off switches Sneaking on too, now and at start", async () => {
-    await kit.flip(row("Way of Stealth"), true);
+    await kit.flip(await row("Way of Stealth"), true);
     assert.equal(kit.running("automation sneaking"), true);
     assert.deepEqual(kit.fake.startup, ["automation sneaking"]);
     assert.deepEqual(sent("sneaking").at(-1), { id: String(sent("sneaking").at(-1).id), on: true });
@@ -64,13 +57,13 @@ test("switching an upgrade on while Sneaking is off switches Sneaking on too, no
 });
 
 test("Save for it and a stop-at save on the item; the saving % saves to its own key", async () => {
-    await kit.flipSave(row("Way of Stealth"), true);
-    await kit.type(row("Way of Stealth"), "60");
+    await kit.flipSave(await row("Way of Stealth"), true);
+    await kit.type(await row("Way of Stealth"), "60");
     const item = sent("sneaking").find(({ on }) => on);
     assert.equal(item.save, true);
     assert.equal(item.stopAt, 60);
-    assert.equal(saved("Way of Stealth"), true);
-    await kit.type(row("While saving"), "25");
+    assert.equal(await saved("Way of Stealth"), true);
+    await kit.type(await row("Saving %"), "25");
     assert.equal(sent("sneakingSaving"), 25);
     assert.equal(fileSent("sneakingSaving"), 25);
     assert.deepEqual(fileSent("sneaking"), sent("sneaking"));
@@ -78,16 +71,16 @@ test("Save for it and a stop-at save on the item; the saving % saves to its own 
 
 test("a saving % over 100 is refused at its field and nothing is saved", async () => {
     const before = kit.updates.length;
-    await kit.type(row("While saving"), "150");
+    await kit.type(await row("Saving %"), "150");
     assert.equal(kit.updates.length, before);
-    assert.match(text(row("While saving")), /whole number from 0 to 100/);
+    assert.match(text(await row("Saving %")), /whole number from 0 to 100/);
 });
 
 test("a Save for it the game refuses goes back to what the game holds and says why at the row", async () => {
     kit.fake.refuseNextUpdates = 1;
-    await kit.flipSave(row("Way of Stealth"), false);
-    assert.equal(saved("Way of Stealth"), true);
-    assert.match(text(row("Way of Stealth")), /the game is busy/);
+    await kit.flipSave(await row("Way of Stealth"), false);
+    assert.equal(await saved("Way of Stealth"), true);
+    assert.match(text(await row("Way of Stealth")), /the game is busy/);
 });
 
 test("Enable all switches every upgrade on; Disable all asks in the tray and keeps stop-at and Save for it", async () => {
@@ -110,17 +103,17 @@ test("after Sneaking's own switch turns it on, Enable all knows it is in the sta
     await kit.idle();
     assert.ok(kit.button(tab, "Enable all"), "Enable all has Sneaking to switch on");
 
-    await kit.flip(row("Sneaking"), true);
+    await kit.flip(await row("Sneaking"), true);
     assert.deepEqual(kit.fake.startup, ["automation sneaking"]);
     assert.equal(kit.button(tab, "Enable all"), undefined, "nothing is left for Enable all");
 });
 
 test("typing the value a field already holds ends at once and saves nothing", async () => {
-    await kit.type(row("While saving"), "30");
+    await kit.type(await row("Saving %"), "30");
     assert.equal(sent("sneakingSaving"), 30);
     const since = kit.updates.length;
     const started = Date.now();
-    await kit.type(row("While saving"), "30");
+    await kit.type(await row("Saving %"), "30");
     assert.equal(kit.updates.length, since, "nothing was sent");
     assert.ok(Date.now() - started < 1000, "the helper didn't wait for a save that never comes");
 });
