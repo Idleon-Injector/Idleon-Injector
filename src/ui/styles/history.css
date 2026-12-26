@@ -309,6 +309,34 @@
     min-width: 102px; /* Undo as wide as Undo all, so both stand in one column */
     gap: 6px;
 }
+/* The question in Put back's place; in a smaller window under the line, so its name keeps its room (it is the last line). */
+.viewport .change-group__ask .tabbed-list__tools {
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+}
+.viewport .change-group__ask .tabbed-list__tools-label {
+    flex: 0 1 auto;
+    padding: 0;
+    line-height: 1.35;
+}
+.viewport .change-group__ask .tabbed-list__tools-row {
+    flex: none;
+    padding: 0;
+}
+@media (max-width: 1279px) {
+    .change-group.is-asking > .account-row__controls {
+        grid-area: 2 / 1 / auto / -1;
+    }
+}
+@media (max-width: 600px) {
+    .viewport .change-group__ask .tabbed-list__tools {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+}
 .change-group.is-undone {
     animation: confirm-wash 800ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
