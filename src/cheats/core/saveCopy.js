@@ -113,7 +113,9 @@ const placeOf = (path) => {
     } else if ((found = at(/^StampLevel\[([012])\]\[(\d+)(?:…(\d+))?\]$/))) {
         const code = `Stamp${STAMP_LETTERS[found[0]]}${Number(found[1]) + 1}`;
         place = { kind: "stamp", tab: Number(found[0]), ...run(found[1], found[2]), ...item(code, found[2]) };
-    } else if ((found = at(/^OptionsListAccount\[(\d+)\]$/))) place = { kind: "option", n: Number(found[0]) };
+    } else if ((found = at(/^RoyalMaps\[(\d+)\]\[/)))
+        place = { kind: "outpost", n: Number(found[0]) + 1, name: cList.MapDispName[found[0]] };
+    else if ((found = at(/^OptionsListAccount\[(\d+)\]$/))) place = { kind: "option", n: Number(found[0]) };
     return place && { ...place, ...(owner && { owner }) };
 };
 
@@ -143,7 +145,7 @@ const shadowban = () => {
  * NaNs) is one problem: "CauldronInfo[4][0…86]", with its `count`.
  * A problem the page can fix by itself carries `fix`: the writes for writeGamePaths, each guarded by the broken value
  * (`expect`). Only single values of the character in play or the account: NaN and Infinity become 0, a vial over 13
- * becomes 13. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
+ * becomes 13, an outpost's link to nothing is taken off. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
  * any item amount becomes 1 at least while its slot still holds an item. Another
  * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here.
  * @returns {{ gameVersion: any, character: string, players: string[], guild: any, inPlay: boolean, shadowban: { why: string[] } | null, problems: Array<{ path: string, what: string, limit: string, count: number, fix?: Array<{ path: string, value: number, expect: number }> }>, total: number }}
@@ -268,6 +270,27 @@ export function checkSave() {
                     level > 13 &&
                     add(`${key}[4][${i}]`, `is ${level}`, "Vials go up to 13", { value: 13, expect: level })
             );
+        // An outpost's two links ([8], [9], -1 for none): a depot or a savage ([10] is 0 or 2) links to a resource node, a
+        // support camp (1) to an outpost, as 1000 + its map. A depot left on 1015 stops the game's collecting from then on.
+        if (key === "RoyalMaps" && Array.isArray(value))
+            value.forEach((row, map) => {
+                if (!(row?.length > 2)) return;
+                const camp = row[10] === 1;
+                for (const i of [8, 9])
+                    if (
+                        row[i] >= 0 &&
+                        !(camp ? cList.MapDetails[row[i] - 1000] : cList.RoyalResources[row[i]]?.[3] >= 0)
+                    )
+                        add(
+                            `${key}[${map}][${i}]`,
+                            `links to something that isn't ${camp ? "an outpost" : "a node"}`,
+                            "",
+                            {
+                                value: -1,
+                                expect: row[i],
+                            }
+                        );
+            });
     }
     return {
         gameVersion: gga.OptionsListAccount[241],

@@ -2,7 +2,7 @@
  * Support (#411): what the account check finds in the save, then three steps to get help from lumbot. The check is
  * read fresh each time the page opens and after each Fix; the help report reads the same check, so the two match.
  * Fix is offered only where the check says how (a single value: NaN, Infinity, an amount's fraction, a vial over 13),
- * and the server copies the save first ("Before fix"), so History > Save copies takes it back. Copy report builds the help report fresh on each press (the
+ * and the server copies the save first ("Before fix"), so History > Backups takes it back. Copy report builds the help report fresh on each press (the
  * server's /api/support-report) and puts it on the clipboard; Open Discord goes to #ask-lumbot; the player pastes it in
  * their thread. The report itself stays folded away under "See what's in it" (Lumi: shown in full it "makes the page
  * scary"), and opening it shows the exact text that gets pasted.
@@ -88,6 +88,7 @@ const placeWords = ({ path, place }) => {
     } else if (place.kind === "vial") text = place.name ? normalCase(place.name) : `Vial${many} ${numbers}`;
     else if (place.kind === "stamp")
         text = place.name ? cleanName(place.name) : `Stamp${many} ${numbers} in ${STAMP_TABS[place.tab]}`;
+    else if (place.kind === "outpost") text = `The outpost on ${cleanName(place.name, `map ${place.n}`)}`;
     else text = `Account option ${numbers}`;
     return { text, kind: place.kind };
 };
