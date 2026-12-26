@@ -130,3 +130,18 @@ test("a page cheat's setting picked from search opens in the Cheats area, not on
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(isOpen(last), false, "the page's panel stays as it was");
 });
+
+// The list and a cheat's strength take each other's place under the pointer.
+test("the second press of a double press on a cheat's name does nothing on what came up there", async () => {
+    const content = createElement("div");
+    const panel = SystemCheats(first.page, content);
+    const heard = (more) => {
+        let stopped = false;
+        const e = { isTrusted: true, preventDefault() {}, stopPropagation: () => (stopped = true), ...more };
+        panel.listeners.click(e);
+        return stopped;
+    };
+    await until(() => heard({ timeStamp: performance.now() }), "the list just came up");
+    assert.equal(heard({ timeStamp: performance.now() + 400 }), false, "a new press");
+    assert.equal(heard({ timeStamp: performance.now(), isTrusted: false }), false, "one the page makes itself");
+});

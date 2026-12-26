@@ -20,8 +20,8 @@ export function collectBoxes(doc) {
     const idOf = (el) => ids.get(el) ?? ids.set(el, ids.size).get(el);
     const CONTROL = "button, a[href], select, textarea, input, .number-input-wrapper, .toggle-switch, [role=switch]";
     // A cheat row's Autostart takes the end of its command's line, which fades out before it (system-cheats.css); so
-    // does a picture row before its arrows (picture-row.css).
-    const OVER = ".auto-start, .picture-row__more";
+    // does a picture row before its arrows (picture-row.css), and a cheat's setting before Free and Reset (strength.css).
+    const OVER = ".auto-start, .picture-row__more, .strength__row .account-btn";
     const solid = (style) => /^rgb\(|, 1\)$/.test(style.backgroundColor);
     const filled = (style) =>
         !/, 0\)$/.test(style.backgroundColor) ||
@@ -406,6 +406,8 @@ export function unevenColumns(doc) {
 export const sidewaysLists = (doc) =>
     [...doc.querySelectorAll(".tabbed-list__body")]
         .filter((list) => list.clientWidth && list.scrollWidth > list.clientWidth + 1)
+        // What only reaches past it, like the ground of a row on the right side, can't be scrolled to.
+        .filter((list) => doc.defaultView.getComputedStyle(list).overflowX !== "visible")
         .map((list) => `the list scrolls sideways (${list.scrollWidth - list.clientWidth}px)`);
 
 /**

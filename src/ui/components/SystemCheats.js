@@ -30,7 +30,7 @@ import { AccountRow, RowMore, RowTitles } from "./views/account/components/Accou
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import { Strength } from "./Strength.js";
 import { joinClasses } from "./views/account/accountShared.js";
-import { Said, clickAgain, plainReason, replay, useSaid } from "./inPlace.js";
+import { Said, clickAgain, isSecondPress, plainReason, replay, useSaid } from "./inPlace.js";
 import { PagePicture } from "./PagePicture.js";
 import { withTooltip } from "./Tooltip.js";
 import { isPinned, setPinned, takePins } from "../menu/pins.js";
@@ -352,8 +352,6 @@ export const CheatRow = (
 
 /** The cheats column beside a page: the gap before it, its narrowest and widest width, and a row's own room, in px. */
 export const SIDE = { gap: 48, min: 280, max: 330, out: 14 };
-/** A cheat's strength takes that column on to the window's edge (`edge` from it), up to `max`; under `narrow` its rows save room. */
-const DEEP = { edge: 14, max: 540, narrow: 430 };
 
 // The newest search hit a panel showed, so a panel made later for another tab doesn't show it again.
 let shownFocus = 0;
@@ -394,7 +392,6 @@ export const SystemCheats = (page, content) => {
     const side = van.state(false);
     const open = van.state(false);
     const openId = van.state(null);
-    const narrow = van.state(false);
     // The config: how strong the cheats are, read again each time the page is shown (Raw settings may have changed it).
     // Each save reads its own back.
     const { config, loadFailed, load } = useCheatsConfig();
@@ -483,7 +480,7 @@ export const SystemCheats = (page, content) => {
     const panel = aside(
         {
             class: () =>
-                `system-cheats ${side.val ? "is-side" : "is-folded"}${open.val ? " is-open" : ""}${openId.val ? " is-deep" : ""}${narrow.val ? " is-narrow" : ""}`,
+                `system-cheats ${side.val ? "is-side" : "is-folded"}${open.val ? " is-open" : ""}${openId.val ? " is-deep" : ""}`,
             "aria-label": `${page.tab ?? page.system} cheats`,
             onkeydown: (e) => {
                 if (e.key !== "Escape") return;
@@ -513,6 +510,24 @@ export const SystemCheats = (page, content) => {
         ),
         pane
     );
+
+    // The list and a cheat's strength take each other's place under the pointer: the second press of a double one is none
+    // on what came up there.
+    let changedAt = -Infinity;
+    van.derive(() => {
+        void openId.val;
+        changedAt = performance.now();
+    });
+    for (const type of ["pointerdown", "mousedown", "click"])
+        panel.addEventListener(
+            type,
+            (e) => {
+                if (!isSecondPress(e, changedAt)) return;
+                e.preventDefault();
+                e.stopPropagation();
+            },
+            true
+        );
 
     // A search hit that came before the panel was in the page; place() shows it once the panel is.
     let showWhenPlaced = null;
@@ -560,6 +575,33 @@ export const SystemCheats = (page, content) => {
         show();
     });
 
+    // Under a pressed thing (PressPage.js) a cheat's strength stands in the cheats' place while the window has room for all
+    // of it there; else it takes the whole side from its top, and what stood there is back once it closes.
+    let taken = null; // the side it stands in now
+    const fit = () => {
+        const box = openId.rawVal && side.rawVal ? panel.closest(".press-side") : null;
+        if (taken && taken !== box) taken.classList.remove("is-cheat", "is-cheat-full");
+        taken = box;
+        pane.style.cssText = "";
+        if (!box) return;
+        const room = box.clientHeight - 8;
+        // A long list scrolled up begins over the side's top, where nobody could see it.
+        const from = Math.max(0, panel.getBoundingClientRect().top - box.getBoundingClientRect().top);
+        const isFull = from + pane.offsetHeight > room;
+        const top = isFull ? 0 : from;
+        box.classList.add("is-cheat");
+        box.classList.toggle("is-cheat-full", isFull);
+        pane.style.top = `${box.scrollTop + top}px`;
+        pane.style.maxHeight = `${room - top}px`;
+    };
+    const sized = new ResizeObserver(fit);
+    sized.observe(pane);
+    // Another thing pressed on the page shows where it stands, or over it out of sight: the side is that one's again.
+    content.addEventListener("click", ({ target }) => {
+        if (!taken || taken.contains(target)) return;
+        if (taken.scrollTop || taken.classList.contains("is-cheat-full")) openId.val = null;
+    });
+
     // Beside the page when the room right of it holds the panel, else under its title. Measured, not a media query: the
     // sidebar may be open or folded. PageFrame.js balances the page and this column in the window; the panel starts
     // under the search, and stands still while the list scrolls.
@@ -594,8 +636,8 @@ export const SystemCheats = (page, content) => {
         const slot = slots.find((each) => each.clientWidth) ?? slots[0];
         if (slot?.clientWidth) {
             side.val = true;
-            narrow.val = slot.clientWidth < DEEP.narrow;
             if (panel.parentElement !== slot) slot.append(panel);
+            fit();
             return shown();
         }
         // The column stands at the same place on every page, a narrower page's too (PageFrame).
@@ -611,11 +653,7 @@ export const SystemCheats = (page, content) => {
             panel.style.setProperty("--cheats-left", `${left}px`);
             panel.style.setProperty("--cheats-top", `${top}px`);
             panel.style.setProperty("--cheats-width", `${Math.min(room, SIDE.max)}px`);
-            const deepWidth = Math.min(window.innerWidth - left - DEEP.edge, DEEP.max);
-            panel.style.setProperty("--deep-width", `${deepWidth}px`);
-            narrow.val = deepWidth < DEEP.narrow;
         } else {
-            narrow.val = box.clientWidth < DEEP.narrow + 2 * DEEP.edge;
             if (panel.previousElementSibling !== header) header.after(panel);
         }
         return shown();

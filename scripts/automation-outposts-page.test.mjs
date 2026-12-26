@@ -40,3 +40,8 @@ test("a switch, a stop-at and Save for it save on the upgrade, and the first one
     assert.equal(sent("outposts").find(({ id }) => id === "collect").on, true, "the nodes stay on");
     await until(() => note(tab, "Expanded Barracks") === "Lv 2 to 3", "the tile to say its levels");
 });
+
+// Live test of the new pages: "Settings" opened an empty sheet where the page is narrow.
+test("on a narrow page the button names what is behind it", () => {
+    assert.deepEqual(kit.byClass(tab, "press-all").map(text), ["Last done"]);
+});

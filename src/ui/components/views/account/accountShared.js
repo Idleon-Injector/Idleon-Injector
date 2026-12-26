@@ -181,7 +181,11 @@ export const largeParser = (display) => {
 export const cleanName = (raw, fallback = "", { stripMarker = false } = {}) => {
     const base = String(raw ?? fallback);
     const normalized = stripMarker ? base.replace(/製.*$/, "") : base;
-    return normalized.replace(/[|_]/g, " ").trim();
+    // "Knockout!_(#)": the game puts a number of its own there.
+    return normalized
+        .replace(/_?\(#\)/g, "")
+        .replace(/[|_]/g, " ")
+        .trim();
 };
 
 export const cleanNameEffect = (raw, fallback = "") =>
