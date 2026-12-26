@@ -14,6 +14,11 @@
     margin-right: -1px;
     margin-left: -1px;
 }
+/* A long name takes as many lines as it needs, never a cut; set as tight as in wide tiles, the longest word is whole. */
+.upgrades-page .press-tile__name.press-tile__name {
+    -webkit-line-clamp: none;
+    letter-spacing: -0.01em;
+}
 /* What the page has besides: small tiles, each over one and a half of the grid's. */
 .upgrades-page .press-grid.press-stats {
     grid-template-columns: repeat(auto-fill, minmax(min(188px, calc(50% - 1px)), 1fr));
@@ -34,7 +39,6 @@
 .upgrades-page .press-grid--own .press-tile__name {
     /* Air between two names side by side; only a word that needs it gets the whole tile. */
     max-width: max(calc(100% - 8px), min(calc(100% + 6px), calc(var(--word) * 1.16)));
-    -webkit-line-clamp: 3;
 }
 /* The game's board: squares with only their level on them, a wash rising with it. */
 .upgrades-page .press-grid.press-grid--board {
@@ -102,7 +106,7 @@
     display: none;
 }
 /* Lit or dim says it; a screen reader still hears it. */
-.press-grid--words .press-tile:not(.is-failed) .press-tile__note {
+.press-grid--words:not(.has-levels) .press-tile:not(.is-failed) .press-tile__note {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -141,6 +145,14 @@
 }
 .press-page:not([data-press-sheet]) .press-part > .account-section__header.is-unnamed {
     display: none;
+}
+/* Hundreds of tiles: one that changes lays out and paints itself only. Not content-visibility: Chrome then lays out every
+   tile by itself for the first Tab, 12 seconds of it on the Slab. */
+.press-grid--many .press-tile {
+    contain: content;
+}
+.press-missing {
+    align-self: center;
 }
 .press-level.is-short > span {
     font-weight: 600;
@@ -232,6 +244,12 @@
     gap: 14px 22px;
     justify-content: flex-start;
 }
+/* Three stay on one line ("Both markets", "Day Market", "Night Market"). */
+.viewport .press-values .press-choices.press-jobs.is-three {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 14px;
+}
 .viewport .press-values .press-choices.press-jobs.is-many {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
@@ -242,10 +260,6 @@
     --art-w: 96;
     --art-h: 66;
     --art-scale: 1;
-}
-/* Three stay on one line beside the list. */
-.viewport .press-values .press-choices.press-jobs.is-three {
-    gap: 14px 12px;
 }
 .upgrades-page .press-jobs.is-three .press-choice__art,
 .upgrades-page .press-jobs.is-three .press-choice__art img {

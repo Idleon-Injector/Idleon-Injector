@@ -58,7 +58,7 @@ export function defineAutomation(spec) {
 }
 
 // A name as the game writes it, for a line: "Bettah_Tools" and "ROID_RAGIN" as "Bettah Tools" and "Roid Ragin".
-function inWords(name) {
+export function inWords(name) {
     const words = String(name)
         .replace(/製.*$/, "")
         .replace(/[$_|]+/g, " ")

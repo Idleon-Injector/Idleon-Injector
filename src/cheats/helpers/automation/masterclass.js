@@ -20,7 +20,7 @@
 
 import { logDone } from "../../core/automations.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 const NO_MAX = 999999;
 
@@ -116,14 +116,17 @@ export function masterclass(game) {
                     Array.isArray(saving) ? saving[c] : saving
                 );
         },
-        /** How many are switched on, or why nothing buys; then what was bought since it started. */
-        status: (what = ["upgrade", "upgrades"]) => {
-            const reason = waiting(what[0]);
+        /** Why nothing buys, else what it saves for: only the saved-for ones' prices are asked for. */
+        status: () => {
+            const reason = waiting();
             if (reason) return reason;
-            const on = cheatConfig.automation[key].filter((entry) => entry.on).length;
-            const buying = `Buying ${on === 1 ? `1 ${what[0]}` : `${on} ${what[1]}`}`;
-            if (!bought) return buying;
-            return `${buying}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;
+            const saved = [...switchedOn()].map(([c, entries]) => [c, entries.filter(({ save }) => save)]);
+            const isOpen = saved.some(([, entries]) => entries.length) ? open() : null;
+            const goals = saved.flatMap(([c, entries]) => {
+                const goal = entries.length ? nextGoal(buyable(entries, isOpen)) : null;
+                return goal ? [{ name: game.name(goal.id), cost: `${notate(goal.cost)} ${currencies[c]}` }] : [];
+            });
+            return buyingLine(goals);
         },
         /** The currencies (held, and what each saves for) and every upgrade, for the Masterclasses page. */
         read: () => {

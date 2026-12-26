@@ -20,7 +20,6 @@
 @import url("../styles/cheats.css");
 @import url("../styles/_world-tabs.css");
 @import url("../styles/_account-pages.css");
-@import url("../styles/_item-registration.css");
 @import url("../styles/account.css");
 @import url("../styles/devtools.css");
 @import url("../styles/modal.css");
@@ -37,6 +36,7 @@
 @import url("../styles/item-slots.css");
 @import url("../styles/system-cheats.css");
 @import url("../styles/press-page.css");
+@import url("../styles/automation-press.css");
 @import url("../styles/upgrades-page.css");
 @import url("../styles/picture-row.css");
 @import url("../styles/strength.css");

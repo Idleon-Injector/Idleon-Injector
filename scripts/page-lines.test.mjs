@@ -25,10 +25,10 @@ const pages = await Promise.all(pageFiles().map(loadPage));
 const NO_LINES = {
     "automation pages switch what other pages list": /^automation\./,
     "the player's own things": /^account\.(player|attire-rack|wardrobe|storage-tabs)$/,
-    "single numbers and settings, named in the code": /^(account\.(orion|poppy)|w4\.(rift|breeding\.arena))$/,
+    "single numbers and settings, named in the code": /^account\.(orion|poppy)$/,
     "rows named by their place (a kitchen, a printer, a yard slot)":
         /^(w1\.(anvil|forge)|w3\.(printer|traps|worship)|w4\.(cooking\.tables|breeding\.(eggs|fenceyard|territory)))$/,
-    "the same four cauldrons, or mobs Death Note has": /^w2\.(cauldrons|killroy)$/,
+    "the monsters Death Note has": /^w2\.killroy$/,
     "items, found by what drops them": /^w5\.slab$/,
 };
 

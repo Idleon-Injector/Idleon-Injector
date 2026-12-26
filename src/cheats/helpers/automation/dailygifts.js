@@ -12,7 +12,6 @@ import { claimGift, giftClaimed, nextGiftIn, openGiftBox } from "../dailyGifts.j
 import { countOn, inMap } from "./engine.js";
 
 const GIFT_MENU = 111;
-const HOUR = 3600e3;
 
 const minutes = (ms) => Math.ceil(ms / 60e3);
 const duration = (ms) => {
@@ -21,8 +20,6 @@ const duration = (ms) => {
 };
 const switchedOn = (id) => Boolean(cheatConfig.automation.dailygifts.find((entry) => String(entry.id) === id)?.on);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "es"}`;
-
-let opened = null; // { count, time }: the boxes the last opening tick opened
 
 export function runDailyGifts() {
     if (!inMap() || gga.MenuType2 === GIFT_MENU) return;
@@ -38,7 +35,6 @@ export function runDailyGifts() {
         // A box that throws doesn't undo the ones before it.
         if (count) logDone("Opened", plural(count, "box"));
     }
-    if (count) opened = { count, time: Date.now() };
 }
 
 export function dailyGiftsWaiting() {
@@ -52,10 +48,6 @@ export const dailyGiftsPicks = () => [countOn("switch", ["claim", "open"], cheat
 export function dailyGiftsStatus() {
     const wait = dailyGiftsWaiting();
     if (wait) return wait;
-    const claim = switchedOn("claim");
-    const parts = [];
-    if (claim) parts.push(giftClaimed() ? `Next gift in ${duration(nextGiftIn() * 1000)}.` : "Gift ready.");
-    if (opened && Date.now() - opened.time < HOUR)
-        parts.push(`Opened ${plural(opened.count, "box")} ${Math.floor((Date.now() - opened.time) / 60e3)}m ago.`);
-    return parts.join(" ") || "Nothing to open.";
+    if (!switchedOn("claim")) return "Opening boxes as they come";
+    return giftClaimed() ? `Next gift in ${duration(nextGiftIn() * 1000)}` : "Gift ready";
 }

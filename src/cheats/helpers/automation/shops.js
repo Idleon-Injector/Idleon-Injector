@@ -11,9 +11,7 @@
 import { logDone } from "../../core/automations.js";
 import { cList, events, gga, itemDefs } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
-import { buyCheapestFirst, countOn, inMap } from "./engine.js";
-
-let bought = 0; // items bought since the automation turned on
+import { buyCheapestFirst, buyingLine, countOn, inMap } from "./engine.js";
 
 const worldOf = (shop) => Math.floor(Number(cList.ShopLocations[shop]) / 50) + 1;
 // The game's world map: world w is reached once the town portal of the world before it is open, map 50 * (w - 2)
@@ -38,10 +36,6 @@ export function getAutomationShops() {
     });
 }
 
-export const startShops = () => {
-    bought = 0;
-};
-
 /**
  * One tick: buy what qualifies, paying with chest coins and delivering into the chest.
  * The shop's own buy (ShopTap) only fills the inventory, so each buy mirrors its Money/ShopStock changes and hands
@@ -63,11 +57,7 @@ export const shopsPicks = () => {
 };
 
 export function shopsStatus() {
-    const wait = shopsWaiting();
-    if (wait) return wait;
-    const on = cheatConfig.automation.shops.filter((entry) => entry.on).length;
-    const items = on === 1 ? "1 item" : `${on} items`;
-    return bought ? `Buying ${items}; ${bought} bought since it started` : `Buying ${items}`;
+    return shopsWaiting() ?? buyingLine();
 }
 
 function shopItems() {
@@ -97,7 +87,6 @@ function shopItems() {
                     gga.MoneyBANK -= amount * price;
                     gga.ShopStock[shop][slot] -= amount;
                     giveToChest(item, amount);
-                    bought += amount;
                     logDone("Bought", itemDefs[item].h.displayName, { count: amount, many: "items" });
                 },
             },

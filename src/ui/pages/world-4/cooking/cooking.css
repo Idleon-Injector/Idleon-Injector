@@ -1,18 +1,6 @@
-/* Cooking: Tables and Meals are tables (a kitchen's Speed, Fire and Luck; a meal's Level, Amount and Ribbon), so they
-   take the wider measure. */
-.kitchen-tables-tab,
-.meals-tab {
-    --page-measure: 60rem;
-}
-
-/* Meals: Level, Amount, Ribbon and Mastery, four full-width columns; a closer gap keeps them inside the table, and beside
-   the cheats, where the page is narrower, they give some of their width to the meals' pictures and names. */
-.meals-table {
-    --meals-column: clamp(6.5rem, var(--page-measure) * 0.26 - 6.1rem, 9.5rem);
-    /* An amount runs to "1.00E30", a ribbon to "25 / 25". */
-    --value-columns: var(--meals-column) max(var(--meals-column), 7.75rem) max(var(--meals-column), 7.25rem)
-        var(--meals-column);
-}
-.viewport .meals-table .value-cells {
-    gap: 6px;
+/* Meals: a long name takes a second line before it touches the pressed frame. */
+.viewport [data-page="w4.cooking.meals"] .press-tile:not(.press-tile--small) .press-tile__name {
+    max-width: calc(100% - 4px);
+    margin-right: 0;
+    margin-left: 0;
 }

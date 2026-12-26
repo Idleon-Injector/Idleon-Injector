@@ -246,7 +246,19 @@
 .change-group__change:empty {
     display: none;
 }
+/* Two long ones on a line: the old value gives way first, so the new one stays whole. */
+.change-group__change > span {
+    display: flex;
+}
+.change-group__before,
+.change-group__after {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .change-group__before {
+    flex-shrink: 1000;
     color: var(--c-text-muted);
 }
 .change-group__after {

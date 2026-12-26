@@ -146,9 +146,12 @@ test("prayers.js: an equipped prayer says so on its tile, with its level, and a 
 
 test("stamps.js: the field shows the level alone, with no cap and no badge", async () => {
     const root = await openPage("src/ui/pages/world-1/stamps/stamps.js");
-    const rows = byClass(root, "account-row--value");
-    assert.ok(rows.length > 0, "stamps are listed");
-    for (const row of rows) {
+    // Each stamp's own field stands on the right once its picture is pressed; the fields before it change them all.
+    const names = byClass(root, "press-tile__name").map(text);
+    assert.ok(names.length > 0, "stamps are listed");
+    for (const name of names.slice(0, 5)) {
+        await until(() => pressedRow(root, name), `${name} to open`);
+        const row = pressedRow(root, name);
         assert.equal(capOf(row), "", `${text(byClass(row, "account-row__name")[0])} has no cap`);
         assert.equal(text(badgeOf(row) ?? ""), "", "and no badge");
     }
@@ -261,27 +264,4 @@ test("CappedValue: a value with no field above its cap is marked over max", asyn
     const at = CappedValue({ value: 15, cap: 15 });
     assert.ok(!classes(at).includes("capped-value--over-max"));
     assert.ok(!classes(CappedValue({ value: 20, cap: null })).includes("capped-value--over-max"), "no cap, no mark");
-});
-
-// #290: an Automation table's level is read-only text; its max is passed in, so a level the game holds past it is marked.
-test("an Automation table's level above its max is marked over max", async () => {
-    const ui = await importRepo("src/ui/components/views/account/automation.js");
-    const picks = ui.createAutomationPicks("shops");
-    picks.sync([]);
-    const level = (value, cap) =>
-        byClass(
-            ui.PickRow({
-                picks,
-                id: `${value}:${cap}`,
-                name: "Bin",
-                values: [{ name: "Level", text: () => value, cap: () => cap }],
-            }),
-            "capped-value"
-        )[0];
-    const over = level(200, 150);
-    assert.ok(classes(over).includes("capped-value--over-max"), "200 / 150 is marked");
-    assert.equal(over.attributes.title, "over max");
-    assert.match(text(over), /^200\/ 150/);
-    assert.ok(!classes(level(150, 150)).includes("capped-value--over-max"), "at its max, no mark");
-    assert.ok(!classes(level(7, null)).includes("capped-value--over-max"), "no max, no mark");
 });

@@ -95,7 +95,7 @@
         { "type": "rg nodes", "want": ["Classes › Royal Armory › Nodes"] },
         { "type": "rg resources", "want": ["Classes › Royal Armory › Resources"] },
         { "type": "orblet shop", "want": ["Classes › Royal Armory › Lil' Orblet Shop"] },
-        { "type": "crowns", "want": ["World 5 › Gaming › Rat King", "World 5 › Gaming › Crowns"] },
+        { "type": "crowns", "want": ["World 5 › Gaming › Rat King"] },
         { "type": "worship charge", "want": ["World 3 › Worship"] },
         { "type": "nan exp", "want": ["wipe exp"] },
         { "type": "broken skill xp", "want": ["wipe exp"] },

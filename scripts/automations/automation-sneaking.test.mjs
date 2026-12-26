@@ -125,7 +125,7 @@ test("it buys the cheapest switched-on upgrade first, re-pricing after each leve
     assert.equal(levels()[12], 0, "switched off");
     assert.equal(jade(), 160, "each level paid at the game's price, never below zero");
     assert.equal(gga.DNSM.h.CalcTalentMAP.h[430], 3, "talent 430 counts every level");
-    assert.equal(sneaking().status, "Buying cheapest first; 3 levels bought since it started");
+    assert.equal(sneaking().status, "Buying cheapest first");
     assert.deepEqual(didOf("w6.automation.sneaking"), ["Bought Upgrade 14 to 2", "Bought Upgrade 13 to 2"]);
     assert.deepEqual(standsOf("w6.automation.sneaking").picks, [{ what: "Ninja Knowledge upgrade", on: 2, total: 31 }]);
     tick();
@@ -219,7 +219,7 @@ test("a saved-for upgrade goes first when affordable; while saving the others sp
     assert.equal(levels()[13], 2);
     assert.equal(levels()[12], 0, "350 is more than the 150 left of the 250 budget");
     assert.equal(jade(), 4200 - 3650 - 100);
-    assert.equal(sneaking().status, "Saving for Upgrade 16 (25000 jade); 2 levels bought since it started");
+    assert.equal(sneaking().status, "Saving for Upgrade 16, 25000 jade");
     gga.Ninja[102][1] = 25000;
     tick();
     assert.equal(levels()[16], 1, "the goal buys once affordable");

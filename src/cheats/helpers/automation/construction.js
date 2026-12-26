@@ -24,8 +24,6 @@ const COSTS = [
     [5, "TowerMatCost"],
 ];
 
-let paid = 0; // levels paid since the automation turned on
-
 const workbench = (...args) => events(345)._customBlock_WorkbenchStuff(...args);
 // The construction menu's behavior: its build rate (_GenINFO[12][0], per hour), tab (_GenINFO[3]) and redraws.
 const menu = () => gga.PixelHelperActor[8].behaviors.getBehavior("ActorEvents_481");
@@ -109,7 +107,6 @@ function pay(b) {
     // A shrine's first level makes it placeable.
     if (b > 17 && tower()[b] < 1) gga.ShrineInfo[b - 18][3] = 1;
     tower()[b] += 1;
-    paid++;
     logDone("Built", cList.TowerInfo[b][0], { to: tower()[b], many: "buildings" });
     storage()._TRIGGERtext = "z";
     gga.PixelHelperActor[5].shout("_customEvent_PostOfficeIMG");
@@ -191,10 +188,6 @@ export function getAutomationConstruction() {
     };
 }
 
-export const startConstruction = () => {
-    paid = 0;
-};
-
 export function constructionWaiting() {
     if (!switchedOn()) return "No building is switched on";
     if (!inMap()) return "Waiting for a character to be in game";
@@ -204,10 +197,7 @@ export function constructionWaiting() {
 export const constructionPicks = () => [countOn("building", BUILDINGS, cheatConfig.automation.construction)];
 
 export function constructionStatus() {
-    const wait = constructionWaiting();
-    if (wait) return wait;
-    const levels = paid === 1 ? "1 level" : `${paid} levels`;
-    return paid ? `Building; ${levels} paid since it started` : "Filling free slots, completing and paying";
+    return constructionWaiting() ?? "Filling free slots, completing and paying";
 }
 
 /**

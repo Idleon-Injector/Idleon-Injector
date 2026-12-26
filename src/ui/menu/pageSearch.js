@@ -43,8 +43,8 @@ const normalize = (text) =>
         .replace(/[_\s]+/g, " ")
         .trim();
 // A cheat's strength open beside the page isn't the page's, and a picked square's card is that square's, as is what a
-// pressed thing shows on the right: the search leaves them as they are.
-const BESIDE = ".strength-pane, .board-card, .field-card, .press-side__stage";
+// pressed thing or a picked line shows on the right: the search leaves them as they are.
+const BESIDE = ".strength-pane, .board-card, .field-card, .press-side__stage, .history-side";
 
 const textsIn = (box, text) =>
     [...box.querySelectorAll("*")].filter((el) => !el.firstElementChild && normalize(el.textContent) === text);
@@ -78,7 +78,11 @@ export const findPart = (pageId, part, line = null) => {
     // Never outside the line's tab: its rows may come after the page shows (openTabFirst).
     const box = boxOf(pane, line?.tab);
     const [row] = line ? rowsOfLine(box, text, line) : [];
-    const found = row ? [row] : textsIn(box, text);
+    const said = row ? [row] : textsIn(box, text);
+    // A number that stands beside the page only once its picture is pressed: the picture that is found by its name.
+    const found = said.length
+        ? said
+        : [...box.querySelectorAll(".press-tile")].filter((tile) => rowText(tile).includes(text));
     const shown = found.find((el) => el.offsetParent);
     // A place on the Map is its card, which comes up as it is found.
     if (shown) return shown.closest(`${ROW}, button, .map-card`) ?? shown;

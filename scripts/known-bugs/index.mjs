@@ -157,6 +157,9 @@ export const answerReadsOf = (matches, answer) => {
     return () => (globalThis.fetch = realFetch);
 };
 
+/** A name as it is said: a % keeps to its word with a space that never breaks (PressTile). */
+const plain = (name) => name.replace(/\u00a0/g, " ");
+
 /** The line on the right of what the page shows as pictures (PressPage.js), its picture pressed first; undefined for none. */
 export function pressedRow(root, name) {
     const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
@@ -165,14 +168,25 @@ export function pressedRow(root, name) {
     const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
     // A tile's warning stands in its name.
     const nameOf = (tile) =>
-        text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
-    const tile = find(root, "press-tile").find((node) => nameOf(node) === name);
+        plain(text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), ""));
+    const tile = find(root, "press-tile").find((node) => nameOf(node) === plain(name));
     if (!tile) return undefined;
     if (!find(tile, "is-open").length) tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
     // Its line, or its lines where it has several.
     return [...find(root, "press-lines"), ...find(root, "press-values")].find(
-        (node) => text(find(node, "press-head__name")[0]) === name
+        (node) => plain(text(find(node, "press-head__name")[0])) === plain(name)
     );
+}
+
+/** An Account Options slot, picked: its line, with its note and its field open under it. */
+export async function pickedOption(root, index) {
+    const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
+    const row = () => nodes(root).find((node) => node.attributes["data-index"] === index);
+    const part = (name) => nodes(row()).find((node) => String(node.attributes.class).split(" ").includes(name));
+    await until(row, `slot ${index} to be listed`);
+    part("option-row__head").listeners.click({});
+    await until(() => part("save-state"), `slot ${index} to open`);
+    return row();
 }
 
 /**
@@ -185,7 +199,7 @@ export async function pressOne(root, name) {
         typeof node === "string" ? node : (node?.data ?? [...(node?.childNodes ?? [])].map(text).join(""));
     const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
     const nameOf = (tile) =>
-        text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
+        plain(text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), ""));
     let tile;
     await until(() => (tile = find(root, "press-tile").find((node) => nameOf(node) === name)), `a picture ${name}`);
     // The first one on the right is what changes everything at once.
@@ -734,12 +748,22 @@ export const pressNamed = async (root, name, at = 0) => {
     const text = (node) =>
         typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
     const named = () =>
-        byClass(root, "press-tile").filter((tile) => text(byClass(tile, "press-tile__name")[0]).trim() === name)[at];
+        byClass(root, "press-tile").filter((tile) => plain(text(byClass(tile, "press-tile__name")[0])).trim() === name)[
+            at
+        ];
     await until(named, `${name} on the page`);
     const shown = () => {
         const one = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
         const says = one && byClass(one, "press-head__name")[0];
-        return says && text(says).trim() === name ? one : null;
+        // One that shares its name with another has its number behind it there: "Bell Ring/hr (Method 3)".
+        return says &&
+            [name, `${name} (`].includes(
+                plain(text(says))
+                    .trim()
+                    .slice(0, name.length + 2)
+            )
+            ? one
+            : null;
     };
     const open = String(named().attributes.class).split(" ").includes("is-open");
     if (!open) await named().listeners.click({ currentTarget: named(), preventDefault() {}, detail: 1 });
@@ -754,4 +778,24 @@ export const pressField = async (root, name, word = "", at = 0) => {
         String(node.attributes.class).split(" ").includes("press-values")
     );
     return rows.find((row) => !word || row.attributes["data-change-label"] === `${name} · ${word}`);
+};
+
+/** A kitchen's three levels as one row of fields (ValueTableRow), as the pages whose row holds several numbers have it. */
+export const kitchenRow = async (kitchen, k) => {
+    const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
+    const { ValueTableRow } = await importRepo("src/ui/components/views/account/EditableFieldsRow.js");
+    const { gga } = await importRepo("src/ui/services/api.js");
+    const name = `Kitchen ${k + 1}`;
+    const fields = ["Speed", "Fire", "Luck"].map((label, i) => ({
+        key: label,
+        label,
+        valueState: van.state(kitchen[6 + i]),
+        paths: [`Cooking[${k}][${6 + i}]`],
+    }));
+    const read = async () => {
+        const now = await gga(`Cooking[${k}]`);
+        return Object.fromEntries(fields.map(({ key }, i) => [key, now[6 + i]]));
+    };
+    const info = [van.tags.span({ class: "account-row__name" }, name)];
+    return van.tags.div(ValueTableRow({ name, info, fields, read }));
 };

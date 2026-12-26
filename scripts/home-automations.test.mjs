@@ -127,7 +127,7 @@ test("its switch turns it off and on in its place; a failure is said there, and 
     assert.equal(lineOf("automation shops"), "Buys the shop items you picked");
     assert.equal(saidAt("automation shops"), "");
     assert.equal(countNow(), "1 on");
-    assert.equal(entries().indexOf(entryOf("automation shops")), 0, "in its place");
+    assert.equal(entries().indexOf(entryOf("automation shops")), 1, "in its place, after Pets as in the sidebar");
     await flip("automation shops", true);
     await until(() => !/is-off/.test(classOf(entryOf("automation shops"))), "on again from the same switch");
     await flip("automation shops", false);
