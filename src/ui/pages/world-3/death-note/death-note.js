@@ -353,8 +353,8 @@ const KillCountRow = ({
     onWriteError = null,
     failure,
     named,
-}) =>
-    EditableNumberRow({
+}) => {
+    const row = EditableNumberRow({
         valueState: killState,
         failure,
         more: false,
@@ -378,6 +378,9 @@ const KillCountRow = ({
             "aria-label": named,
         },
     });
+    row.setAttribute("data-change-label", named);
+    return row;
+};
 
 // Its save takes its turn with the skulls' (`queue`), so neither writes over the other.
 const PlayerKillRow = ({ playerName, killState, isCurrentPlayer, mob, queue, failure }) =>
