@@ -17,7 +17,7 @@ import { Icons } from "../../../../assets/icons.js";
 import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
-import { buildNodes, joinClasses } from "../accountShared.js";
+import { buildNodes, joinClasses, resolveValue } from "../accountShared.js";
 import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
@@ -32,6 +32,10 @@ const SIDE_FROM = 760;
 const AT_ONCE = 2;
 /** The pressed things whose right side is kept, the last ones pressed: all of a page's would add up to thousands of nodes. */
 const KEPT = 12;
+/** The cheats stand no lower than this part of the right side; a thing with more than that scrolls over them. */
+const LOWEST = 0.62;
+/** The most things measured ahead for how tall the right side gets. */
+const MEASURED = 24;
 
 const painted = new Map();
 /**
@@ -201,21 +205,29 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const room = van.state({ width: 0, height: 0 });
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
-    const tiles = new Map(); // id -> { node, picture, near }
+    const tiles = new Map(); // id -> { node, picture, near, inView }
     /** Goes up as tiles are made. */
     const made = van.state(0);
     const byNode = new WeakMap();
     let observer = null;
 
     // Asked first, then painted a few at a time with a pause after each: all of a screen's at once hold the page up.
+    // One lot after another, without the ones scrolled past meanwhile: a drag through 1983 items asks for the few it ends
+    // on, not for every picture on the way.
     const waiting = new Set();
-    const bringNear = async (came) => {
-        came.forEach((tile) => waiting.add(tile));
+    let lots = Promise.resolve();
+    const bringNear = (lot) => {
+        lot.forEach((tile) => waiting.add(tile));
+        lots = lots.then(() => bring(lot)).catch((error) => console.error("[pictures]", error));
+    };
+    const bring = async (lot) => {
+        const came = lot.filter((tile) => tile.inView);
+        for (const tile of lot) if (!tile.inView) waiting.delete(tile);
         const names = came.map((tile) => tile.picture).filter(Boolean);
         if (names.length) await want(names);
         while (came.length) {
             for (const tile of came.splice(0, AT_ONCE)) {
-                tile.near.val = true;
+                tile.near.val = tile.inView;
                 waiting.delete(tile);
             }
             await new Promise((resolve) => setTimeout(resolve, 0));
@@ -260,9 +272,13 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
             const isNear = ({ target, isIntersecting }) => isIntersecting || !scroller.contains(target);
             observer = new IntersectionObserver(
                 (entries) => {
-                    for (const entry of entries) if (!isNear(entry)) byNode.get(entry.target).near.val = false;
+                    for (const entry of entries) {
+                        const tile = byNode.get(entry.target);
+                        tile.inView = isNear(entry);
+                        if (!tile.inView) tile.near.val = false;
+                    }
                     const came = entries.filter(isNear).map(({ target }) => byNode.get(target));
-                    void bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
+                    bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
                 },
                 { root: scroller, rootMargin: "500px 0px" }
             );
@@ -290,12 +306,12 @@ export const onOther = (what, then) => {
     });
 };
 
-// The game's longest word gets the place it may break (a soft hyphen).
-const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo");
+// The game's longest word gets the place it may break (a soft hyphen), and a % stays with its word.
+const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo").replace(/ %/g, "\u00a0%");
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
- * the tile is near the screen. `search` adds words the top bar's search finds it by.
+ * the tile is near the screen. `search` adds words the top bar's search finds it by, a function where they change.
  *
  * @param {object} opts
  * @param {ReturnType<typeof usePress>} opts.press
@@ -349,7 +365,7 @@ export const PressTile = ({
                         bare() && "is-bare"
                     ),
                 "aria-pressed": () => String(press.open.val === id),
-                "data-search": () => `${called()} ${search}`,
+                "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
                 onclick: (e) => {
                     press.toggle(id);
@@ -399,7 +415,9 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
                     class: "press-head__name account-row__name",
                     style: `--longest: ${Math.max(1, ...name.split(/[\s_-]+/).map((word) => word.length))}`,
                 },
-                ...name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
+                ...breakable(name)
+                    .split("_")
+                    .flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
             ),
             warning ? p({ class: "press-head__line is-warning" }, warning) : null,
             ...lines.map((line, i) =>
@@ -527,16 +545,21 @@ export const PressSwitch = ({
 };
 /** What a picture or a line says of a save or undo that failed: `words`, unless nobody knows. "" for no reason. */
 export const notSaved = (reason, words = "Not saved") => {
-    if (!reason) return "";
+    // It did save, and only what comes after it didn't: the right side says what.
+    if (!reason || /^saved\b/i.test(reason)) return "";
     if (isMaybeUndone(reason)) return "May be undone";
-    return isMaybeSaved(reason) ? "May have saved" : words;
+    if (isMaybeSaved(reason)) return "May have saved";
+    return /^some changes/i.test(reason) ? "Check it" : words;
 };
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
 export const failedFlip = ({ val: record }, on) =>
     record && !record.gone && record.on === Boolean(on) ? record.reason : "";
 
-/** Opens the right side for everything at once where it is a sheet; beside the page that always shows. */
-export const PressAll = (press, label) =>
+/**
+ * Opens the right side for everything at once where it is a sheet; beside the page that always shows. The same words on
+ * every page: how many there are is said in the sheet's own title.
+ */
+export const PressAll = (press, label = "Change all") =>
     button(
         {
             type: "button",
@@ -603,6 +626,8 @@ const listenForBack = () => {
 export const PressSide = ({ press, list, name, rest, detail, on = () => true }) => {
     const made = new Map(); // id -> node
     const dropped = van.state(0);
+    // Whether the room over the cheats is measured: until then they wait, so they come up where they stay.
+    const roomKept = van.state(false);
     const stage = div(
         { class: "press-side__stage" },
         div({ class: "press-side__one", hidden: () => press.open.val !== null }, rest)
@@ -618,9 +643,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         },
         Icons.Close()
     );
+    const cheats = div({ class: "press-side__cheats", "data-cheats-slot": "" });
     const side = aside(
         {
-            class: () => joinClasses("press-side", press.sheet.val && "is-sheet"),
+            class: () => joinClasses("press-side", press.sheet.val && "is-sheet", !roomKept.val && "is-measuring"),
             "aria-label": name,
             hidden: () => !shows(),
             // The key that opened it is still down: focus is on its first button by then, which only a new press runs.
@@ -628,7 +654,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         },
         cross,
         stage,
-        div({ class: "press-side__cheats", "data-cheats-slot": "" })
+        cheats
     );
     // A sheet comes up under the pointer: the second press of a double one is none on what lies there now.
     let cameUp = -ANSWER_AFTER;
@@ -718,6 +744,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     let scroller = null;
     let measured = "";
+    let headRoom = 0; // px, the tallest words over the fields among those measured (keepRoom)
     const measure = () => {
         const box = page();
         if (!box?.clientWidth) {
@@ -751,8 +778,11 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             // Which numbers take the room of their − and + (press-page.css).
             box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
+            headRoom = 0;
+            stage.classList.remove("has-head-room");
             press.sheet.val = sheet;
             press.sizes.val = sizes;
+            keepRoom();
         }
         // A sheet leaves the sidebar in reach.
         if (sheet) box.style.setProperty("--press-left", `${Math.round(box.getBoundingClientRect().left)}px`);
@@ -776,11 +806,73 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     requestAnimationFrame(start);
 
-    // The cheats under it, and a sheet's top, keep their place: the stage stays as tall as the tallest it showed.
-    const grew = new ResizeObserver(() => {
-        const height = Math.max(...[...stage.children].map((node) => node.offsetHeight));
-        if (height > (parseFloat(stage.style.minHeight) || 0)) stage.style.minHeight = `${height}px`;
+    // The cheats under it, and a sheet's top, keep their place: the stage stays as tall as the tallest it showed. One that
+    // would push the cheats out of sight scrolls in the room there is.
+    const lowest = () => (press.sheet.rawVal ? Infinity : Math.round(side.clientHeight * LOWEST));
+    const grow = (height) => {
+        const most = lowest();
+        const tall = Math.min(height, most);
+        if (tall > (parseFloat(stage.style.minHeight) || 0)) stage.style.minHeight = `${tall}px`;
+        const scrolls = height > most + 1 && cheats.childElementCount > 0;
+        stage.classList.toggle("is-long", scrolls);
+        stage.style.maxHeight = scrolls ? `${most}px` : "";
+    };
+    const grew = new ResizeObserver(() => grow(Math.max(...[...stage.children].map((node) => node.offsetHeight))));
+    // And as tall as the page's things will need, from the start: of each of its grids the first one, the last one and the
+    // six with the most words, built unseen.
+    // ponytail: a taller one between them still moves the cheats, once; measure every thing if a page shows it.
+    const usual = () => {
+        const grids = new Map();
+        for (const [id, { node }] of press.tiles) {
+            const grid = node.parentElement;
+            if (node.isConnected)
+                grids.set(grid, [...(grids.get(grid) ?? []), { id, words: node.getAttribute("data-search") ?? "" }]);
+        }
+        const picks = [...grids.values()].flatMap((own) => [
+            own[0].id,
+            own[own.length - 1].id,
+            ...[...own]
+                .sort((a, b) => b.words.length - a.words.length)
+                .slice(0, 6)
+                .map(({ id }) => id),
+        ]);
+        return [...new Set(picks)].slice(0, MEASURED);
+    };
+    let asked = 0;
+    const keepRoom = () => {
+        const mine = ++asked;
+        requestAnimationFrame(() => {
+            if (mine !== asked) return;
+            const ids = visible(side) && !press.sheet.rawVal ? usual() : [];
+            if (ids.length) {
+                const [trial] = buildNodes(() =>
+                    div(
+                        { class: "press-side__trial", "aria-hidden": "true" },
+                        ...ids.map((id) => div({ class: "press-side__one" }, detail(id)))
+                    )
+                );
+                stage.append(trial);
+                // First the words over the fields: with the same room for all, the fields stand in one place.
+                headRoom = Math.max(
+                    headRoom,
+                    ...[...trial.querySelectorAll(".press-head")].map((node) => node.offsetHeight)
+                );
+                stage.style.setProperty("--head-room", `${headRoom}px`);
+                stage.classList.toggle("has-head-room", headRoom > 0);
+                const tallest = Math.max(...[...trial.children].map((node) => node.offsetHeight));
+                trial.remove();
+                const most = Math.min(tallest, lowest());
+                if (most > (parseFloat(stage.style.minHeight) || 0)) stage.style.minHeight = `${most}px`;
+            }
+            if (ids.length || press.sheet.rawVal) roomKept.val = true;
+        });
+    };
+    van.derive(() => {
+        void press.made.val;
+        keepRoom();
     });
+    // A page whose things never come doesn't keep its cheats.
+    setTimeout(() => (roomKept.val = true), 4000);
     grew.observe(stage);
 
     // ---- Tab reaches one tile: the open one, or the one the keys were on last. ----

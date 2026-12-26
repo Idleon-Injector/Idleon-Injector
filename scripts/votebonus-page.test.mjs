@@ -381,7 +381,7 @@ test("Change all stands over both lists, so a search never takes it away", () =>
     const change = byClass(page, "press-all");
     assert.equal(change.length, 1);
     assert.ok(byClass(byClass(page, "tabbed-list__head")[0], "press-all").includes(change[0]));
-    assert.equal(text(change[0]), `Change all ${ALL} bonuses`);
+    assert.equal(text(change[0]), "Change all");
 });
 
 test("it is in the Account section, after Event Shop; its cheat runs from the page, not its Cheats panel", async () => {

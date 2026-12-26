@@ -47,7 +47,7 @@ test("switching it on runs the automation and shows its status; off stops it", a
     await kit.flip(kit.row(tab, "Pets"), true);
     assert.deepEqual(kit.commands.at(-1), ["automation pets", true]);
     assert.equal(kit.running("automation pets"), true);
-    await until(() => status(tab, "Pets") === "Next free pull in 5h 0m.", "the automation's status");
+    await until(() => status(tab, "Pets") === "Next free pull in 5h 0m", "the automation's status");
     await kit.flip(kit.row(tab, "Pets"), false);
     assert.deepEqual(kit.commands.at(-1), ["automation pets", false]);
     assert.equal(kit.running("automation pets"), false);

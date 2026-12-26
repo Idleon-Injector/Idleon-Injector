@@ -258,10 +258,7 @@ const PlayerTab = () => {
         div(
             { class: "tabbed-list__body" },
             own,
-            div(
-                { class: "press-line", hidden: () => !press.sheet.val },
-                PressAll(press, () => `Change all ${skills().length} ${skillWord(skills().length)}`)
-            ),
+            div({ class: "press-line", hidden: () => !press.sheet.val }, PressAll(press)),
             grid
         )
     );

@@ -145,19 +145,16 @@ const EquinoxTab = () => {
                 return refreshAfterUpgrade();
             },
         }),
-        div(
-            { class: "press-buttons" },
-            ActionButton({
-                label: "Max all",
-                status: bulk.status,
-                disabled: () => unread() || !upgrades().length,
-                onClick: async (e) => {
-                    e.preventDefault();
-                    await equinox.setLevels(upgrades(), ({ max }) => max);
-                    await refreshAfterUpgrade();
-                },
-            })
-        ),
+        ActionButton({
+            label: "Max all",
+            status: bulk.status,
+            disabled: () => unread() || !upgrades().length,
+            onClick: async (e) => {
+                e.preventDefault();
+                await equinox.setLevels(upgrades(), ({ max }) => max);
+                await refreshAfterUpgrade();
+            },
+        }),
     ];
 
     const DETAILS = {

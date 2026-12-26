@@ -1,0 +1,4 @@
+/* "Large Copper Class Endowment · 25M Copper" in full where eight to a line are narrow. */
+[data-narrow-tiles] .resfund-grid .press-tile__name {
+    -webkit-line-clamp: 4;
+}

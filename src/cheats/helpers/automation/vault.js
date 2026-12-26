@@ -14,15 +14,12 @@
 import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig, cheatState } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, countOn, inMap, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, comma, countOn, inMap, notate } from "./engine.js";
 
 const summoning = (name, i = 0) => events(579)._customBlock_Summoning(name, i, 0);
 const notateGame = (...args) => events(124)._customBlock_NotateNumber(...args);
 const menuOpen = () => gga.MenuType2 === 72;
 const upgradeName = (i) => String(cList.UpgradeVault[i][0]).replace(/製.*$/, "").replace(/[$_]/g, " ").trim();
-
-let bought = 0; // levels bought since the automation turned on
-let last = null; // the latest buy: { name, level, time }
 
 function buy(i) {
     // The engine only picks what the coins pay for, at this same price.
@@ -32,9 +29,7 @@ function buy(i) {
     if (Number(gga.OptionsListAccount[option]) < 0.1) gga.OptionsListAccount[option] = 0.1;
     delete gga.DNSM.h.VaultTotLV; // the cached total, recounted on its next read
     if (gga.QuestComplete.h.Scripticus8 === 0) gga.QuestStatus.h.Scripticus8[2] = summoning("VaultUpgTotal");
-    bought++;
-    last = { name: upgradeName(i), level: gga.UpgVault[i], time: Date.now() };
-    logDone("Bought", last.name, { to: last.level, many: "upgrades" });
+    logDone("Bought", upgradeName(i), { to: gga.UpgVault[i], many: "upgrades" });
 }
 
 function buyable() {
@@ -87,19 +82,14 @@ function bonusText(i) {
 // total, so row i opens at the (i + 1)th smallest of them.
 const unlockTotals = () => cList.UpgradeVault.map((row) => Number(row[6])).sort((a, b) => a - b);
 
-export const startVault = () => {
-    bought = 0;
-    last = null;
-};
-
 export function runVault() {
     if (inMap() && !menuOpen()) buyCheapestFirst(buyable, () => gga.Money);
 }
 
 export function vaultWaiting() {
-    if (!cheatConfig.automation.vault.some((entry) => entry.on)) return "No vault upgrade is switched on.";
-    if (!inMap()) return "Waiting for a character to be in game.";
-    return menuOpen() ? "Waiting for the vault to close." : null;
+    if (!cheatConfig.automation.vault.some((entry) => entry.on)) return "No vault upgrade is switched on";
+    if (!inMap()) return "Waiting for a character to be in game";
+    return menuOpen() ? "Waiting for the vault to close" : null;
 }
 
 export const vaultPicks = () => [countOn("upgrade", [...cList.UpgradeVault.keys()], cheatConfig.automation.vault)];
@@ -107,15 +97,9 @@ export const vaultPicks = () => [countOn("upgrade", [...cList.UpgradeVault.keys(
 export function vaultStatus() {
     const wait = vaultWaiting();
     if (wait) return wait;
-    if (last) {
-        const minutes = Math.floor((Date.now() - last.time) / 60000);
-        const ago = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-        const levels = bought === 1 ? "1 level" : `${bought} levels`;
-        return `Bought ${last.name} to ${last.level}, ${ago} ago (${levels} since it started).`;
-    }
     const next = buyable().reduce((best, item) => (!best || item.cost < best.cost ? item : best), null);
-    if (!next) return "Switched-on upgrades are at their stop-at, maxed or locked.";
-    return `Next: ${upgradeName(next.id)} for ${notate(next.cost)} coins.`;
+    if (!next) return "All at their stop-at, max or locked";
+    return buyingLine([{ name: upgradeName(next.id), cost: `${notate(next.cost)} coins` }]);
 }
 
 /** For Automation › Upgrade Vault: the status, the character's coins and every upgrade. */

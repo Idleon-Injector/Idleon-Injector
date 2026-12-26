@@ -252,6 +252,14 @@ test("tiles made again keep the keys on the picture they were on", () => {
     }
 });
 
+test("a tile says Not saved only of what didn't save", async () => {
+    const { notSaved } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+    assert.equal(notSaved("Disk full"), "Not saved");
+    assert.equal(notSaved("Saved. Bonuses update when you open Stamps."), "");
+    assert.equal(notSaved("some changes may have applied"), "Check it");
+    assert.equal(notSaved(""), "");
+});
+
 test("a character's face is its class's picture, the figure for a class the game has no picture for", async () => {
     const { readPeople } = await importRepo("src/ui/components/views/account/components/PressFaces.js");
     const { art } = await importRepo("src/ui/services/gamePictures.js");

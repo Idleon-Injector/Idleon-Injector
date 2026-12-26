@@ -3,7 +3,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { bubbaPicks, bubbaStatus, bubbaWaiting, runBubba, startBubba } from "../helpers/automation/bubba.js";
+import { bubbaPicks, bubbaStatus, bubbaWaiting, runBubba } from "../helpers/automation/bubba.js";
 
 defineAutomation({
     id: "w7.automation.bubba",
@@ -14,5 +14,4 @@ defineAutomation({
     status: bubbaStatus,
     waiting: bubbaWaiting,
     picks: bubbaPicks,
-    start: startBubba,
 });

@@ -186,7 +186,7 @@ test("the bubble with the lowest progress buys first, up to the target % or its 
     });
     tick();
     assert.equal(buys.length, 51, "nothing buys past the goals");
-    assert.equal(bubbles().status, "Raising 4 bubbles to 50%; 51 levels since it started");
+    assert.equal(bubbles().status, "Raising 4 bubbles to 50%");
     assert.deepEqual(didOf("w2.automation.bubbles"), ["Raised 3 bubbles"]);
     assert.deepEqual(standsOf("w2.automation.bubbles").picks, [{ what: "bubble", on: 4, total: 4 }]);
     await cheat("automation bubbles", false);
@@ -380,7 +380,7 @@ test("without a stop-at, a bubble that has no max rises to the linear level; 0 o
     await cheat("automation bubbles", true);
     tick();
     assert.equal(levels()[2], 9);
-    assert.equal(bubbles().status, "Raising 1 bubble to 90% or level 9; 4 levels since it started");
+    assert.equal(bubbles().status, "Raising 1 bubble to 90% or level 9");
     tick();
     assert.equal(buys.length, 4, "nothing buys past the linear level");
     await cheat("automation bubbles", false);
@@ -425,17 +425,7 @@ test("the lowest progress goes first across both kinds: % over the target, level
     await cheat("automation bubbles", false);
 });
 
-test("the status says 1 level after a single level", async () => {
-    setGame();
-    setBubbles([{ id: "0:0", on: true, stopAt: 11 }]);
-    await cheat("automation bubbles", true);
-    tick();
-    assert.equal(bubbles().status, "Raising 1 bubble to 90%; 1 level since it started");
-    assert.equal(didOf("w2.automation.bubbles")[0], "Raised Roid Ragin to 11");
-    await cheat("automation bubbles", false);
-});
-
-test("a free extra level can pass the stop-at, and the status counts levels", async () => {
+test("a free extra level can pass the stop-at", async () => {
     setGame();
     doubles.add("0:0");
     setBubbles([{ id: "0:0", on: true, stopAt: 11 }]);
@@ -443,7 +433,7 @@ test("a free extra level can pass the stop-at, and the status counts levels", as
     tick();
     assert.deepEqual(buys, ["0:0"]);
     assert.equal(levels()[0], 12);
-    assert.equal(bubbles().status, "Raising 1 bubble to 90%; 2 levels since it started");
+    assert.equal(bubbles().status, "Raising 1 bubble to 90%");
     assert.equal(didOf("w2.automation.bubbles")[0], "Raised Roid Ragin to 12");
     await cheat("automation bubbles", false);
 });

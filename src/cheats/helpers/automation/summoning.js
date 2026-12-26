@@ -12,7 +12,7 @@
 import { logDone } from "../../core/automations.js";
 import { behavior, cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, countOn, inMap, moneyToBuy, nextGoal } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, countOn, inMap, moneyToBuy, nextGoal, notate } from "./engine.js";
 
 /** Essence colours in Summon[2] order. */
 export const ESSENCES = ["white", "green", "yellow", "blue", "purple", "red", "cyan", "teal"];
@@ -96,12 +96,15 @@ function buy(i) {
     logDone("Bought", cList.SummonUPG[i][3], { to: level(i), many: "upgrades" });
 }
 
-/** The switched-on upgrades of one colour that may buy now: unlocked, below their max and stop-at. */
-function buyable(colour) {
+/**
+ * The switched-on upgrades of one colour that may buy now: unlocked, below their max and stop-at. `saved`: only those with
+ * "Save for it" on.
+ */
+function buyable(colour, saved = false) {
     const settings = new Map(cheatConfig.automation.summoning.map((entry) => [String(entry.id), entry]));
     return cList.SummonUPG.flatMap((row, i) => {
         const entry = settings.get(String(i));
-        if (!entry?.on || Number(row[2]) !== colour || !unlocked(i)) return [];
+        if (!entry?.on || (saved && !entry.save) || Number(row[2]) !== colour || !unlocked(i)) return [];
         if (level(i) >= max(i) || !belowStopAt(level(i), entry.stopAt)) return [];
         return [{ id: i, cost: summoning("UpgCost", i, 0), save: Boolean(entry.save), buy: () => buy(i) }];
     });
@@ -179,10 +182,13 @@ export const summoningPicks = () => [countOn("upgrade", [...cList.SummonUPG.keys
 export function summoningStatus() {
     const wait = summoningWaiting();
     if (wait) return wait;
-    const on = cheatConfig.automation.summoning.filter((entry) => entry.on).length;
-    const upgrades = on === 1 ? "1 upgrade" : `${on} upgrades`;
-    if (!bought) return `Buying ${upgrades}`;
-    return `Buying ${upgrades}; ${bought === 1 ? "1 level" : `${bought} levels`} bought since it started`;
+    const goals = ESSENCES.flatMap((name, colour) => {
+        const goal = nextGoal(buyable(colour, true));
+        if (!goal) return [];
+        const upgrade = String(cList.SummonUPG[goal.id][3]).replace(/_/g, " ");
+        return [{ name: upgrade, cost: `${notate(goal.cost)} ${name} essence` }];
+    });
+    return buyingLine(goals);
 }
 
 /** The board's own text: { the bonus, > its multiplier, | the familiar cost reset, } a per-row total, @ a break. */

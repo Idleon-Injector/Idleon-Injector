@@ -20,8 +20,6 @@ import { inMap } from "./engine.js";
 const EAGLE_EYE = 310; // TalentIconNames[310]
 const DEAD = 7; // PlayerMoveMaps[0] state the game sets with the death animation
 
-let claimed = 0;
-
 const trapMenu = () => gga.PixelHelperActor[8].behaviors.getBehavior("ActorEvents_481");
 const minReady = () => Math.max(1, Number(cheatConfig.automation.trapsMinReady) || 1);
 
@@ -81,15 +79,11 @@ function claim(menu) {
     return count;
 }
 
-export const startTraps = () => {
-    claimed = 0;
-};
-
 export function runTraps() {
     if (blocker() || traps().filter(done).length < minReady()) return;
     // ponytail: a trap the player is collecting on its map right now (the game waits a second before resetting it)
     // can be claimed here too and pay twice.
-    claimed += claim(trapMenu());
+    claim(trapMenu());
 }
 
 export function trapsStatus() {
@@ -97,11 +91,10 @@ export function trapsStatus() {
     if (reason) return reason;
     const ready = traps().filter(done).length;
     const due = ready >= minReady();
-    const parts = [due ? `${ready} done` : `${ready} of ${minReady()} done`];
-    if (claimed) parts.push(`${claimed} claimed`);
+    if (!due) return `Waiting for traps, ${ready} of ${minReady()} done`;
+    const claiming = `Claiming ${ready === 1 ? "1 trap" : `${ready} traps`}`;
     // Only while it matters: a claim is due and its critters would drop at the player.
-    if (!cheatState.wide.autoloot && due) parts.push("critters drop at the player (autoloot off)");
-    return parts.join(" · ");
+    return cheatState.wide.autoloot ? claiming : `${claiming}; critters drop at the player (autoloot off)`;
 }
 
 /** What the Critter Traps page shows: every character's done and placed traps, and when its next one is done. */

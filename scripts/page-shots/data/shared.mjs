@@ -110,6 +110,8 @@ const player = (seed) =>
                   ]
         ),
         PlayerStuff: [40 + seed * 25, 0, 0],
+        AnvilPAstats: [12, 40 + seed * 20, 30, 60, 50, 25],
+        PostOfficeInfo: list(24, (box) => [(box * 37 + seed * 90) % 400, 0, 0]),
     });
 
 export default () => ({
