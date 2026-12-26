@@ -258,6 +258,7 @@ const ALL_CHEATS = [
     "automation construction",
     "automation cooking",
     "automation dailygifts",
+    "automation farming",
     "automation fountain",
     "automation gaming",
     "automation gamingloop",

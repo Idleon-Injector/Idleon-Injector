@@ -59,6 +59,12 @@ export const PINS = {
         "Daily Gifts",
         "",
     ],
+    "automation farming": [
+        "Grow every crop up to the top GMO upgrade's goal, then the crop picked for after on every plot",
+        "",
+        "Automation",
+        "",
+    ],
     "automation fountain": [
         "Claim the W5 Fountain's full coin stacks and buy switched-on Fountain upgrades with coins",
         "item:PureWater",
@@ -592,6 +598,8 @@ export const LINES = {
         '<path d="M5 11.5h14v5a3.5 3.5 0 0 1-3.5 3.5h-7A3.5 3.5 0 0 1 5 16.5z"></path><path d="M3.5 11.5h17"></path><path d="M10 4c-.9 1 .9 2.2 0 3.5M14 4c-.9 1 .9 2.2 0 3.5"></path>',
     "Daily Gifts":
         '<path d="M4.5 12.5h15v8h-15z"></path><path d="M3.5 9.5h17v3h-17z"></path><path d="M12 9.5v11"></path><path d="M12 2.8l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 4.9l2-.3z"></path>',
+    Automation:
+        '<path d="M16.5 3.5 19.5 6.5l-3 3"></path><path d="M4.5 11.5v-1a4 4 0 0 1 4-4h11"></path><path d="M7.5 20.5l-3-3 3-3"></path><path d="M19.5 12.5v1a4 4 0 0 1-4 4h-11"></path>',
     Fountain:
         '<path d="M4 13.5h16a8 4 0 0 1-16 0z"></path><path d="M10 17.2l-1 3.3h6l-1-3.3"></path><path d="M12 13.5V7"></path><path d="M12 7c-2.6-1.4-5.3-.6-6.5 2.5M12 7c2.6-1.4 5.3-.6 6.5 2.5"></path><circle cx="12" cy="4.8" r="1.2"></circle>',
     Gaming: '<path d="M7.2 8.5h9.6a4 4 0 0 1 3.9 4.8l-.9 4.2a2.1 2.1 0 0 1-3.6 1l-2.2-2.5h-4l-2.2 2.5a2.1 2.1 0 0 1-3.6-1l-.9-4.2a4 4 0 0 1 3.9-4.8z"></path><path d="M8 11.3v3.4M6.3 13h3.4"></path><circle cx="15.6" cy="12.1" r="0.55"></circle><circle cx="17.4" cy="13.9" r="0.55"></circle>',
