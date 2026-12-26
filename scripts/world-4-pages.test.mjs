@@ -503,6 +503,7 @@ for (const answer of ["Stop at max", "Go past"])
         ];
         const before = places.map((key) => structuredClone(gga[key]));
         t.after(() => places.forEach((key, i) => (gga[key] = before[i])));
+        gga.OptionsListAccount[353] = 3; // under its cap, so both answers have something to write
         const root = await openPage("src/ui/pages/world-4/tome/tome.js");
         const setAll = byClass(root, "account-setall-row")[0];
         const field = byTag(setAll, "input")[0];
@@ -514,6 +515,21 @@ for (const answer of ["Stop at max", "Go past"])
         await until(() => gga.OptionsListAccount[353] === 12, "record 94 to get 12 (13 shown)");
         await until(() => noteOf(root, MEMORY) === "13", "the record to show 13");
     });
+
+test("Tome: a saved record keeps its value after Refresh, before the game's own Tome was opened again", async (t) => {
+    const before = gga.OptionsListAccount[353];
+    t.after(() => (gga.OptionsListAccount[353] = before));
+    gga.OptionsListAccount[353] = 3;
+    const root = await openPage("src/ui/pages/world-4/tome/tome.js");
+    assert.equal(
+        fieldOf(await pressField(root, MEMORY)).value,
+        "4",
+        "read where it is kept, not from the Tome's count"
+    );
+    gga.OptionsListAccount[353] = 7;
+    click(buttonNamed(root, "Refresh"));
+    await until(async () => fieldOf(await pressField(root, MEMORY)).value === "8", "the row to show 8");
+});
 
 test("Tome: record 94 can't go under its floor of 1", async (t) => {
     const before = gga.OptionsListAccount[353];
