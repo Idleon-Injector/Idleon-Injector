@@ -103,7 +103,8 @@ export const SetAllNumberControl = ({
     const typedNow = () => (big ? (numberIn(value, big) ?? NaN) : Number(value.val));
     const field = NumberInput({
         ...(placeholder ? { placeholder, "aria-label": placeholder } : {}),
-        mode: "int",
+        // "int" drops the point of "1.2M" as it is typed, and it saves as 12M.
+        mode: big ? "any" : "int",
         value,
         oninput: (e) => (value.val = e.target.value),
         onDecrement: () => {
