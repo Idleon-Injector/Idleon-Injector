@@ -138,7 +138,7 @@ test("each colour buys its switched-on upgrades cheapest first with its own esse
     assert.deepEqual(levels(), [1, 3, 0, 2, 1, 0, 0, 0, 0, 1, 2]);
     assert.equal(gga.Summon[2][WHITE], 1000 - 7 - 15);
     assert.equal(gga.Summon[2][GREEN], 20 - 3 - 4 - 6);
-    assert.equal(automation().status, "Buying 4 upgrades; 8 levels bought since it started");
+    assert.equal(automation().status, "Buying cheapest first");
     assert.deepEqual(didOf("w6.automation.summoning"), ["Bought 4 upgrades"]);
     assert.deepEqual(standsOf("w6.automation.summoning").picks, [{ what: "upgrade", on: 4, total: 82 }]);
 
@@ -195,6 +195,7 @@ test("an affordable saved-for upgrade goes first; a goal makes the others save, 
     );
     await cheat("automation summoning", true);
     second();
+    assert.match(automation().status, /^Saving for \w[\w ]*, 100 white essence$/);
     // Cheap_Seed 1, 2, 4, 8 (stop-at 4) and Short_Road 5 and 10: 30 in all, and the kept 30 stays.
     assert.deepEqual(levels().slice(0, 4), [1, 4, 0, 2]);
     assert.equal(gga.Summon[2][WHITE], 60 - 15 - 15);
@@ -378,7 +379,7 @@ test("a config file's picks, a plain list like Shops', load through the injector
     await cheat("automation summoning", true);
     second();
     assert.equal(gga.Summon[0][1], 2, "Cheap_Seed buys up to its stop-at");
-    assert.equal(automation().status, "Buying 1 upgrade; 2 levels bought since it started");
+    assert.equal(automation().status, "Buying cheapest first");
     await cheat("automation summoning", false);
 });
 

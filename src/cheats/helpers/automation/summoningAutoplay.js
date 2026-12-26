@@ -97,8 +97,6 @@ const inGambitCavern = () => gga.CurrentMap === GAMBIT_MAP;
 /** On a map whose summoning battle screen autoplay plays. */
 export const onBattleMap = () => gga.CurrentMap === SUMMONING_MAP || inGambitCavern();
 
-let started = 0; // battles started since autoplay turned on
-let won = 0;
 let lost = 0;
 let lastState = null;
 let fight = null; // the fight going on, for the log: { mode, name }
@@ -291,7 +289,6 @@ function battle(s) {
     if (state === 0) fight = fightNow(s._GenINFO);
     if (state !== lastState) {
         if (state === 2 && lastState === 0) {
-            won++;
             logDone("Won", fight.name);
         }
         if (state === 1 && lastState === 0) {
@@ -314,7 +311,6 @@ function battle(s) {
             return;
         }
         withMouse(427, 32, () => s._event_12());
-        if (Number(s._GenINFO[114]) === 0) started++;
         armed = false;
         return;
     }
@@ -327,8 +323,6 @@ function battle(s) {
 }
 
 export function startSummoningAutoplay() {
-    started = 0;
-    won = 0;
     lost = 0;
     lastState = null;
     note = null;
@@ -366,7 +360,7 @@ export function runSummoningAutoplay() {
 
 export function summoningAutoplayWaiting() {
     if (!inMap() || !onBattleMap() || ![OPPONENTS, BATTLE].includes(gga.MenuType2))
-        return "Waiting for the summoning battle screen to be open";
+        return "Waiting for you to open a battle";
     if (note) return note;
     return gga.MenuType2 === OPPONENTS && !again ? "Pick an opponent to play" : null;
 }
@@ -378,7 +372,6 @@ export function summoningAutoplayStatus() {
     const { name } = rules(G);
     if (gga.MenuType2 === BATTLE && Number(G[114]) === 0 && bleeding)
         return `Bleeding for Seeing Red: base at ${G[123]} of ${G[124]} HP`;
-    const tally = started ? `; ${won} won, ${lost} lost of ${started} started` : "";
     const left = inGambitCavern() ? "" : `, ${attempts()} attempt${attempts() === 1 ? "" : "s"} left`;
-    return `Playing${name ? ` (${name})` : ""}${left}${tally}`;
+    return `Playing${name ? ` (${name})` : ""}${left}`;
 }

@@ -129,7 +129,7 @@ test("buys the cheapest switched-on upgrade first, a level at a time, from the c
         { id: "2", on: true },
     ]);
     await turnOn();
-    assert.equal(vault().status, "Next: Upgrade 0 for 10 coins.");
+    assert.equal(vault().status, "Saving for Upgrade 0, 10 coins");
     tick();
     // 10 (row 0 lv1), 20 (row 0 lv2), 25 (row 2 lv1): 55 spent; then 30 (row 0) leaves 15; 40 and 50 don't fit.
     assert.deepEqual(gga.UpgVault, [3, 0, 1, 0, 0]);
@@ -138,7 +138,7 @@ test("buys the cheapest switched-on upgrade first, a level at a time, from the c
     assert.equal(gga.OptionsListAccount[330], 0.1, "the buy marks the row's account option, as the button does");
     assert.equal(gga.OptionsListAccount[331], 0.5, "an option already at .1 or more stays (Mining Payday's)");
     assert.equal(gga.QuestStatus.h.Scripticus8[2], 4, "Scripticus's vault quest counts the new total");
-    assert.equal(vault().status, "Bought Upgrade 0 to 3, 0m ago (4 levels since it started).");
+    assert.equal(vault().status, "Saving for Upgrade 0, 40 coins");
     assert.deepEqual(didOf("account.automation.vault"), ["Bought Upgrade 0 to 3", "Bought Mining Payday to 1"]);
     assert.deepEqual(standsOf("account.automation.vault").picks, [{ what: "upgrade", on: 3, total: 5 }]);
     await turnOff();
@@ -156,11 +156,11 @@ test("stops at the stop-at, or at the max when it has none", async () => {
     const after = gga.Money;
     tick();
     assert.equal(gga.Money, after, "nothing more to buy");
-    assert.equal(vault().status, "Bought Upgrade 1 to 3, 0m ago (5 levels since it started).");
+    assert.equal(vault().status, "All at their stop-at, max or locked");
     await turnOff();
     setPicks([{ id: "0", on: true, stopAt: 2 }]);
     await turnOn();
-    assert.equal(vault().status, "Switched-on upgrades are at their stop-at, maxed or locked.");
+    assert.equal(vault().status, "All at their stop-at, max or locked");
     await turnOff();
 });
 
@@ -170,7 +170,7 @@ test("a locked upgrade switched on ahead waits, then buys once the vault total u
     await turnOn();
     tick();
     assert.deepEqual(gga.UpgVault, [0, 0, 0, 0, 0], "rows 3 and 4 are locked at total 0");
-    assert.equal(vault().status, "Switched-on upgrades are at their stop-at, maxed or locked.");
+    assert.equal(vault().status, "All at their stop-at, max or locked");
 
     // Levels of row 2 raise the total: at 4 the game counts four unlock totals (0, 0, 0, 4), so row 3 opens.
     setPicks([
@@ -194,12 +194,12 @@ test("the vault menu open pauses it; outside a map nothing is bought", async () 
     gga.MenuType2 = 72;
     tick();
     assert.deepEqual(gga.UpgVault, [0, 0, 0, 0, 0]);
-    assert.equal(vault().status, "Waiting for the vault to close.");
+    assert.equal(vault().status, "Waiting for the vault to close");
     gga.MenuType2 = 0;
     context["com.stencyl.Engine"].engine.scene = { name: "PlayerSelect" };
     tick();
     assert.deepEqual(gga.UpgVault, [0, 0, 0, 0, 0]);
-    assert.equal(vault().status, "Waiting for a character to be in game.");
+    assert.equal(vault().status, "Waiting for a character to be in game");
     context["com.stencyl.Engine"].engine.scene = { name: "W1_Town" };
     tick();
     assert.equal(gga.UpgVault[0], 5);
@@ -212,6 +212,6 @@ test("nothing switched on says so", async () => {
     await turnOn();
     tick();
     assert.deepEqual(gga.UpgVault, [0, 0, 0, 0, 0]);
-    assert.equal(vault().status, "No vault upgrade is switched on.");
+    assert.equal(vault().status, "No vault upgrade is switched on");
     await turnOff();
 });

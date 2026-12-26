@@ -4,13 +4,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import {
-    bubblesPicks,
-    bubblesStatus,
-    bubblesWaiting,
-    runBubbles,
-    startBubbles,
-} from "../helpers/automation/bubbles.js";
+import { bubblesPicks, bubblesStatus, bubblesWaiting, runBubbles } from "../helpers/automation/bubbles.js";
 
 defineAutomation({
     id: "w2.automation.bubbles",
@@ -21,5 +15,4 @@ defineAutomation({
     status: bubblesStatus,
     waiting: bubblesWaiting,
     picks: bubblesPicks,
-    start: startBubbles,
 });

@@ -4,7 +4,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { blocker, runTraps, startTraps, trapsStatus } from "../helpers/automation/traps.js";
+import { blocker, runTraps, trapsStatus } from "../helpers/automation/traps.js";
 
 defineAutomation({
     id: "classes.automation.traps",
@@ -12,7 +12,6 @@ defineAutomation({
     label: "Critter Traps",
     interval: 1000,
     tick: runTraps,
-    start: startTraps,
     status: trapsStatus,
     waiting: blocker,
     picks: () => [],

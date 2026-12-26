@@ -44,7 +44,7 @@ test("switching a salt on saves the list like Shops' and switches Refinery on, n
     assert.deepEqual(kit.fake.startup, ["automation refinery"]);
     assert.equal(kit.checkbox(await row("Explosive Salts")).checked, true);
     await until(
-        () => status(tab, "Refinery") === "On, since a salt was switched on. Waiting for a full bar.",
+        () => status(tab, "Refinery") === "On, since a salt was switched on. Waiting for a full bar",
         () => `the status line, not ${status(tab, "Refinery")}`
     );
 });

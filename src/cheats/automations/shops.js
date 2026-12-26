@@ -3,7 +3,7 @@
  */
 
 import { defineAutomation } from "../core/automations.js";
-import { runShops, shopsPicks, shopsStatus, shopsWaiting, startShops } from "../helpers/automation/shops.js";
+import { runShops, shopsPicks, shopsStatus, shopsWaiting } from "../helpers/automation/shops.js";
 
 defineAutomation({
     id: "account.automation.shops",
@@ -14,5 +14,4 @@ defineAutomation({
     status: shopsStatus,
     waiting: shopsWaiting,
     picks: shopsPicks,
-    start: startShops,
 });

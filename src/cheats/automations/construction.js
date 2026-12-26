@@ -9,7 +9,6 @@ import {
     constructionStatus,
     constructionWaiting,
     runConstruction,
-    startConstruction,
 } from "../helpers/automation/construction.js";
 
 defineAutomation({
@@ -21,5 +20,4 @@ defineAutomation({
     status: constructionStatus,
     waiting: constructionWaiting,
     picks: constructionPicks,
-    start: startConstruction,
 });

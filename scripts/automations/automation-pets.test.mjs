@@ -101,11 +101,11 @@ test("before the timer is up it waits and says when, in hours and minutes rounde
     await turnOn();
     tick();
     assert.deepEqual(calls, []);
-    assert.equal(status(), "Next free pull in 4h 12m.");
+    assert.equal(status(), "Next free pull in 4h 12m");
     game.daily = 12 * MINUTE;
-    assert.equal(status(), "Next free pull in 12m.");
+    assert.equal(status(), "Next free pull in 12m");
     game.daily = HOUR;
-    assert.equal(status(), "Next free pull in 1h 0m.");
+    assert.equal(status(), "Next free pull in 1h 0m");
     await turnOff();
 });
 
@@ -139,7 +139,7 @@ test("with the free pet switched off it pulls nothing and says so, whatever an o
     tick();
     tick();
     assert.deepEqual(calls, []);
-    assert.equal(status(), "Free pet switched off.");
+    assert.equal(status(), "Free pet switched off");
     await turnOff();
 });
 
@@ -172,9 +172,9 @@ test("with pet storage full it waits and says so; storage counts at least 120", 
     await turnOn();
     tick();
     assert.deepEqual(calls, []);
-    assert.equal(status(), "Pet storage is full.");
+    assert.equal(status(), "Pet storage is full");
     game.storage = 121;
-    assert.equal(status(), "Free pull ready.");
+    assert.equal(status(), "Free pull ready");
     tick();
     assert.deepEqual(calls, [4]);
     await turnOff();
@@ -186,7 +186,7 @@ test("in the pet room or before a character is in game, a ready pull waits", asy
         await turnOn();
         tick();
         assert.deepEqual(calls, [], JSON.stringify(place));
-        assert.equal(status(), "Free pull ready.");
+        assert.equal(status(), "Free pull ready");
         assert.equal(
             standsOf("w1.automation.pets").waiting,
             place.map ? "Waiting for you to leave the pet room" : "Waiting for a character to be in game"
@@ -212,7 +212,7 @@ test("before the pet data loads it pulls nothing", async () => {
     await turnOff();
 });
 
-test("the pulled pet shows by name for an hour, then the next pull's time", async () => {
+test("a pulled pet is noted, and the status says when the next one comes", async () => {
     await fresh();
     await turnOn();
     tick();
@@ -221,14 +221,10 @@ test("the pulled pet shows by name for an hour, then the next pull's time", asyn
     await turnOn();
     answer();
     tick();
-    assert.equal(status(), "Pulled Baby Boa 0m ago.");
+    assert.equal(status(), "Next free pull in 23h 0m");
     assert.equal(didOf("w1.automation.pets")[0], "Pulled the free pet");
     assert.deepEqual(standsOf("w1.automation.pets").picks, [{ what: "switch", on: 1, total: 1 }]);
     assert.equal(gga.DNSM.h.CompanionBon.h[47], 5);
-    later(25 * MINUTE);
-    assert.equal(status(), "Pulled Baby Boa 25m ago.");
-    later(35 * MINUTE);
-    assert.match(status(), /^Next free pull in /);
     await turnOff();
 });
 
@@ -273,7 +269,7 @@ test("a pulled pet gives its bonus at once, as the game's tables give it after a
     answer();
     tick();
     assert.equal(pets().error, null);
-    assert.equal(status(), "Pulled Baby Boa 0m ago.");
+    assert.equal(status(), "Next free pull in 23h 0m");
     await turnOff();
 });
 
@@ -301,7 +297,7 @@ test("while the game's pet lists show the companion cheat's pets it pulls nothin
     await turnOn();
     tick();
     assert.deepEqual(calls, []);
-    assert.equal(status(), "Off while the game shows the cheat's pets.");
+    assert.equal(status(), "Off while the game shows the cheat's pets");
     // The option alone, with the cheat off, changes nothing.
     state.cheatState.w1.companion = false;
     tick();
