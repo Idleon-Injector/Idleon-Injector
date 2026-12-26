@@ -21,6 +21,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { executeCheatAction, fetchConfig, readAnswer, readComputed, saveConfigPart } from "../../../services/api.js";
 import { currentPlace, reloadPlace } from "../../../services/changeLog.js";
+import { Icons } from "../../../assets/icons.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { announce, useSaid } from "../../../components/inPlace.js";
 import { searchHits } from "../../../menu/pageSearch.js";
@@ -56,17 +57,20 @@ const MAX_SAVED = 100;
 /** The game's pause between two gains, in ms. */
 const PAUSE = 60;
 
-/** Each predefined loadout's picture of the game, in the grid's order. One without a picture here gets its class's. */
+/**
+ * Each predefined loadout's picture of the game, in the grid's order: the very thing it is for, or a line icon of what it
+ * raises ("does:" and its drawing, as in menu/cheatPictures.js). One without either here gets its class's.
+ */
 const PICTURES = {
-    "rare-drops": "vault:33",
-    bossdps: "vault:22",
-    "combat-damage": "vault:58",
-    activeexp: "item:ExpBalloon3",
-    afkexp: "vault:39",
+    "rare-drops": "does:Drop",
+    bossdps: "does:Weekly Bosses",
+    "combat-damage": "does:More",
+    activeexp: "does:More",
+    afkexp: "does:More",
     afkfightgmushdb: "mob:caveB",
     "combat-crystal": "card:A14",
     crystaldkrg: "card:B13",
-    moneydkrg: "vault:2",
+    moneydkrg: "does:More",
     candyclickingmonstermatsdb: "item:Timecandy5",
     dkrgfrogs: "mob:caveB",
     vmangmush: "mob:caveB",
@@ -82,8 +86,8 @@ const PICTURES = {
     "skill-fishing-eff": "item:FishingRod13",
     "skill-catching-eff": "item:CatchingNet13",
     "skill-trapping-eff": "item:TrapBoxSet11",
-    "skill-lab-eff": "chip:18",
-    "skill-spelunk-eff": "cave:ShopUpg0",
+    "skill-lab-eff": "class:53",
+    "skill-spelunk-eff": "class:60",
     miningwarrior: "item:Copper",
     choppingmage: "item:OakTree",
     fishingwarrior: "item:Fish1",
@@ -96,7 +100,7 @@ const PICTURES = {
     "skill-trapping-exp": "class:48",
     "skill-lab-exp": "class:53",
     "skill-spelunk-exp": "class:60",
-    lab: "vault:55",
+    lab: "class:53",
     ladle: "item:Ladle",
     trappingxpvman: "class:4",
 };
@@ -105,7 +109,7 @@ const ORDER = Object.keys(PICTURES);
 const PERFECT = "own:perfect";
 const SAVE = "own:save";
 const WORN = [
-    { key: PERFECT, label: "Make it perfect", note: "Best rolls", search: "Perfect equipped", picture: "vault:53" },
+    { key: PERFECT, label: "Make it perfect", note: "Best rolls", search: "Perfect equipped", picture: "does:More" },
     { key: SAVE, label: "Save as a set", note: "Your own", search: "Add loadout", picture: "item:Quest93" },
 ];
 
@@ -173,6 +177,8 @@ const moved = (stat) =>
 const isUp = ({ before, after }) => after > before;
 const size = ({ before, after }) => (before > 0 && after > 0 ? Math.abs(Math.log(after / before)) : Infinity);
 
+const isIcon = (key) => key.startsWith("does:");
+const iconOf = (key) => (isIcon(key) ? Icons.System({ name: key.slice(5) }) : null);
 /** The room a tile's picture has, on a wide page and on a phone's four to a line; a slot's; a part's. */
 const TILE = { wide: 84, small: 72 };
 const SLOT = { wide: 72, small: 64 };
@@ -270,7 +276,8 @@ const WardrobePage = () => {
         return failedOn.val.unsure ? "" : "Not equipped";
     };
 
-    const want = async (keys) => {
+    const want = async (all) => {
+        const keys = all.filter((key) => !isIcon(key));
         await loadPictures(keys);
         if (keys.some((key) => art.get(key))) pictures.val = true;
     };
@@ -418,19 +425,19 @@ const WardrobePage = () => {
         const at = press.sheet.val ? TILE.small : TILE.wide;
         return squareOf(key, TILE.wide, 2, at);
     };
+    const faceTile = (key) => (isIcon(key) ? { drawn: iconOf(key) } : { picture: key, art: tilePicture(key) });
     const goalTile = (goal) =>
         PressTile({
             press,
             id: goal.id,
             name: goal.name,
             search: `${goal.main ?? ""} ${goal.description ?? "yours"}`,
-            picture: goal.picture,
-            art: tilePicture(goal.picture),
+            ...faceTile(goal.picture),
             note: () => gainNote(goal),
             failed: () => failureOf(goal),
         });
     const wornTile = ({ key, label, note, search, picture }) =>
-        PressTile({ press, id: key, name: label, search, picture, art: tilePicture(picture), note: () => note });
+        PressTile({ press, id: key, name: label, search, ...faceTile(picture), note: () => note });
     const section = (title, note, ...body) =>
         div(
             { class: "account-section press-part" },
@@ -1063,6 +1070,7 @@ const WardrobePage = () => {
 
     const headSize = () => press.sizes.val.big * HEAD_STEP;
     const HeadArt = (key) =>
+        (typeof key === "string" && iconOf(key)) ||
         img({ alt: "", src: () => squareOf(typeof key === "function" ? key() : key, headSize(), 9) });
     /** Where the buttons stand on each pressed thing's side. */
     const places = new Map();

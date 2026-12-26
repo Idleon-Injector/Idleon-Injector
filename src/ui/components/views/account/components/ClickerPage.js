@@ -52,8 +52,6 @@ export const FULL_BELOW = 1e15;
 export const fullText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
 const toNumber = (raw, strict, float) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, strict });
 
-/** A group's picture on the right, where the group to set is picked. */
-const CHOICE = [96, 66];
 /** The picture of what the clicker has, in its small tile. */
 const SIGN = [52, 50];
 /** The narrowest small tile a name like "Lifetime Bluefin" fits in, on two lines. */
@@ -278,11 +276,8 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             { class: "clicker-groups", hidden: () => activeTab.val !== tab.id },
             PressChoices({
                 name: "Change all of",
-                options: tab.parts.map((part) => ({
-                    id: part.id,
-                    art: img({ alt: "", src: () => pictureIn(part.fields[0].picture, CHOICE) }),
-                    label: part.label,
-                })),
+                className: "press-jobs is-words",
+                options: tab.parts.map(({ id, label }) => ({ id, label, art: null })),
                 picked: () => (isSearching() ? null : picked.get(tab.id).val),
                 onPick: (id) => (picked.get(tab.id).val = id),
                 disabled: isSearching,
