@@ -7,7 +7,7 @@
 
 import van from "../vendor/van-1.6.0.js";
 import { idle } from "../services/pagePictures.js";
-import { pageTitle } from "./menuModel.js";
+import { placeOfPage } from "./menuModel.js";
 import { menuSearchEntries, menuTree } from "./pageRegistry.js";
 
 /** The lines read so far, as search entries. */
@@ -25,16 +25,18 @@ export const placeEntries = van.derive(() => {
     return [...menuSearchEntries.val.filter((entry) => !entry.target.part || !named.has(keyOf(entry))), ...lines];
 });
 
+/** What a line gives, when that is a name ("Drop Rate %") and not a sentence, or nothing much ("LV"). */
+const isName = (bonus) => bonus.length <= 34 && !bonus.includes(",") && /[a-z]{3}/i.test(bonus);
+
 /** A page's lines ([name, bonus, tab, pick]) as search entries: no blanks, and the same line only once. */
 export const linesToEntries = (lines, { world, system, page }) => {
-    const place = [world.label, page.system, system.pages.length > 1 ? pageTitle(page, system) : ""];
-    const where = [...new Set(place)].filter(Boolean).join(" › ");
+    const where = placeOfPage(world, system, page);
     const entries = new Map();
     for (const [name, bonus = "", tab, pick] of lines.filter((line) => line?.[0]))
         entries.set([name, bonus, tab, pick].join("|"), {
             label: name,
             where,
-            words: bonus ? [bonus] : [],
+            ...(isName(bonus) ? { gives: bonus } : { description: bonus }),
             target: { world: world.id, page: page.id, tab, pick, part: name, bonus },
         });
     return [...entries.values()];

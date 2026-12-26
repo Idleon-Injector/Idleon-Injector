@@ -4,7 +4,8 @@
  *
  * PLAYER_WORDS: a place by its path as a search result shows it ("World 1 › Pets"), a cheat by its command, a setting by
  * its key. The names, a page's `keywords` and typos are found already; only other words go here.
- * SHORT_FORMS: a short form, and what it can stand for. BESIDE_OTHERS: the same, but only next to another word.
+ * SHORT_FORMS: a short form, and what it can stand for. SYNONYMS: another word for the same. BESIDE_OTHERS: the same as
+ * SHORT_FORMS, but only next to another word.
  * SPELLINGS: words that are one and the same, whichever is typed and whichever the menu or the game writes.
  *
  * scripts/menu-search-finds.test.mjs fails on a place or cheat that isn't in the menu.
@@ -107,7 +108,6 @@ export const SHORT_FORMS = {
     ac: ["Arcane Cultist"],
     acc: ["accuracy"],
     auto: ["automation"],
-    autobuy: ["auto buy"],
     cc: ["Crystal Cove"],
     char: ["character"],
     db: ["Death Bringer"],
@@ -119,14 +119,21 @@ export const SHORT_FORMS = {
     lab: ["Laboratory"],
     mats: ["materials"],
     mc: ["Masterclass", "Masterclasses"],
-    monster: ["mob"],
-    mob: ["monster"],
     p2w: ["Pay 2 Win"],
     rg: ["Royal Guardian", "Royal Armory"],
-    speed: ["faster"],
     td: ["Tower Defense"],
     vw: ["Voidwalker"],
     ww: ["Wind Walker", "Windwalker"],
+};
+
+/** Two words for one thing: what only the other one names comes with the other words. */
+export const SYNONYMS = {
+    chance: ["odds"],
+    odds: ["chance"],
+    monster: ["mob"],
+    mob: ["monster"],
+    autobuy: ["auto buy"],
+    speed: ["faster"],
 };
 
 // World 4's breeding mobs were called pets once: "pet arena" is the Mob Arena, but "pets" alone is World 1's.

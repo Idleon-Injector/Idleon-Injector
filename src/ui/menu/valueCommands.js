@@ -39,7 +39,7 @@ export const VALUE_COMMANDS = {
         noun: "type",
         amount: "Amount",
         name: spaced,
-        says: (name) => `Drop every ${name}`,
+        says: (name) => `Drop every ${name.toLowerCase().trim()}`,
     },
     class: {
         label: "Change class",
@@ -53,7 +53,8 @@ export const VALUE_COMMANDS = {
         amount: "Level",
         amountNeeded: true,
         name: stripped(/^Change | level$/g),
-        says: (name) => `Set ${name} level`,
+        // "all stamp levels" says it already.
+        says: (name) => (/levels?$/.test(name) ? `Set ${name.replace(/s levels$/, " levels")}` : `Set ${name} level`),
     },
     "w4 chips": {
         label: "Add lab chips",
@@ -61,7 +62,7 @@ export const VALUE_COMMANDS = {
         amount: "Amount",
         amountNeeded: true,
         name: spaced,
-        says: (name) => `Add lab chip ${name}`,
+        says: (name) => `Add ${name}`,
     },
     "w5 jargems": {
         label: "Add jar gems",
@@ -84,6 +85,13 @@ const LEFTOVER = /^(error|error item|null|filler.*|not yet|_+)$/i;
 /** Whether an entry of the cheat list is for such a leftover: the search and the fields don't offer it. Its code still runs. */
 export const isLeftover = ({ value, message = "" }) =>
     /^(drop|nomore|multiplestacks|spawn) /.test(value) && LEFTOVER.test(message);
+
+/**
+ * What running `command` with a value does, in words ("Drop Copper Ore"). A card goes by its monster's name, or by the ore it
+ * shows, so it says that it is one. The game writes "|" where a long item name breaks.
+ */
+export const saysOf = (command, code, name) =>
+    VALUE_COMMANDS[command].says(`${name.replace(/\|/g, " ")}${/^Cards[A-Z]\d+/.test(code) ? " card" : ""}`);
 
 /** The value command `value` is one entry of ("spawn rift2" -> "spawn"), or "". */
 export const valueCommandOf = (value) =>
