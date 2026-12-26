@@ -37,6 +37,7 @@ import {
     toInt,
     toNodes,
     useWriteStatus,
+    writeManyVerified,
     writeVerified,
 } from "../accountShared.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
@@ -260,7 +261,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * the ones `under` a word stand two to a line with that word over them, at the end; `says(value)` is what its box shows
  * where the bare number means nothing (-1, "Empty"). `min` 0 when
  * not given, `locked` the number that says it's locked: a tool for all leaves those out and gives none that number, `max` null for none, `limit` the most the save can take where the game has no max (it only refuses more), `about` a
- * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `steps`
+ * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `missing`
+ * what it counts as while the game has no place for it yet (a crop never held: 0), so Undo can put it back, `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
  * runs in turn with the page's other saves, and resolves to the value). A `max` or `min` that depends on what the page holds
  * is a function.
@@ -721,7 +723,12 @@ export const UpgradesPage = ({
     // In turn with the page's other saves: the game ends on the last one, and a tool for all starts from what this one left.
     const save = async (thing, field, next) => {
         const saved = await inTurn(async () => {
-            const value = await (field.write ? field.write(next) : writeVerified(field.path, next));
+            const write = async () => {
+                if (field.missing === undefined) return writeVerified(field.path, next);
+                await writeManyVerified([{ path: field.path, value: next, missing: field.missing }]);
+                return next;
+            };
+            const value = await (field.write ? field.write(next) : write());
             if (!value?.cancelled) valueOf(thing, field).val = value;
             return value;
         });
@@ -921,7 +928,11 @@ export const UpgradesPage = ({
             entries: plan.filter(({ line }) => line.path),
             getTargetValue: ({ value }) => value,
             getValueState: ({ line }) => line.valueState,
-            getPath: ({ line }) => line.path,
+            // `missing`: what a value the game has no place for yet counts as, so Undo knows what to put back.
+            getWrites: ({ entry: { line }, currentValue, targetValue }) =>
+                Number(currentValue) === targetValue
+                    ? []
+                    : { path: line.path, value: targetValue, missing: line.field.missing },
         });
         let failed = null;
         for (const { line, value } of plan.filter(({ line }) => !line.path)) {
