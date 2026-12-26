@@ -216,6 +216,7 @@ const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation
 
 // Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
 const ALL_LABELS = [
+    "Farming",
     "Pets",
     "Resource Fund",
     "Bubbles",
@@ -227,7 +228,6 @@ const ALL_LABELS = [
     "Gaming",
     "Gaming Loop",
     "Fountain",
-    "Farming",
     "Sneaking",
     "Summoning",
     "Summoning Autoplay",
