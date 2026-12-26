@@ -26,7 +26,7 @@ export const CHEAT_NAMES = {
     "wide votebonus": { label: "Weekly bonuses" },
     "w7 sushitools": { label: "Sushi automation" },
     "w7 sushitools knowledge": { label: "Add Knowledge XP" },
-    "w1 companion": { label: "Pets you picked" },
+    "w1 companion": { label: "Pets+" },
     "wide attirestats": { label: "Recount stats for new attire" },
     "wide wardrobestats": { label: "Recount stats for new gear" },
     "map open": { label: "Open a place" },
