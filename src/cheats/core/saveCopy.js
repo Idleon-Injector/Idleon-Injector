@@ -213,8 +213,10 @@ export function checkSave() {
     const walk = (node, keys, amount, gaps) => {
         if (amount && (typeof node === "number" || typeof node === "string")) return checkAmount(node, keys);
         if (typeof node === "number") {
-            if (Number.isNaN(node)) add(buildPath(keys), "is NaN", "", { value: 0, expect: node });
-            else if (!Number.isFinite(node)) add(buildPath(keys), `is ${node}`, "", { value: 0, expect: node });
+            // An outpost's link (below) of 0 is a node: none is -1.
+            const value = keys[0] === "RoyalMaps" && (keys[2] === "8" || keys[2] === "9") ? -1 : 0;
+            if (Number.isNaN(node)) add(buildPath(keys), "is NaN", "", { value, expect: node });
+            else if (!Number.isFinite(node)) add(buildPath(keys), `is ${node}`, "", { value, expect: node });
             return;
         }
         if (!node || typeof node !== "object" || visited.has(node)) return;
@@ -279,6 +281,7 @@ export function checkSave() {
                 for (const i of [8, 9])
                     if (
                         row[i] >= 0 &&
+                        Number.isFinite(row[i]) &&
                         !(camp ? cList.MapDetails[row[i] - 1000] : cList.RoyalResources[row[i]]?.[3] >= 0)
                     )
                         add(

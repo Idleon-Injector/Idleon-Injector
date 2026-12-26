@@ -458,7 +458,16 @@ test("an outpost's link to something it can't link to is found, says where, and 
                 ["RoyalMaps[2][9]", "links to something that isn't an outpost"],
             ]
         );
+        // A broken number is one problem, and its fix is no link: 0 would be a node.
+        gga.RoyalMaps[1] = links(1, 0, Infinity, NaN);
         gga.RoyalMaps[2] = links(2, 1, 1001, -1);
+        assert.deepEqual(
+            found().flatMap(({ fix }) => fix.map(({ path, value }) => [path, value])),
+            [
+                ["gga.RoyalMaps[1][8]", -1],
+                ["gga.RoyalMaps[1][9]", -1],
+            ]
+        );
         // A depot left on what a camp links to: the game's collecting stops there.
         gga.RoyalMaps[1] = links(1, 0, 1015, 1002);
         const page = await opened();
