@@ -1020,6 +1020,7 @@
 /* In a narrow side the field gives the names what it can spare. */
 .press-page[data-press-tight="long"] .strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper,
 .press-page[data-press-tight="all"] .strength__row .account-row__controls > .number-input-wrapper.number-input-wrapper {
+    --words-room: 5.375rem;
     width: 8.75rem;
 }
 .press-page[data-press-tight="long"] .strength__row.strength__row .number-input-wrapper > .number-input-btn,
