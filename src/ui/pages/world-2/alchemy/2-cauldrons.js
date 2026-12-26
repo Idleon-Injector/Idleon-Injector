@@ -401,11 +401,9 @@ const CauldronsTab = () => {
                 "CauldronLvMAX",
                 slots.map(({ args }) => args)
             );
-            slots.forEach(({ args }, i) => {
+            slots.forEach((_, i) => {
                 if (read[i]?.ok) return;
-                throw new Error(
-                    `CauldronLvMAX failed for target ${i} (args=${JSON.stringify(args)}): ${read[i]?.error ?? "unknown"}`
-                );
+                throw new Error(read[i]?.error ?? "The game sent too few levels.");
             });
             await Promise.all([
                 loadArt("cauldron", [

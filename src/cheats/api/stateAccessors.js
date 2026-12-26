@@ -54,7 +54,7 @@ import {
     wardrobePreview,
     wardrobeStatus,
 } from "../helpers/wardrobe/index.js";
-import { characterInPlay } from "../helpers/wardrobe/perfect.js";
+import { characterInPlay, NO_CHARACTER } from "../helpers/wardrobe/perfect.js";
 export { readPath, readPaths, readEntries, deletePath, writePath } from "../utils/pathResolver.js";
 
 /**
@@ -163,6 +163,19 @@ export function getcheatStateList() {
 }
 
 /**
+ * A failed read's reason for the player. At character select most of the game's screens aren't there yet, so a read that
+ * needs one fails with the game's own error; that no character is in play is the reason then.
+ */
+function reasonOf(error) {
+    try {
+        characterInPlay();
+    } catch ({ message }) {
+        if (message === NO_CHARACTER) return message;
+    }
+    return error;
+}
+
+/**
  * Read a computed value from a game helper family.
  * Uses the same injected ActorEvents access pattern as the minigame cheats:
  * events(345), events(579), etc. The UI never touches ActorEvents directly.
@@ -173,6 +186,11 @@ export function getcheatStateList() {
  * @returns {{ value: any } | { error: string }}
  */
 export function readComputed(namespace, name, args = []) {
+    const answer = compute(namespace, name, args);
+    return "error" in answer ? { error: reasonOf(answer.error) } : answer;
+}
+
+function compute(namespace, name, args) {
     if (!namespace || typeof namespace !== "string") return { error: "Missing or invalid namespace" };
     if (!name || typeof name !== "string") return { error: "Missing or invalid name" };
     if (!Array.isArray(args)) return { error: "args must be an array" };
@@ -348,12 +366,15 @@ export function readComputedMany(namespace, name, argSets = []) {
             try {
                 return { ok: true, value: Reflect.apply(fn, actorEvents, [name, ...args]) };
             } catch (e) {
-                return { ok: false, error: `Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}` };
+                return {
+                    ok: false,
+                    error: reasonOf(`Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}`),
+                };
             }
         });
 
         return { value };
     } catch (e) {
-        return { error: `Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}` };
+        return { error: reasonOf(`Computed helper threw (${namespace}.${name}): ${e?.message ?? String(e)}`) };
     }
 }
