@@ -325,6 +325,7 @@ export const PAGE_PARTS = {
         ["Pepper", ""],
         ["Saffron", ""],
         ["Fuel", ""],
+        ["Add XP", ""],
     ],
     "w7.zenithmarket": [
         ["Clusters", ""],

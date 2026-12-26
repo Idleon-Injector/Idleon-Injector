@@ -157,8 +157,8 @@ export const answerReadsOf = (matches, answer) => {
     return () => (globalThis.fetch = realFetch);
 };
 
-/** A name as it is said: a % keeps to its word with a space that never breaks (PressTile). */
-const plain = (name) => name.replace(/\u00a0/g, " ");
+/** A name as it is said, without the marks for where it may and may not break (PressTile). */
+const plain = (name) => name.replace(/\u00a0/g, " ").replace(/\u00ad/g, "");
 
 /** The line on the right of what the page shows as pictures (PressPage.js), its picture pressed first; undefined for none. */
 export function pressedRow(root, name) {
@@ -201,7 +201,10 @@ export async function pressOne(root, name) {
     const nameOf = (tile) =>
         plain(text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), ""));
     let tile;
-    await until(() => (tile = find(root, "press-tile").find((node) => nameOf(node) === name)), `a picture ${name}`);
+    await until(
+        () => (tile = find(root, "press-tile").find((node) => nameOf(node) === plain(name))),
+        `a picture ${name}`
+    );
     // The first one on the right is what changes everything at once.
     const open = () =>
         find(root, "press-side__one")
@@ -748,9 +751,9 @@ export const pressNamed = async (root, name, at = 0) => {
     const text = (node) =>
         typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
     const named = () =>
-        byClass(root, "press-tile").filter((tile) => plain(text(byClass(tile, "press-tile__name")[0])).trim() === name)[
-            at
-        ];
+        byClass(root, "press-tile").filter(
+            (tile) => plain(text(byClass(tile, "press-tile__name")[0])).trim() === plain(name)
+        )[at];
     await until(named, `${name} on the page`);
     const shown = () => {
         const one = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);

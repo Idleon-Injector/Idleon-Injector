@@ -378,7 +378,10 @@ export async function bulkBreaks(node, writes) {
         const setAllsOf = (list) => {
             let scope = list;
             while (scope.parentNode && !has(scope, "tabbed-list")) scope = scope.parentNode;
-            return byClass(has(scope, "tabbed-list") ? scope : node, "account-setall-row").filter(shown);
+            // Beside the list too: with nothing pressed the right side changes everything at once (PressRest).
+            return [has(scope, "tabbed-list") ? scope : node, ...byClass(node, "press-side")]
+                .flatMap((place) => byClass(place, "account-setall-row"))
+                .filter(shown);
         };
         // A table's column (its fields under one column name, ValueTableRow's cells) is a list of lines too.
         const columnsOf = (list) => {

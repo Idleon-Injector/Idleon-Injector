@@ -878,8 +878,9 @@ by search, and Sushi Station is one page like the game's (below). Menagerie's fi
   "2 of 3 doubled" sits on the upgrades' heading. The Sushi Station's rows keep theirs after Max ("2×", `doublerRow`).
 - **A placeholder max is no max:** where the game writes 9,999 or 99,999 for "none" (Minehead, the Sushi and Spelunking
   shops, the Jelly Operator), the level shows alone, without a slash or Max (`realMax`), and the list has Set all.
-- **A sushi's state is a step picker** (Not made | Made | Perfect) on its card, with All to in the tray.
-- **A tool's number stands beside its button**: how many sushi the Knowledge XP is for, beside Add Knowledge XP; the
+- **A sushi's state is a step picker** (Not made | Made | Perfect) where it is pressed, and All to them stands
+  there with nothing pressed.
+- **A tool's number stands beside its button**: how many sushi the Knowledge XP is for, beside Add XP; the
   line under them says that it went in, or why it couldn't.
 - **An empty list says so and shows no tools** (`ListPanel`'s `empty`: "No chapters found"), never "All 0".
 - **Progress toward a goal is a line on the right** ("Now at 99" under a Menagerie mission's words, which have its
@@ -972,9 +973,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   left on their plates and over their fires, each sushi with its tier under it, an empty slot a dot; on the right the
   game's tabs with their button pictures, then Bucks, the shakers and Fuel, each saying in two words what it is for.
   Station (what lies on the slots now) and Collection (every sushi ever made) are two things, and each tab's line under
-  the title says which it is. What is pressed opens as a card under the right side, so nothing on the page moves; where
-  the side stands over the slots instead, the card lies at the window's foot. Fires and plates can't be changed: the card
-  says what they do. Where fifteen columns would be narrower than a finger, the station is turned, a column to a line.
+  the title says which it is. What is pressed shows under them on the shared right side (`PressSide`), over the page's
+  cheats; in a lower or narrower window the game's part is one line over the slots. Fires and plates can't be changed: a
+  pressed slot says what they do. Where fifteen columns would be narrower than a finger, the station is turned, a column to a line.
   _test (sushi-page)_
 - **Chips shows the lab as the game's lab screen does** (Lumi picked "like the game", 2026-12-22): a column for each
   character, however many the game has, their seven slots from top to bottom, and the chips the account owns under them in

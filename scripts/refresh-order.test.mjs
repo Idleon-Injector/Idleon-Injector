@@ -79,7 +79,7 @@ const PAGES = [
             await until(() => /tier \d+$/.test(slot() ? attrOf(slot(), "aria-label") : ""), "the slots");
             press(slot());
             const card = () =>
-                byClass(root, "sushi-card").find((n) => !attrOf(n.parentNode, "hidden") && !attrOf(n, "hidden"));
+                byClass(root, "press-side__one").find((n) => !attrOf(n, "hidden") && byClass(n, "press-head").length);
             await until(card, "the card");
             return {
                 row: byClass(card(), "account-row")[0],

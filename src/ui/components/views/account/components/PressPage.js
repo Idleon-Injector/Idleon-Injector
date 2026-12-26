@@ -306,8 +306,12 @@ export const onOther = (what, then) => {
     });
 };
 
-// The game's longest word gets the place it may break (a soft hyphen), and a % stays with its word.
-const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo").replace(/ %/g, "\u00a0%");
+// The game's longest words get the place they may break (a soft hyphen); a % and a numeral ("Accuracy II") stay with their word.
+const breakable = (name) =>
+    name
+        .replace("Intellectostampo", "Intellecto\u00adstampo")
+        .replace("Wasabaisamarama", "Wasabai\u00adsamarama")
+        .replace(/ (?=%|[IVX]{1,4}$)/g, "\u00a0");
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
@@ -400,7 +404,8 @@ export const PressGrid = ({ className = "", ...props } = {}, ...tiles) =>
     div({ ...props, class: joinClasses("press-grid", className) }, ...tiles);
 
 /**
- * What the right side starts with: the thing's picture, its name, and lines under it (`lines`: text, or functions of it).
+ * What the right side starts with: the thing's picture, its name (a function where it changes: what is in a slot), and
+ * lines under it (`lines`: text, or functions of it).
  * `warning` says first, in amber, what is risky about changing it.
  */
 export const PressHead = ({ art, name, lines = [], warning = "" }) =>
@@ -412,9 +417,11 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
             // A long character name breaks at its underscores.
             h2(
                 { class: "press-head__name account-row__name" },
-                ...breakable(name)
-                    .split("_")
-                    .flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
+                ...(typeof name === "function"
+                    ? [() => breakable(name())]
+                    : breakable(name)
+                          .split("_")
+                          .flatMap((part, i) => (i ? ["_", wbr(), part] : [part])))
             ),
             warning ? p({ class: "press-head__line is-warning" }, warning) : null,
             ...lines.map((line, i) =>

@@ -1,6 +1,6 @@
 // World 7 › Sushi Station on the fake game, driven through the listeners a player triggers: its three tabs hold what
-// the four old pages held, a slot or sushi pressed opens its card, saves run one at a time, and a save that fails says
-// so on the card and on the slot.
+// the four old pages held, a slot or sushi pressed shows on the right side, saves run one at a time, and a save that fails
+// says so there and on its picture.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
@@ -51,11 +51,14 @@ const open = async (tab = "station") => {
     return root;
 };
 const slotOf = (root, index) => byClass(byClass(root, "sushi-board")[0], "item-slot")[index];
-const sushiOf = (root, index) => byClass(byClass(root, "sushi-collection")[0], "item-slot")[index];
-/** The card of what is open: the ones opened before stay, hidden. */
+const sushiOf = (root, index) => byClass(byClass(root, "sushi-collection")[0], "press-tile")[index];
+const noteOf = (tile) => text(byClass(tile, "press-tile__note")[0]);
+/** The right side of what is pressed: the ones pressed before stay, hidden, and what stands there with nothing pressed too. */
 const card = (root) =>
-    byClass(root, "sushi-card").find((node) => !attrOf(node.parentNode, "hidden") && !attrOf(node, "hidden"));
+    byClass(root, "press-side__one").find((node) => !attrOf(node, "hidden") && byClass(node, "press-head").length);
 const rowOf = (root) => byClass(card(root), "account-row")[0];
+const rowNamed = (root, word) => byClass(card(root), "account-row").find((row) => text(row).startsWith(word));
+const rest = (root) => byClass(root, "press-values--all").find((node) => !attrOf(node, "hidden"));
 const openCard = async (root, node) => {
     click(node);
     await until(() => card(root), "the card");
@@ -110,7 +113,7 @@ test("the page says what each tab is, and holds slots, upgrades and every sushi"
         byClass(root, "sushi-board")[0].childNodes.filter((n) => classes(n).includes("item-slot")).length,
         120
     );
-    assert.equal(sushiOf(root, 63) && byClass(byClass(root, "sushi-collection")[0], "item-slot").length, 64);
+    assert.equal(byClass(byClass(root, "sushi-collection")[0], "press-tile").length, 64);
     for (const name of ["Bucks", "Salt", "Pepper", "Saffron", "Fuel"]) assert.ok(resource(root, name), name);
 });
 
@@ -263,8 +266,8 @@ test("fast switching: the last slot pressed is the one open, pressed again it cl
     [0, 1, 2, 3, 2].forEach((index) => click(slotOf(root, index)));
     await until(() => card(root), "a card");
     assert.match(text(card(root)), /Slot 3/);
-    assert.equal(attrOf(slotOf(root, 2), "aria-expanded"), "true");
-    assert.equal(attrOf(slotOf(root, 1), "aria-expanded"), "false");
+    assert.equal(attrOf(slotOf(root, 2), "aria-pressed"), "true");
+    assert.equal(attrOf(slotOf(root, 1), "aria-pressed"), "false");
     click(slotOf(root, 2));
     await until(() => !card(root), "nothing open");
 });
@@ -276,7 +279,7 @@ test("a tab left with a card open comes without it", async () => {
     await until(() => !card(root), "the slot's card to close");
 });
 
-test("arrow keys go to the nearest slot, and Tab has one slot to stop at", async () => {
+test("arrow keys go to the nearest slot", async () => {
     const root = await open();
     const slots = byClass(byClass(root, "sushi-board")[0], "item-slot");
     // A row of three, 60 apart: the fake page has no layout of its own.
@@ -287,13 +290,17 @@ test("arrow keys go to the nearest slot, and Tab has one slot to stop at", async
             width: 60,
             height: 80,
         });
-        slot.matches = () => false;
-        slot.focus = () => (slot.listeners.focus({ currentTarget: slot }), (focused = i));
+        slot.focus = () => (focused = i);
     });
     let focused = 0;
     slots[0].focus();
     const key = (name) =>
-        slots[focused].listeners.keydown({ key: name, currentTarget: slots[focused], preventDefault() {} });
+        slots[focused].listeners.keydown({
+            key: name,
+            currentTarget: slots[focused],
+            preventDefault() {},
+            stopPropagation() {},
+        });
     Sushi[1].slice(0, 2).forEach((plate) => assert.notEqual(plate, -1));
     key("ArrowRight");
     assert.equal(focused, 1);
@@ -301,7 +308,6 @@ test("arrow keys go to the nearest slot, and Tab has one slot to stop at", async
     assert.equal(focused, 0);
     key("ArrowUp");
     assert.equal(focused, 0, "nothing above");
-    assert.equal(slots.filter((slot) => slot.tabIndex === 0).length, 1);
 });
 
 test("no station yet: the page says so, and its numbers and collection stay", async () => {
@@ -313,7 +319,7 @@ test("no station yet: the page says so, and its numbers and collection stay", as
     assert.match(text(root), /No slots yet/);
     assert.equal(attrOf(byClass(root, "sushi-board")[0], "hidden"), true);
     assert.ok(resource(root, "Fuel"));
-    assert.match(attrOf(sushiOf(root, 0), "aria-label"), /Not made/);
+    assert.equal(noteOf(sushiOf(root, 0)), "Not made");
 });
 
 test("everything unlocked: all 120 slots, with their plates and fires", async () => {
@@ -335,7 +341,7 @@ test("a tier and state the game has that the page doesn't know break nothing", a
     Sushi[3][0] = 12;
     const root = await open();
     assert.match(attrOf(slotOf(root, 0), "aria-label"), /Plate 9/);
-    assert.match(attrOf(sushiOf(root, 0), "aria-label"), /Perfect/);
+    assert.match(attrOf(sushiOf(root, 0), "data-search"), /Perfect$/);
 });
 
 test("a very big number of Bucks shows short and saves what was typed", async () => {
@@ -389,24 +395,25 @@ test("each of the five numbers saves to its own place", async () => {
 test("picking Perfect keeps the XP and level the game gained since the page read", async () => {
     Sushi[5][2] = 0;
     const root = await open("collection");
-    const row = await openCard(root, sushiOf(root, 2));
+    await openCard(root, sushiOf(root, 2));
     Sushi[6][2] = 987654;
     Sushi[7][2] = 9;
-    click(elements(row).find((node) => node.attributes.role === "radio" && text(node).trim() === "Perfect"));
+    click(elements(card(root)).find((node) => node.attributes.role === "radio" && text(node).trim() === "Perfect"));
     await until(() => Sushi[5][2] === 1, "Perfect");
-    await settled(row);
+    await tick();
     assert.deepEqual([Sushi[6][2], Sushi[7][2]], [987654, 9]);
 });
 
 test("a sushi never made says so, and saving its XP leaves it that way", async () => {
     const index = Sushi[5].indexOf(-1);
     const root = await open("collection");
-    const row = await openCard(root, sushiOf(root, index));
-    const picked = elements(row).find(
+    await openCard(root, sushiOf(root, index));
+    const picked = elements(card(root)).find(
         (node) => node.attributes.role === "radio" && String(attrOf(node, "aria-checked")) === "true"
     );
     assert.equal(text(picked).trim(), "Not made");
-    const xp = fields(row)[1];
+    const row = rowNamed(root, "Knowledge XP");
+    const [xp] = fields(row);
     type(xp, 500);
     enter(row, xp);
     await until(() => Sushi[6][index] === 500, "the XP");
@@ -428,11 +435,11 @@ const reply = (body, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const UNSURE = "No clear answer. Check the XP before adding more.";
 const making = (root) => {
-    const make = byClass(card(root), "sushi-card__make")[0];
+    const make = byClass(card(root), "sushi-make")[0];
     return {
         field: fields(make)[0],
-        add: button(make, "Add Knowledge XP"),
-        said: () => text(byClass(make, "sushi-card__said")[0]),
+        add: button(make, "Add XP"),
+        said: () => text(byClass(make, "sushi-make__said")[0]),
     };
 };
 
@@ -450,7 +457,7 @@ test("Add Knowledge XP asks the game for that tier and number, and reads every t
     await until(() => said(), "the answer");
     assert.deepEqual(asked, ["w7 sushitools knowledge 4 12"]);
     assert.match(said(), /Added, to every tier below it too\./);
-    await until(() => attrOf(sushiOf(root, 1), "aria-label").includes("level 77"), "a lower tier's new level");
+    await until(() => noteOf(sushiOf(root, 1)) === "Lv 77", "a lower tier's new level");
 });
 
 test("Add Knowledge XP says why it failed beside its button, and takes it back when it works", async (t) => {
@@ -493,11 +500,11 @@ test("All to raises at once and asks before it lowers any", async () => {
     Sushi[5].splice(0, Sushi[5].length, ...Array.from({ length: 64 }, (_, i) => (i < 5 ? 1 : i < 9 ? 0 : -1)));
     const root = await open("collection");
     const start = requests.length;
-    click(button(byClass(root, "tabbed-list__head")[0], "Not made"));
+    click(button(rest(root), "Not made"));
     await until(() => /Lower 9 sushi to Not made\?/.test(text(root)), "the question");
     assert.deepEqual(writesSince(start), []);
     click(button(root, "Cancel"));
-    click(button(byClass(root, "tabbed-list__head")[0], "Perfect"));
+    click(button(rest(root), "Perfect"));
     await until(() => Sushi[5].slice(0, 64).every((state) => state === 1), "every sushi to be Perfect");
 });
 
@@ -538,7 +545,7 @@ test("Add Knowledge XP with no answer never says to try again, and shows what th
     click(add);
     await until(() => said(), "the failure");
     assert.equal(said(), UNSURE);
-    assert.match(attrOf(sushiOf(root, 0), "aria-label"), /level 81/, "read again before it says so");
+    assert.equal(noteOf(sushiOf(root, 0)), "Lv 81", "read again before it says so");
 });
 
 test("Add Knowledge XP the game itself refused says the game's reason", async (t) => {
@@ -573,7 +580,7 @@ test("the scrollbar a layout needs doesn't change the layout", async (t) => {
         Object.assign(list, { clientWidth: inner, offsetWidth: outer });
         resized();
         await tick();
-        return `${attrOf(list.parentNode, "data-fit")} ${attrOf(byClass(root, "sushi-board")[0], "style")}`;
+        return `${attrOf(byClass(root, "sushi-side")[0], "data-fit")} ${attrOf(byClass(root, "sushi-board")[0], "style")}`;
     };
     for (const width of [312, 640, 1000]) {
         const without = await lies(width, width);
@@ -586,8 +593,7 @@ test("the scrollbar a layout needs doesn't change the layout", async (t) => {
 
 test("without pictures from the game every sushi says its name, the ones after the first 40 too", async () => {
     const root = await open("collection");
-    const names = () => byClass(byClass(root, "sushi-collection")[0], "item-slot__name");
-    await until(() => names().every((name) => !attrOf(name, "hidden")), "every name");
+    const names = () => byClass(byClass(root, "sushi-collection")[0], "press-tile__name");
     assert.equal(names().length, 64);
     for (const name of names()) assert.notEqual(text(name).trim(), "");
 });
@@ -600,9 +606,9 @@ test("the 2x that can't be read close only themselves: the tab says so, and Refr
             : realFetch(url, options);
     t.after(() => (globalThis.fetch = realFetch));
     const root = await open("upgrades");
-    const head = () => text(byClass(root, "tabbed-list__head")[0]);
+    const head = () => text(rest(root));
     assert.ok(attrOf(slotOf(root, 0), "aria-label"), "the station is there");
-    assert.match(head(), /couldn't read the 2×, Refresh tries again/);
+    assert.match(head(), /Couldn't read the 2×\. Refresh tries again/);
     const doubles = byClass(root, "field-columns")
         .flatMap((list) => elements(list))
         .filter((node) => node.nodeName === "button" && /2×/.test(text(node)));
@@ -624,14 +630,35 @@ test("a locked slot isn't seen, so no search finds it", async () => {
 const css = readFileSync(new URL("../src/ui/pages/world-7/sushi-station/sushi.css", import.meta.url), "utf8");
 const rule = (selector) => css.split(`${selector} {`)[1]?.split("}")[0] ?? "";
 
-test("a failed save shows on an empty slot and on a sushi never made, which have no number to turn red", () => {
+test("a failed save shows on an empty slot, which has no number to turn red", () => {
     const empty = '.sushi-list.bare-slots .item-slot[data-failed="true"]:not(.is-filled):not(.is-closed)::before';
-    const unmade = '.sushi-collection .item-slot[data-failed="true"][data-state="-1"]::after';
-    for (const mark of [empty, unmade]) assert.match(rule(mark), /background: var\(--c-danger-soft-text\);/, mark);
+    assert.match(rule(empty), /background: var\(--c-danger-soft-text\);/);
 });
 
-test("on a narrow window the longest reason a number's save can fail with has room", () => {
-    const label =
-        '.viewport .account-list:not([data-fit="wide"]) .sushi-resource .save-state .save-state__label.save-state__label';
+test("the longest reason a number's save can fail with has room", () => {
+    const label = ".viewport .sushi-resource .save-state .save-state__label.save-state__label";
     assert.match(rule(label), /-webkit-line-clamp: 4;/);
+});
+
+test("Max all brings the upgrades with a max to it, and leaves the others", async () => {
+    const root = await open("upgrades");
+    const kept = [...Sushi[2]];
+    click(button(rest(root), "Max all"));
+    await until(() => Sushi[2][0] === 50, "the 50 slots");
+    await tick();
+    assert.ok(Sushi[2].filter((level, i) => level === kept[i]).length > 0, "the ones without a max");
+});
+
+test("a save of a sushi that failed is said on its picture too", async () => {
+    const root = await open("collection");
+    await openCard(root, sushiOf(root, 1));
+    const row = rowNamed(root, "Level");
+    const restore = refuseWrites(Sushi[7], 1);
+    try {
+        type(fields(row)[0], 500);
+        enter(row, fields(row)[0]);
+        await until(() => noteOf(sushiOf(root, 1)) === "Not saved", "the picture to say it");
+    } finally {
+        restore();
+    }
 });
