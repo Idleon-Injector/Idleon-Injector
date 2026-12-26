@@ -155,7 +155,10 @@ export const PAGE_PARTS = {
     ],
     "w1.starsigns": [["Randomize all", ""]],
     "w1.statues": [["Max Flair", ""]],
-    "w2.arcade": [["Balls", ""]],
+    "w2.arcade": [
+        ["Balls", ""],
+        ["Upgrades", ""],
+    ],
     "w2.bubbles": [
         ["Orange", ""],
         ["Green", ""],
@@ -291,6 +294,7 @@ export const PAGE_PARTS = {
         ["DNA", ""],
         ["Mutations unlocked", ""],
         ["Evolve", ""],
+        ["Upgrades", ""],
         ["Log Book", ""],
         ["Highest gold nugget", ""],
         ["Gold nuggets dug", ""],
@@ -324,16 +328,11 @@ export const PAGE_PARTS = {
         ["Recruitment pool", ""],
     ],
     "w6.emperor": [
-        ["Max", ""],
-        ["Gem shop", ""],
-        ["Showdowns", ""],
-        ["Rewards", ""],
+        ["Showdowns won", ""],
+        ["Entries", ""],
+        ["Fix", ""],
     ],
-    "w6.farming": [["Organic", ""]],
-    "w6.sneaking": [
-        ["Omni Jade levels", ""],
-        ["Omni Jade", ""],
-    ],
+    "w6.sneaking": [["Omni levels", ""]],
     "w6.summoning": [["Endless wins", ""]],
     "w7.clamwork": [
         ["Pearls", ""],
