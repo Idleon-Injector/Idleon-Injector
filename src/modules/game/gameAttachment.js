@@ -564,6 +564,23 @@ async function gameIsOpen() {
 }
 
 /**
+ * A browser whose last tab was the game ends too, a moment later; a new one can't start in its place before that. One
+ * that stays open without a window (macOS) is fine to start the game in.
+ * @returns {Promise<boolean>} false when it still hasn't ended after 3 s
+ */
+async function browserEnded() {
+    for (const wait = Date.now() + 3000; ; await pause(250)) {
+        const late = Date.now() > wait;
+        try {
+            if ((await openPages()).length || late) return true;
+        } catch (error) {
+            if (error.code === "ECONNREFUSED" && !running(game.process)) return true;
+            if (late) return false;
+        }
+    }
+}
+
+/**
  * Close the game this injector started or attached to, and wait until it's gone. Every connection to it must be closed
  * first: the Steam shell's window waits while one is open. The port's own close request also works on a page that is
  * paused or stuck (checked 2026-12-22 on the shell's Electron 11.5.0). Nothing is ever killed: a game that is saving
@@ -572,7 +589,7 @@ async function gameIsOpen() {
  */
 async function closeGame(timeout = 10000) {
     // Never connected to it: what answers at the port may be another program, so the player closes it.
-    if (!game?.browser && !game?.pageId) return !(await gameIsOpen());
+    if (!game?.browser && !game?.pageId) return !(await gameIsOpen()) && (!game?.web || browserEnded());
     const end = Date.now() + timeout;
     let nextAsk = 0;
     while (await gameIsOpen()) {
@@ -581,24 +598,16 @@ async function closeGame(timeout = 10000) {
             nextAsk = Date.now() + 3000;
             try {
                 const pages = game.web || (await steamGameAnswers()) ? await openPages() : [];
-                for (const { id } of pages.filter((page) => !game.web || page.id === game.pageId))
-                    await answer(CDP.Close({ port: getCdpPort(), id }));
+                // The Steam game's window is a file of its own; a web page at its port is another program's.
+                const isGame = ({ id, url }) => (game.web ? id === game.pageId : url.startsWith("file:"));
+                for (const { id } of pages.filter(isGame)) await answer(CDP.Close({ port: getCdpPort(), id }));
             } catch {
                 // The port can go away between two questions as the game closes; the next round asks again.
             }
         }
         await pause(250);
     }
-    // A browser whose last tab was the game ends too, a moment later; a new one can't start in its place before that.
-    // One that stays open without a window (macOS) is fine to start the game in.
-    const browserEnding = () =>
-        openPages().then(
-            (pages) => !pages.length,
-            (error) => error.code !== "ECONNREFUSED" || running(game.process)
-        );
-    for (const wait = Date.now() + 3000; game.pageId && Date.now() < wait && (await browserEnding()); )
-        await pause(250);
-    return true;
+    return !game.web || browserEnded();
 }
 
 module.exports = {

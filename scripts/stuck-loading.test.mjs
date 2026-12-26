@@ -400,7 +400,6 @@ test("what watches the game hears that the stop screen let it go, and the inject
     let answer;
     const { order, client } = stopped(t, { choices: [new Promise((resolve) => (answer = resolve))], closes: [] });
     client.on("disconnect", () => order.push("crash rescue ends"));
-    client.close = async () => client.emit("disconnect");
     await until(() => order.includes("crash rescue ends"), "the end of the connection");
     assert.ok(!order.includes("closed with the game"));
     answer("close");

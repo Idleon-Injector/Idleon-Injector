@@ -283,6 +283,8 @@ async function letGo() {
         );
     if (stopApi) await capped(stopApi());
     if (menuStart) await capped(menuStart);
+    // chrome-remote-interface doesn't tell when the close is our own, and the crash rescue would go on watching.
+    gameClient?.emit("disconnect");
     await Promise.all([
         menuServer && capped(stopServer(menuServer)),
         gameClient && capped(gameClient.close()),

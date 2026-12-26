@@ -149,6 +149,40 @@ test("a browser that ends with the game's tab is waited for, so the new one does
     assert.equal(port.child.exitCode, 0);
 });
 
+test("a browser that hasn't ended is reported, one that stays open without a window is fine", async () => {
+    const stuck = setup("web");
+    await stuck.attachToTarget();
+    stuck.port.onClose = () => (stuck.port.pages = null); // and its program goes on running
+    assert.equal(await stuck.closeGame(), false);
+
+    const windowless = setup("web");
+    await windowless.attachToTarget();
+    windowless.port.onClose = () => (windowless.port.pages = []);
+    assert.equal(await windowless.closeGame(), true);
+});
+
+test("a browser that never showed the game is waited for too, once its window is gone", async () => {
+    const { port, attachToTarget, closeGame } = setup("web");
+    port.gameUrl = "https://example.com/";
+    port.timeout = 300;
+    await assert.rejects(attachToTarget(), /Timeout waiting for Idleon page/);
+    port.pages = [];
+    setTimeout(() => {
+        port.pages = null;
+        port.child.exitCode = 0;
+    }, 400);
+    assert.equal(await closeGame(), true);
+    assert.equal(port.child.exitCode, 0);
+});
+
+test("at the Steam game's port only the game's own window is closed", async () => {
+    const { port, attachToTarget, closeGame } = setup("steam");
+    port.pages = [tab("someone else's", "https://example.com/")];
+    await attachToTarget();
+    await closeGame(400);
+    assert.deepEqual(port.asked, ["game"]);
+});
+
 test("another program that takes the port after the game closed is left alone", async () => {
     const { port, attachToTarget, gameIsOpen, closeGame } = setup("steam");
     await attachToTarget();
