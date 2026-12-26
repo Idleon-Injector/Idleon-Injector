@@ -16,7 +16,7 @@ import { buyCheapestFirst, buyingLine, countOn, inMap } from "./engine.js";
 const worldOf = (shop) => Math.floor(Number(cList.ShopLocations[shop]) / 50) + 1;
 // The game's world map: world w is reached once the town portal of the world before it is open, map 50 * (w - 2)
 // portal 0 (W2 checks map 0, W7 map 250). Its portals call one open below 1 kill left.
-const reached = (world) => world === 1 || Number(gga.KillsLeft2Advance[50 * (world - 2)][0]) < 1;
+export const reached = (world) => world === 1 || Number(gga.KillsLeft2Advance[50 * (world - 2)][0]) < 1;
 
 /** Every shop with today's stock, for the Shops tab. */
 export function getAutomationShops() {
