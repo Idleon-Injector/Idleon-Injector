@@ -59,7 +59,7 @@ const paneOf = (root, label) => {
     return elements(root).find((node) => node.attributes.id === id);
 };
 const tilesIn = (pane) => byClass(pane, "press-tile");
-const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
+const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]).replace(/\u00a0/g, " ");
 const noteOf = (tile) => text(byClass(tile, "press-tile__note")[0]);
 const names = (pane) => tilesIn(pane).map(nameOf);
 const headings = (pane) => byClass(pane, "account-section__title").map(text);
