@@ -117,7 +117,7 @@ const showEmpty = async () => {
 test("with nothing used yet it lists what players look for, the things that are there", () => {
     assert.deepEqual(headings(), ["Popular"]);
     assert.deepEqual(names(), ["Loot straight to chest", "Drop rate", "Pets", "Stamps"]);
-    assert.deepEqual(wheres(), ["wide autoloot", "multiply drop", "World 1", "World 1"]);
+    assert.deepEqual(wheres(), ["Cheats › Wide", "Cheats › Multiply", "World 1", "World 1"]);
     assert.ok(more().hidden);
 });
 
@@ -125,29 +125,25 @@ test("one list, the cheat first, then the pages' lines by what they give, a thir
     await type("drop rate");
     assert.equal(names()[0], "Drop rate");
     more().listeners.click({ detail: 1 });
-    assert.ok(wheres().includes("Stamps · Clover Stamp"), wheres().join(" | "));
+    assert.ok(wheres().includes("World 1 › Stamps › Clover Stamp"), wheres().join(" | "));
     const last = names().lastIndexOf("Drop Rate %");
     assert.equal(names().filter((name) => name === "Drop Rate %").length, 3);
     assert.ok(names().slice(0, last).includes("+5% Drop Rate"), names().join(" | "));
-    assert.equal(
-        wheres()[names().indexOf("Dropper")].startsWith("Forge · Drop Rate of all"),
-        true,
-        "a sentence stays small"
-    );
+    assert.ok(names().indexOf("Dropper") > names().lastIndexOf("Drop Rate %"), "what a sentence says comes last");
+    assert.deepEqual(headings(), ["In descriptions"]);
 });
 
 test("a line is found by its name with its page's, before a line that only speaks of the two", async () => {
     await type("power statue");
-    assert.deepEqual(wheres().slice(0, 2), [
-        "Statues · Power",
-        "Forge · More from the Power, Speed and Mining Statues",
-    ]);
+    assert.deepEqual(names(), ["Power", "Statue Bonanza"]);
+    assert.deepEqual(wheres(), ["World 1 › Statues", "World 1 › Forge"]);
+    assert.deepEqual(headings(), ["In descriptions"], "it says why the second is there");
 });
 
 test("one letter finds the pages and cheats it starts, not the thousands of lines", async () => {
     await type("s");
     for (const name of ["Stamps", "Statues"]) assert.ok(names().includes(name), name);
-    assert.ok(!wheres().some((where) => where.includes("Shipinabottle")));
+    assert.ok(!names().includes("Shipinabottle"));
 });
 
 test("seven lines, then Show more adds the rest under them", async () => {
@@ -239,7 +235,7 @@ test("a dangerous cheat's Run is not pressed by one Enter", async () => {
 
 test("a press on a line opens its page on its tab; a press on a cheat's controls stays", async () => {
     await type("clover stamp");
-    await press(line("Drop Rate %").querySelector(".account-row__bonus"));
+    await press(line("Clover Stamp").querySelector(".account-row__bonus"));
     assert.equal(store.app.menuPage, "w1.stamps");
     assert.equal(tabRequest.val.tab, "misc");
     assert.equal(open.val, false);
@@ -340,7 +336,7 @@ test("before a word is typed it lists what was used last, the newest first, then
     localStorage.removeItem("searchLast");
     // From the search: a page's line, then a cheat used right in its line.
     await type("clover stamp");
-    await press(line("Drop Rate %").querySelector(".account-row__bonus"));
+    await press(line("Clover Stamp").querySelector(".account-row__bonus"));
     field.listeners.focus();
     await type("wide autoloot");
     await press(switchOf(answers()[0]));
@@ -353,10 +349,10 @@ test("before a word is typed it lists what was used last, the newest first, then
     assert.deepEqual(headings(), ["Last used", "Popular"]);
     assert.deepEqual(
         names(),
-        ["Forge", "Loot straight to chest", "Drop Rate %", "Drop rate", "Pets", "Stamps"],
+        ["Forge", "Loot straight to chest", "Clover Stamp", "Drop rate", "Pets", "Stamps"],
         "the open page is left out, what was used isn't popular as well"
     );
-    assert.equal(wheres()[2], "Stamps · Clover Stamp");
+    assert.equal(wheres()[2], "World 1 › Stamps");
     await key("ArrowDown");
     assert.equal(picked(), "Loot straight to chest", "the arrows pass over the headings");
 
