@@ -5,6 +5,16 @@ import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
 
+const watched = new Map();
+globalThis.ResizeObserver = class {
+    constructor(told) {
+        this.told = told;
+    }
+    observe(node) {
+        watched.set(node, this.told);
+    }
+    disconnect() {}
+};
 const { router, game } = await createFakeApi(fakeGameData());
 await loadUi(router);
 const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
@@ -127,6 +137,31 @@ test("characters show their class under the name; one the game says no class for
     assert.equal(notes.at(-1), "");
     press(items(node).at(-1));
     assert.equal(selected.val, "Gone");
+});
+
+test("twelve characters stand on two lines where one can't hold them, and slide only where two can't", async () => {
+    const line = async (width, more, count = 12) => {
+        const all = Array.from({ length: count }, (_, n) => ({
+            id: `c${n}`,
+            label: `Someone_${n}`,
+            note: "Voidwalker",
+        }));
+        const { row } = makeRow({ options: () => all, ...more });
+        row.clientWidth = width;
+        watched.get(row)?.();
+        await until(() => items(row).length === count, "the row");
+        await soon();
+        const now = byClass(row, "picture-row__line")[0];
+        assert.equal(byClass(now, "picture-row__note").length, count, "each still says its class");
+        return byClass(row, "is-two-lines").length ? now.attributes.style : "one line";
+    };
+    const folds = { folds: true };
+    assert.equal(await line(642, folds), "--row-columns: 6", "the Steam game's first window");
+    assert.equal(await line(642, folds, 10), "--row-columns: 5");
+    assert.equal(await line(642, folds, 8), "one line");
+    assert.equal(await line(1100, folds), "one line");
+    assert.equal(await line(373, folds), "one line", "a phone");
+    assert.equal(await line(642, {}), "one line", "regions slide");
 });
 
 test("every --name the menu's styles ask for exists: one that doesn't drops its whole line, like the ring under the keyboard", async () => {
