@@ -244,6 +244,11 @@
     color: var(--c-text-muted);
 }
 
+/* The Undo of a Lock or Unlock, while another spot than its own is open. */
+.cogs-acts.is-another .undo-all {
+    visibility: hidden;
+}
+
 /* The lists under their rows, each pick with its cog's picture. */
 .cogs-list .pick-in-place__option {
     min-height: 40px;

@@ -2155,6 +2155,32 @@ test("Cogs: Unlock takes the flag off first, and either half failing leaves Unlo
     }
 });
 
+// Review of #782: Unlock took off the flag at the place the page had read, which another spot's flag may have by then.
+test("Cogs: Unlock takes off this spot's own flag, wherever the game has it by now", async () => {
+    const [flagged, other] = [gga.FlagsPlaced[0], 7];
+    const before = [[...gga.FlagsPlaced], gga.FlagUnlock[flagged], gga.CogOrder[flagged]];
+    gga.FlagUnlock[flagged] = 2000;
+    gga.CogOrder[flagged] = "Blank";
+    try {
+        const { popup, open } = await openCogs();
+        open(flagged);
+        const unlock = buttonIn(popup, "Unlock");
+        await until(() => !isDisabled(unlock), "the flagged slot's Unlock");
+        [gga.FlagsPlaced[0], gga.FlagsPlaced[1]] = [other, flagged];
+        click(unlock);
+        await until(() => gga.FlagUnlock[flagged] === -11, "the Unlock");
+        assert.deepEqual(gga.FlagsPlaced.slice(0, 2), [other, -1], "the other spot keeps its flag");
+        // The press's Undo floats beside the button for a while: it hides over another spot (cogs.css).
+        const acts = byClass(popup, "cogs-acts")[0];
+        await until(() => !/is-another/.test(classes(acts)), "its own spot's Undo");
+        open(other);
+        await until(() => /is-another/.test(classes(acts)), "no Undo over another spot");
+    } finally {
+        gga.FlagsPlaced.splice(0, before[0].length, ...before[0]);
+        [gga.FlagUnlock[flagged], gga.CogOrder[flagged]] = before.slice(1);
+    }
+});
+
 // Review of #529 and #532: Automation > Construction > Cogs moves cogs while this page shows an older board, and a stat or
 // a Lock went to whichever cog sat in the spot by then.
 const slotsAside = (t, ...indexes) => {

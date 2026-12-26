@@ -418,7 +418,6 @@ const CogsTab = () => {
     const slotValues = Array.from({ length: TOTAL_SLOT_COUNT }, () => van.state(0));
     const slotCaps = Array.from({ length: MAIN_SLOT_COUNT }, () => van.state(0));
     const flaggedSlots = van.state(new Set());
-    const flagsRaw = van.state([]);
     // Lock and Unlock wait for a read of the board that worked: before it, every slot reads as locked and no flag is
     // known, so an Unlock would leave the slot's flag behind.
     const loaded = van.state(false);
@@ -596,8 +595,7 @@ const CogsTab = () => {
             const cogMapArr = toIndexedArray(rawCogMap ?? []);
             const nextSlotValues = Array.from({ length: TOTAL_SLOT_COUNT }, (_, i) => toNum(unlockArr[i]));
             const nextSlotCaps = Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => toNum(capArr[i]));
-            const nextFlagsRaw = [...flagsArr];
-            const nextFlaggedSlots = new Set(nextFlagsRaw.map((v) => toNum(v)).filter((v) => v >= 0));
+            const nextFlaggedSlots = new Set(flagsArr.map((v) => toNum(v, -1)).filter((v) => v >= 0));
             const nextCogOrders = Array.from({ length: TOTAL_SLOT_COUNT }, (_, i) => {
                 const cogIdx = getCogOrderIndex(i);
                 return cogOrderArr[cogIdx] ?? "Blank";
@@ -627,7 +625,6 @@ const CogsTab = () => {
             matrices.val = toIndexedArray(rawMatrices ?? []).map((row) => toIndexedArray(row).map(toIndexedArray));
 
             flaggedSlots.val = nextFlaggedSlots;
-            flagsRaw.val = nextFlagsRaw;
             loaded.val = true;
             if (activeSlot.val !== null) {
                 void refreshActiveCogName(activeSlot.val);
@@ -642,20 +639,14 @@ const CogsTab = () => {
         await runLockWrite(async () => {
             // The flag goes first: if that fails the slot is as it was, and if the slot's write fails the flag's
             // removal stays, so the press can be tried again either way.
-            if (flaggedSlots.val.has(index)) {
-                const arr = flagsRaw.val;
-                const pos = arr.findIndex((v) => toNum(v) === index);
-                if (pos >= 0) {
-                    const flagPath = `FlagsPlaced[${pos}]`;
-                    await writeToSlot(index, flagPath, -1);
-                    const newRaw = [...arr];
-                    newRaw[pos] = -1;
-                    flagsRaw.val = newRaw;
-                    const newFlagged = new Set(flaggedSlots.val);
-                    newFlagged.delete(index);
-                    flaggedSlots.val = newFlagged;
-                }
+            // Where it stands comes from the game: one moved there since the read would be another spot's.
+            const flags = toIndexedArray((await gga("FlagsPlaced")) ?? []).map((spot) => toNum(spot, -1));
+            const pos = flags.indexOf(index);
+            if (pos >= 0) {
+                await writeToSlot(index, `FlagsPlaced[${pos}]`, -1);
+                flags[pos] = -1;
             }
+            flaggedSlots.val = new Set(flags.filter((spot) => spot >= 0));
 
             await writeToSlot(index, `FlagUnlock[${index}]`, next);
             slotValues[index].val = next;
@@ -1410,7 +1401,8 @@ const CogsTab = () => {
         PressHead({ art: img({ alt: "", src: bigPicture }), name: cogTitle, lines: [stateWords] }),
         editorHost,
         div(
-            { class: "press-acts cogs-acts" },
+            // Its Undo is the spot's the press was for: over another one it hides (cogs.css).
+            { class: () => joinClasses("press-acts cogs-acts", activeSlot.val !== lockSlot.val && "is-another") },
             lockButton,
             unlockButton,
             renderWriteStatus(shownLockStatus, { loading: "Saving…", success: "Saved", error: "Couldn't save" }, () =>
