@@ -3,7 +3,7 @@
 // value, on screen and in the game.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { importRepo, loadUi, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // The tooltip that says "Click again to …" places itself on the next frame.
@@ -37,8 +37,6 @@ const yes = (root) => click(byClass(root, "tabbed-list__yes")[0]);
 // An attribute as the page shows it now (VanJS binds a function for one that changes).
 const attr = (node, name) =>
     typeof node.attributes[name] === "function" ? node.attributes[name]() : node.attributes[name];
-// A tab's rows, and opening a tab.
-const paneOf = (root, id) => elements(root).find((node) => node.attributes["data-tab"] === id);
 const openTab = (root, label) =>
     elements(root)
         .find((node) => node.attributes.role === "tab" && text(node).trim().startsWith(label))
@@ -54,10 +52,22 @@ const openPage = async (file, ready) => {
     openings.push(root);
     return root;
 };
-const rowNamed = (root, name) =>
-    byClass(root, "account-row").find((row) => text(byClass(row, "account-row__name")[0]).trim() === name);
+// The right side once a picture is pressed (waited for), and one of its fields or switches by its word.
+const pressed = async (root, name) => {
+    await until(() => pressedRow(root, name), `${name} pressed`);
+    return pressedRow(root, name);
+};
+const wordOf = (row) => text(byClass(row, "press-field__word")[0] ?? byClass(row, "press-switch__word")[0]).trim();
+const fieldOf = (line, label) => byClass(line, "account-row").find((row) => wordOf(row) === label);
+const switchIn = (line, label = "Unlocked") =>
+    inputs(fieldOf(line, label)).find((node) => node.attributes.role === "switch");
+const tileOf = (root, name) =>
+    byClass(root, "press-tile").find(
+        (tile) => text(byClass(tile, "press-tile__name")[0]).replace(/\s/g, " ").trim() === name
+    );
+const noteOf = (root, name) => text(byClass(tileOf(root, name), "press-tile__note")[0]).trim();
 const stateOf = (row) => /save-state--(\w+)/.exec(classes(byClass(row, "save-state")[0] ?? { attributes: {} }))?.[1];
-const shown = (input) => String(input.attributes.value);
+const shown = (input) => String(input.attributes.value ?? input.value).replaceAll(",", "");
 // The cap the field shows, as the eye reads it ("/ 4"); "" when the field has none.
 const capOf = (row) => {
     const cap = byClass(row, "number-input__cap")[0];
@@ -119,19 +129,17 @@ const setAllOf = (root) => {
 };
 const notBusy = (button) => !button.attributes.disabled;
 
+const SIGILS_PAGE = "src/ui/pages/world-2/alchemy/4-sigils.js";
+const tierButtons = (from) => byClass(from, "press-choice");
+const tierNamed = (from, label) =>
+    tierButtons(from).find((node) => text(byClass(node, "press-choice__name")[0]).trim() === label);
+
 test("sigils: a tier for all asks before it lowers any sigil, and raising runs on one press", async () => {
     const tiers = game.gga.CauldronP2W[4];
     for (let i = 0; i < 24; i++) tiers[2 * i + 1] = 3;
-    const picked = (root, label) =>
-        elements(root).filter(
-            (node) => node.attributes.role === "radio" && attr(node, "aria-checked") === "true" && text(node) === label
-        );
-    const root = await openPage(
-        "src/ui/pages/world-2/alchemy/4-sigils.js",
-        (root) => picked(root, "Ethereal").length === 24
-    );
+    const root = await openPage(SIGILS_PAGE, (root) => byClass(root, "press-tile").length === 24);
     const all = (tier) => Array.from({ length: 24 }, (_, i) => tiers[2 * i + 1]).every((value) => value === tier);
-    const tray = byClass(root, "tabbed-list__tools")[0];
+    const tray = byClass(root, "press-values--all")[0];
 
     const before = writes();
     await click(buttonNamed(tray, "Locked"));
@@ -146,194 +154,135 @@ test("sigils: a tier for all asks before it lowers any sigil, and raising runs o
     await until(() => all(4), "the raise to land");
 });
 
-// The first character's skin, picked in place: `pick(id)` opens its list and picks the skin with that id ("0" Default).
-const weeklyPicker = async () => {
-    const resolve = (attribute) => (typeof attribute === "function" ? attribute() : attribute);
-    const isOpener = (node) =>
-        node.nodeName === "button" && String(resolve(node.attributes["aria-label"])).includes("main-bar");
-    const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (root) =>
-        elements(root).some(isOpener)
-    );
-    const opener = elements(root).find(isOpener);
-    const row = byClass(root, "account-row").find((node) => elements(node).includes(opener));
-    const options = () => byClass(row, "pick-in-place__option");
-    const idOf = (option) => String(option.attributes["data-id"]);
-    const picker = {
-        pick: (id) => {
-            if (resolve(opener.attributes["aria-expanded"]) !== "true") click(opener);
-            click(options().find((option) => idOf(option) === id));
-        },
-        picked: () => idOf(options().find((option) => resolve(option.attributes["aria-selected"]) === "true") ?? {}),
-    };
-    const picks = options()
-        .map(idOf)
-        .filter((pick) => pick !== "2");
-    return { root, picker, picks };
+// Weekly Bosses: a skin pressed, and the face of the first character on its right side.
+const WEEKLY = "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js";
+const openWeekly = () => openPage(WEEKLY, (root) => byClass(root, "press-tile").length > 4);
+const skinNames = (root) =>
+    byClass(root, "press-tile")
+        .map((tile) => text(byClass(tile, "press-tile__name")[0]).trim())
+        .filter((name) => !["Trophies", "Default"].includes(name));
+const faceOn = async (root, skin) => {
+    const line = await pressed(root, skin);
+    return byClass(line, "press-choice").find((node) => String(node.attributes["data-id"]) === "1");
+};
+/** Every skin unlocked and the first character's worn skin 2, put back after `act(root, weekly, names)`. */
+const withSkins = async (act) => {
+    const weekly = game.gga.WeeklyBoss.h;
+    const before = { ...weekly };
+    const trophies = ola[188];
+    const keys = Object.keys(weekly).filter((name) => name.startsWith("UI_"));
+    keys.forEach((key) => (weekly[key] = 1));
+    weekly.set0 = 2;
+    const realFetch = globalThis.fetch;
+    try {
+        const root = await openWeekly();
+        await act({ root, weekly, names: skinNames(root), keys });
+    } finally {
+        globalThis.fetch = realFetch;
+        Object.assign(weekly, before);
+        ola[188] = trophies;
+    }
 };
 
-test("weekly bosses: a skin picked while the last pick saves is the one saved", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    weekly.set0 = 2;
-    const { root, picker, picks } = await weeklyPicker();
-    const [first, second] = picks;
-    assert.equal(elements(root).filter((node) => node.nodeName === "select").length, 0, "no dropdown");
-
-    const hold = holdWrites();
-    picker.pick(first);
-    await until(() => hold.held() > 0, "the first pick's save to reach the game");
-    picker.pick(second);
-    hold.release();
-    await until(() => String(weekly.set0) === second, "the newer pick to save");
-    weekly.set0 = 2;
-});
-
-test("weekly bosses: a pick back to the stored skin is saved after a failed save the game changed meanwhile", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    weekly.set0 = 2;
-    const { picker, picks } = await weeklyPicker();
-    const [first, other] = picks;
-    const realFetch = globalThis.fetch;
-    let release;
-    const gate = new Promise((resolve) => (release = resolve));
-    let held = 0;
-    globalThis.fetch = async (url, options) => {
-        if (String(url).includes("/write") && held++ === 0) {
-            await gate;
-            return new Response(JSON.stringify({ error: "the game refused" }), {
-                status: 500,
-                headers: { "content-type": "application/json" },
-            });
+test("weekly bosses: a skin put on while the last one saves is the one saved, and a second press takes it off", () =>
+    withSkins(async ({ root, weekly, names }) => {
+        const [first, , third] = names;
+        const hold = holdWrites();
+        try {
+            click(await faceOn(root, first));
+            await until(() => hold.held() > 0, "the first skin's save to reach the game");
+            click(await faceOn(root, third));
+        } finally {
+            hold.release();
         }
-        return realFetch(url, options);
-    };
-    try {
-        picker.pick(first);
-        await until(() => held > 0, "the first pick's save to reach the game");
-        picker.pick("2"); // back to the stored skin
-        weekly.set0 = Number(other); // the game changed it meanwhile
-        release();
-        await until(() => String(weekly.set0) === "2", "the newer pick to save");
-    } finally {
-        globalThis.fetch = realFetch;
-        release();
-        weekly.set0 = 2;
-    }
-});
+        await until(() => Number(weekly.set0) === 3, "the newer skin to save");
+        const face = await faceOn(root, third);
+        await until(() => attr(face, "aria-pressed") === "true", "the face to light up");
+        assert.equal(noteOf(root, third), "1 wears it");
+        click(face);
+        await until(() => Number(weekly.set0) === 0, "the game's own bar back");
+        await until(() => attr(face, "aria-pressed") === "false", "the face to go out");
+    }));
 
-test("weekly bosses: a pick waiting its turn survives a reload after an undo elsewhere", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    weekly.set0 = 2;
-    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const { root, picker, picks } = await weeklyPicker();
-    const trophiesBefore = ola[188];
-    const hold = holdWrites();
-    try {
-        enter(rowNamed(root, "Trophies"), Number(ola[188]) + 5);
-        await until(() => hold.held() > 0, "the trophies save to reach the game");
-        picker.pick(picks[0]);
-        reloadPlace.val = { view: "", page: "" }; // an Undo elsewhere changed what this page shows
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        hold.release();
-        await until(() => String(weekly.set0) === picks[0], "the waiting pick to save");
-    } finally {
-        hold.release();
-        weekly.set0 = 2;
-        ola[188] = trophiesBefore;
-    }
-});
+test("weekly bosses: taking a skin off leaves the one the game put on meanwhile", () =>
+    withSkins(async ({ root, weekly, names }) => {
+        const face = await faceOn(root, names[1]);
+        assert.equal(attr(face, "aria-pressed"), "true", "it wears the second skin");
+        weekly.set0 = 3;
+        const before = writes();
+        click(face);
+        await until(() => attr(face, "aria-pressed") === "false", "the page to show what the game holds");
+        assert.equal(weekly.set0, 3);
+        assert.equal(writes(), before, "nothing was written");
+    }));
 
-test("weekly bosses: the picker follows the game when it changed the skin as the pick saved", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    weekly.set0 = 2;
-    const { picker, picks } = await weeklyPicker();
-    const realFetch = globalThis.fetch;
-    let wrote = false;
-    globalThis.fetch = async (url, options) => {
-        const response = await realFetch(url, options);
-        if (String(url).includes("/write") && !wrote) {
-            wrote = true;
-            weekly.set0 = 2; // the game put the old skin back right after the save landed
+test("weekly bosses: a skin waiting its turn survives a reload after an undo elsewhere", () =>
+    withSkins(async ({ root, weekly, names }) => {
+        const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+        const hold = holdWrites();
+        try {
+            enter(fieldOf(await pressed(root, "Trophies"), "Amount"), Number(ola[188]) + 5);
+            await until(() => hold.held() > 0, "the trophies save to reach the game");
+            click(await faceOn(root, names[0]));
+            reloadPlace.val = { view: "", page: "" }; // an Undo elsewhere changed what this page shows
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        } finally {
+            hold.release();
         }
-        return response;
-    };
-    try {
-        picker.pick(picks[0]);
-        await until(() => wrote, "the pick to save");
-        await until(() => picker.picked() === "2", "the picker to show the skin the game holds");
-    } finally {
-        globalThis.fetch = realFetch;
-        weekly.set0 = 2;
-    }
-});
+        await until(() => Number(weekly.set0) === 1, "the waiting skin to save");
+    }));
 
-test("weekly bosses: a pick back to Default waiting behind the trophies after a Default save stays the player's", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    weekly.set0 = 2;
-    const { root, picker, picks } = await weeklyPicker();
-    const trophiesBefore = ola[188];
-    picker.pick("0"); // an earlier Default save
-    await until(() => String(weekly.set0) === "0", "the Default save");
-    await until(() => notBusy(buttonNamed(root, "Refresh")), "the page to settle");
-    const hold = holdWrites();
-    try {
-        enter(rowNamed(root, "Trophies"), Number(ola[188]) + 5);
-        await until(() => hold.held() > 0, "the trophies save to reach the game");
-        picker.pick(picks.find((pick) => pick !== "0")); // waits behind the trophies
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        picker.pick("0"); // back to Default, saved after it
-        weekly.set0 = 2; // the game picks another skin meanwhile
-        hold.release();
-        await until(() => String(weekly.set0) === "0", "the player's Default to save");
-    } finally {
-        hold.release();
-        weekly.set0 = 2;
-        ola[188] = trophiesBefore;
-    }
-});
+test("weekly bosses: a face follows the game when it changed the skin as it saved", () =>
+    withSkins(async ({ root, weekly, names }) => {
+        const realFetch = globalThis.fetch;
+        let wrote = false;
+        globalThis.fetch = async (url, options) => {
+            const response = await realFetch(url, options);
+            if (String(url).includes("/write") && !wrote) {
+                wrote = true;
+                weekly.set0 = 2; // the game put the old skin back right after the save landed
+            }
+            return response;
+        };
+        const face = await faceOn(root, names[0]);
+        click(face);
+        await until(() => wrote, "the skin to save");
+        await until(() => noteOf(root, names[1]) === "1 wears it", "the skin the game holds");
+        assert.equal(attr(face, "aria-pressed"), "false");
+    }));
 
-test("weekly bosses: a skin unlocked while the trophies save is kept", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    const switchOf = (row) => inputs(row).find((node) => node.attributes.role === "switch");
-    const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (root) =>
-        byClass(root, "account-row").some(switchOf)
-    );
-    const box = byClass(root, "account-row").map(switchOf).find(Boolean);
-    const key = Object.keys(weekly).find((name) => name.startsWith("UI_"));
-    const [trophiesBefore, unlockedBefore] = [ola[188], weekly[key]];
-    weekly[key] = 0;
-    await click(buttonNamed(root, "Refresh"));
-    await until(() => !box.checked && notBusy(buttonNamed(root, "Refresh")), "the switch to show Locked");
+test("weekly bosses: a locked skin can't be put on, also when the game locked it since", () =>
+    withSkins(async ({ root, weekly, names, keys }) => {
+        const face = await faceOn(root, names[0]);
+        weekly[keys[0]] = 0;
+        click(face);
+        await until(() => attr(face, "disabled") === true, "the face to be off");
+        assert.equal(weekly.set0, 2);
+        assert.ok(text(await pressed(root, names[0])).includes("Unlock it first."), "it says why");
+    }));
 
-    const hold = holdWrites();
-    enter(rowNamed(root, "Trophies"), Number(ola[188]) + 50);
-    await until(() => hold.held() > 0, "the trophies save to reach the game");
-    const flipped = flip(box, true);
-    hold.release();
-    await flipped;
-    assert.equal(Number(weekly[key]), 1, "the flip was saved");
-    assert.equal(box.checked, true);
-    assert.equal(Number(ola[188]), Number(trophiesBefore) + 50, "the trophies were saved too");
-    [ola[188], weekly[key]] = [trophiesBefore, unlockedBefore];
-});
-
-test("weekly bosses: the characters' note doesn't send the player to a Save button", async () => {
-    const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (root) =>
-        text(root).includes("Characters")
-    );
-    assert.ok(text(root).includes("Change maps in game to see a new skin."));
-    assert.ok(!/Save/.test(text(root)));
-});
-
-test("weekly bosses: Lock all asks in the tray, and locks only on the answer", async () => {
-    const weekly = game.gga.WeeklyBoss.h;
-    const keys = Object.keys(weekly).filter((name) => name.startsWith("UI_"));
-    const saved = keys.map((key) => weekly[key]);
-    keys.forEach((key) => (weekly[key] = 1));
-    try {
-        const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (root) =>
-            byClass(root, "account-row").some((row) => text(row).includes("Galaxy UI"))
-        );
+test("weekly bosses: a skin unlocked while the trophies save is kept", () =>
+    withSkins(async ({ root, weekly, names, keys }) => {
+        weekly[keys[0]] = 0;
+        const trophies = Number(ola[188]);
         await click(buttonNamed(root, "Refresh"));
+        const box = switchIn(await pressed(root, names[0]));
+        await until(
+            () => !box.attributes.checked && notBusy(buttonNamed(root, "Refresh")),
+            "the switch to show locked"
+        );
+        const hold = holdWrites();
+        enter(fieldOf(await pressed(root, "Trophies"), "Amount"), trophies + 50);
+        await until(() => hold.held() > 0, "the trophies save to reach the game");
+        const flipped = flip(box, true);
+        hold.release();
+        await flipped;
+        assert.equal(Number(weekly[keys[0]]), 1, "the flip was saved");
+        assert.equal(Number(ola[188]), trophies + 50, "the trophies were saved too");
+    }));
+
+test("weekly bosses: Lock all asks in the tray, and locks only on the answer", () =>
+    withSkins(async ({ root, weekly, keys }) => {
         const lockAll = buttonNamed(root, "Lock all");
         await until(() => notBusy(lockAll), "Lock all to be ready");
         const before = writes();
@@ -343,61 +292,88 @@ test("weekly bosses: Lock all asks in the tray, and locks only on the answer", a
         assert.equal(writes(), before, "nothing was written");
         await yes(root);
         await until(() => keys.every((key) => Number(weekly[key]) === 0), "the answer to lock them");
-    } finally {
-        keys.forEach((key, i) => (weekly[key] = saved[i]));
-    }
-});
+    }));
+
+const ISLANDS_PAGE = "src/ui/pages/world-2/islands/islands.js";
+const openIslands = () => openPage(ISLANDS_PAGE, (root) => tileOf(root, "AFK hours"));
 
 test("islands: two islands unlocked close together both stay unlocked (they share one string)", async () => {
     ola[169] = "";
-    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (root) => rowNamed(root, "Rando Island"));
-    const box = (name) => inputs(rowNamed(root, name)).find((node) => node.attributes.role === "switch");
+    const root = await openIslands();
+    const [trash, rando] = [
+        switchIn(await pressed(root, "Trash Island")),
+        switchIn(await pressed(root, "Rando Island")),
+    ];
     const hold = holdWrites();
-    const saves = [flip(box("Trash Island"), true)];
+    const saves = [flip(trash, true)];
     await until(() => hold.held() > 0, "the first save to reach the game");
-    saves.push(flip(box("Rando Island"), true));
+    saves.push(flip(rando, true));
     hold.release();
     await Promise.all(saves);
     assert.equal(ola[169], "a_", "the game holds both");
-    await until(() => box("Trash Island").checked && box("Rando Island").checked, "both switches to show Unlocked");
+    await until(() => !noteOf(root, "Trash Island") && !noteOf(root, "Rando Island"), "both to show unlocked");
+    assert.equal(noteOf(root, "Shimmer Island"), "Locked");
+    ola[169] = "";
+});
+
+test("islands: a pressed number has one field, saved to its own place, and an island not unlocked dims its numbers", async () => {
+    ola[169] = "a";
+    const was = ola[161];
+    const root = await openIslands();
+    const row = fieldOf(await pressed(root, "Garbage"), "Amount");
+    assert.equal(byClass(root, "press-field").length, 1);
+    enter(row, 4321);
+    await until(() => stateOf(row) === "success", "the save");
+    assert.equal(ola[161], 4321);
+    assert.equal(noteOf(root, "Garbage"), "4,321");
+    assert.ok(attr(tileOf(root, "Garbage"), "class").includes("is-bare"), "Trash Island is locked");
+    assert.ok(!attr(tileOf(root, "Loot %"), "class").includes("is-bare"), "Rando Island isn't");
+    ola[161] = was;
     ola[169] = "";
 });
 
 test("islands: Set all asks before it lowers an upgrade, and an empty field writes nothing", async () => {
-    ola[163] = 500;
-    ola[164] = 500;
-    const root = await openPage(
-        "src/ui/pages/world-2/islands/islands.js",
-        (root) => rowNamed(root, "Bottles %") && String(inputs(rowNamed(root, "Bottles %"))[0].value) === "500"
-    );
-    openTab(root, "Trash");
-    const { input, field, button } = setAllOf(root);
-    const before = writes();
-    typeInto(input, "");
-    await click(button);
-    assert.equal(writes(), before, "an empty field wrote nothing");
-    assert.notEqual(field.attributes["data-refused"], undefined, "the field says it needs a number");
+    const upgrades = [163, 164, 166, 167, 174, 175, 176, 177, 178, 179, 180];
+    const saved = upgrades.map((index) => ola[index]);
+    upgrades.forEach((index) => (ola[index] = 500));
+    try {
+        const root = await openIslands();
+        const { input, field, button } = setAllOf(root);
+        await until(() => notBusy(button), "Set all to be ready");
+        const before = writes();
+        typeInto(input, "");
+        await click(button);
+        assert.equal(writes(), before, "an empty field wrote nothing");
+        assert.notEqual(field.attributes["data-refused"], undefined, "the field says it needs a number");
 
-    typeInto(input, "200");
-    await click(button);
-    assert.equal(trayLabel(root), "Lower 2 trash upgrades to level 200?", "lowering asks");
-    assert.equal(writes(), before);
-    await yes(root);
-    await until(() => ola[163] === 200 && ola[164] === 200, "the answer to lower them");
-    openTab(root, "Islands");
+        typeInto(input, "200");
+        await click(button);
+        assert.equal(trayLabel(root), "Lower 11 upgrades to level 200?", "lowering asks");
+        assert.equal(writes(), before);
+        await yes(root);
+        await until(() => upgrades.every((index) => ola[index] === 200), "the answer to lower them");
+    } finally {
+        upgrades.forEach((index, i) => (ola[index] = saved[i]));
+    }
 });
 
 const BUBBLES = "src/ui/pages/world-2/alchemy/1-bubbles.js";
-const orangeRows = (root) => byClass(paneOf(root, "orange"), "account-row");
+const openBubbles = () => openPage(BUBBLES, (root) => byClass(root, "press-tile").length > 4);
+// The open cauldron's pictures, by the name under each.
+const orangeNames = (root) => {
+    const pane = elements(root).find((node) => node.attributes["data-tab"] === "orange");
+    return byClass(pane, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]).trim());
+};
 
 test("bubbles: two Prisma switches flipped close together both stay Prisma (they share one string)", async () => {
     ola[384] = "0";
-    const root = await openPage(BUBBLES, (root) => orangeRows(root).length > 4);
-    const [first, second] = inputs(paneOf(root, "orange")).filter((node) => node.attributes.role === "switch");
+    const root = await openBubbles();
+    const [first, second] = orangeNames(root);
+    const boxes = [switchIn(await pressed(root, first), "Prisma"), switchIn(await pressed(root, second), "Prisma")];
     const hold = holdWrites();
-    const saves = [flip(first, true)];
+    const saves = [flip(boxes[0], true)];
     await until(() => hold.held() > 0, "the first save to reach the game");
-    saves.push(flip(second, true));
+    saves.push(flip(boxes[1], true));
     hold.release();
     await Promise.all(saves);
     assert.equal(String(ola[384]).split(",").filter(Boolean).length, 2, `the game holds both: ${ola[384]}`);
@@ -407,13 +383,13 @@ test("bubbles: two Prisma switches flipped close together both stay Prisma (they
 test("bubbles: Set all with an empty field writes nothing, lowering asks first, raising runs on one press", async () => {
     const levels = game.gga.CauldronInfo[0];
     for (let i = 0; i < levels.length; i++) levels[i] = 120;
-    const root = await openPage(BUBBLES, (root) => orangeRows(root).length > 4);
+    const root = await openBubbles();
     await click(buttonNamed(root, "Refresh"));
     openTab(root, "Orange");
-    const shownRows = () => orangeRows(root).length;
+    const shownRows = () => orangeNames(root).length;
     const all = (level) => levels.slice(0, shownRows()).every((value) => value === level);
     const { input, field, button } = setAllOf(root);
-    await until(() => shown(inputs(orangeRows(root)[0])[0]) === "120", "the levels to show");
+    await until(() => noteOf(root, orangeNames(root)[0]) === "120", "the levels to show");
 
     const before = writes();
     typeInto(input, "");
@@ -439,11 +415,12 @@ test("bubbles: a bubble saved while its cauldron's Set all runs keeps the level 
     const levels = game.gga.CauldronInfo[0];
     for (let i = 0; i < levels.length; i++) levels[i] = 10;
     levels[0] = 50000; // already at the Set all level, so Set all leaves it out
-    const root = await openPage(BUBBLES, (root) => orangeRows(root).length > 4);
+    const root = await openBubbles();
     await click(buttonNamed(root, "Refresh"));
     openTab(root, "Orange");
-    const [row, other] = orangeRows(root);
-    await until(() => shown(inputs(other)[0]) === "10", "the levels to show");
+    const [first, other] = orangeNames(root);
+    await until(() => noteOf(root, other) === "10", "the levels to show");
+    const row = fieldOf(await pressed(root, first), "Level");
     const { input: setAllInput, button } = setAllOf(root);
     typeInto(setAllInput, "50000");
 
@@ -455,14 +432,14 @@ test("bubbles: a bubble saved while its cauldron's Set all runs keeps the level 
     leave(row, input);
     hold.release();
     await setAll;
-    await until(() => shown(inputs(other)[0]) === "50000", "Set all's levels to show");
+    await until(() => noteOf(root, other) === "50,000", "Set all's levels to show");
     assert.equal(levels[0], 7);
     assert.equal(shown(input), "7", "the row shows what the game holds");
 });
 
 test("bubbles: Prisma all runs on one press, and Unprisma all asks in the tray", async () => {
     ola[384] = "0";
-    const root = await openPage(BUBBLES, (root) => orangeRows(root).length > 4);
+    const root = await openBubbles();
     await click(buttonNamed(root, "Refresh"));
     openTab(root, "Orange");
     await until(() => notBusy(buttonNamed(root, "Prisma all")), "Prisma all to be ready");
@@ -484,14 +461,16 @@ test("bubbles: Prisma all runs on one press, and Unprisma all asks in the tray",
     ola[384] = "0";
 });
 
+const openVials = () =>
+    openPage("src/ui/pages/world-2/alchemy/3-vials.js", (root) => byClass(root, "press-tile").length > 4);
+const vialNames = (root) =>
+    byClass(root, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]).trim());
+
 test("vials: Set all with an empty field writes nothing, lowering asks first, raising runs on one press", async () => {
     const levels = game.gga.CauldronInfo[4];
     for (let i = 0; i < levels.length; i++) levels[i] = 13;
-    const root = await openPage(
-        "src/ui/pages/world-2/alchemy/3-vials.js",
-        (root) => byClass(root, "account-row").length > 4
-    );
-    const shownRows = byClass(root, "account-row").length;
+    const root = await openVials();
+    const shownRows = vialNames(root).length;
     const all = (level) => levels.slice(0, shownRows).every((value) => value === level);
     const { input, field, button } = setAllOf(root);
 
@@ -518,11 +497,9 @@ test("vials: a vial saved while Set all runs keeps the level it saved (Set all l
     const levels = game.gga.CauldronInfo[4];
     for (let i = 0; i < levels.length; i++) levels[i] = 2;
     levels[0] = 13;
-    const root = await openPage(
-        "src/ui/pages/world-2/alchemy/3-vials.js",
-        (root) => byClass(root, "account-row").length > 4
-    );
-    const [row, other] = byClass(root, "account-row");
+    const root = await openVials();
+    const [first, other] = vialNames(root);
+    const row = await pressed(root, first);
     const { input: setAllInput, button } = setAllOf(root);
     typeInto(setAllInput, "13");
 
@@ -539,17 +516,18 @@ test("vials: a vial saved while Set all runs keeps the level it saved (Set all l
         hold.release();
     }
     await setAll;
-    await until(() => shown(inputs(other)[0]) === "13", "Set all's levels to show");
+    await until(() => noteOf(root, other).startsWith("13"), "Set all's levels to show");
     assert.equal(levels[0], 4);
     assert.equal(shown(input), "4", "the row shows what the game holds");
 });
 
+const openCauldrons = () =>
+    openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) => tileOf(root, "Water Droplets"));
+
 test("pay 2 win: a draconic count past 4 is refused, and a count past 4 in the game shows as it is", async () => {
     ola[123] = 2;
-    const root = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-        rowNamed(root, "Draconic cauldrons")
-    );
-    const row = rowNamed(root, "Draconic cauldrons");
+    const root = await openCauldrons();
+    const row = fieldOf(await pressed(root, "Draconic cauldrons"), "Cauldrons");
     const input = enter(row, 9);
     await until(() => stateOf(row) === "error", "the save to be refused");
     assert.equal(ola[123], 2, "nothing was written");
@@ -564,11 +542,8 @@ test("pay 2 win: a draconic count past 4 is refused, and a count past 4 in the g
 
 test("pay 2 win: Raise on a count past 4 leaves it, and Lower takes one off and saves it", async () => {
     ola[123] = 9;
-    const root = await openPage(
-        "src/ui/pages/world-2/alchemy/2-cauldrons.js",
-        (root) => rowNamed(root, "Draconic cauldrons") && shown(inputs(rowNamed(root, "Draconic cauldrons"))[0]) === "9"
-    );
-    const row = rowNamed(root, "Draconic cauldrons");
+    const root = await openCauldrons();
+    const row = fieldOf(await pressed(root, "Draconic cauldrons"), "Cauldrons");
     const [input] = inputs(row);
     const stepper = (label) =>
         elements(row).find((node) => node.nodeName === "button" && node.attributes["aria-label"] === label);
@@ -586,10 +561,11 @@ test("pay 2 win: Raise on a count past 4 leaves it, and Lower takes one off and 
     ola[123] = 2;
 });
 
+const openPostOffice = () =>
+    openPage("src/ui/pages/world-2/post-office/post-office.js", (root) => tileOf(root, "Civil War Memory Box"));
+
 test("post office: the points left follow a box or bonus boxes save as soon as it's saved", async () => {
-    const root = await openPage("src/ui/pages/world-2/post-office/post-office.js", (root) =>
-        rowNamed(root, "Civil War Memory Box")
-    );
+    const root = await openPostOffice();
     const pointsLeft = () =>
         Number(
             text(byClass(root, "amount-left__value")[0])
@@ -598,13 +574,13 @@ test("post office: the points left follow a box or bonus boxes save as soon as i
         );
     await until(() => Number.isFinite(pointsLeft()) && pointsLeft() !== 0, "the points left to show");
     const left = pointsLeft();
-    const box = rowNamed(root, "Civil War Memory Box");
+    const box = await pressed(root, "Civil War Memory Box");
     const boxValue = Number(game.gga.PostOfficeInfo[3][0][0]);
     enter(box, boxValue - 3);
     await until(() => stateOf(box) === "success", "the box save");
     await until(() => pointsLeft() === left + 3, "points left to rise by 3");
 
-    const bonusBoxes = rowNamed(root, "Bonus boxes");
+    const bonusBoxes = fieldOf(await pressed(root, "Points earned"), "Bonus boxes");
     enter(bonusBoxes, Number(ola[131] ?? 0) + 100);
     await until(() => stateOf(bonusBoxes) === "success", "the bonus boxes save");
     await until(() => pointsLeft() === left + 103, "points left to rise by 100");
@@ -615,9 +591,7 @@ test("post office: Max all runs on one press, and Reset all asks in the tray", a
     const saved = boxes.map((box) => box[0]);
     boxes.forEach((box) => (box[0] = 1));
     try {
-        const root = await openPage("src/ui/pages/world-2/post-office/post-office.js", (root) =>
-            rowNamed(root, "Civil War Memory Box")
-        );
+        const root = await openPostOffice();
         await click(buttonNamed(root, "Refresh"));
         await until(() => notBusy(buttonNamed(root, "Max all")), "Max all to be ready");
         const before = writes();
@@ -635,33 +609,34 @@ test("post office: Max all runs on one press, and Reset all asks in the tray", a
     }
 });
 
-test("post office: Set all after the game switched character changes nothing, points included, and says why (#241)", async () => {
+/** Another character's boxes, as the game keeps them. */
+const boxesOf = (name) => game.gga.PlayerDATABASE.h[name].h.PostOfficeInfo;
+const pickCharacter = (root, name) =>
+    click(
+        elements(byClass(root, "picture-row")[0]).find(
+            (node) => node.nodeName === "button" && text(node).includes(name)
+        )
+    );
+
+test("post office: Set all after the game switched character goes to the one the page shows (#241)", async () => {
     const boxes = game.gga.PostOfficeInfo[3];
     const saved = boxes.map((box) => box[0]);
-    const currencies = game.gga.CurrenciesOwned.h;
-    const points = () => [currencies.DeliveryBoxComplete, currencies.DeliveryBoxStreak, ola[347], ola[131]];
     const { PLAYERS } = await import("./page-shots/data/shared.mjs");
     const playing = game.gga.UserInfo[0];
     boxes.forEach((box) => (box[0] = 1));
     try {
-        const root = await openPage("src/ui/pages/world-2/post-office/post-office.js", (root) =>
-            rowNamed(root, "Civil War Memory Box")
-        );
+        const root = await openPostOffice();
         await click(buttonNamed(root, "Refresh"));
         const { input, button } = setAllOf(root);
         await until(() => notBusy(button), "Set all to be ready");
-        const before = points();
-        // The player switches character in the game; the page still shows the one it read.
+        // The player switches character in the game: the live boxes are that one's now.
         game.gga.UserInfo[0] = PLAYERS[1];
-        typeInto(input, 9999999);
+        typeInto(input, 77);
         await click(button);
-        assert.equal(trayLabel(root).endsWith("have a max under 9,999,999."), true, trayLabel(root));
-        await click(buttonNamed(root, "Stop at max"));
-        await until(() => trayLabel(root) === "Character changed. Refresh.", "the tray to say why it stopped");
-        assert.deepEqual(points(), before, "the account-wide points didn't land without the boxes");
+        await until(() => boxesOf(playing).every((box) => box[0] === 77), "the shown character's boxes");
         assert.ok(
             boxes.every((box) => box[0] === 1),
-            "no box changed"
+            "none of the one in play"
         );
     } finally {
         game.gga.UserInfo[0] = playing;
@@ -669,12 +644,59 @@ test("post office: Set all after the game switched character changes nothing, po
     }
 });
 
+test("post office: a character picked in the row shows and saves their own boxes", async () => {
+    const { PLAYERS } = await import("./page-shots/data/shared.mjs");
+    const live = game.gga.PostOfficeInfo[3];
+    const before = live.map((box) => box[0]);
+    boxesOf(PLAYERS[1])[0][0] = 33;
+    const root = await openPostOffice();
+    await pickCharacter(root, PLAYERS[1]);
+    await until(() => noteOf(root, "Civil War Memory Box").startsWith("33 "), "the other character's boxes");
+    assert.ok(text(root).includes("Not in play."), "it says the change needs them in play");
+    const row = await pressed(root, "Civil War Memory Box");
+    enter(row, 44);
+    await until(() => stateOf(row) === "success", "the save");
+    assert.equal(boxesOf(PLAYERS[1])[0][0], 44);
+    assert.deepEqual(
+        live.map((box) => box[0]),
+        before,
+        "the one in play keeps theirs"
+    );
+});
+
+test("killroy: with nothing pressed the title follows the group picked", async () => {
+    const root = await openPage("src/ui/pages/world-2/killroy/killroy.js", (root) => tileOf(root, "Records"));
+    assert.match(trayLabel(root), /monsters/);
+    for (const [group, title] of [
+        ["skull-shop", "All 7 Skull Shop items"],
+        ["records", "All 3 records"],
+    ]) {
+        const choice = byClass(root, "press-choice").find((node) => attr(node, "data-id") === group);
+        await choice.listeners.click({ currentTarget: choice });
+        await until(() => trayLabel(root) === title, title);
+    }
+});
+
+test("weekly bosses: who wears a skin the page doesn't know is said on Default", async () => {
+    const weekly = game.gga.WeeklyBoss.h;
+    const worn = weekly.set0;
+    weekly.set0 = 99;
+    try {
+        const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (root) =>
+            tileOf(root, "Default")
+        );
+        assert.match(noteOf(root, "Default"), /1 wears an unknown skin/);
+        const { PLAYERS } = await import("./page-shots/data/shared.mjs");
+        assert.ok(text(await pressed(root, "Default")).includes(`Unknown skin: ${PLAYERS[0]}`));
+    } finally {
+        weekly.set0 = worn;
+    }
+});
+
 test("liquid: a connection lost while CAP UPGRADE saves writes neither of its two copies", async () => {
     const info = game.gga.CauldronInfo;
-    const root = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-        rowNamed(root, "Water Droplets")
-    );
-    const row = rowNamed(root, "Water Droplets"); // its Cap upgrade is the line's second field
+    const root = await openCauldrons();
+    const row = fieldOf(await pressed(root, "Water Droplets"), "Cap upgrade");
     const cap = info[8][4][2][1];
     const copy = ola[371];
     const realFetch = globalThis.fetch;
@@ -685,7 +707,7 @@ test("liquid: a connection lost while CAP UPGRADE saves writes neither of its tw
         return realFetch(url, options);
     };
     try {
-        const input = inputs(row)[1];
+        const input = inputs(row)[0];
         input.listeners.focus?.({ target: input });
         typeInto(input, cap + 5);
         row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
@@ -698,9 +720,6 @@ test("liquid: a connection lost while CAP UPGRADE saves writes neither of its tw
 });
 
 // CodeRabbit on #196, round 1.
-const rowAt = (root, index) =>
-    byClass(root, "account-row").find((row) => text(byClass(row, "account-row__index")[0]).trim() === `#${index}`);
-
 test("vials and sigils: a bonus shows the sentence that holds its number, not the joke before it", async () => {
     const { bonusText } = await importRepo("src/ui/components/views/account/accountShared.js");
     const { VIALS, SIGILS } = await import("./page-shots/data/world-2-game.mjs");
@@ -713,10 +732,8 @@ test("vials and sigils: a bonus shows the sentence that holds its number, not th
 test("liquid: a save the game read back stays saved when the read after it fails", async () => {
     const info = game.gga.CauldronInfo;
     const amount = Number(info[6][0]);
-    const root = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-        rowNamed(root, "Water Droplets")
-    );
-    const row = rowNamed(root, "Water Droplets");
+    const root = await openCauldrons();
+    const row = fieldOf(await pressed(root, "Water Droplets"), "Amount");
     const realFetch = globalThis.fetch;
     let written = false;
     globalThis.fetch = async (url, options) => {
@@ -738,53 +755,53 @@ test("liquid: a save the game read back stays saved when the read after it fails
     }
 });
 
-const sigilRow = async () => {
-    const root = await openPage("src/ui/pages/world-2/alchemy/4-sigils.js", (root) => rowAt(root, 0));
-    const row = rowAt(root, 0);
-    const radio = (label) => elements(row).find((node) => node.attributes.role === "radio" && text(node) === label);
-    await click(buttonNamed(root, "Refresh"));
-    await until(() => attr(radio("Ethereal"), "aria-checked") === "true", "the row to show Ethereal");
-    return { row, radio };
+const openSigil = async () => {
+    const { SIGILS } = await import("./page-shots/data/world-2-game.mjs");
+    const root = await openPage(SIGILS_PAGE, (root) => byClass(root, "press-tile").length === 24);
+    const [name] = byClass(root, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]).trim());
+    assert.ok(SIGILS.length, "the fake game's sigils");
+    const line = await pressed(root, name);
+    return { line, isPicked: (tier) => attr(tierNamed(line, tier), "aria-pressed") === "true" };
 };
 
 test("sigils: a tier picked while the last pick saves is the one saved", async () => {
     const tiers = game.gga.CauldronP2W[4];
     tiers[1] = 3;
-    const { row, radio } = await sigilRow();
+    const { line, isPicked } = await openSigil();
     const hold = holdWrites();
     try {
-        click(radio("Boosted"));
+        click(tierNamed(line, "Boosted"));
         await until(() => hold.held() > 0, "the first pick's save to reach the game");
-        click(radio("Ionized"));
+        click(tierNamed(line, "Ionized"));
     } finally {
         // A wait that timed out still lets the writes go, so later tests' writes aren't held.
         hold.release();
     }
-    await until(() => tiers[1] === 2 && stateOf(row) === "success", "the newer pick to save");
-    assert.equal(attr(radio("Ionized"), "aria-checked"), "true");
+    await until(() => tiers[1] === 2 && isPicked("Ionized"), "the newer pick to save");
     tiers[1] = 3;
 });
 
 test("sigils: after a failed save the picker shows the game's tier, and the same pick can be tried again", async () => {
     const tiers = game.gga.CauldronP2W[4];
     tiers[1] = 3;
-    const { row, radio } = await sigilRow();
+    const { line, isPicked } = await openSigil();
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options) => {
         if (String(url).includes("/write") && String(options?.body).includes("CauldronP2W[4][1]"))
             throw new TypeError("Failed to fetch");
         return realFetch(url, options);
     };
+    const said = () => text(byClass(line, "press-pick__said")[0]);
     try {
-        click(radio("Boosted"));
-        await until(() => stateOf(row) === "error", "the save to fail");
+        click(tierNamed(line, "Boosted"));
+        await until(said, "the save to fail");
     } finally {
         globalThis.fetch = realFetch;
     }
     assert.equal(tiers[1], 3);
-    assert.equal(attr(radio("Ethereal"), "aria-checked"), "true", "the picker shows the game's tier");
-    click(radio("Boosted"));
-    await until(() => tiers[1] === 1 && stateOf(row) === "success", "the retry to save");
+    assert.ok(isPicked("Ethereal"), "the picker shows the game's tier");
+    click(tierNamed(line, "Boosted"));
+    await until(() => tiers[1] === 1 && isPicked("Boosted") && !said(), "the retry to save");
     tiers[1] = 3;
 });
 
@@ -795,15 +812,20 @@ test("arcade: a level saved while All to asks changes what gets lowered, so it a
     levels[0] = 101;
     levels[1] = 80;
     try {
-        const root = await openPage("src/ui/pages/world-2/arcade-shop/arcade-shop.js", (root) => rowAt(root, 1));
-        const tray = byClass(root, "tabbed-list__tools")[0];
-        await click(buttonNamed(tray, "100"));
+        const root = await openPage(
+            "src/ui/pages/world-2/arcade-shop/arcade-shop.js",
+            (root) => byClass(root, "press-tile").length > 8
+        );
+        const names = byClass(root, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]).trim());
+        await click(buttonNamed(root, "All to 100"));
         assert.equal(trayLabel(root), "Lower 1 upgrade to level 100?");
-        const row = rowAt(root, 1);
+        // The five balls stand before the upgrades. Pressing one takes the question back: it is asked again.
+        const row = await pressed(root, names[5 + 1]);
         enter(row, 102);
         await until(() => stateOf(row) === "success", "the row's save");
         const before = writes();
-        await yes(root);
+        assert.ok(!asks(root), "the question went");
+        await click(buttonNamed(root, "All to 100"));
         assert.equal(trayLabel(root), "Lower 2 upgrades to level 100?", "it asks again");
         assert.equal(writes(), before, "nothing was written");
         assert.equal(levels[1], 102);
@@ -814,140 +836,50 @@ test("arcade: a level saved while All to asks changes what gets lowered, so it a
     }
 });
 
-test("islands: a row saved while Set all asks changes what gets lowered, so it asks again", async () => {
-    ola[163] = 7;
-    ola[164] = 2;
-    const root = await openPage(
-        "src/ui/pages/world-2/islands/islands.js",
-        (root) => rowNamed(root, "Bottles %") && String(inputs(rowNamed(root, "Bottles %"))[0].value) === "2"
-    );
-    openTab(root, "Trash");
-    const { input, button } = setAllOf(root);
-    typeInto(input, "5");
-    await until(() => notBusy(button), "Set all to be ready");
-    await click(button);
-    assert.equal(trayLabel(root), "Lower 1 trash upgrade to level 5?");
-    const bottles = rowNamed(root, "Bottles %");
-    enter(bottles, 9);
-    await until(() => stateOf(bottles) === "success", "the row's save");
-    const before = writes();
-    await yes(root);
-    assert.equal(trayLabel(root), "Lower 2 trash upgrades to level 5?", "it asks again");
-    assert.equal(writes(), before, "nothing was written");
-    assert.equal(ola[164], 9);
-    await yes(root);
-    await until(() => ola[163] === 5 && ola[164] === 5, "the answer to lower both");
-    openTab(root, "Islands");
-});
-
-test("post office: Reset all asked about one character resets nothing once the page has read another", async () => {
+test("post office: Reset all asked about one character resets nothing once another is picked", async () => {
     const boxes = game.gga.PostOfficeInfo[3];
     const saved = boxes.map((box) => box[0]);
     const { PLAYERS } = await import("./page-shots/data/shared.mjs");
-    const playing = game.gga.UserInfo[0];
     boxes.forEach((box) => (box[0] = 1));
-    const realFetch = globalThis.fetch;
     try {
-        const root = await openPage("src/ui/pages/world-2/post-office/post-office.js", (root) =>
-            rowNamed(root, "Civil War Memory Box")
-        );
+        const root = await openPostOffice();
         await click(buttonNamed(root, "Refresh"));
         await until(() => notBusy(buttonNamed(root, "Reset all")), "Reset all to be ready");
         await click(buttonNamed(root, "Reset all"));
         assert.ok(asks(root));
-        game.gga.UserInfo[0] = PLAYERS[1];
-        await click(buttonNamed(root, "Refresh"));
-        await until(() => notBusy(buttonNamed(root, "Refresh")), "the other character's read");
-        assert.ok(asks(root), "the question is still open");
-        // The game's answer to the reset write, once it has come back.
-        let answered = false;
-        globalThis.fetch = async (url, options) => {
-            const response = await realFetch(url, options);
-            if (String(url).includes("/write")) answered = true;
-            return response;
-        };
-        await yes(root);
-        await until(() => answered, "the game to answer the reset");
-        assert.ok(
-            boxes.every((box) => box[0] === 1),
-            "the game refused it: another character is in play"
-        );
+        await pickCharacter(root, PLAYERS[1]);
+        await until(() => text(root).includes("Not in play."), "the other character's read");
+        assert.ok(!asks(root), "the question went with the character it was about");
+        assert.ok(boxes.every((box) => box[0] === 1));
     } finally {
-        globalThis.fetch = realFetch;
-        game.gga.UserInfo[0] = playing;
         boxes.forEach((box, i) => (box[0] = saved[i]));
     }
 });
 
 // #204: follow-ups from #196's review.
-test("post office: Max all that lands after a Refresh read another character leaves that one's boxes as read", async () => {
+test("post office: another character can't be picked while Max all saves", async () => {
     const boxes = game.gga.PostOfficeInfo[3];
     const saved = boxes.map((box) => box[0]);
     const { PLAYERS } = await import("./page-shots/data/shared.mjs");
-    const playing = game.gga.UserInfo[0];
     boxes.forEach((box) => (box[0] = 1));
-    const realFetch = globalThis.fetch;
-    let release = () => {};
+    boxesOf(PLAYERS[1])[0][0] = 2;
+    const hold = holdWrites("/write-many");
     try {
-        const root = await openPage("src/ui/pages/world-2/post-office/post-office.js", (root) =>
-            rowNamed(root, "Civil War Memory Box")
-        );
+        const root = await openPostOffice();
         await click(buttonNamed(root, "Refresh"));
         const maxAll = buttonNamed(root, "Max all");
         await until(() => notBusy(maxAll), "Max all to be ready");
-        // Max all lands in the game; its answer comes back only after the page has read another character.
-        const gate = new Promise((resolve) => (release = resolve));
-        let landed = false;
-        globalThis.fetch = async (url, options) => {
-            const response = await realFetch(url, options);
-            if (String(url).includes("/write")) {
-                landed = true;
-                await gate;
-            }
-            return response;
-        };
         click(maxAll);
-        await until(() => landed, "Max all to land");
-        globalThis.fetch = realFetch;
-        assert.ok(boxes[0][0] > 1, "the first character's boxes were maxed");
-        game.gga.UserInfo[0] = PLAYERS[1];
-        boxes.forEach((box) => (box[0] = 2)); // the other character's boxes
-        const box = rowNamed(root, "Civil War Memory Box");
-        await click(buttonNamed(root, "Refresh"));
-        await until(() => shown(inputs(box)[0]) === "2", "the other character's read");
-        release();
+        await until(() => hold.held() > 0, "Max all to reach the game");
+        pickCharacter(root, PLAYERS[1]);
+        hold.release();
+        await until(() => boxes.every((box) => box[0] > 1), "Max all to land");
+        assert.equal(boxesOf(PLAYERS[1])[0][0], 2, "the other character's boxes stay");
         await until(() => notBusy(maxAll), "Max all to end");
-        assert.equal(shown(inputs(box)[0]), "2", "the box shows the other character's value");
     } finally {
-        release();
-        globalThis.fetch = realFetch;
-        game.gga.UserInfo[0] = playing;
+        hold.release();
         boxes.forEach((box, i) => (box[0] = saved[i]));
     }
-});
-
-test("vials: a vial saved while Set all asks changes what gets lowered, so it asks again", async () => {
-    const levels = game.gga.CauldronInfo[4];
-    for (let i = 0; i < levels.length; i++) levels[i] = 2;
-    levels[0] = 13;
-    const root = await openPage(
-        "src/ui/pages/world-2/alchemy/3-vials.js",
-        (root) => byClass(root, "account-row").length > 4
-    );
-    const [, second] = byClass(root, "account-row");
-    const { input, button } = setAllOf(root);
-    typeInto(input, "8");
-    await click(button);
-    assert.equal(trayLabel(root), "Lower 1 vial to level 8?");
-    enter(second, 12);
-    await until(() => stateOf(second) === "success", "the row's save");
-    const before = writes();
-    await yes(root);
-    assert.equal(trayLabel(root), "Lower 2 vials to level 8?", "it asks again");
-    assert.equal(writes(), before, "nothing was written");
-    assert.equal(levels[1], 12);
-    await yes(root);
-    await until(() => levels[0] === 8 && levels[1] === 8, "the answer to lower both");
 });
 
 test("liquid: after the game refuses one copy of CAP UPGRADE, the same value can be saved again into both", async () => {
@@ -955,11 +887,9 @@ test("liquid: after the game refuses one copy of CAP UPGRADE, the same value can
     const cap = Number(info[8][4][2][1]);
     const copy = Number(ola[371]);
     info[8][4][2][1] = copy;
-    const root = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-        rowNamed(root, "Water Droplets")
-    );
-    const row = rowNamed(root, "Water Droplets");
-    const input = inputs(row)[1];
+    const root = await openCauldrons();
+    const row = fieldOf(await pressed(root, "Water Droplets"), "Cap upgrade");
+    const input = inputs(row)[0];
     const save = (value) => {
         input.listeners.focus?.({ target: input });
         typeInto(input, value);
@@ -974,11 +904,11 @@ test("liquid: after the game refuses one copy of CAP UPGRADE, the same value can
     } finally {
         Object.defineProperty(ola, 371, { configurable: true, enumerable: true, writable: true, value: copy });
     }
-    // A Refresh still shows the copy the save didn't change; the typed value stays, and Enter tries it again.
+    // A Refresh shows the copy the save didn't change, so the same value can be typed again.
     const refresh = buttonNamed(root, "Refresh");
     await click(refresh);
     await until(() => notBusy(refresh), "the read");
-    assert.equal(shown(input), String(copy + 5));
+    assert.equal(shown(input), String(copy));
     save(copy + 5);
     await until(() => stateOf(row) === "success", "the second save");
     assert.equal(Number(ola[371]), copy + 5, "the second copy has it now");
@@ -994,11 +924,9 @@ test("liquid: a page opened again after one copy of CAP UPGRADE was refused stil
     const copy = Number(ola[371]);
     info[8][4][2][1] = copy;
     const open = async () => {
-        const root = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-            rowNamed(root, "Water Droplets")
-        );
-        const row = rowNamed(root, "Water Droplets");
-        const input = inputs(row)[1];
+        const root = await openCauldrons();
+        const row = fieldOf(await pressed(root, "Water Droplets"), "Cap upgrade");
+        const input = inputs(row)[0];
         const save = (value) => {
             input.listeners.focus?.({ target: input });
             typeInto(input, value);
@@ -1035,9 +963,7 @@ test("liquid: a load from an earlier opening that ends after a newer one doesn't
     const realFetch = globalThis.fetch;
     let release = () => {};
     try {
-        const first = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-            rowNamed(root, "Water Droplets")
-        );
+        const first = await openCauldrons();
         // The first opening's Refresh reads the game, and its answer comes back last.
         const gate = new Promise((resolve) => (release = resolve));
         let held = false;
@@ -1054,10 +980,8 @@ test("liquid: a load from an earlier opening that ends after a newer one doesn't
         await until(() => held, "the first opening's read");
         globalThis.fetch = realFetch;
         info[6][0] = amount + 7; // the game moves on
-        const second = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-            rowNamed(root, "Water Droplets")
-        );
-        const input = inputs(rowNamed(second, "Water Droplets"))[0];
+        const second = await openCauldrons();
+        const input = inputs(fieldOf(await pressed(second, "Water Droplets"), "Amount"))[0];
         await until(() => shown(input) === String(amount + 7), "the newer opening's read");
         release();
         await until(() => notBusy(refresh), "the first opening's read to end");
@@ -1086,9 +1010,7 @@ test("liquid: an older opening's read tried again after a save doesn't hide a ne
         return response;
     };
     try {
-        const first = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-            rowNamed(root, "Water Droplets")
-        );
+        const first = await openCauldrons();
         await until(
             () => openings.every((page) => notBusy(buttonNamed(page, "Refresh"))),
             "the pages opened before to end their reads"
@@ -1097,10 +1019,8 @@ test("liquid: an older opening's read tried again after a save doesn't hide a ne
         click(buttonNamed(first, "Refresh"));
         await until(() => gates.length === 1, "the first opening's read");
         mode = "pass";
-        const second = await openPage("src/ui/pages/world-2/alchemy/2-cauldrons.js", (root) =>
-            rowNamed(root, "Water Droplets")
-        );
-        const row = rowNamed(second, "Water Droplets");
+        const second = await openCauldrons();
+        const row = fieldOf(await pressed(second, "Water Droplets"), "Amount");
         const input = enter(row, amount + 8);
         await until(() => stateOf(row) === "success", "the save");
         leave(row, input);

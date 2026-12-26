@@ -1,125 +1,16 @@
-/* Sigils: a sigil's tier is a step picker; a picked tier lights in its own colour, because it names a thing. */
-
-.step-picker__step--sigil-unlocked.is-picked {
-    color: var(--c-ui-blue);
+/* A sigil in its tier's colour: the game turns its one blue picture. */
+.sigil-picture {
+    filter: hue-rotate(var(--tier-turn, 0deg));
 }
-
-.step-picker__step--sigil-boosted.is-picked {
-    color: var(--c-ui-yellow);
+/* A sigil in its six tiers, small, on the right and where one tier is picked for all of them. */
+.viewport .sigils-all .tabbed-list__tool-group {
+    --art-w: 54;
+    --art-h: 54;
 }
-
-.step-picker__step--sigil-ionized.is-picked {
-    color: var(--c-ui-red);
-}
-
-.step-picker__step--sigil-ethereal.is-picked {
-    color: var(--c-ui-purple);
-}
-
-.step-picker__step--sigil-eclectic.is-picked {
-    color: var(--c-ui-green);
-}
-
-/* A sigil in its tier's colour, as the game turns its blue one (createHueFilter 202, 150, 80 and 260, game 146). */
-.sigil-row--1 .game-picture__art {
-    filter: hue-rotate(202deg);
-}
-
-.sigil-row--2 .game-picture__art {
-    filter: hue-rotate(150deg);
-}
-
-.sigil-row--3 .game-picture__art {
-    filter: hue-rotate(80deg);
-}
-
-.sigil-row--4 .game-picture__art {
-    filter: hue-rotate(260deg);
-}
-
-/* One column: beside a name and its picture, six tiers need a row this wide. */
-.sigils-tab {
-    --page-measure: 66rem;
-}
-
-/* A row keeps the room its six tiers take once it's pointed at, so its name never wraps again and no row grows under the
-   pointer. */
-@media (min-width: 1100px) and (hover: hover) {
-    .viewport .sigils-tab .tabbed-list__body .account-row {
-        grid-template-columns: minmax(0, 1fr) 31rem;
-    }
-}
-
-/* Six tiers in one shape: each step as wide as its word. */
-.viewport .sigil-tiers .step-picker__step {
-    flex: 1 1 auto;
-    padding: 0 10px;
-}
-
-/*
- * On a touch screen and up to 1099px (the narrow overlay too) the six tiers fold into one shape of two lines, three to a
- * line: each row's picker and the list's tier tool (without its "Tier for all" label) alike. A row's fold always shows,
- * with a mouse too, so nothing under the pointer grows and moves the rows below.
- */
-@media (max-width: 1099px), (hover: none) {
-    .viewport .sigils-tab .account-row {
-        position: relative;
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 10px;
-    }
-
-    .viewport .sigils-tab .account-row .account-row__controls {
-        width: 100%;
-    }
-
-    /* How a save went stands at the end of the name's line, so the picker has the whole width. */
-    .viewport .sigils-tab .account-row .save-state {
-        position: absolute;
-        top: 12px;
-        right: var(--row-pad);
-    }
-
-    .viewport .sigil-tiers,
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        width: 100%;
-        height: auto;
-    }
-
-    .viewport .sigil-tiers .step-picker__step,
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-group .account-btn {
-        min-width: 0;
-        height: 36px;
-        padding: 0 4px;
-        border-radius: 8px;
-    }
-
-    .viewport .sigils-tab .tabbed-list__tools .tabbed-list__tool-label {
-        display: none;
-    }
-
-    /* A row at rest keeps its fold (tabbed-list.css hides a quiet picker's other steps under a mouse). */
-    .viewport .sigils-tab .tabbed-list__body .account-row:not(:hover):not(:focus-within) .sigil-tiers {
-        background: var(--c-panel-dim);
-    }
-
-    .viewport
-        .sigils-tab
-        .tabbed-list__body
-        .account-row:not(:hover):not(:focus-within)
-        .sigil-tiers
-        .step-picker__step {
-        display: block;
-        padding: 0 4px;
-    }
-
-    .viewport
-        .sigils-tab
-        .tabbed-list__body
-        .account-row:not(:hover):not(:focus-within)
-        .sigil-tiers
-        .step-picker__step.is-picked {
-        background: var(--c-well-hover);
-    }
+/* The six stand in one line, and in two of three where that has no room for their words (under 400 px). */
+.viewport .sigil-tiers .press-choices,
+.viewport .press-page .sigils-all .tabbed-list__tool-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(16%, calc((400px - 100%) * 999), 33%), 1fr));
+    gap: 16px 0;
 }

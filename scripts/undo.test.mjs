@@ -120,7 +120,7 @@ test("a bulk action is one action, and Undo all puts every value back", async ()
     const before = [...cauldron];
     const root = await openPage(
         "src/ui/pages/world-2/alchemy/3-vials.js",
-        (node) => byClass(node, "account-row").length > 3
+        (node) => byClass(node, "press-tile").length > 3
     );
     const setAll = byClass(root, "account-setall-row")[0];
     const [input] = elements(setAll).filter((node) => node.nodeName === "input");

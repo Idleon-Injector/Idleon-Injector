@@ -155,13 +155,7 @@ const TABS = [
     ["src/ui/pages/classes/tesseract/tesseract.js", "Upgrades", "tesseract"],
     [ARMORY, "Upgrades", "armory"],
     [ARMORY, "Royal Statues", "royal-statue"],
-    ["src/ui/pages/world-2/alchemy/3-vials.js", undefined, "item"],
-    ["src/ui/pages/world-2/alchemy/4-sigils.js", undefined, "sigil"],
-    ["src/ui/pages/world-2/post-office/post-office.js", undefined, "post-box"],
-    ["src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", undefined, "main-bar"],
 ];
-// Rows of steps or a switch: their save mark never stands over the words, so they need no room for it.
-const OWN_MARK = ["4-sigils.js", "weekly-bosses.js"];
 
 for (const [file, tab, kind] of TABS) {
     const page = `${file.split("/").pop()}${tab ? ` ${tab}` : ""}`;
@@ -190,8 +184,7 @@ for (const [file, tab, kind] of TABS) {
         assert.equal(rows.filter(shows).length, rows.length, "each row has its box from the start");
         // A row of one value makes room for its save mark on a phone (account.css); a node's table row has its own.
         const has = (row, name) => String(value(row.attributes.class)).split(" ").includes(name);
-        if (!OWN_MARK.some((name) => file.endsWith(name)))
-            assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
+        assert.ok(rows.every((row) => has(row, "account-row--picture") !== has(row, "value-row")));
         await until(() => rows.every((row) => drawn(row).startsWith(`painted:${kind}:`)), "every picture");
         assert.ok(asked.every((batch) => batch.length - 1 <= 40));
         const names = asked.flatMap(([of, ...batch]) => batch.map((name) => `${of}:${name}`));
@@ -517,44 +510,44 @@ test("World 1 without pictures from the game: every page names its things, with 
     }
 });
 
-test("Bubbles: only the open cauldron's are asked; the others when their tab opens", async () => {
-    const asked = askGame({});
-    const root = await open(`${W2}/alchemy/1-bubbles.js`);
-    const letters = () =>
-        new Set(asked.filter(([k]) => k === "bubble").flatMap(([, ...names]) => names.map((n) => n[0])));
-    await until(() => letters().has("O"), "the orange bubbles");
-    assert.deepEqual([...letters()], ["O"]);
-    click(button(root, "Purple"));
-    await until(() => letters().has("P"), "the purple bubbles");
-    assert.deepEqual([...letters()], ["O", "P"]);
+test("Alchemy: a bubble shows its own, a vial its item in its bottle, a cauldron what stands in it", async () => {
+    askGame({});
+    const orange = byClass(await openTiles(`${W2}/alchemy/1-bubbles.js`), "press-tile__name").map(text);
+    const bubbles = await openTiles(`${W2}/alchemy/1-bubbles.js`);
+    await until(() => pressedRow(bubbles, orange[1]), "a bubble pressed");
+    const has = (key) => assert.ok(art.get(key), key);
+    await until(() => art.get("bubble:O1"), "the bubbles");
+    ["bubble:O0", "bubble:Glow0", "bubble:P0"].forEach(has);
+    await openTiles(`${W2}/alchemy/3-vials.js`);
+    await until(() => art.get("item:Copper"), "the vials' items");
+    has("item:OakTree");
+    await openTiles(`${W2}/alchemy/2-cauldrons.js`);
+    await until(() => art.get("cauldron:Cauldron"), "the cauldrons");
+    ["cauldron:CauldronB0", "cauldron:CauldronB3c", "brew:05", "liquid:1_x1"].forEach(has);
 });
 
-test("Vials: a vial shows the item it's made of", async () => {
+test("Sigils: a tile is in its tier's colour", async () => {
     askGame({});
-    const root = await open(`${W2}/alchemy/3-vials.js`);
-    await until(() => drawn(rowNamed(root, "Copper Corona")).startsWith("painted:"), "the vials");
-    assert.equal(drawn(rowNamed(root, "Copper Corona")), "painted:item:Copper");
-    assert.equal(drawn(rowNamed(root, "Sippy Splinters")), "painted:item:OakTree");
-});
-
-test("Sigils: a row says its tier, for the game's colour of it", async () => {
-    askGame({});
-    const root = await open(`${W2}/alchemy/4-sigils.js`);
+    const root = await openTiles(`${W2}/alchemy/4-sigils.js`);
     const tiers = game.gga.CauldronP2W[4].filter((_, i) => i % 2);
-    assert.deepEqual(
-        allRowsOf(root).map((row) => value(row.attributes.class).match(/sigil-row--(-?\d)/)[1]),
-        tiers.map(String)
-    );
+    const names = byClass(root, "press-tile");
+    assert.equal(names.length, tiers.length);
+    const locked = names.filter((tile) => value(tile.attributes.class).includes("is-bare")).length;
+    assert.equal(locked, tiers.filter((tier) => tier < 0).length, "a locked one stands back");
 });
 
 test("Arcade: balls and upgrades show their own; the game's unused places keep the room, with nothing in it", async () => {
     const asked = askGame({});
-    const root = await open(`${W2}/arcade-shop/arcade-shop.js`);
-    await until(() => drawn(rowNamed(root, "Omega balls dropped")).startsWith("painted:"), "the balls");
-    assert.equal(drawn(rowNamed(root, "Golden balls")), "painted:arcade-ball:gold");
-    assert.equal(drawn(rowNamed(root, "Omega balls dropped")), "painted:arcade-ball:omega");
-    const unused = rowNamed(root, "who knows") ?? rowNamed(root, "Who knows");
-    assert.ok(shows(unused) && drawn(unused).startsWith("data:image/gif"));
+    const root = await openTiles(`${W2}/arcade-shop/arcade-shop.js`);
+    await tilesDraw(root, [
+        ["Golden balls", "arcade-ball:gold"],
+        ["Omega balls dropped", "arcade-ball:omega"],
+    ]);
+    const unused = byClass(root, "press-tile__name")
+        .map(text)
+        .find((name) => /who knows/i.test(name));
+    await until(() => pressedRow(root, unused), "an unused place pressed");
+    assert.ok(tileDrawn(root, unused).startsWith("data:image/gif"));
     const names = asked.filter(([kind]) => kind === "arcade").flatMap(([, ...batch]) => batch);
     assert.equal(names[0], "0");
     const place = game.gga.CustomLists.h.ArcadeShopInfo.findIndex(([name]) => /who_knows/.test(name));
@@ -564,10 +557,12 @@ test("Arcade: balls and upgrades show their own; the game's unused places keep t
 // Review of #619: with the pictures asked again on each Refresh, the page kept the last character's levels meanwhile.
 test("Post Office: a box shows the game's level before its picture is in", async () => {
     askGame({ pictures: false });
-    const root = await open("src/ui/pages/world-2/post-office/post-office.js");
+    const root = await openTiles(`${W2}/post-office/post-office.js`);
     const [box] = game.gga.PostOfficeInfo[3];
     const level = box[0];
-    const field = () => elements(allRowsOf(root)[0]).find((node) => node.nodeName === "input");
+    const [, name] = byClass(root, "press-tile__name").map(text);
+    const field = () => elements(pressedRow(root, name)).find((node) => node.nodeName === "input");
+    await until(() => pressedRow(root, name), "a box pressed");
     let release;
     try {
         const asked = askGame({ gate: new Promise((resolve) => (release = resolve)) });
@@ -576,58 +571,59 @@ test("Post Office: a box shows the game's level before its picture is in", async
         await until(() => String(value(field().attributes.value)) === String(level - 7), "the new level");
         assert.equal(asked.length, 0, "the pictures are still on their way");
         release();
-        await until(() => asked.length === 1 && allRowsOf(root).every(shows), "the pictures");
+        await tilesDraw(root, [[name, "post-box:0"]]);
     } finally {
         release?.();
         box[0] = level;
     }
 });
 
-test("Weekly Bosses: a skin shows a piece of its own bar", async () => {
+test("Weekly Bosses and Islands: a skin is a piece of its own bar, an island its sign", async () => {
     askGame({});
-    const root = await open(`${W2}/weekly-bosses/weekly-bosses.js`);
-    await until(() => drawn(rowNamed(root, "Hardwood UI")).startsWith("painted:"), "the skins");
-    assert.equal(drawn(rowNamed(root, "Galaxy UI")), "painted:main-bar:a");
-    assert.equal(drawn(rowNamed(root, "Hardwood UI")), "painted:main-bar:b");
+    const root = await openTiles(`${W2}/weekly-bosses/weekly-bosses.js`);
+    await tilesDraw(root, [
+        ["Default", "skin:plain"],
+        ["Galaxy UI", "skin:a"],
+        ["Hardwood UI", "skin:b"],
+        ["Trophies", "trophy:cup"],
+    ]);
+    await tilesDraw(await openTiles(`${W2}/islands/islands.js`), [
+        ["Trash Island", "island-sign:0"],
+        ["Fractal Isle", "island-sign:5"],
+    ]);
 });
 
-test("Cauldrons and Islands: the tab with pictures asks for them once it opens, and has their room before that", async () => {
-    for (const [file, tab, kind, names, without] of [
-        [`${W2}/alchemy/2-cauldrons.js`, "Liquids", "liquid", ["1_x1", "2_x1", "3_x1", "4_x1"], "Draconic cauldrons"],
-        [`${W2}/islands/islands.js`, "Trash", "island", ["0_x1", "1_x1"], "Emporium Bonus Bribe"],
-    ]) {
-        const asked = askGame({});
-        const root = (await importRepo(file)).default.component();
-        await until(() => allRowsOf(root).length > 0, "the rows");
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        const own = () => asked.filter(([k]) => k === kind).flatMap(([, ...batch]) => batch);
-        assert.deepEqual(own(), names.slice(0, 1), "one tells whether the game hands them over");
-        assert.ok(allRowsOf(root).every(shows), "nothing moves when the tab opens");
-        click(button(root, tab));
-        await until(() => own().length >= names.length, "its pictures to be asked");
-        assert.deepEqual(own(), names);
-        await until(() => shows(rowNamed(root, without)), "the room of the row without one");
-        assert.ok(drawn(rowNamed(root, without)).startsWith("data:image/gif"));
-    }
-});
-
-test("Killroy: the mobs' room is there from the start, their pictures come with Best kills", async () => {
+test("Killroy: only the first monsters are asked for, the others as they come near the screen", async () => {
     const asked = askGame({});
-    const root = (await importRepo(`${W2}/killroy/killroy.js`)).default.component();
+    const root = await openTiles(`${W2}/killroy/killroy.js`);
     const mobs = () => asked.filter(([kind]) => kind === "mob").flatMap(([, ...names]) => names);
-    await until(() => byClass(root, "monster-picture").length > 1, "the mobs' rows");
-    assert.equal(mobs().length, 1, "one mob tells whether the game hands them over");
-    click(button(root, "Best kills"));
-    const count = byClass(root, "monster-picture").length;
-    await until(() => mobs().length === count, "every mob");
-    assert.equal(new Set(mobs()).size, count, "none is asked twice");
+    await until(() => byClass(root, "press-tile").length > 10, "the monsters");
+    assert.ok(mobs().length <= 3, `${mobs().length} asked`);
+    const first = byClass(root, "press-tile__name").map(text)[3];
+    await tilesDraw(root, [[first, `mob:${mobs()[0]}`]]);
+});
 
-    askGame({ pictures: false });
-    art.clear();
-    const plain = (await importRepo(`${W2}/killroy/killroy.js`)).default.component();
-    await until(() => byClass(plain, "account-row").length > count, "the rows");
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal(byClass(plain, "monster-picture").length, 0);
+test("World 2 without pictures from the game: every page names its things, with no picture's room", async () => {
+    for (const page of [
+        "alchemy/1-bubbles",
+        "alchemy/2-cauldrons",
+        "alchemy/3-vials",
+        "alchemy/4-sigils",
+        "arcade-shop/arcade-shop",
+        "post-office/post-office",
+        "islands/islands",
+        "killroy/killroy",
+        "weekly-bosses/weekly-bosses",
+    ]) {
+        art.clear();
+        askGame({ pictures: false });
+        const root = await openTiles(`${W2}/${page}.js`);
+        await until(() => byClass(root, "no-pictures").length, `${page} to say there are none`);
+        assert.ok(
+            byClass(root, "press-tile").every((tile) => text(byClass(tile, "press-tile__name")[0]).trim()),
+            page
+        );
+    }
 });
 
 // A 10x10 picture: `ground` with a 4x4 block of `thing` in the middle.
