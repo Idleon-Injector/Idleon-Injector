@@ -15,9 +15,7 @@ const PLACEHOLDERS = ["These_pages_are_missing...", "Titan_doesnt_exist"];
 
 // "Knockout!_(#)_製": the name before the game's marks; one the game writes in capitals ("FULL_CLEAR") in normal case.
 const upgradeName = (raw) => {
-    const name = cleanName(raw, "", { stripMarker: true })
-        .replace(/\s*\(#\)$/, "")
-        .trim();
+    const name = cleanName(raw, "", { stripMarker: true });
     return name === name.toUpperCase() ? normalCase(name) : name;
 };
 

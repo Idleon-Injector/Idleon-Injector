@@ -512,7 +512,10 @@ test("keyboard: Enter in the search picks the first pet that matches", async () 
     const field = one(one(root, "follower-picker"), "pick-in-place__search");
     field.value = "blo";
     field.listeners.input({ target: field });
-    await field.listeners.keydown({ key: "Enter", preventDefault() {}, stopPropagation() {} });
+    const enter = { key: "Enter", preventDefault() {}, stopPropagation() {} };
+    await field.listeners.keydown({ ...enter, repeat: true });
+    assert.notEqual(followerName(root), "Bloque", "Enter still held from opening the list picks nothing");
+    await field.listeners.keydown(enter);
     assert.equal(saveState(root), "saved");
     assert.equal(followerName(root), "Bloque");
 });

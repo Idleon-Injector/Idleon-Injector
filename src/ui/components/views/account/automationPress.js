@@ -959,7 +959,12 @@ export const AutomationPress = ({
     const line = div(
         { class: "press-line auto-line", hidden: () => !press.sheet.val },
         ...views.map((view) => (view.over = div({ class: "auto-line__main", hidden: () => open() !== view }))),
-        PressAll(press, sheetWord)
+        // One with nothing to set (Outposts) has only what it did last behind the button, so nothing before it did any.
+        views.length === 1 && !views[0].bulk && !views[0].settings?.length
+            ? PressAll(press, "Last done", () =>
+                  resolveValue(views[0].tab.entries).some((entry) => entry.val?.did?.length)
+              )
+            : PressAll(press, sheetWord)
     );
     van.derive(() => {
         const sheet = press.sheet.val;

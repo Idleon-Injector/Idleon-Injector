@@ -14,8 +14,13 @@ const { text, byClass, sent, fileSent, status, until } = kit;
 const { readComputed } = await importRepo("src/ui/services/api.js");
 const game = await readComputed("automation", "grimoire");
 const page = (await importRepo("src/ui/pages/automation/masterclasses/masterclasses.js")).default.component();
-// The game's name before its mark ("Knockout!_(#)_製"), as its tile shows it.
-const cleanUpgrade = (name) => name.replace(/製.*$/, "").replace(/_/g, " ").replace(/[{}]/g, "").trim();
+// The game's name before its marks ("Knockout!_(#)_製"), as its tile shows it.
+const cleanUpgrade = (name) =>
+    name
+        .replace(/(_\(#\))?_?製.*$/, "")
+        .replace(/_/g, " ")
+        .replace(/[{}]/g, "")
+        .trim();
 const nameOf = (id) => cleanUpgrade(game.upgrades.find((upgrade) => upgrade.id === id).name);
 const press = (name, tab = pane(0)) => kit.thing(page, name, tab);
 const pick = (id) => press(nameOf(id));

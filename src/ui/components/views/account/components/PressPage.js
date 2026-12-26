@@ -595,12 +595,12 @@ export const failedFlip = ({ val: record }, on) =>
  * Opens the right side for everything at once where it is a sheet; beside the page that always shows. The same words on
  * every page: how many there are is said in the sheet's own title.
  */
-export const PressAll = (press, label = "Change all") =>
+export const PressAll = (press, label = "Change all", shown = () => true) =>
     button(
         {
             type: "button",
             class: "account-btn btn-quiet btn-sm press-all",
-            hidden: () => !press.sheet.val,
+            hidden: () => !press.sheet.val || !shown(),
             onclick: () => {
                 press.open.val = null;
                 press.all.val = true;
