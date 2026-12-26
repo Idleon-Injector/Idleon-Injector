@@ -102,6 +102,9 @@ const FILES = {
     reef: "Reef",
     minehead: "MineUpg",
     observation: "ResObj",
+    // A square of the research grid by its max and its level ("4_2"), and the look of the shape on it ("H3": Research[1][n]),
+    // as the grid draws them (checked in the code of game 146, 2026-12-26).
+    "research-square": "ResSq",
     sushi: "Sushi",
     jelly: "Jelly",
     menagerie: "Mena",
@@ -416,9 +419,9 @@ const letterPicture = (resource, letter) => {
         : null;
 };
 
-/** A Death Note skull, "0" to "7". */
+/** A Death Note skull, "0" to "7", and the Celestial Skull, "8". */
 const skullPicture = (name) =>
-    /^[0-7]$/.test(name) ? letterPicture(gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT), name) : null;
+    /^[0-8]$/.test(name) ? letterPicture(gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT), name) : null;
 
 /** What Equinox's screen shows: an upgrade ("Upg0") or a dream's cloud ("Cloud", "Cloud2"). */
 const dreamPicture = (name) => {
