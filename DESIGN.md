@@ -993,13 +993,13 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **The Tome's records are words** (2026-12-26): the game has no pictures for them, so each is its name with its value
   under it, four to a line. The ones that can be changed come first and open on the right; the ones the game only counts
   follow under their own heading, quieter, and aren't pressed. _test (world-4-pages)_
-    - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
-      beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
-      each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
-      picture row lying flat, no taller than words: as tall as the characters' it took a tenth of the map. The game's dots are the places, yellow open and grey locked. The
-      hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
-      there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
-      Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.
+- **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
+  beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
+  each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the
+  picture row lying flat, no taller than words: as tall as the characters' it took a tenth of the map. The game's dots are the places, yellow open and grey locked. The
+  hand gets a ring and a name; a press opens the only card, beside its dot, with the place's one switch. Where the way
+  there is locked too, the switch's room asks "Only this one" or "All up to here", and the dots it means get the ring.
+  Locking says first what it clears in the Death Note. A window too small for the map slides it under the line.
 - **Account's systems have drawings:** a head and shoulders for Player, a folded map for the Map, a safe with its
   dial for the Upgrade Vault, a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for
   Storage, a board with two ticks for the Task Board and a torn ticket for the Event Shop.

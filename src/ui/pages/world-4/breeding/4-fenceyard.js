@@ -424,9 +424,9 @@ const FenceyardTab = () => {
                 ),
                 mob.panel,
                 div(
-                    { class: "press-said", hidden: () => mob.isOpen() || gene.isOpen() },
-                    SaveState(forMob.autoSave),
-                    SaveState(forMove.autoSave)
+                    { class: "press-outcome", hidden: () => mob.isOpen() || gene.isOpen() },
+                    SaveState({ ...forMob.autoSave, className: "save-state--inline" }),
+                    SaveState({ ...forMove.autoSave, className: "save-state--inline" })
                 )
             )
         );

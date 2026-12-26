@@ -31,6 +31,7 @@ import {
     bonusText,
     cleanName,
     createStaticRowReconciler,
+    getOrCreateState,
     linesOf,
     oneAtATime,
     realMax,
@@ -53,6 +54,8 @@ import { ItemSlot, widthOf } from "../../../components/views/account/components/
 import {
     ACCOUNT,
     bigBox,
+    failedFlip,
+    notSaved,
     pictureIn,
     PressHead,
     PressSide,
@@ -608,6 +611,8 @@ function SushiStation() {
     });
     const upgradeId = ({ index }) => `upgrade:${index}`;
     const isDoubled = (index) => doublers.selected.val.includes(index);
+    const flips = new Map(); // index -> why its last flip failed
+    const flipOf = (index) => getOrCreateState(flips, index, null);
     const UpgradeTile = (entry) => {
         const id = upgradeId(entry);
         const picture = `Upg${entry.index}`;
@@ -615,16 +620,15 @@ function SushiStation() {
             press,
             id,
             name: entry.name,
-            // One is doubled at a time, and says so.
+            // A doubled one says so.
             note: () => span(LevelNote(entry.level.val, entry.maxLevel), isDoubled(entry.index) ? " ×2" : ""),
             picture,
             art: () => pictureIn(`sushi:${picture}`, UPGRADE),
             search: entry.bonus,
-            failed: () => failures.on(id),
+            failed: () => failures.on(id) || notSaved(failedFlip(flipOf(entry.index), isDoubled(entry.index))),
         }));
     };
     // The numbers and the doubled ones save by themselves. Only one that can be doubled has the switch.
-    const flips = new Map(); // index -> why its last flip failed
     const UpgradeDetail = (index) => {
         const entry = upgrades.val.find((each) => each.index === index);
         const head = {
@@ -641,14 +645,13 @@ function SushiStation() {
             failure: failures.of(upgradeId(entry)),
         };
         if (!doublers.eligible.val.includes(index)) return PressLevel({ ...head, ...level });
-        if (!flips.has(index)) flips.set(index, van.state(null));
         return div(
             { class: "press-lines" },
             PressHead(head),
             PressField({ ...level, thing: entry.name, label: "Level" }),
             ...doublers
                 .switchesOf(index)
-                .map((own) => PressSwitch({ thing: entry.name, failed: flips.get(index), ...own }))
+                .map((own) => PressSwitch({ thing: entry.name, failed: flipOf(index), ...own }))
         );
     };
     const upgradeWord = (n) => (n === 1 ? "upgrade" : "upgrades");
@@ -890,6 +893,7 @@ function SushiStation() {
         reads: "the station",
         load: () => {
             failures.clear();
+            for (const flip of flips.values()) flip.val = null;
             return load();
         },
         busy: () => upgradeBulk.status.val === "loading",
