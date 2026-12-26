@@ -213,7 +213,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
  *   `missing`: the words of a switch over the grid that leaves only the things that are off ("Missing only");
- *   `words`: its things have no pictures in the game: tiles of their names, with a level under those that have one;
+ *   `words`: its things have no pictures in the game: tiles of their names, with a level or their note under those that have one;
  *     `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
  *   `box`: its pictures' room in a tile ([width, height]), for ones that lie flat;
@@ -445,7 +445,7 @@ export const UpgradesPage = ({
             press,
             id: thing.id,
             name: thing.name,
-            small: Boolean(group.small),
+            small: Boolean(group.small && !group.words),
             note: () => {
                 if (group.board) return square(thing);
                 if (!has(thing)) return noteOf(thing);
@@ -637,7 +637,7 @@ export const UpgradesPage = ({
                     group.columns && "press-grid--own",
                     group.board && "press-grid--board",
                     group.words && "press-grid--words",
-                    group.words && group.things.some(has) && "has-levels",
+                    group.words && group.things.some((thing) => has(thing) || thing.note) && "has-levels",
                     isMany && "press-grid--many",
                     group.wraps && "press-grid--wraps"
                 ),
@@ -1100,13 +1100,14 @@ export const UpgradesPage = ({
         if (all.length < 2) return span({ hidden: true });
         // A pick has a picture only where the game has one of the very thing (a colour's essence), and then all have: one
         // of its things in its place would say something else. Without, they are words, as the menu's other tabs are.
-        // "All" beside them shows one of all it changes.
+        // Two picks with one picture say nothing apart either. "All" beside them shows one of all it changes.
         const signs = all.map(({ id, group, set, things: own }) => {
             if (id === ALL) return standsFor(own[0]);
             const alone = all.filter((other) => other.id !== ALL && other.group === group).length === 1;
             return (set ?? group.flip)?.picture ?? (alone ? group.picture : null);
         });
-        const words = !signs.every(Boolean);
+        const own = signs.filter((_, i) => all[i].id !== ALL);
+        const words = !signs.every(Boolean) || new Set(own).size < own.length;
         const box = choiceBox(all.length);
         const many = all.length === 3 ? "is-three" : all.length > 3 && "is-many";
         return PressChoices({

@@ -554,11 +554,13 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   given a pick of their own, the last one ("Bones"); what several tabs share (the Compass's dust) stands over whichever
   is open. Reset all stands at the end of the line
   under the number, and Undo all takes the line under that. Where several
-  groups can be changed at once, the right side first has a pick of which, each with one of its pictures. A thing the
+  groups can be changed at once, the right side first has a pick of which. A thing the
   game has a sentence for shows a short name of ours, and on the right the sentence with the number at this level where
   the page can work it out as the game does; one it can't keeps the words alone. A second button for all takes away
   ("Reset all", "Lock all") and asks first; a pick out of a few steps (a star, a kind) is a row of buttons, and "All to"
-  for everyone. Things the game has no pictures of are tiles of their names alone. _test (upgrades-page)_
+  for everyone. Things the game has no pictures of are tiles of their names alone (the
+  Arena's bonuses, Coral Kid's and Clam Work's upgrades, Killroy's shops), with the page's own picture on the right.
+  _test (upgrades-page, world-4-pages)_
 - **Things that open one after another have switches too** (`openedBy`: territories, what the Rift unlocks, the arena's
   bonuses). The game keeps one number for them; a switch moves it, and the line under its word says what goes with it
   ("The ones before it come with it."). The number itself is a small tile over them. _test (upgrades-page)_
@@ -927,7 +929,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **Characters are pictures of what they wear** (What you press shows on the right), as big as all of them fit. An outfit
   is picked as its picture; with no one pressed the same place is Give everyone, which asks before it replaces.
 - **The Wardrobe is a grid of goals** (What you press shows on the right): each ready-made set is a picture of what it is
-  for, with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
+  for (a skill's sign or tool, the monster), or a line icon of what it raises where the game has none, with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
   them, in places kept for them. Under the goals come "What <character> wears now" (Make it perfect, Save as a set) and
   Your sets.
 - **What a goal costs shows beside what it brings:** Also better in green, Gets worse in the soft red, the four biggest of

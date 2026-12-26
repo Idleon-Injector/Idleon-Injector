@@ -96,6 +96,9 @@
         minmax(max(76px, var(--word, 0px) + 14px, calc((100% - 7 * 4px) / 8)), 1fr)
     );
 }
+.upgrades-page .press-grid.press-grid--words.press-grid--own {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
 .viewport .press-grid--words .press-tile {
     align-content: center;
     min-height: 64px;
