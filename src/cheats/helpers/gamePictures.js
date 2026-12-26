@@ -237,11 +237,14 @@ const PAGE_FILES = (
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
     "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a " +
-    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43 GemP53 aSigLOCK KillsSkullB"
+    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43 GemP53 aSigLOCK KillsSkullB " +
+    // The Tome's records.
+    "Opal Qindicator1 Afkz5 LootDrop_x1 HoopB Boss2B SummSt0 SumFam0 TournyRank2 Lavaflame2"
 ).split(" ");
 const TOWN = {
-    Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
-    Scenery2: "Doggy Skull Raft Weekly1 AC Mirror RiftRock Tome Computer Slab bs Owl Kangaroo Seal",
+    Scenery:
+        "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest SpikeTrap Colosseum",
+    Scenery2: "Doggy Skull Raft Weekly1 AC Mirror RiftRock Tome Computer Slab bs Owl Kangaroo Seal Grave",
     Scenery3:
         "OreMunchA OreMunchB OreMunchC OreMunchD OreMunchE OreMunchF OreMunchG Hatrack Hatrack2 LilC JellyCube butler Whale CoralBoi ButtonG Ballot2",
     NPCs:
@@ -298,10 +301,12 @@ const spritePicture = (spriteName, name, frame = 0) => {
     return null;
 };
 
+// Those that show nothing yet in their first frame: the one that does.
+const TOWN_FRAMES = { SpikeTrap: 7 }; // its spikes are down before
 /** One of TOWN's, as it stands there first. */
 const townPicture = (name) => {
     const spriteName = Object.keys(TOWN).find((key) => TOWN[key].split(" ").includes(name));
-    return spriteName ? spritePicture(spriteName, name) : null;
+    return spriteName ? spritePicture(spriteName, name, TOWN_FRAMES[name]) : null;
 };
 
 /** Royal Statue n (RoyalG[0][n]) as it stands in its town: the game shows frame n of one animation for it. */
