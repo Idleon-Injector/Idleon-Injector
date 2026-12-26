@@ -144,6 +144,17 @@ const SLOTS = {
     ],
     tools: ["Pickaxe", "Hatchet", "Fishing rod", "Catching net", "Trap", "Worship skull", "DNA gun"],
 };
+/**
+ * What History says of one of a run's writes: the slot, with what went in it; an item's stats and stack only go along
+ * with it, and stand for themselves where the item stays.
+ */
+const saysWorn = (path, writes) => {
+    const [, kind, group, slot] = /Equipment(Order|Map|Quantity)\[(\d)\]\[(\d+)\]/.exec(path) ?? [];
+    if (!kind) return /ObolEquippedMap/.test(path) ? { beside: true } : undefined;
+    const order = path.replace(/Equipment(Map|Quantity)/, "EquipmentOrder").replace(/\.h$/, "");
+    if (kind !== "Order" && writes.some((write) => write.path === order)) return { beside: true };
+    return { name: [SLOTS.gear, SLOTS.tools][group]?.[slot] ?? `Food slot ${Number(slot) + 1}` };
+};
 /** What an own loadout shows of its gear: the first of these its neighbours don't show yet (helmet, weapon, shirt, …). */
 const FACES = [0, 1, 2, 15, 3, 4, 6, 5, 9, 13];
 /** Items the loadout leaves as they are. */
@@ -642,7 +653,8 @@ const WardrobePage = () => {
      * Every save names the character it was planned for: the game writes nothing if another one is in play by then.
      * Resolves to what the food read gave.
      */
-    const saveRun = async (writes, food, character, what) => {
+    const saveRun = async (plain, food, character, what) => {
+        const writes = plain.map((write) => ({ ...write, says: saysWorn(write.path, plain) }));
         const notFed = (why) => new Error(`${what} landed on ${character}, but its food stacks weren't set: ${why}`);
         if (writes.length) {
             const then = food ? { namespace: "wardrobe", ...food } : undefined;

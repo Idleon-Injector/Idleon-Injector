@@ -145,9 +145,13 @@ const removeCaptain = async (slot) => {
     const hired = captains.slice(0, OWNED_SLOTS).filter((captain) => toNum(captain[0], -1) >= 0);
     if (hired.length < 2) throw new Error("Can't remove your last captain.");
     await writeManyVerified([
-        { path: `Captains[${slot}][0]`, value: -1 },
-        { path: `Captains[${slot}][3]`, value: 1 },
-        { path: `Captains[${slot}][4]`, value: 0 },
+        {
+            path: `Captains[${slot}][0]`,
+            value: -1,
+            says: { word: (rarity) => (rarity === -1 ? "Removed" : "Hired") },
+        },
+        { path: `Captains[${slot}][3]`, value: 1, says: { beside: true } },
+        { path: `Captains[${slot}][4]`, value: 0, says: { beside: true } },
     ]);
 };
 

@@ -104,10 +104,13 @@ const setUnits = (arrays, mapId, type, wanted) =>
             {
                 path: `RoyalG[${arrays.typeArray}]`,
                 value: [...types.filter((_, i) => !gone.has(i)), ...added.map(() => type)],
+                // The list holds every unit of the world; the change is how many of this kind stand here.
+                says: { word: (held) => String(held?.length === types.length ? here.length : wanted) },
             },
             {
                 path: `RoyalG[${arrays.mapArray}]`,
                 value: [...maps.filter((_, i) => !gone.has(i)), ...added.map(() => mapId)],
+                says: { beside: true },
             },
         ]);
     });
@@ -121,7 +124,7 @@ const syncSlots = async (mapId, slots) => {
     const next = normalizeSlotsForCapacity(now, toNum(barracks, 0));
     slots.val = now;
     if (next === now) return;
-    await writeVerified(at(11), next);
+    await writeVerified(at(11), next, { says: { beside: true } });
     slots.val = next;
     await refreshRoyalGuardUnitCaches();
 };
@@ -168,8 +171,8 @@ const writeType = async (mapId, value) => {
     const at = (index) => `RoyalMaps[${mapId}][${index}]`;
     const writes = [
         { path: at(10), value },
-        { path: at(8), value: -1 },
-        { path: at(9), value: -1 },
+        { path: at(8), value: -1, says: { beside: true } },
+        { path: at(9), value: -1, says: { beside: true } },
     ];
     try {
         await writeManyVerified(writes).catch(async (error) => {
@@ -201,7 +204,9 @@ const build = async (mapId) => {
     // A second press, or a game that built it meanwhile: the outpost stays as it is.
     const record = await gga(`RoyalMaps[${mapId}]`);
     if (Array.isArray(record) && record.length >= BUILT_OUTPOST_LENGTH) throw new Error("Already built. Refresh.");
-    await writeVerified(`RoyalMaps[${mapId}]`, [...DEFAULT_OUTPOST]);
+    await writeVerified(`RoyalMaps[${mapId}]`, [...DEFAULT_OUTPOST], {
+        says: { word: (row) => (row?.length >= BUILT_OUTPOST_LENGTH ? "Built" : "Not built") },
+    });
 };
 
 /** The six slots at once, and under them the kinds for the picked one. */

@@ -322,7 +322,10 @@ const CauldronsTab = () => {
     const amounts = new Map(
         things
             .filter(({ liquid }) => liquid)
-            .map(({ id, fields: [field] }) => [id, { field, valueState: field.state, max: null, path: field.paths[0] }])
+            .map(({ id, fields: [field] }) => [
+                id,
+                { id, field, valueState: field.state, max: null, path: field.paths[0] },
+            ])
     );
     const rest = PressRest({
         press,

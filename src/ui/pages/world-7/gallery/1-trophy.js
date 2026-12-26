@@ -42,6 +42,9 @@ const readTrophies = async () =>
         .filter(({ name }) => name)
         .sort((a, b) => a.number - b.number);
 
+// What History says of a slot: whether its trophy is in, not its number.
+const HELD = { word: (held) => (held === undefined || Number(held) === EMPTY ? "Not in" : "In gallery") };
+
 const TrophyPage = () => {
     const slots = van.state([]);
     const empty = () => slots.val.filter((held) => held === EMPTY).length;
@@ -65,7 +68,7 @@ const TrophyPage = () => {
             for (const number of missing) {
                 const slot = now.indexOf(EMPTY);
                 if (slot < 0) break;
-                await writeVerified(`${SLOTS}[${slot}]`, number);
+                await writeVerified(`${SLOTS}[${slot}]`, number, { thing: number, says: HELD });
                 now[slot] = number;
             }
             return numbers.filter((number) => now.includes(number));
@@ -74,7 +77,7 @@ const TrophyPage = () => {
         change(async (now) => {
             const slot = now.indexOf(number);
             if (slot < 0) return;
-            await writeVerified(`${SLOTS}[${slot}]`, EMPTY);
+            await writeVerified(`${SLOTS}[${slot}]`, EMPTY, { thing: number, says: HELD });
             now[slot] = EMPTY;
         });
 

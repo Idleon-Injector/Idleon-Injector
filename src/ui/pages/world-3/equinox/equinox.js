@@ -39,7 +39,6 @@ import {
     toNum,
     useWriteStatus,
     writeManyVerified,
-    writeVerified,
     linesOf,
 } from "../../../components/views/account/accountShared.js";
 
@@ -171,7 +170,9 @@ const EquinoxTab = () => {
                 failure: equinox.failures.of(thing.index),
                 run: async () => {
                     const req = barReq.val;
-                    await writeVerified("Dream[0]", req);
+                    await writeVerified("Dream[0]", req, {
+                        says: { word: (held) => `${Math.floor((toNum(held) / req) * 100)}% full` },
+                    });
                     bar.val = req;
                 },
             }),
@@ -205,8 +206,14 @@ const EquinoxTab = () => {
                         void load();
                         return { cancelled: true };
                     }
+                    const says = {
+                        word: (held) =>
+                            toNum(held) >= thing.required
+                                ? "Complete"
+                                : `${fmtInt(toNum(held))} / ${fmtInt(thing.required)}`,
+                    };
                     // The save holds no progress for a cloud nothing was done on yet: Undo puts back 0.
-                    await writeManyVerified([{ path, value: thing.required, missing: 0 }]);
+                    await writeManyVerified([{ path, value: thing.required, says, missing: 0 }]);
                     progressOf(thing).val = thing.required;
                 },
             }),

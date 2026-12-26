@@ -349,17 +349,19 @@ export const renderAccountError = (message) => EmptyState({ failed: true, title:
  * writes only while it still holds all of that, checked as it writes; otherwise nothing is written and the error has
  * `changedSince`. Those marked `undo` are logged with the save, so its Undo checks them too.
  * `undoUnless` ([{ path, value, reason }]) is for a thing only one place may hold: the save's Undo is refused with that
- * `reason` once another place holds that value.
+ * `reason` once another place holds that value. `says`: what History says of it (changeWords' tellPath); `thing`: the id of
+ * its thing on a press page, where that isn't the one pressed.
  */
 export const writeVerified = (
     path,
     value,
-    { write = gga, character, still = null, undoUnless = null, readBack = write === gga } = {}
+    { write = gga, character, still = null, undoUnless = null, readBack = write === gga, says, thing } = {}
 ) => {
-    if (character !== undefined) return writeManyVerified([{ path, value }], { character }).then(() => value);
+    if (character !== undefined)
+        return writeManyVerified([{ path, value, says, thing }], { character }).then(() => value);
     // Claimed now, while the caller's code runs, so the save joins the user action that made it. A custom writer
     // (a row handing the write to its page) saves through writeVerified itself, so only the game write logs.
-    const change = write === gga ? startChange([path], [value]) : null;
+    const change = write === gga ? startChange([path], [value], [{ says, thing }]) : null;
     return (async () => {
         const logged = change && (await change);
         if (logged) {
@@ -471,7 +473,8 @@ export const readCharacterInPlay = (expected) =>
  * A lost answer is asked for again (sendWrite). When nobody knows, the error is `unsure`: the values stay in the
  * change log, and the page reads the game again.
  *
- * @param {Array<{ path: string, value: any }>} writes
+ * @param {Array<{ path: string, value: any, says?: object, thing?: string }>} writes - what History says of one: `says`
+ *   (tellPath's `about`), `thing` (the id of the press page's thing it is about)
  * @param {{ log?: boolean, undo?: object, clear?: string[], after?: object, character?: string }} [options]
  * @returns {Promise<any>}
  */
@@ -482,7 +485,8 @@ export const writeManyVerified = (writes, { log = true, undo, clear, after, char
             ? null
             : startChange(
                   writes.map((entry) => entry.path),
-                  writes.map((entry) => entry.value)
+                  writes.map((entry) => entry.value),
+                  writes
               );
     return writeManyLogged(writes, change, { character, undo, clear, after });
 };
@@ -537,6 +541,22 @@ const toWriteEntries = (writeOrWrites) => {
     return Array.isArray(writeOrWrites) ? writeOrWrites.filter(Boolean) : [writeOrWrites];
 };
 
+// The press page's thing an entry is about, for History (its tile's id).
+const idOf = (entry) => {
+    const all = [entry, ...Object.values(entry ?? {})]; // a plan's entry holds its line or its thing
+    const withId = all.find((each) => (each?.id ?? "") !== ""); // a row's node has the id ""
+    return withId?.id ?? entry?.key ?? all.find((each) => each?.index !== undefined)?.index;
+};
+// One of a thing's several fields ("Power · Speed"), a field alone, a row that says its own name, or the entry's own.
+const fieldNameOf = (entry) => {
+    const { thing, label, row, name: own } = entry?.line ?? entry ?? {};
+    const name =
+        typeof label === "string"
+            ? [thing?.name, label].filter(Boolean).join(" · ")
+            : (row?.getAttribute?.("data-change-label") ?? own);
+    return typeof name === "string" && name ? { says: { name } } : null;
+};
+
 /**
  * Shared bulk setter for account rows that write target values then update local state.
  *
@@ -584,14 +604,14 @@ export const runBulkSet = async ({
                     before: resolveValue(valueState),
                     paths: entryWrites.map((write) => write.path),
                 });
-            writes.push(...entryWrites);
+            writes.push(...entryWrites.map((write) => ({ thing: idOf(entry), ...fieldNameOf(entry), ...write })));
             return;
         }
 
         if (!shouldWrite({ entry, index, currentValue, targetValue, valueState })) return;
         const path = getPath(entry, index, targetValue);
         targets.set(index, { targetValue, before: resolveValue(valueState), paths: [path] });
-        writes.push({ path, value: targetValue });
+        writes.push({ path, value: targetValue, thing: idOf(entry), ...fieldNameOf(entry) });
     });
 
     targets.forEach((target) => {

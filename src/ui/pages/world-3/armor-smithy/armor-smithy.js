@@ -15,6 +15,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -311,7 +312,9 @@ const SmithyTab = () => {
                 const stored = normalizeStoredSetKeys(await gga(STORED_SETS_PATH));
                 const next = build(stored);
                 if (next.length === stored.length) return { cancelled: true };
-                await writeVerified(STORED_SETS_PATH, encodeStoredSets(next));
+                await writeVerified(STORED_SETS_PATH, encodeStoredSets(next), {
+                    says: { word: (sets) => countWord(normalizeStoredSetKeys(sets), "unlocked") },
+                });
                 return { ok: true };
             } finally {
                 await load();
