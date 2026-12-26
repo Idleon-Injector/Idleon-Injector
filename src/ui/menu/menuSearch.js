@@ -165,7 +165,7 @@ const rankOf = (entry) => {
     if (entry.kind && entry.command.startsWith("wipe ")) return 8;
     if (entry.kind) return entry.target.fill ? -25 : 18;
     if (entry.target.part) return 6;
-    if (isAutomation(entry)) return entry.target.tab ? 14 : 17;
+    if (isAutomation(entry)) return entry.target.tab ? 14 : 18;
     return entry.target.tab ? 18 : 24;
 };
 
