@@ -384,7 +384,7 @@ async function setField(tab, title, value) {
     const input = tab.field(title);
     input.value = String(value);
     input.listeners.input({ target: input });
-    let row = input;
+    let row = input.parentNode;
     while (!row.listeners.keydown) row = row.parentNode; // the settings' save-on-Enter
     row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
     await advance(200);

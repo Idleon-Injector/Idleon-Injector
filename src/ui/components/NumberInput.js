@@ -1,5 +1,6 @@
 import van from "../vendor/van-1.6.0.js";
 import { Icons } from "../assets/icons.js";
+import { noCommas, parseNumber } from "../utils/numberFormat.js";
 
 const { div, input, button, span } = van.tags;
 const liveRawByState = new WeakMap();
@@ -199,8 +200,8 @@ function parseInput(raw, callerParser = null) {
  *
  * Props:
  *   value       {State}     VanJS state holding the current numeric value as a string.
- *   mode        {string}    "int" (default) | "float" — whether decimals are allowed | "any" — nothing is
- *                           dropped while typing, so short forms like 5e50 stay; the caller checks the text on save.
+ *   mode        {string}    "int" (default) | "float" — whether decimals are allowed | "any" — the text stays as
+ *                           typed on leaving it too, so short forms like 5e50 stay; the caller checks it on save.
  *   formatter   {Function}  (rawString) → displayString. Enables formatted mode.
  *   parser      {Function}  (displayString) → rawString | null. Required with formatter.
  *   onDecrement {Function}  Called when the − button is clicked.
@@ -217,10 +218,11 @@ function parseInput(raw, callerParser = null) {
  *   • value.val changes update the DOM when not focused; −/+ and setNumberInputValue also while focused.
  *
  * Standard mode behaviour:
- *   • type="text" with character filtering (digits, optional leading minus,
- *     optional decimal point in float mode).
+ *   • type="text"; nothing typed is dropped: without its point "1.2M" would be 12M, without its letters "abc" no number
+ *     at all. What isn't a number stays as typed, so its save says why.
  *   • Suffix notation (2b, 1.5k) is expanded immediately on each keystroke.
- *   • value.val is kept in sync on every input event.
+ *   • value.val is kept in sync on every input event; Enter, −/+ and leaving the field turn the other short forms
+ *     ("8.44Q", "12,345") into digits, and in "int" a fraction into the nearest whole number.
  */
 export const NumberInput = ({
     value,
@@ -331,8 +333,16 @@ export const NumberInput = ({
     }
 
     // ── Standard mode ─────────────────────────────────────────────────────────
+    let typed = false;
+    const settle = () => {
+        if (!typed || mode === "any") return;
+        typed = false;
+        const n = parseNumber(noCommas(value.rawVal));
+        if (Number.isFinite(n)) value.val = inputEl.value = commit(n);
+    };
     const handleInput = (e) => {
         const raw = e.target.value;
+        typed = true;
 
         // Expand suffix notation as soon as the suffix letter is typed.
         const n = parseInput(raw);
@@ -344,19 +354,7 @@ export const NumberInput = ({
             return;
         }
 
-        // Strip characters that aren't valid for this mode.
-        const cleaned =
-            mode === "any"
-                ? raw
-                : allowDecimal
-                  ? raw
-                        .replace(/[^0-9.-]/g, "")
-                        .replace(/(?!^)-/g, "")
-                        .replace(/(\..*)\./g, "$1")
-                  : raw.replace(/[^0-9-]/g, "").replace(/(?!^)-/g, "");
-
-        if (e.target.value !== cleaned) e.target.value = cleaned;
-        value.val = e.target.value;
+        value.val = raw;
         if (userOninput) userOninput(e);
     };
 
@@ -366,10 +364,22 @@ export const NumberInput = ({
         value,
         oninput: handleInput,
         onfocus: userOnfocus,
-        onblur: userOnblur,
         ...capped.inputAttrs,
         ...restInputProps,
+        // Before the row they stand in saves.
+        onkeydown: (e) => {
+            if (e.key === "Enter") settle();
+            restInputProps.onkeydown?.(e);
+        },
+        onblur: (e) => {
+            settle();
+            userOnblur?.(e);
+        },
     });
+    const step = (handler) => () => {
+        settle();
+        handler?.();
+    };
 
     const chars = () => Math.max(String(value.val ?? "").length, 1);
     return div(
@@ -378,9 +388,9 @@ export const NumberInput = ({
             style: () => `--chars: ${chars()}`,
             "data-signs": () => signs(chars()),
         },
-        Step("Lower", onDecrement, restInputProps.disabled),
+        Step("Lower", step(onDecrement), restInputProps.disabled),
         inputEl,
         capped.node,
-        Step("Raise", onIncrement, restInputProps.disabled)
+        Step("Raise", step(onIncrement), restInputProps.disabled)
     );
 };

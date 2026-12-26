@@ -8,11 +8,13 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { deleteGga, gga, matchesVerifiedValue, readCList, readComputed } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
+import { noCommas } from "../../../utils/numberFormat.js";
 import { NumberInput } from "../../NumberInput.js";
 import {
     cleanName,
     getOrCreateState,
     largeFormatter,
+    resolveNumberInput,
     toInt,
     toNum,
     writeManyVerified,
@@ -383,8 +385,13 @@ export const useOutposts = () => {
 
     // ---- What changes every outpost of World 1 to 4 at once. ----
     const counts = new Map(MAP_UNIT_ORDER.map((type) => [type, van.state(String(DEFAULT_UNITS[type]))]));
+    // Null for a count that is no number from 0 on: Populate says so, as counting it as 0 would take units away.
+    const countOf = (type) => {
+        const n = resolveNumberInput(noCommas(counts.get(type).val), { formatted: true });
+        return n >= 0 ? n : null;
+    };
     const wanted = () => {
-        const each = Object.fromEntries(MAP_UNIT_ORDER.map((type) => [type, toInt(counts.get(type).val, { min: 0 })]));
+        const each = Object.fromEntries(MAP_UNIT_ORDER.map((type) => [type, countOf(type)]));
         return Object.fromEntries(Object.keys(MAP_UNIT_ARRAYS).map((world) => [world, each]));
     };
     // The built outposts of each world that has map units.
@@ -451,7 +458,6 @@ export const useOutposts = () => {
                     mode: "int",
                     cap: MAX_UNITS_EACH,
                     "aria-label": `${unitName(type)} per outpost`,
-                    oninput: (e) => (value.val = e.target.value),
                     onDecrement: () => step(-1),
                     onIncrement: () => step(1),
                 })
@@ -464,6 +470,11 @@ export const useOutposts = () => {
             onClick: (e) => {
                 e.preventDefault();
                 // The counts and the removal as pressed, while the save waits its turn.
+                const wrong = MAP_UNIT_ORDER.find((type) => countOf(type) === null);
+                if (wrong !== undefined)
+                    return bulk.run(async () => {
+                        throw new Error(`${unitName(wrong)} needs a number`);
+                    });
                 const each = wanted();
                 const removed = unitsRemoved(last.royalG, last.builtByWorld, each);
                 // Adding runs on one press; taking units away asks first.
