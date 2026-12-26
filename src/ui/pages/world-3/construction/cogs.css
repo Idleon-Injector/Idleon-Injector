@@ -139,7 +139,8 @@
 /* A value's word and what it means on the left, its field on the right; what a save says stands in the meaning's place. */
 .viewport .press-values.press-field.cogs-field {
     position: relative;
-    grid-template-rows: auto auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+    row-gap: 0;
     align-content: center;
     grid-template-columns: clamp(104px, calc(var(--press-side, 400px) * 0.4), 168px) minmax(0, 1fr) auto;
     align-items: center;
@@ -203,6 +204,11 @@
     padding: 0;
     line-height: 1rem;
     text-align: left;
+}
+/* The ✓ alone stands beside the words. */
+.viewport .press-values.press-field.cogs-field:not(.is-undo-offered):not(.is-undo-warned) .save-state--success {
+    grid-row: 1;
+    justify-self: end;
 }
 /* The words alone: the field's red ring marks it already. */
 .viewport .cogs-field .save-state--error .save-state__mark {

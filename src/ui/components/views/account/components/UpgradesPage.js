@@ -1152,17 +1152,22 @@ export const UpgradesPage = ({
             ? `${lines.filter(({ max, valueState }) => valueState.val >= max).length} at max`
             : noWords();
     };
+    // A board's squares look alike: its group's picture stands for them all.
+    const looksOf = (thing) => {
+        const { group } = byId.get(thing.id) ?? {};
+        return (group?.board && group.picture) || standsFor(thing);
+    };
     const rest = PressRest({
         press,
         // With a number for all: the ones that hold one (not AFK Bones, a switch among the bones).
         things: () => (job()?.set ? now().filter(has) : now()),
         word,
-        artOf: (thing, box) => wholeIn(standsFor(thing), box, Boolean(thing.trim)),
+        artOf: (thing, box) => wholeIn(looksOf(thing), box, Boolean(thing.trim)),
         // Names that share one picture show it once.
         stack: () => {
             const looks = new Map();
             for (const thing of now()) {
-                if (!looks.has(standsFor(thing))) looks.set(standsFor(thing), thing);
+                if (!looks.has(looksOf(thing))) looks.set(looksOf(thing), thing);
                 if (looks.size === 3) break;
             }
             return [...looks.values()];

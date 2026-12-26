@@ -97,9 +97,6 @@
     width: 100%;
     height: 100%;
 }
-.press-square.is-drawn > img + img {
-    opacity: 0.55;
-}
 /* Things the game shows as names alone: the board's squares, a name in the middle of each, lit once it is on. */
 .upgrades-page .press-grid.press-grid--words {
     gap: 4px;
