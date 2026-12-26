@@ -58,6 +58,7 @@ test("the cheats have the room of the page's tallest thing before anything is pr
     // The one with the most words is the tallest.
     const words = { a: "Ash", b: "Birch with a long story", c: "Cedar" };
     const list = div();
+    const talls = { a: 100, b: 300 };
     const side = PressSide({
         press,
         list,
@@ -65,7 +66,7 @@ test("the cheats have the room of the page's tallest thing before anything is pr
         rest: div(),
         detail: (id) => {
             const node = div(div({ class: "press-head" }));
-            Object.defineProperty(node, "tall", { value: id === "b" ? 300 : 100 });
+            Object.defineProperty(node, "tall", { value: talls[id] });
             Object.defineProperty(node.childNodes[0], "head", { value: id === "b" ? 210 : 60 });
             return node;
         },
@@ -79,10 +80,19 @@ test("the cheats have the room of the page's tallest thing before anything is pr
         closest: { configurable: true, value: () => null },
         classList: { configurable: true, value: { toggle() {}, remove() {} } },
     });
-    Object.defineProperty(every, "offsetHeight", {
-        configurable: true,
-        get() {
-            return this.head ?? this.childNodes[0]?.tall ?? 0;
+    const tallOf = (node) => node.head ?? node.childNodes?.[0]?.tall ?? 0;
+    Object.defineProperties(every, {
+        offsetHeight: {
+            configurable: true,
+            get() {
+                return tallOf(this);
+            },
+        },
+        getBoundingClientRect: {
+            configurable: true,
+            value() {
+                return { height: tallOf(this), bottom: this.foot ?? 0 };
+            },
         },
     });
     van.add(list, div(...tiles));
@@ -94,4 +104,19 @@ test("the cheats have the room of the page's tallest thing before anything is pr
     await until(() => stage.style.minHeight === "300px", "the room to be kept", 3000);
     assert.equal(headRoom, "210px", "the fields under the words keep one place too");
     assert.equal(stage.childNodes.length, 1, "what was built to measure is gone");
+
+    // A page whose thing needs more than the usual part: it has all the room the cheats leave, and no more.
+    const cheats = side.childNodes[2];
+    Object.defineProperties(cheats, { head: { value: 250 }, foot: { value: 250 } });
+    van.add(cheats, div());
+    talls.b = 700;
+    press.made.val++;
+    await until(() => stage.style.minHeight === "700px", "the free room to be used", 3000);
+    assert.equal(stage.style.maxHeight, "", "nothing scrolls while there is room");
+    talls.b = 900;
+    press.made.val++;
+    await until(() => stage.style.minHeight === "726px", "the room to end over the cheats", 3000);
+    press.toggle("a");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(stage.style.minHeight, "726px", "a press doesn't move the cheats");
 });

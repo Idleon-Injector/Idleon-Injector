@@ -873,7 +873,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const most = lowest();
         const tall = Math.min(Math.max(need, shown), most);
         stage.style.minHeight = tall > 0 ? `${tall}px` : "";
-        const scrolls = height > most + 1 && cheats.childElementCount > 0;
+        const scrolls = height > most && cheats.childElementCount > 0;
         stage.classList.toggle("is-long", scrolls);
         stage.style.maxHeight = scrolls ? `${most}px` : "";
     };
