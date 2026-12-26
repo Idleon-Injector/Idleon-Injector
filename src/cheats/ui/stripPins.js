@@ -485,6 +485,7 @@ export const PINS = {
     "w5 sailing": ["Sailing boosts", "page:ClassIcons54", "Sailing", ""],
     "w5 skillcaverns": ["No daily cavern node limit", "item:StampC24", "Hole", ""],
     "w6 arcane": ["Arcane Cultist boosts", "tachyon:0_x1", "Tesseract", ""],
+    "w6 bestdrops": ["Best class gear drops", "item:EquipmentWandsArc0", "Cheats", ""],
     "w6 emperor": ["Unlimited emperor tries", "page:Boss6", "Emperor", ""],
     "w6 endless": ["Easy endless runs", "item:StampB51", "Summoning", ""],
     "w6 farming": ["Farming boosts", "page:ClassIcons57", "Farming", ""],
