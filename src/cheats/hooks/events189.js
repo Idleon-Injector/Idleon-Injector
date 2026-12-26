@@ -7,6 +7,7 @@
  * - MealBonus (meal bonus modifications)
  * - MenagerieStuff (Luminous Menagerie dispatch overrides)
  * - JellyOperation (Jelly Operator dispatch overrides)
+ * - DropSomething (w6 bestdrops: best rolls on Wind Walker and Arcane Cultist drops)
  * - AFKgains (wide candy: a candy's gains on the map the player is on)
  */
 
@@ -16,6 +17,7 @@ import { defineHook } from "../core/hooks.js";
 import { configLookup } from "../utils/configLookup.js";
 import { withStorageCapScope } from "../helpers/storageCap.js";
 import { timeCandy } from "../helpers/timeCandy.js";
+import { arcaneRoll, tempestRoll } from "../helpers/wardrobe/special.js";
 
 // Anvil production stats (cost nullification, production speed)
 defineHook({ id: "w1.anvil", target: () => events(189), method: "_customBlock_AnvilProduceStats" }, (base, key) => {
@@ -95,5 +97,25 @@ defineHook(
         } finally {
             gga.CurrentMap = forged;
         }
+    }
+);
+
+// w6 bestdrops: a kill rolls the stats of a Tempest bow or ring, or an Arcane wand or ring, into DummyMap, then drops it.
+// The best of each roll takes their place: what the game itself can roll with this drop quality, in this world.
+// Around: the drop takes the stats from DummyMap while the game's method runs, so they must be there before.
+defineHook(
+    { id: "w6.bestdrops", target: () => events(189), method: "_customBlock_DropSomething", around: true },
+    (callOriginal, item) => {
+        const stats = gga.DummyMap?.h;
+        // AwesomeStats marks stats a kill just rolled; an item from the bag has lost it.
+        if (cheatState.w6.bestdrops && stats?.AwesomeStats === 1) {
+            if (/^Equipment(Wands|Rings)Arc0$/.test(item)) {
+                const quality = item === "EquipmentWandsArc0" ? "WepDropQuality" : "RingDropQuality";
+                Object.assign(stats, arcaneRoll(item, Number(events(579)._customBlock_ArcaneType(quality, 0, 0))));
+            } else if (/^Equipment(BowsTempest[0-4]|RingsTempest[0-8])$/.test(item)) {
+                Object.assign(stats, tempestRoll(item, Math.floor(Number(gga.CurrentMap) / 50)));
+            }
+        }
+        return callOriginal();
     }
 );

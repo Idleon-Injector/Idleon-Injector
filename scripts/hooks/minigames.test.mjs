@@ -77,7 +77,16 @@ const new510 = gameClass(510, ["init", "_event_Pachi"], {
 });
 const new670 = gameClass(
     670,
-    ["init", "_event_OwlEvent", "_event_Events", "_event_7", "_customEvent_CavernStuffz3", "_event_monumentgameplay"],
+    [
+        "init",
+        "_event_OwlEvent",
+        "_event_Events",
+        "_event_7",
+        "_customEvent_CavernStuffz2",
+        "_customEvent_CavernStuffz3",
+        "_event_monumentgameplay",
+        "_event_caverns617",
+    ],
     {
         _event_OwlEvent() {
             return this.duringOwl?.();

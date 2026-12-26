@@ -145,6 +145,7 @@ export const PAGE_CHEATS = {
         { cheat: "w5 lantern", label: "No daily lantern limit", tab: "Caverns" },
         { cheat: "w5 lanternreset", label: "Reset today's lantern uses", tab: "Caverns" },
         { cheat: "w5 skillcaverns", label: "No daily cavern node limit", tab: "Caverns" },
+        { cheat: "w5 instantjars", label: "Instant jars", tab: "Caverns" },
         { cheat: "w5 jargems", label: "Add jar gems", tab: "Caverns" },
     ],
 
@@ -173,7 +174,10 @@ export const PAGE_CHEATS = {
         { cheat: "w7 bigfish", label: "Free Big Fish upgrades" },
     ],
     "7:Clam Work": [{ cheat: "w7 clam", label: "Clam boosts" }],
-    "7:Zenith Market": [{ cheat: "w7 zenith", label: "Zenith Market boosts" }],
+    "7:Zenith Market": [
+        { cheat: "w7 zenith", label: "Zenith Market boosts" },
+        { cheat: "w7 fastclusters", label: "Faster Zenith Clusters" },
+    ],
     "7:Research": [
         { cheat: "w7 research", label: "Research boosts" },
         { cheat: "fix_magnifier", label: "Fix magnifier data" },

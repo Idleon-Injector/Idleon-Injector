@@ -476,6 +476,7 @@ defineCheat({
         { name: "holes", message: "holes cheats" },
         { name: "lantern", message: "no daily limit on Blinding Lantern uses" },
         { name: "skillcaverns", message: "no daily limit on skilling cavern nodes" },
+        { name: "instantjars", message: "all jars break at once, without the flying shards and rupies" },
 
         {
             name: "jargems",
@@ -815,6 +816,11 @@ defineCheat({
         { name: "grimoire", message: "grimoire cheats" },
         { name: "windwalker", message: "windwalker cheats" },
         { name: "arcane", message: "arcane cultist cheats" },
+        {
+            name: "bestdrops",
+            category: "Items & drops",
+            message: "Wind Walker bows and rings, Arcane Cultist wands and rings drop with their best stats",
+        },
         { name: "royal", message: "royal guardian cheats" },
         { name: "emperor", message: "unlimited emperor tries" },
         { name: "endless", message: "easy endless runs for summoning" },
@@ -1221,6 +1227,7 @@ defineCheat({
         { name: "bigfish", message: "big fish nullify cost" },
         { name: "bubba", message: "bubba cheats" },
         { name: "zenith", message: "zenith market cheats" },
+        { name: "fastclusters", message: "statues turn into Zenith Clusters 20 times as often" },
         { name: "minehead", message: "minehead cheats" },
         { name: "research", message: "research cheats" },
         { name: "jelly", message: "jelly operator dispatch overrides" },
