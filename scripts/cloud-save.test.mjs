@@ -175,47 +175,82 @@ test("a save asked for goes with the next second, once, and is answered when it 
     assert.equal(answered, undefined, "sent, not through yet");
     play(1 / 60);
     await save;
-    assert.equal(answered, true);
+    assert.equal(answered, "saved");
     play(1);
     assert.equal(begun, before + 1, "the next one is 4 minutes away again");
 });
 
-test("a save asked for that can't get through: a no, at the latest after 15 s", async (t) => {
+test("a save asked for that can't get through: why not, at the latest after 15 s", async (t) => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     answer = 2;
     const refused = saveNow();
     play(2 / 60);
-    assert.equal(await refused, false);
+    assert.equal(await refused, "later");
 
     answer = 0;
     const offline = saveNow();
     play(15 / 60);
     t.mock.timers.tick(15_000);
-    assert.equal(await offline, false);
+    assert.equal(await offline, "internet");
+
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true });
+    let sent = begun;
+    assert.equal(await saveNow(), "internet");
+    assert.equal(begun, sent, "the one on its way is enough");
+    answer = 1;
+    cloudSave();
+    play(1 / 60);
+    answer = 0;
+    sent = begun;
+    const noInternet = saveNow();
+    play(1 / 60);
+    t.mock.timers.tick(3000);
+    assert.equal(await noInternet, "internet");
+    assert.equal(begun, sent + 1);
+    navigator.onLine = true;
 
     [answer, inDungeon] = [1, true];
     const before = begun;
     const dungeon = saveNow();
     play(15 / 60);
     t.mock.timers.tick(15_000);
-    assert.equal(await dungeon, false);
+    assert.equal(await dungeon, "later");
     assert.equal(begun, before, "the game holds its saves back there");
 
     set("cloudz");
-    assert.equal(await saveNow(), false);
+    assert.equal(await saveNow(), "nothing", "none will ever go");
 });
 
-test("at character select there is nothing to save, but a logout's save on its way is waited for", async () => {
+test("at character select there is nothing to save, but a logout's save on its way is waited for", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const later = async (ms) => {
+        for (; ms > 0; ms -= 500) {
+            await Promise.resolve();
+            t.mock.timers.tick(500);
+            await Promise.resolve();
+        }
+    };
     const { engine } = context["com.stencyl.Engine"];
     engine.scene = { name: "PlayerSelect" };
     const before = begun;
-    assert.equal(await saveNow(), true);
+    assert.equal(await saveNow(), "nothing");
     assert.equal(begun, before, "none is asked for");
 
     answer = 0;
     cloudSave();
-    assert.equal(await saveNow(), false, "on its way");
+    const offline = saveNow();
+    await later(16_000);
+    assert.equal(await offline, "internet");
+    const slow = saveNow();
+    await later(2000);
     status = 1;
-    assert.equal(await saveNow(), true);
+    await later(1000);
+    assert.equal(await slow, "saved");
+
+    cloudSave();
+    const refused = saveNow();
+    status = 2;
+    await later(1000);
+    assert.equal(await refused, "nothing", "never called saved");
     engine.scene = { name: "vSpiritaTown" };
 });

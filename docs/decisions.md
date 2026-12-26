@@ -177,21 +177,27 @@ Source: [Server Monitors](../src/modules/server/monitor.js).
 ## Bring a crashed game back, never a slow one
 
 Decision: the injector loads the game page again when its process died, when its picture loop has ended, or when its
-pictures are gone (the last two: two checks, 10 seconds apart). After two reloads less than 10 minutes apart it stops
+pictures are gone (the loop: two checks, 10 seconds apart; the pictures: two looks, 2 seconds apart). After two reloads less than 10 minutes apart it stops
 and says so.
 
 Why: none of these heals by itself. In the first two nothing saves, so a reload loses nothing more; in the third the
 game still runs, so it saves first, and only a save that got through lets it be loaded again. Until then (offline, in a
-dungeon) it plays on unseen and the save is tried again every minute. Nothing is judged by time or by how the screen looks: the loop is
+dungeon) it plays on unseen and the save is tried again. With no save possible from that page at all (the cloudz cheat, a
+second account) there is nothing to wait for. Nothing is judged by time or by how the screen looks: the loop is
 asked, and lost pictures are told by a canvas of our own and a sample of the game's, painted before and empty now. So a
 slow, loading or saving game is never taken for a dead one.
 
 Alternative: heal the pictures in place. The cut frames could be cut again, but text, map layers and pictures the game
 painted itself exist nowhere else.
 
-Trade-off: a player who stays offline keeps the black screen until they load the game again themselves; the log says so. `injectorConfig.crashRescue` turns it off.
+Trade-off: a player who stays offline keeps the black screen until they load the game again themselves; the page says so.
+`injectorConfig.crashRescue` turns it off.
 
-Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js),
+The page tells the player from the first look on, in plain text, since a player in front of a black window closes it, and
+that is what loses progress. After a crash with nothing left to write on, it says so once the game is back.
+
+Source: [Crash rescue](../src/modules/game/crashRescue.js), [its words](../src/cheats/core/rescueWords.js),
+[frame watch](../src/cheats/core/frameWatch.js),
 [picture watch](../src/cheats/core/pictureWatch.js).
 
 ## Share Royal Guard behavior outside views
