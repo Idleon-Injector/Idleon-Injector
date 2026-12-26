@@ -254,13 +254,15 @@ export const CompareBody = ({
         }
     };
 
-    // The compare is drawn again after a restore, so the button pressed may be gone: focus goes to the first one there is,
-    // never back to the top of the page.
+    // The compare is drawn again after a restore, so the button pressed may be gone: focus goes to the first one there is, or
+    // with nothing left to put back to what the copy is, never back to the top of the page.
     const isSeen = (at) => at.getClientRects().length > 0;
     const keepFocus = () => {
         const at = document.activeElement;
         if (!at || (at !== document.body && isSeen(at))) return;
-        [...node.querySelectorAll("button")].find(isSeen)?.focus();
+        const around =
+            node.closest(".history-side, .save-copy")?.querySelectorAll(".history-side__name, .row-opener") ?? [];
+        [...node.querySelectorAll("button"), ...around].find(isSeen)?.focus();
     };
 
     const restoreButton = (select, name, title) =>
@@ -291,10 +293,11 @@ export const CompareBody = ({
                 {
                     type: "button",
                     class: "account-btn btn-main btn-sm save-copy__restore-all",
-                    hidden: () => !canGoBack(),
                     "aria-disabled": () => String(Boolean(busy.val)),
                     title: allTitle,
                     onkeydown: ignoreHeldKey,
+                    // A click leaves focus alone, so the answer it brings isn't ringed (ToolsTray).
+                    onmousedown: (event) => event.preventDefault(),
                     onclick: () =>
                         busy.val ||
                         ask({
@@ -309,6 +312,7 @@ export const CompareBody = ({
             return all;
         },
     });
+    van.derive(() => (tray.node.hidden = !canGoBack()));
     const node = div(
         { class: "save-copy__body" },
         // The one thing to press, over what it changes.

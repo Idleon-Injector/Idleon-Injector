@@ -1048,7 +1048,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **What nobody did isn't listed** (the golden food the Wardrobe notes by itself), and Undo all sends only what its line
   shows.
 - **Backups is for when something broke:** the picked one has Go back to this on top, then what is different now, what
-  can be put back first.
+  can be put back first. Going back replaces the whole save, so it asks in the note's place (`ToolsTray`), and nothing
+  under it moves. _test (save-copies-page)_
 - **A line's values are drawn once it is picked,** so a full log (300 actions, thousands of values) opens at once.
 - **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list,
   at its top; the line says "Not undone". A question it asks is gone once another line is picked.

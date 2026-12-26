@@ -124,6 +124,12 @@
         letter-spacing: -0.022em;
         color: var(--c-text-main);
     }
+    /* A line picked with a key goes on here. */
+    .history-side__name:focus-visible {
+        outline: 2px solid var(--c-accent);
+        outline-offset: 4px;
+        border-radius: 4px;
+    }
     .history-side__head > p {
         margin: 6px 0 0;
         font-size: 0.9375rem;
@@ -620,17 +626,18 @@
 .save-copy__bar > .tabbed-list__tools {
     display: contents;
 }
-.save-copy__bar .tabbed-list__tools-row {
+.viewport .save-copy__bar .tabbed-list__tools-row {
+    flex: none;
     padding: 0;
 }
-.save-copy__bar .tabbed-list__tools-label {
+.viewport .save-copy__bar .tabbed-list__tools-label {
     display: none;
     flex: 1 1 10rem;
     order: 1;
     padding: 0;
     line-height: 1.45;
 }
-.save-copy__bar .tabbed-list__tools-label.is-question {
+.viewport .save-copy__bar .tabbed-list__tools-label.is-question {
     display: block;
 }
 .save-copy__bar .save-copy__restore-all {
