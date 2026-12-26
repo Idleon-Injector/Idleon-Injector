@@ -201,7 +201,10 @@ export async function pressOne(root, name) {
     const nameOf = (tile) =>
         plain(text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), ""));
     let tile;
-    await until(() => (tile = find(root, "press-tile").find((node) => nameOf(node) === name)), `a picture ${name}`);
+    await until(
+        () => (tile = find(root, "press-tile").find((node) => nameOf(node) === plain(name))),
+        `a picture ${name}`
+    );
     // The first one on the right is what changes everything at once.
     const open = () =>
         find(root, "press-side__one")
@@ -748,9 +751,9 @@ export const pressNamed = async (root, name, at = 0) => {
     const text = (node) =>
         typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
     const named = () =>
-        byClass(root, "press-tile").filter((tile) => plain(text(byClass(tile, "press-tile__name")[0])).trim() === name)[
-            at
-        ];
+        byClass(root, "press-tile").filter(
+            (tile) => plain(text(byClass(tile, "press-tile__name")[0])).trim() === plain(name)
+        )[at];
     await until(named, `${name} on the page`);
     const shown = () => {
         const one = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
