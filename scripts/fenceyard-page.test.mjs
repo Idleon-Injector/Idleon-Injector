@@ -49,34 +49,36 @@ beforeEach(() => {
 
 const openYard = async () => {
     const root = (await importRepo("src/ui/pages/world-4/breeding/4-fenceyard.js")).default.component();
-    await until(() => byClass(root, "is-filled").length > 0, "the yard to load");
-    const slots = byClass(root, "yard-slot");
+    await until(() => byClass(root, "press-tile").length > 0, "the yard to load");
+    const slots = byClass(root, "press-tile");
     return {
         root,
         slots,
         // Opens slot `n` and gives its row, buttons and words.
         open: async (n) => {
             click(slots[n]);
-            const square = () => byClass(root, "board-editor__square").find((node) => !hidden(node));
-            await until(square, "the slot's row");
-            const at = square();
+            // The slot's own part of the right side: the ones built to measure it are thrown away.
+            const own = () =>
+                byClass(root, "yard-lines").find(
+                    (node) => !hidden(node.parentNode) && text(node).includes(`Slot ${n + 1}`)
+                );
+            await until(own, "the slot on the right side");
+            const at = own();
             return {
                 at,
                 says: () => text(at),
                 pick: async (row, label) => {
+                    const opener = byClass(at, row ? "press-pick-opener" : "pick-in-place__opener").at(-1);
+                    const panel = byClass(at, row ? "pick-in-place--notes" : "pick-in-place--pictures")[0];
                     const option = () =>
-                        byClass(byClass(at, "account-row")[row], "pick-in-place__option").find((node) =>
-                            text(node).startsWith(label)
-                        );
-                    if (!option()) click(byClass(at, "row-opener")[row]);
+                        byClass(panel, "pick-in-place__option").find((node) => text(node).startsWith(label));
+                    if (!option()) click(opener);
                     await until(option, `${label} in the list`);
                     click(option());
                 },
                 power: () => {
-                    const input = elements(at)
-                        .filter((node) => node.nodeName === "input")
-                        .at(-1);
-                    const row = byClass(at, "account-row").at(-1);
+                    const row = byClass(at, "press-field")[0];
+                    const input = elements(row).find((node) => node.nodeName === "input");
                     // The page's own listeners stand on the box around the row, before the row's.
                     const fire = (type, event) => {
                         const e = { type, target: input, preventDefault() {}, stopPropagation() {}, ...event };
@@ -102,8 +104,8 @@ test("it shows the open slots, the mobs in them and how much of the storage is u
     const { root, slots } = await openYard();
     assert.equal(slots.filter((node) => !hidden(node)).length, 8);
     assert.match(text(root), /3 of 8 slots used · 2 of 36 in storage/);
-    assert.match(value(slots[1].attributes["aria-label"]), /^Slot 2: Frog, Shiny, power 340$/);
-    assert.equal(value(slots[4].attributes["aria-label"]), "Slot 5: Empty");
+    assert.equal(text(slots[1]), "FrogShiny");
+    assert.match(text(slots[4]), /^Empty/);
 });
 
 test("a mob in a slot the game has closed still shows, and can be changed", async () => {
@@ -111,7 +113,9 @@ test("a mob in a slot the game has closed still shows, and can be changed", asyn
     const { slots } = await openYard();
     assert.equal(hidden(slots[12]), false);
     assert.equal(hidden(slots[13]), true);
-    assert.equal(Boolean(value(slots[10].attributes.disabled)), true, "an empty closed slot can't be used");
+    const closed = await (await openYard()).open(10);
+    assert.match(closed.says(), /This slot isn't open in the game/);
+    assert.equal(hidden(byClass(closed.at, "press-acts")[0]), true, "nothing can be put in an empty closed slot");
     const slot = await (await openYard()).open(12);
     assert.match(slot.says(), /This slot isn't open in the game/);
 });
@@ -227,7 +231,7 @@ test("a closed slot that was emptied takes no new mob", async () => {
     const slot = await (await openYard()).open(12);
     click(slot.store());
     await until(() => gga.Pets[12][0] === "none", "the slot to empty");
-    await until(() => /EmptyThis slot isn't open in the game/.test(slot.says()), "the words");
+    await until(() => /EmptySlot 13This slot isn't open in the game\./.test(slot.says()), "the words");
     assert.doesNotMatch(slot.says(), /still works/);
     assert.equal(byClass(slot.at, "pick-in-place__option").length > 0 && /New, World/.test(slot.says()), false);
 });
@@ -263,4 +267,38 @@ test("undoing a move puts both back, or neither once one of them changed", async
     await undoAction(id);
     assert.deepEqual([...gga.Pets[0]], ["mushG", 4, 12, 0]);
     assert.equal(gga.PetsStored[0][0], "none");
+});
+
+test("With nothing pressed, one gene goes to every mob after a question, and leaves the empty slots", async () => {
+    const { root } = await openYard();
+    const rest = byClass(root, "press-values--all")[0];
+    click(byClass(rest, "press-pick-opener")[0]);
+    const forager = () => byClass(rest, "pick-in-place__option").find((node) => text(node).startsWith("Forager"));
+    await until(forager, "the genes");
+    const kept = copy(gga.Pets);
+    click(forager());
+    const yes = () => byClass(rest, "tabbed-list__yes")[0];
+    await until(yes, "the question");
+    assert.match(text(rest), /Change the gene of \d+ mobs to Forager\?/);
+    assert.deepEqual(copy(gga.Pets), kept, "nothing written before the answer");
+    yes().listeners.click({ detail: 1, timeStamp: 1e9, preventDefault() {}, stopPropagation() {}, target: yes() });
+    await until(() => new Set(gga.Pets.filter(([id]) => id !== "none").map(([, gene]) => gene)).size === 1, "one gene");
+    kept.forEach(([id, , power], i) => {
+        if (id === "none") assert.deepEqual(copy(gga.Pets[i]), kept[i]);
+        else assert.deepEqual([gga.Pets[i][0], gga.Pets[i][2], gga.Pets[i][3]], [id, power, 0]);
+    });
+});
+
+test("Set all gives every mob in the yard one power, and nothing else of it changes", async () => {
+    const { root } = await openYard();
+    const setAll = byClass(root, "account-setall-row")[0];
+    const field = elements(setAll).find((node) => node.nodeName === "input");
+    const kept = copy(gga.Pets);
+    field.value = "1.2M";
+    field.listeners.input({ target: field });
+    click(elements(setAll).find((node) => node.nodeName === "button" && text(node) === "Set all"));
+    await until(() => gga.Pets[0][2] === 1.2e6, "the power");
+    kept.forEach((was, i) =>
+        assert.deepEqual(copy(gga.Pets[i]), was[0] === "none" ? was : [was[0], was[1], 1.2e6, was[3]])
+    );
 });

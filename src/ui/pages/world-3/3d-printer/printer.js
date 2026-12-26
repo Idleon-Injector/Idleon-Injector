@@ -468,7 +468,7 @@ const PrinterTab = () => {
             name: `${called} item`,
             label: () => (picked() ? labelOf(picked()) : "Empty"),
             opener: () => (picked() ? "Change item" : "Pick an item"),
-            openerClass: "account-btn printer-slot__button",
+            openerClass: "account-btn",
             placeholder: "Search items",
             options: () =>
                 (snapshot.val?.catalogue ?? []).map(({ id }) => ({
@@ -500,7 +500,7 @@ const PrinterTab = () => {
             search: true,
             limit: Infinity, // every item can be looked through, not only searched
             disabled: uneditable,
-            panelClass: "printer-items",
+            panelClass: "press-items",
         });
         state.pick = pick;
         const row = AccountRow({
@@ -511,12 +511,11 @@ const PrinterTab = () => {
         });
         const clear = state.kind === "print" ? "Stop" : "Clear";
         const buttons = div(
-            { class: "printer-slot__buttons", hidden: () => isLocked(state) || pick.isOpen() },
+            { class: "press-acts", hidden: () => isLocked(state) || pick.isOpen() },
             pick.opener,
             state.kind === "sample"
                 ? ActionButton({
                       label: "Print",
-                      className: "printer-slot__button",
                       disabled: () => uneditable() || isBlank(),
                       onClick: (e) => {
                           e.preventDefault();
@@ -528,7 +527,6 @@ const PrinterTab = () => {
             ActionButton({
                 label: clear,
                 variant: "danger",
-                className: "printer-slot__button",
                 disabled: () => uneditable() || (isBlank() && !Number(state.saved.val.qty)),
                 onClick: (e) => {
                     e.preventDefault();

@@ -306,7 +306,7 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
         picked: () => idOf(skull()),
         onPick: choose,
         disabled,
-        openerClass: "dn-skull-opener",
+        openerClass: "press-pick-opener dn-skull-opener",
         panelClass: "pick-in-place--columns dn-skull-pick",
     });
     const yes = button(
@@ -438,7 +438,7 @@ const MobView = ({ press, mob, total, skull, saving = null, failure = null, kill
             ],
         }),
         div(
-            { class: () => `dn-skull-line ${saving ? saveStateClass(saving.val) : ""}` },
+            { class: () => `press-pick-line ${saving ? saveStateClass(saving.val) : ""}` },
             span({ class: "press-field__word" }, "Skull"),
             skull.opener,
             saving ? SaveState({ status: saving, reason: van.state("") }) : null
@@ -1121,15 +1121,15 @@ const DeathNoteTab = () => {
             picked: common,
             onPick: askOrRun,
             disabled: () => bulk.status.val === "loading" || !linesOn(activeId.val).length,
-            openerClass: "dn-all-opener",
+            openerClass: "press-pick-opener",
             panelClass: "pick-in-place--columns dn-skull-pick dn-skull-pick--tray",
         });
         return {
             isOpen: pick.isOpen,
             node: div(
-                { class: "press-jobs__row dn-all" },
+                { class: "press-jobs__row press-all-pick" },
                 div(
-                    { class: "dn-all__line" },
+                    { class: "press-pick-line" },
                     span({ class: "press-values__label", "aria-hidden": "true" }, "All to"),
                     pick.opener
                 ),
@@ -1148,7 +1148,7 @@ const DeathNoteTab = () => {
         artOf: ({ mob }, box) => pictureIn(`mob:${mob.mobId}`, box, null, 3),
         activeId: activeTab,
         busy: () => bulk.status.val === "loading",
-        className: "dn-rest",
+        className: "dn-rest has-pick",
         tools: (ask) => {
             const kills = SetAllLevels({
                 press,
