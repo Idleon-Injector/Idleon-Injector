@@ -637,50 +637,34 @@ test("Cape Vine: Refresh waits while a cape switch saves", async (t) => {
     await until(() => on(0) && !disabled(), "the save to land and Refresh to come back");
 });
 
-const organicButtons = (root) =>
-    elements(root).filter((node) => node.nodeName === "button" && text(node).trim() === "Organic");
-
-test("Farming: a reload asked for while two Organic presses save waits for both", async (t) => {
-    keep(t, gga.Spelunk, 50, []);
-    const root = await openPage("src/ui/pages/world-6/farming/farming.js", (r) => organicButtons(r).length > 1);
-    const [first, second] = organicButtons(root);
-    const press = (node) => node.listeners.click({ preventDefault() {}, currentTarget: node, target: node });
-    const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => press(first),
-        second: () => press(second),
-        pageReads: ["gga.Spelunk[50]"],
+// Two of World 6's pictures whose switch is off, each with it on the right, flipped one after the other.
+for (const [page, file, tab, label, list, path] of [
+    ["Farming", "farming/farming.js", "Exotic Market", "Organic", [gga.Spelunk, 50, []], "gga.Spelunk[50]"],
+    ["Sneaking", "sneaking/1-sneaking.js", "Jade Emporium", "Bought", [gga.Ninja[102], 9, ""], "gga.Ninja[102][9]"],
+    ["Summoning", "summoning/1-summoning.js", "Battles", "Won", [gga.Summon, 1, []], "gga.Summon[1]"],
+])
+    test(`${page}: a reload asked for while two ${label} switches save waits for both`, async (t) => {
+        keep(t, ...list);
+        const root = await openPage(`src/ui/pages/world-6/${file}`, (r) => byClass(r, "press-tile").length > 1);
+        const tabNode = elements(root).find((node) => node.attributes.role === "tab" && text(node) === tab);
+        tabNode.listeners.click({});
+        const pane = elements(root).find((node) => node.attributes.id === tabNode.attributes["aria-controls"]);
+        const tiles = byClass(pane, "press-tile");
+        const boxes = [];
+        for (const tile of tiles) {
+            if (boxes.length === 2) break;
+            const { switches } = await pressOne(root, text(byClass(tile, "press-tile__name")[0]));
+            if (switches[label]) boxes.push(switches[label].box);
+        }
+        const readsWhileWriting = await reloadDuringTwoEdits(t, {
+            first: () => boxes[0].listeners.change({ target: { checked: true } }),
+            second: () => boxes[1].listeners.change({ target: { checked: true } }),
+            pageReads: [path],
+        });
+        const [holder, key] = list;
+        await until(() => holder[key].length === 2, "both flips to land");
+        assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     });
-    await until(() => gga.Spelunk[50].length === 2, "both presses to land");
-    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-});
-
-test("Sneaking: a reload asked for while two Jade Emporium switches save waits for both", async (t) => {
-    keep(t, gga.Ninja[102], 9, "");
-    const root = await openPage("src/ui/pages/world-6/sneaking/1-sneaking.js", (r) => paneOf(r, "jade"));
-    const [first, second] = switchRows(paneOf(root, "jade"), "");
-    const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => flip(first, true),
-        second: () => flip(second, true),
-        pageReads: ["gga.Ninja[102][9]"],
-    });
-    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.equal(String(gga.Ninja[102][9]).length, 2, "both flips landed");
-    await until(() => wordsOf(first) === "Bought" && wordsOf(second) === "Bought", "both rows to show it");
-});
-
-test("Summoning: a reload asked for while two win switches save waits for both", async (t) => {
-    keep(t, gga.Summon, 1, []);
-    const root = await openPage("src/ui/pages/world-6/summoning/1-summoning.js", (r) => switchRows(r, "").length > 1);
-    const [first, second] = switchRows(root, "");
-    const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => flip(first, true),
-        second: () => flip(second, true),
-        pageReads: ["gga.Summon[1]"],
-    });
-    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.equal(gga.Summon[1].length, 2, "both flips landed");
-    await until(() => wordsOf(first) === "Won" && wordsOf(second) === "Won", "both rows to show it");
-});
 
 // World 7's pages of pictures: two of them that are off, each with its switch on the right.
 const tileName = (tile) => text(byClass(tile, "press-tile__name")[0]);

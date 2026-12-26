@@ -7,7 +7,7 @@ import { importRepo } from "./known-bugs/index.mjs";
 import { automationTabKit } from "./automation-tab-kit.mjs";
 
 const kit = await automationTabKit();
-const { fake, updates, text, byClass, row, field: numberField, saveState, settle, until, selected } = kit;
+const { fake, updates, text, byClass, field: numberField, saveState, settle, until, selected } = kit;
 const { saveSwitch } = kit;
 const tagged = kit.byTag;
 const lastUpdate = kit.sent;
@@ -15,6 +15,7 @@ const lastSave = kit.fileSent;
 
 const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
 const ui = await importRepo("src/ui/components/views/account/automation.js");
+const press = await importRepo("src/ui/components/views/account/automationPress.js");
 const { div } = van.tags;
 
 let reads = 0; // the page's reads after a save
@@ -37,22 +38,31 @@ picks.sync([]);
 saving.sync(10);
 target.sync(90);
 perCurrency.sync([5, 6]);
-const page = div(
-    ui.PickRow({
-        picks,
+// What a pressed item shows, and the settings' lines, without a page around them.
+const things = press.pickThings({ picks, tab: { entries: [van.state(null)], afterSave }, stopAt: "Stop at" });
+const pressed = (own) => things.thing(own).detail({ press: null, notice: () => div() });
+const LINES = {
+    "Lucky Whisker": pressed({
         id: "0:item0",
         name: "Lucky Whisker",
-        detail: "Costs 5 coins",
-        values: [{ name: "Level", text: "1" }],
+        facts: ["Costs 5 coins"],
         selects: [PAY],
         save: true,
     }),
-    ui.PickRow({ picks, id: "1:item3", name: "Royal Pebble", values: [{ name: "Level", text: "2" }] }),
-    ui.SettingRow({ setting: saving, name: "Coins", title: "Saving %" }),
-    ui.SettingRow({ setting: target, name: "Every bubble", title: "Raise to %", mode: "float", max: 99.9 }),
-    ui.SettingRow({ setting: perCurrency, index: 1, name: "Second coin", title: "Saving %" })
-);
-const whisker = () => row(page, "Lucky Whisker");
+    "Royal Pebble": pressed({ id: "1:item3", name: "Royal Pebble" }),
+    Coins: press.SavingField({ setting: saving, thing: "Coins" }),
+    "Every bubble": press.SettingField({
+        setting: target,
+        word: "Raise to %",
+        thing: "Every bubble",
+        mode: "float",
+        max: 99.9,
+    }),
+    "Second coin": press.SavingField({ setting: perCurrency, index: 1, thing: "Second coin" }),
+};
+const page = div(...Object.values(LINES));
+const row = (_, name) => LINES[name];
+const whisker = () => LINES["Lucky Whisker"];
 const picker = (title) =>
     byClass(whisker(), "step-picker").find((node) => node.attributes["aria-label"].endsWith(title));
 const choose = async (title, index) => {
@@ -87,13 +97,13 @@ const type = async (name, value) => {
     const input = numberField(node);
     input.listeners.input({ target: { value } });
     const since = updates.length;
-    byClass(node, "account-field-metric")[0].listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+    (byClass(node, "press-field")[0] ?? node).listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
     await until(() => updates.length > since || /save-state--error/.test(saveState(node)), `${name}'s save`);
     await ui.inTurn(() => {});
     await settle();
 };
 
-test("a pick row shows its lines under the name, its values, its picks and its Save for it switch", () => {
+test("a pressed item shows its lines under the name, its picks and its Save for it switch", () => {
     assert.match(text(whisker()), /Costs 5 coins/);
     assert.deepEqual(tagged(picker("pay with"), "button").map(text), ["Materials", "Particles"]);
     assert.equal(selected(picker("pay with")), "Materials", "nothing picked yet shows the default");
@@ -135,9 +145,8 @@ test("a refused pick goes back to what the game holds and says why at the row", 
     } finally {
         fake.refuseUpdates = false;
     }
-    await until(() => /save-state--error/.test(saveState(whisker())), "the row to say the save failed");
+    await until(() => /the game is busy/.test(text(whisker())), "the switch to say the save failed");
     assert.equal(picks.field("0:item0", "save").val, true, "still saved for, as the game holds");
-    assert.match(text(whisker()), /the game is busy/);
 });
 
 test("a saving % saves on Enter, to the game and the file, and the page reads after it", async () => {
@@ -474,7 +483,7 @@ test("a row switch waiting behind its own stop-at save doesn't undo a Disable al
     try {
         const input = numberField(pebble);
         input.listeners.input({ target: { value: "3" } });
-        byClass(pebble, "account-field-metric")[0].listeners.keydown({
+        byClass(pebble, "press-field")[0].listeners.keydown({
             key: "Enter",
             target: input,
             preventDefault() {},
@@ -516,7 +525,7 @@ test("a row pick waiting behind its own stop-at save doesn't undo an All to pres
     try {
         const input = numberField(whisker());
         input.listeners.input({ target: { value: "4" } });
-        byClass(whisker(), "account-field-metric")[0].listeners.keydown({
+        byClass(whisker(), "press-field")[0].listeners.keydown({
             key: "Enter",
             target: input,
             preventDefault() {},
@@ -657,4 +666,16 @@ test("going back to a pick while the first save runs wins", async () => {
     await settle(30);
     assert.equal(selected(picker("pay with")), "Particles");
     assert.deepEqual(lastUpdate("shops"), [{ id: "0:item0", on: true, payWith: "particles" }]);
+});
+
+test("a tile says the level and where it stops: the stop-at, else the max, and short where there is no room", () => {
+    const says = (level, own) => text(press.levelNote(level, own));
+    assert.equal(says(587, { stopAt: 800, max: 1394 }), "587, stops at 800");
+    assert.equal(says(587, { stopAt: 800, width: 80 }), "587 to 800");
+    assert.equal(says(870, { stopAt: 800 }), "870, done");
+    assert.equal(says(870, { stopAt: 800, width: 80 }), "870, done");
+    assert.equal(says(587, { max: 1394 }), "587 / 1,394");
+    assert.equal(says(587, { stopAt: 2000, max: 1394 }), "587 / 1,394", "a stop-at past the max never stops it");
+    assert.equal(says(200, { max: 150 }), "200 / 150", "past its max, as the game has it");
+    assert.equal(says(14, {}), "Lv 14");
 });

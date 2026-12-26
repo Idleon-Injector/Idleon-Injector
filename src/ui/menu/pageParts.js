@@ -76,21 +76,17 @@ export const PAGE_PARTS = {
         ["Make it perfect", "Best rolls"],
         ["Save as a set", "Your own"],
     ],
-    "automation.alchemy": [["Target", ""]],
     "automation.clickers": [
         ["Orion", ""],
         ["Poppy", ""],
         ["Tar Pit", ""],
     ],
     "automation.construction": [["Arrange once", ""]],
-    "automation.fountain": [["While saving", ""]],
     "automation.overview": [
         ["Disable all", ""],
         ["Enable all", ""],
     ],
-    "automation.summoning": [["While saving", ""]],
-    "automation.sushi": [["Sort", ""]],
-    "automation.traps": [["Claim at", ""]],
+    "automation.sushi": [["Sort the board", ""]],
     "classes.compass": [
         ["Stardust", ""],
         ["Moondust", ""],
@@ -306,19 +302,11 @@ export const PAGE_PARTS = {
         ["Recruitment pool", ""],
     ],
     "w6.emperor": [
-        ["Max", ""],
-        ["Gem shop", ""],
-        ["Showdowns", ""],
-        ["Rewards", ""],
+        ["Showdowns won", ""],
+        ["Entries", ""],
+        ["Fix", ""],
     ],
-    "w6.farming": [
-        ["Organic", ""],
-        ["Upgrades", ""],
-    ],
-    "w6.sneaking": [
-        ["Omni Jade levels", ""],
-        ["Omni Jade", ""],
-    ],
+    "w6.sneaking": [["Omni levels", ""]],
     "w6.summoning": [["Endless wins", ""]],
     "w7.clamwork": [
         ["Pearls", ""],

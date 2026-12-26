@@ -140,7 +140,8 @@ Which kind a button is:
 - **Labels are in normal case,** like "Max all omega". Proper names keep theirs (Auto Play, Pets+).
 - **A quiet toggle that is on** (Watching, Saved) keeps its hover fill.
 - **"Click again"** (a risky press asking to be sure) lies over the button in the same shape, in the colours its kind has
-  on hover, and its wash drains away. A list with tabs asks over the list instead (Lists with tabs, below).
+  on hover, and its wash drains away. The second press of a double one is no answer. A list with tabs asks over the
+  list instead (Lists with tabs, below).
 - Tabs, navigation, on/off switches and tiles aren't action buttons. An on/off state is a switch (see Page layout).
 - **Icon-only buttons** stay bare until pointed at. **Disabled** ones fade, `cursor: not-allowed`.
 - **Focus:** a 2 px accent outline, 2 px out, on keyboard focus only (`:focus-visible`). **Press:** `scale(0.95)`.
@@ -348,7 +349,7 @@ open page by itself, so no page has code for it. Under 1024 px nothing of it app
   under the bar. A total too long for the bar goes down to that line; a title and buttons still too long stand smaller.
 - **The list runs to the window's foot** and is the one thing that scrolls. The wheel moves it from anywhere on the page;
   Page Up, Page Down, Home and End do too, outside a field.
-- **A panel over the list** (an automation's Settings, a Gem shop) is one box with it and scrolls away with it; the
+- **A panel over the list** (a Gem shop) is one box with it and scrolls away with it; the
   list's tabs, tools and column names stop at the top, so the list gets the whole height.
 - **The cheats start on the bar's line** beside the page. Where the window can't hold both, they fold to one line under
   the description.
@@ -550,6 +551,10 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   ("The ones before it come with it."). The number itself is a small tile over them. _test (upgrades-page)_
 - **Which page to take:** `UpgradesPage` is for an account page that is plain data. `usePressLevels` is for a page with
   characters, its own right side, or a change for all that is planned from what the game holds by then.
+- **A tab with several groups can start its pick with "All"** (Summoning's colours, the crop seeds), picked at rest; a
+  group shows its own sign there (a colour's essence stone). A tab that is no list of things (Farming's field) keeps its
+  own page (Farming's field): what changes all of it still stands on the right, the cheats under it, so no tab moves
+  them. A long name takes a line more, never a cut. _test (upgrades-page)_
 - **A page in groups has "All" as the first entry of its row** ("All regions"): the right side then says "All 290
   cards" and changes every one. Scrolling follows the group on screen, but never leaves All by itself.
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
@@ -708,33 +713,37 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
 - **Bonus first everywhere the game has one**: hats (their Hat Rack stat), armor sets (their set bonus), talents
   (their first line), buildings (a town building's current bonus, a tower's or shrine's first line).
 
-### Automation pages (decided 2026-11-22, #205)
+### Automation pages (decided 2026-11-22, #205; the look of 2026-12-24)
 
-Every automation page is `AutomationPage` in `automation.js`: a table at the wider measure, built once for all of them.
+Every automation page is `AutomationPress` in `automationPress.js`: a press page like Account's (its rules are above), with
+the automation's own switch in the same place on all of them. What an automation does stays as decided in #205 and later.
 
+- **On the left what it can buy or do, as pictures:** in colour while switched on, dim while off. Under the name stands
+  where it is and where it ends, in words that fit the tile (`levelNote`): "587, stops at 800" or "587 to 800", "870 / 870",
+  "Lv 230" without an end, "Off" when it is off.
+- **What it pays with is a line of small pictures over them** ("Femur 16.5T"). Pressed, one says what is saved for with it.
+- **On the right with nothing pressed:** three of the things that are on, "All 90 vault upgrades", "90 on"; then the
+  automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed
+  thing's own. In a smaller window it stands over the list instead, with Settings beside it that opens the rest.
+- **The line under the switch says what it does now,** short and the same way on every page: "Saving for Feather Restart,
+  7.23E46 feathers", "Buying cheapest first", "Off". Counters and history don't stand there.
+- **A pressed thing** has its bonus, its level, what the next one costs or what still locks it, then its switch, "Stop at
+  level" and "Save for it". With the automation off it says so, with "Turn on" on the same line, as the Ballot does.
 - **One "Save for it" switch per upgrade** replaces High / Low / Balanced. Saved-for upgrades are saved for, cheapest
-  first; the rest buy cheapest first with what's left. The saving % is "While saving: Keeps the rest of the goal;
-  others buy with what's above it" (#218: it keeps (100 − N)% of the goal's cost).
-- **What the automation holds sits beside the title** (`AutomationStats`: "4.2B feathers · 3.1M per second"), and the
-  description is one short line ("Buys switched-on upgrades with feathers.").
-- **One list:** a quiet "Settings" group first (the automation's switch and its saving %), then the column head, named
-  once (Level, Next level, Stop at level, Save for it, On), then the items, grouped by the game's groups. A setting's
-  field sits in the stop-at column and an automation's switch in the On column, so they line up with the items'.
-- **A page with parts** (Clickers' Orion, Poppy, Bubba; Cooking's Kitchens, Meals; Shops' worlds) puts them as tabs on
-  that one list (`TabbedList`), never as loose words above the title; the title's stats follow the open tab.
-- **An upgrade shows what it does first** (`RowTitles`): the game's own line with its current value ("Boosts feather
-  generation by +45%"), the name small under it.
-- **Enable all | Disable all are the tray's tool**, acting on what the tray's line names ("All 9 Orion upgrades",
-  "All 7 shop items in W2": the open tab only, Lumi's pick for Shops too); Disable all asks in the tray, Enable all
-  runs on one press.
-- **Where the table folds** (a phone, and up to 1023px with the sidebar) an item's own switch stays at the end of its
-  name's line; its other cells stand under it, two to a line under 900px and on a phone.
-- **The automation's switch row says why it is on** when an item's switch turned it on ("On, since an upgrade was
+  first; the rest buy cheapest first with what's left. The saving % is how much others may cost meanwhile, of the goal's
+  price.
+- **A page with parts** (Cooking's Kitchens, Meals; Shops' worlds) has them as tabs over the pictures. Where each tab is an
+  automation of its own (Clickers' Orion, Poppy, Bubba; the Masterclasses) the switch belongs to the open tab: the tabs
+  come first, then the switch.
+- **Enable all | Disable all** act on what the line over them names (the open tab only, Lumi's pick for Shops too).
+  Disable all asks where the button was, so nothing above it moves; Enable all runs on one press.
+- **The automation's switch row says why it is on** when a thing's switch turned it on ("On, since an upgrade was
   switched on"), and an open page follows a running automation every few seconds, without Refresh (#214).
-- **An automation that can also run once** (Construction's Cogs) has its setting as a pick under its switch ("Arrange
-  for"), then a row per rate: what it pays now and "Arrange once" at the row's end. How the last one went, with its Undo,
-  is the list's last row, so nothing above it moves. While the switch is on, the game does it: the buttons and Undo step
-  aside.
+- **An automation that can also run once** (Construction's Cogs) has its rates as pictures: pressed, a rate says what it
+  pays now and has Arrange once; the rate it keeps is its setting, "Arrange for". How the last one went stands there with
+  its Undo. While the switch is on, the game does it: the buttons and Undo step aside.
+- **Overview** is one grid of all automations, in the sidebar's order as on Home (`inMenuOrder`): the picture, the name, its
+  switch and the same line.
 
 ### World 5 on the same pieces (draft, 2026-11-22)
 
@@ -776,18 +785,19 @@ World 6 uses the World 5 pieces and the Page standards; a few grew, and are now 
 - **The menu follows the game's screens:** Farming (Plots, Crop Depot, Market, Exotic Market, Land Rank, Stickers),
   Sneaking (Ninja Knowledge, Jade Emporium, Charms) and Summoning (Upgrades, Essence, Battles) are one page each with
   tabs, and Sneaking and Summoning keep Automation as their own sidebar entry (Lumi: "i obviously wanted automation to
-  be its own menu point like w4 and before"). Beanstalk and Emperor are one list each. The Day and Night Market are
-  groups in one Market tab, the board's colours and the opponents' colours groups in their tabs.
-- **A setting that switches per line is a button on that line** (`row-toggle`): Organic on Exotic Market, Omni Jade on
-  Ninja Knowledge (Lumi: "it's the same as ninja knowledge and can just be implemented with a button to enable it").
-  It is lavender while on. In a table it takes the last column (`ValueTableRow`'s `action`), and a line that can't have
-  it keeps that column empty, as a line without a value keeps its own (`blank`).
+  be its own menu point like w4 and before"). Beanstalk and Emperor are one list each.
+- **Its lists are pages of upgrades** (`UpgradesPage`): the day and night markets, the crops' seeds and the colours are
+  groups in one tab each. The field stays Lumi's pick, a page of its own in its tab.
+- **What a line switched is a switch of the pressed one:** Organic on Exotic Market, Omni Jade with its levels on Ninja
+  Knowledge, only where the upgrade can have it. Its picture says it too ("Lv 64 · Organic", "Lv 465 +20").
+- **An opponent goes by its own name** ("Pablo"), and says the whole one on the right ("Pablo and his Plump Piggies").
+- **The Emperor's rewards are the page** and what they come from stands beside them: showdowns won, entries and the gem
+  shop's tries, seen with nothing pressed. The game has no pictures for the rewards, so each wears the sign of the place
+  it belongs to. A pressed one says what it adds up to and which showdowns give the next ones.
 - **A save that the game caches** clears the cache after it (and Undo does too; the list is in
   `src/ui/services/cachedTotals.js`): Endless wins and the opponents won clear `DNSM.h.SummWinBonus`, so the win bonuses
   follow at once.
 - **The game's placeholders stay out** (NAME_MAGNI, UNDER_CONSTRUCTION, Nonexistent_Sticker, "something World 7ish").
-- **A row's own question** (Emperor's Reset) puts its answer beside the row's name and keeps the button's room, so
-  nothing moves while it asks.
 - **Names keep the game's short words:** a tier's Roman numeral (Sproutluck III), GMO and OG.
 - **World 6's five systems have their drawings** (Lumi: "put all five in"): a sprout for Farming, a ninja's hooded
   head for Sneaking, a slime familiar for Summoning, the beanstalk, and the Emperor's crown.

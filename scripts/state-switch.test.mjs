@@ -916,17 +916,16 @@ const openEmperor = async () => {
         game.gga.DNSM.h.EmperorBon = JSON.parse(before.cache);
     });
     if (!(Number(ola[369]) > 0)) ola[369] = 5;
-    // The entries row says its tries a day once the game is read.
-    const root = await openPage(EMPEROR, (root) => /\+\d+ a day/.test(text(root)));
-    const row = byClass(root, "account-row").find((node) => text(node).includes("Showdowns won"));
-    const button = (label) => elements(row).find((node) => node.nodeName === "button" && text(node).trim() === label);
+    // The right side says what comes back a day once the game is read.
+    const root = await openPage(EMPEROR, (root) => /\d+ more a day/.test(text(root)));
+    const row = byClass(root, "press-values").find((node) => text(node).includes("Showdowns won"));
     return {
         ola,
         progress: ola[369],
         row,
         field: elements(row).find((node) => node.nodeName === "input"),
-        reset: button("Reset"),
-        resetThem: button("Reset them"),
+        // The first press only asks ("Click again to ..."), the next one resets.
+        reset: elements(row).find((node) => node.nodeName === "button" && text(node).trim() === "Reset"),
     };
 };
 const typeProgress = (row, field, value) => {
@@ -934,41 +933,25 @@ const typeProgress = (row, field, value) => {
     field.listeners.input({ target: field });
     row.listeners.keydown({ key: "Enter", target: field, preventDefault() {} });
 };
-const shows = (node) =>
-    !(typeof node.attributes.hidden === "function" ? node.attributes.hidden() : node.attributes.hidden);
-
-test("emperor: Reset asks in place first; a double-click only asks, and Reset them answers", async () => {
+test("emperor: Reset asks on its button first, and the next press resets", async () => {
     try {
-        const { ola, progress, row, reset, resetThem } = await openEmperor();
-        await Promise.all([click(reset), click(reset)]);
-        assert.equal(ola[369], progress, "nothing reset");
-        assert.ok(text(row).includes(`Reset ${progress} showdowns won to 0?`), "the row asks");
-        assert.ok(shows(resetThem), "the answer shows in the row");
-        await click(resetThem);
-        await until(() => ola[369] === 0, "the reset");
-        assert.ok(shows(reset), "Reset is back");
-    } finally {
-        await runCleanups();
-    }
-});
-
-test("emperor: Cancel drops Reset's question and saves nothing", async () => {
-    try {
-        const { ola, progress, row, reset } = await openEmperor();
+        const { ola, progress, reset } = await openEmperor();
         await click(reset);
-        const cancel = elements(row).find((node) => node.nodeName === "button" && text(node).trim() === "Cancel");
-        await click(cancel);
-        assert.ok(shows(reset));
-        assert.doesNotMatch(text(row), /Reset \d+ showdowns/);
-        assert.equal(ola[369], progress);
+        assert.equal(ola[369], progress, "nothing reset");
+        assert.equal(
+            reset.attributes["aria-label"],
+            `Click again to set ${progress} showdowns won to 0. Their rewards go too.`
+        );
+        await click(reset);
+        await until(() => ola[369] === 0, "the reset");
     } finally {
         await runCleanups();
     }
 });
 
-test("emperor: Reset asking first leaves the field's failure; Reset them saving takes it back", async () => {
+test("emperor: Reset asking first leaves the field's failure; the reset saving takes it back", async () => {
     try {
-        const { ola, progress, row, field, reset, resetThem } = await openEmperor();
+        const { ola, progress, row, field, reset } = await openEmperor();
         const restore = refuseWrites(ola, 369);
         cleanups.push(restore);
         typeProgress(row, field, progress + 1);
@@ -978,7 +961,7 @@ test("emperor: Reset asking first leaves the field's failure; Reset them saving 
         assert.equal(saveWordsOf(row), "game kept old value", "the typed value is still unsaved");
 
         restore();
-        await click(resetThem); // answers
+        await click(reset); // answers
         await until(() => ola[369] === 0, "the reset");
         await until(() => saveWordsOf(row) === "saved", "Reset's ✓");
     } finally {
@@ -986,10 +969,10 @@ test("emperor: Reset asking first leaves the field's failure; Reset them saving 
     }
 });
 
-test("emperor: Reset them while the typed progress saves waits its turn and keeps that save's History action whole", async () => {
+test("emperor: a reset while the typed progress saves waits its turn and keeps that save's History action whole", async () => {
     const { fetchChanges } = await importRepo("src/ui/services/api.js");
     try {
-        const { ola, progress, row, field, reset, resetThem } = await openEmperor();
+        const { ola, progress, row, field, reset } = await openEmperor();
         // Hold the progress save's first write, so Reset is answered while that save runs.
         const requests = watchRequests(
             (url, body) => url.includes("/write") && body.includes("OptionsListAccount[369]")
@@ -997,7 +980,7 @@ test("emperor: Reset them while the typed progress saves waits its turn and keep
         typeProgress(row, field, progress + 1);
         await until(requests.held, "the progress write to reach the game");
         await click(reset);
-        const clicked = requests.track(click(resetThem)); // waits its turn
+        const clicked = requests.track(click(reset)); // waits its turn
         requests.release();
         await clicked;
         await until(() => ola[369] === 0, "the reset after the typed save");
@@ -1015,16 +998,16 @@ test("emperor: Reset them while the typed progress saves waits its turn and keep
     }
 });
 
-test("emperor: a progress typed after Reset them is clicked saves after the reset", async () => {
+test("emperor: a progress typed after the reset is answered saves after the reset", async () => {
     try {
-        const { ola, progress, row, field, reset, resetThem } = await openEmperor();
+        const { ola, progress, row, field, reset } = await openEmperor();
         const requests = watchRequests(
             (url, body) => url.includes("/write") && body.includes("OptionsListAccount[369]")
         );
         typeProgress(row, field, progress + 1);
         await until(requests.held, "the first progress write to reach the game");
         await click(reset);
-        const clicked = requests.track(click(resetThem)); // waits its turn
+        const clicked = requests.track(click(reset)); // waits its turn
         typeProgress(row, field, progress + 3); // after Reset: its own turn
         requests.release();
         await clicked;
