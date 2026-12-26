@@ -316,6 +316,12 @@ test("without the board actor nothing is spent", async () => {
     assert.equal(gga.Summon[2][WHITE], 1000);
     assert.match(automation().error, /getBehavior/);
     await cheat("automation summoning", false);
+
+    // At character select the board isn't made either: the page says why (stateAccessors.js).
+    const players = gga.UserInfo;
+    gga.UserInfo = [0];
+    assert.deepEqual(readComputed("automation", "summoning"), { error: "No character in play." });
+    gga.UserInfo = players;
 });
 
 test("the Familiar rolls its tier, double and merge exactly as the board does", async () => {
