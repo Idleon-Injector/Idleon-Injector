@@ -9,7 +9,7 @@ import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
-const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+const { getAutomations, inWords } = await importRepo("src/cheats/core/automations.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 
 const FEMUR = 330;
@@ -206,4 +206,10 @@ test("it waits outside a character's map and says why, and says when nothing is 
     assert.equal(gga.Grimoire[0] > 0, true);
     assert.match(grimoire().status, /^Buying cheapest first$/);
     await cheat("automation grimoire", false);
+});
+
+test("a line names an upgrade without the game's marks", () => {
+    assert.equal(inWords("Knockout!_(#)_製"), "Knockout!");
+    assert.equal(inWords("Wraith_Damage_製_(Tap_for_more_info)"), "Wraith Damage");
+    assert.equal(inWords("ROID_RAGIN"), "Roid Ragin");
 });
