@@ -85,6 +85,11 @@ const pictureNames = (src, list) => {
     const text = src("src/cheats/helpers/gamePictures.js").match(new RegExp(`const ${list} =([^;]*);`))[1];
     return [...text.matchAll(/"([^"]*)"/g)].flatMap((m) => m[1].split(" ")).filter(Boolean);
 };
+/** The Tome page's picture of each record, by the record's number. */
+export const tomePictures = (src) => {
+    const text = src("src/ui/pages/world-4/tome/tome.js").match(/const PICTURES = \[([\s\S]*?)\n\]\.flat\(\);/)[1];
+    return [...text.replace(/\/\/.*/g, "").matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+};
 const pageFiles = (src) => [...pictureNames(src, "PAGE_FILES"), ...pictureNames(src, "BACKGROUNDS")];
 // The Sushi Station's signs as "font letter", the letter as the code writes it ("472 \\u7b52").
 const sushiSigns = (src) =>
@@ -937,6 +942,12 @@ export const ASSUMPTIONS = [
             );
         },
         expected: (src) => pictureNames(src, "TOWN"),
+    },
+    {
+        where: "src/ui/pages/world-4/tome/tome.js (PICTURES)",
+        what: "the Tome's records (cList.Tome), each with the picture of what it counts",
+        actual: (game) => readList(game, "Tome").length,
+        expected: (src) => tomePictures(src).length,
     },
     {
         where: "src/ui/pages/world-1/ore-munchers/ore-munchers.js (MUNCHERS)",

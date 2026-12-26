@@ -1036,9 +1036,12 @@ and Wardrobe and the three Clickers stay sidebar entries.
   of it there are; with nothing pressed one amount for all. A slot of a higher lab level has a padlock and can still be
   filled. Names break between their words, never cut. A lower window gets smaller slots; a narrower one a line per
   character. _test (chip-saves)_
-- **The Tome's records are words** (2026-12-26): the game has no pictures for them, so each is its name with its value
-  under it, four to a line. The ones that can be changed come first and open on the right; the ones the game only counts
-  follow under their own heading, quieter, and aren't pressed. _test (world-4-pages)_
+- **Each of the Tome's records wears what it counts** (2026-12-26): a gold nugget for the best nugget, the printed item
+  for a sample, Killroy's skull, or the sign that thing's page has in the menu; never something that means another
+  thing. The game has no pictures for them, so the page's own list says which (`PICTURES`), and every record has one, so
+  the columns stay even. Beside it its name, never cut, with its value under it, four to a line. The ones that can be
+  changed come first and open on the right with their picture big; the ones the game only counts follow under their own
+  heading, quieter, and aren't pressed. _test (world-4-pages)_
 - **The Map is its page** (Lumi picked it, 2026-12-22, #593): the world's own map from the running game fills the window
   beside the menu, as dark as the page needs and melting into it, so nothing has a box. Over its sky lie the worlds,
   each portal beside its name with Undo, Open all and Lock all, and under them the row of characters. The worlds are the

@@ -630,3 +630,60 @@ test("leaving out a plot of the Medal column doesn't move its climb to another c
     await turnOff();
     settings({ farmingSkipPlots: [] });
 });
+
+test("a ripe plot whose crops aren't on the vine yet isn't planted over: they are harvested first", async () => {
+    const ripeOnly = (seed, step) => plot(seed, step, { growth: REQ });
+    const paid = async (id) => {
+        await turnOn();
+        tick();
+        assert.deepEqual([gga.FarmPlot[0][1], gga.Research[10][0]], [REQ, 1], "it waits, its growth and megacrop kept");
+        const seed = gga.FarmPlot[0][0];
+        gga.FarmPlot[0][4] = VINE;
+        tick();
+        assert.ok(gga.FarmCrop.h[id] > 100000, "its crops are paid");
+        assert.notEqual(gga.FarmPlot[0][0], seed, "then the new seed");
+        assert.ok(triggers.includes("h"), "and the GMO crops are counted again");
+        await turnOff();
+    };
+    const all = { 0: 100000, 1: 100000, 2: 100000, 3: 100000, 22: 100000, 23: 100000, 24: 100000 };
+    // Another seed has the targets.
+    setGame({ plots: [ripeOnly(0, 3)], crops: { ...all, 22: 5 } });
+    await paid(3);
+    // The Medal column.
+    setGame({ plots: [ripeOnly(0, 3)], crops: { ...all }, medal: 1 });
+    await paid(3);
+    // The crop for after.
+    state.cheatConfig.automation.farmingFinalCrop = 22;
+    setGame({ plots: [ripeOnly(0, 3)], crops: { ...all, 4: 100000, 5: 100000, 6: 100000 } });
+    await paid(3);
+    state.cheatConfig.automation.farmingFinalCrop = -1;
+});
+
+test("any negative crop for after leaves the plots, one that rounds to 0 too", async () => {
+    const all = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 22, 23, 24].map((id) => [id, 100000]));
+    setGame({ plots: [plot(5, 1)], crops: all });
+    state.cheatConfig.automation.farmingFinalCrop = -0.25;
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.FarmPlot[0], plot(5, 1));
+    await turnOff();
+    state.cheatConfig.automation.farmingFinalCrop = -1;
+});
+
+test("leaving out every plot gives its locks back, and another account's locks are never touched", async () => {
+    setGame({ plots: [plot(0, 0)], crops: { 0: 5 } });
+    gga.GetPlayersUsernames = ["Hero"];
+    await turnOn();
+    tick();
+    assert.equal(gga.FarmPlot[0][3], 1);
+    state.cheatConfig.automation.farmingSkipPlots = [1];
+    tick();
+    assert.equal(gga.FarmPlot[0][3], 0, "the only plot is left out");
+    state.cheatConfig.automation.farmingSkipPlots = [];
+    tick();
+    assert.equal(gga.FarmPlot[0][3], 1);
+    gga.GetPlayersUsernames = ["Other"];
+    gga.FarmPlot = [plot(0, 0, { locked: 1 })];
+    await turnOff();
+    assert.equal(gga.FarmPlot[0][3], 1, "stopped right after the other account opened: that lock is the player's");
+});

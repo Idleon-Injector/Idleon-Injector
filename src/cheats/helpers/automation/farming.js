@@ -72,6 +72,7 @@ let instagrows = 0;
 // The plots this automation locked to grow a target, unlocked again when it stops. A plot locked on the crop for after
 // stays locked: that's where it is meant to stay.
 const locked = new Set();
+let account = ""; // whose plots `locked` is about: the automation stays on when the player opens another account
 
 const farm = (what, a = 0, b = 0) => events(579)._customBlock_FarmingStuffs(what, a, b);
 const menu = () => gga.PixelHelperActor[24].behaviors.getBehavior("ActorEvents_623");
@@ -82,7 +83,7 @@ const beanHarvest = () => cheatConfig.automation.farmingBeanHarvest !== false;
 /** The crop for after, or -1 to leave the plots (none, or a negative number). */
 const finalCrop = () => {
     const crop = cheatConfig.automation.farmingFinalCrop;
-    return crop === null || crop === undefined || crop === "" ? -1 : Math.round(Number(crop));
+    return crop === null || crop === undefined || crop === "" || Number(crop) < 0 ? -1 : Math.round(Number(crop));
 };
 
 /** The top GMO threshold bought, or 0 with no GMO upgrade. */
@@ -211,6 +212,13 @@ function gainExp(i) {
     }
 }
 
+/** Forgets the plots of another account: the locks there are the player's. */
+function ownLocks() {
+    const now = String(gga.GetPlayersUsernames);
+    if (now !== account) locked.clear();
+    account = now;
+}
+
 function lock(i, on) {
     const plot = gga.FarmPlot[i];
     if (!on) locked.delete(i);
@@ -239,9 +247,11 @@ function harvest(i) {
     redraw(i);
 }
 
+/** Plants a seed, after harvesting what is there. A ripe plot whose crops aren't on the vine yet waits for them. */
 function plant(i, seed) {
     if (ready(i)) harvest(i);
     const plot = gga.FarmPlot[i];
+    if (Number(plot[0]) >= 0 && ripe(i)) return;
     plot[0] = seed;
     plot[1] = 0;
     plot[2] = 0;
@@ -268,10 +278,9 @@ function pickSeed(wanted, skip) {
 }
 
 /** A plot growing toward a target: harvested when ready, locked on a target while it is below the goal. */
-function grow(i, wanted, harvested, medal) {
+function grow(i, wanted, medal) {
     if (ready(i)) {
         harvest(i);
-        harvested();
         wanted = targets(goal(), medal);
     }
     lock(i, isTarget(wanted, Number(gga.FarmPlot[i][0]), cropOf(i)));
@@ -281,13 +290,10 @@ function grow(i, wanted, harvested, medal) {
  * A Medal plot while another character than the farmer plays: harvested as it ripens and locked on a crop below the goal,
  * but never planted with something else. Once its crop has the goal it waits, locked, or climbs on if it was climbing.
  */
-function growMedal(i, harvested) {
+function growMedal(i) {
     const crop = cropOf(i);
     const below = () => Number(crops()[crop] ?? 0) < goal();
-    if (ready(i) && (below() || Number(gga.FarmPlot[i][3]) !== 1)) {
-        harvest(i);
-        harvested();
-    }
+    if (ready(i) && (below() || Number(gga.FarmPlot[i][3]) !== 1)) harvest(i);
     if (below()) lock(i, true);
 }
 
@@ -296,7 +302,7 @@ function growMedal(i, harvested) {
  * on it is harvested when beanHarvestDue says, for beans: the bean trade weighs each crop by its seed and step
  * (BeanTradeQTY), so harvests of a top crop outweigh a harvest of every other crop by far.
  */
-function growFinal(i, harvested) {
+function growFinal(i) {
     const crop = finalCrop();
     const seed = crop < 0 ? -1 : seedOf(crop);
     if (seed < 0 || !plantable(seed)) {
@@ -306,13 +312,11 @@ function growFinal(i, harvested) {
     const step = crop - first(seed);
     const plot = gga.FarmPlot[i];
     if (Number(plot[0]) !== seed || Number(plot[2]) > step) plant(i, seed);
+    if (Number(plot[0]) !== seed) return;
     if (Number(plot[2]) === step) {
         plot[3] = 1;
         locked.delete(i);
-        if (beanHarvest() && ready(i) && beanHarvestDue(i)) {
-            harvest(i);
-            harvested();
-        }
+        if (beanHarvest() && ready(i) && beanHarvestDue(i)) harvest(i);
         return;
     }
     lock(i, false);
@@ -370,6 +374,12 @@ export function blocker() {
 }
 
 export function runFarming() {
+    ownLocks();
+    // A plot left out since gets its lock back as it was, as all do when it stops.
+    if (locked.size) {
+        const used = usedPlots();
+        for (const i of [...locked]) if (!used.includes(i)) lock(i, false);
+    }
     if (blocker()) return;
     const before = { harvests, plants, instagrows };
     try {
@@ -385,35 +395,35 @@ export function runFarming() {
 function farmPlots() {
     const medal = plantable(MEDAL) ? medalTop() : -1;
     const farmer = isFarmer();
-    const used = usedPlots();
-    // A plot left out since gets its lock back as it was, as all do when it stops.
-    for (const i of [...locked]) if (!used.includes(i)) lock(i, false);
     let wanted = targets(goal(), medal);
-    let harvested = false;
-    const onHarvest = () => (harvested = true);
+    const before = harvests;
     const column = wanted.has(MEDAL) ? medalColumn() : [];
     const others = () => new Map([...wanted].filter(([seed]) => seed !== MEDAL));
-    used.forEach((i) => {
+    const work = (i) => {
         // A bean trade sets a Medal plot's growth to 0 but leaves its crops on the vine, and the game grows only a plot
         // with none: it would never be ready again.
         const plot = gga.FarmPlot[i];
         if (Number(plot[4]) > 0 && !ripe(i)) plot[4] = 0;
-        if (!farmer && Number(plot[0]) === MEDAL) growMedal(i, onHarvest);
+        if (!farmer && Number(plot[0]) === MEDAL) growMedal(i);
         else if (column.includes(i)) {
             // Planted again, too, once it is past every Medal target: a bean trade empties the crops below it.
             const past = wanted.has(MEDAL) && !working(wanted, i);
             if (Number(gga.FarmPlot[i][0]) !== MEDAL || past) plant(i, MEDAL);
-            grow(i, wanted, onHarvest, medal);
-        } else if (working(others(), i)) grow(i, others(), onHarvest, medal);
+            grow(i, wanted, medal);
+        } else if (working(others(), i)) grow(i, others(), medal);
         else {
             const pick = pickSeed(others(), i);
-            if (pick === null) growFinal(i, onHarvest);
+            if (pick === null) growFinal(i);
             else plant(i, pick);
         }
         wanted = targets(goal(), medal);
-    });
-    // The GMO count first: it raises the growth speed, and with it what a Medal plot needs to grow.
-    if (harvested) trigger("h");
+    };
+    try {
+        usedPlots().forEach(work);
+    } finally {
+        // The GMO count first: it raises the growth speed, and with it what a Medal plot needs to grow.
+        if (harvests > before) trigger("h");
+    }
     if (column.length && instagrowOn()) instagrow(column, wanted);
 }
 
@@ -425,6 +435,7 @@ export const startFarming = () => {
 };
 
 export const stopFarming = () => {
+    ownLocks();
     for (const i of locked) if (gga.FarmPlot?.[i]) gga.FarmPlot[i][3] = 0;
     locked.clear();
 };
