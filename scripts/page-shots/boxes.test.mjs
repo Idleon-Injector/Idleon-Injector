@@ -1,7 +1,7 @@
 // What boxes.mjs calls a break, on made-up boxes; the page shots measure the real ones in a browser.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boxBreaks, moved, pageBoxBreaks } from "./boxes.mjs";
+import { boxBreaks, moved, pageBoxBreaks, sidewaysLists } from "./boxes.mjs";
 
 let ids = 0;
 const box = (kind, name, left, right, more = {}) => {
@@ -121,4 +121,13 @@ test("a button that opens nothing is a break; one that opens is measured, then c
         [redrawn, true],
         [redrawn, false],
     ]);
+});
+
+test("a list wider than its place counts only where it can be scrolled sideways", () => {
+    const list = (overflowX) => ({ clientWidth: 300, scrollWidth: 314, overflowX });
+    const doc = {
+        querySelectorAll: () => [list("auto"), list("visible")],
+        defaultView: { getComputedStyle: (el) => el },
+    };
+    assert.deepEqual(sidewaysLists(doc), ["the list scrolls sideways (14px)"]);
 });

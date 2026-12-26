@@ -9,6 +9,7 @@
  * LEFT_OUT why a setting has no row.
  */
 import { FUNCTION_TYPES, generateFunctionString, isFunction, parseFunction } from "../utils/functionParser.js";
+import { noCommas } from "../utils/numberFormat.js";
 
 const { MULTIPLY, DIVIDE, FIXED, PASSTHROUGH } = FUNCTION_TYPES;
 export const NORMAL = "(t) => t";
@@ -1168,11 +1169,11 @@ export const sayRaw = (meaning, raw) => {
     return meaning === "number" ? String(n) : n === 1 ? "Normal" : SAYS[meaning](n);
 };
 /**
- * What was typed ("8", "8×", "8× faster", "free", "normal") as the row's number in text; null for anything else, so
- * "0,5" or "1e6" is refused, not read as another number.
+ * What was typed ("8", "8×", "8× faster", "10,000", "free", "normal") as the row's number in text; null for anything
+ * else, so "0,5" or "1e6" is refused, not read as another number.
  */
 export const readRaw = (meaning, text) => {
-    const words = text.trim().toLowerCase();
+    const words = noCommas(text).trim().toLowerCase();
     if (words === "free" && meaning === "price") return "0";
     if (words === "normal" && meaning !== "number") return "1";
     return words.match(/^(\d*\.?\d+)(\s*[×x](\s*(cheaper|faster|lower|shorter|slower))?)?$/)?.[1] ?? null;

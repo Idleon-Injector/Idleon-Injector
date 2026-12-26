@@ -974,10 +974,12 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         else stepOut();
     });
     van.derive(() => {
-        const tile = press.sheet.val && press.tiles.get(press.open.val)?.node;
+        const tile = press.tiles.get(press.open.val)?.node;
+        const isSheet = press.sheet.val;
         if (!tile) return;
         requestAnimationFrame(() => {
-            side.scrollTop = 0; // where the last one was scrolled to is its own
+            side.scrollTop = 0; // where the last one was scrolled to, or the cheats, is its own
+            if (!isSheet) return;
             if (!visible(side) || !scroller) return;
             list.style.setProperty("--press-sheet", `${side.offsetHeight}px`);
             const under = tile.getBoundingClientRect().bottom + 12 - (window.innerHeight - side.offsetHeight);
