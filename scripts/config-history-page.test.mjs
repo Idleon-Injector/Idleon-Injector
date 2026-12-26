@@ -1,4 +1,4 @@
-// History › Config history on the real page, routes and config module, in a temporary install. Done when the page shows
+// History › Settings on the real page, routes and config module, in a temporary install. Done when the page shows
 // nothing while it reads and then what will show up, a failed read says so, each change reads in the menu's words
 // ("Pets: Pets+ on for 10 pets", "Autostart: Pets+ turned on"), Undo all puts the Pets page's change back end to end
 // (companions, the startup cheat and the running cheat), an undo is a line of its own that undoes too, one setting
@@ -314,6 +314,25 @@ test("a setting's own Undo keeps focus: on its button when refused, on the line 
         () => globalThis.document.activeElement === byClass(later, "change-group__head")[0],
         "focus on the line's opener"
     );
+});
+
+test("what the Wardrobe writes down by itself isn't shown, and Undo all beside it leaves it alone", async () => {
+    await openTab();
+    const before = lines().length;
+    const golden = (n) => ({ wide: { wardrobe: { goldenfood: { "1_Fiona": n } } } });
+    age();
+    await api.saveConfigPart(async () => ({ cheatConfig: golden(5) }));
+    age();
+    await api.saveConfigPart(async () => ({ cheatConfig: { ...golden(9), unlock: { islands: "again" } } }));
+    await openTab();
+    await until(() => lines().length === before + 1, "only the change somebody made to list");
+    const [line] = lines();
+    assert.match(title(line), /^Unlocks: /);
+    assert.equal(under(line), "", "the golden food isn't mentioned");
+    await undoButton(line).listeners.click({});
+    await until(() => live.cheatConfig.unlock.islands !== "again", "the islands to go back");
+    assert.equal(live.cheatConfig.wide.wardrobe.goldenfood["1_Fiona"], 9, "undone only what the line showed");
+    assert.match(text(byClass(root, "save-copies__day-name")[0]), /^(Today|Yesterday)$/, "under its day");
 });
 
 test("a list of switches says entries added or taken away while off, not an order change", async () => {

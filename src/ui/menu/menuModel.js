@@ -6,7 +6,7 @@
  */
 
 import { OLD_NAMES, isPageCheat, pageOfCheat, pageRowOf } from "./pageCheats.js";
-import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
+import { VALUE_COMMANDS, isLeftover, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
 import { CHEAT_NAMES } from "./cheatNames.js";
 import { PAGE_PARTS } from "./pageParts.js";
 import { pageWords } from "./menuSearch.js";
@@ -236,13 +236,27 @@ export const AREAS = [
         id: "history",
         code: "HIS",
         label: "History",
+        // Picked in the sidebar it opens its first page right away, as there is one a player wants first.
+        opens: true,
+        // The names from before 3.1 (Changes, Save copies, Config history) still find their page.
         tabs: [
-            { label: "Changes", view: "HISTORY", words: ["Undo", "Change log", "Undo all"] },
-            { label: "Save copies", view: "SAVE_COPIES", words: ["Backup", "Restore", "Cloud save", "Rollback"] },
+            { label: "Game", view: "HISTORY", words: ["Changes", "Undo", "Change log", "Undo all", "Game history"] },
             {
-                label: "Config history",
+                label: "Backups",
+                view: "SAVE_COPIES",
+                words: ["Save copies", "Backup", "Restore", "Cloud save", "Rollback", "Go back"],
+            },
+            {
+                label: "Settings",
                 view: "CONFIG_HISTORY",
-                words: ["Config copies", "Settings history", "Undo settings", "Restore settings", "Config backup"],
+                words: [
+                    "Config history",
+                    "Config copies",
+                    "Settings history",
+                    "Undo settings",
+                    "Restore settings",
+                    "Config backup",
+                ],
             },
         ],
     },
@@ -662,7 +676,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         };
     };
     // `name` is what the menu calls the cheat ("Never lose HP"), beside the command it runs.
-    const out = [...cheats, ...hiddenRows].map((cheat) => {
+    const out = [...cheats.filter((cheat) => !isLeftover(cheat)), ...hiddenRows].map((cheat) => {
         const name =
             CHEAT_NAMES[cheat.value]?.label ??
             (pageRowOf(cheat.value)?.cheat === cheat.value ? pageRowOf(cheat.value).label : undefined);

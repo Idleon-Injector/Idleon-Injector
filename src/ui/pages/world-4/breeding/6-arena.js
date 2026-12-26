@@ -17,59 +17,20 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { normalCase, toInt } from "../../../components/views/account/accountShared.js";
 import { openedBy, UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 
-const MOB_SLOTS = ["mob:mushG", "mob:frogG", "mob:sheep", "mob:mushP"];
-const DAMAGE = "minehead:0";
-const GREY_DNA = "breeding-upgrade:6";
-const [RESEARCH, SPELUNKING, COOKING] = ["page:ClassIcons61", "page:ClassIcons60", "town:Kitchen"];
-// The game has no pictures of these bonuses, so each has the one of what it is about, in the game's order.
+// The game has no pictures of these bonuses: Breeding's own sign stands for them on the right.
+const BREEDING = "page:ClassIcons52";
 const ARENAS = [
     {
         id: "arena",
         label: "Mob Arena",
-        record: { key: "89", name: "Best round", picture: "page:ClassIcons16" },
+        record: { key: "89", name: "Best round" },
         needs: () => readCList("RANDOlist[53]"),
-        pictures: [
-            MOB_SLOTS[0],
-            "town:Books",
-            DAMAGE,
-            "post-box:15",
-            MOB_SLOTS[1],
-            "page:Coins3",
-            "post-box:19",
-            COOKING,
-            MOB_SLOTS[2],
-            "post-box:20",
-            "town:Books",
-            "bubble:O1",
-            MOB_SLOTS[3],
-            "page:ClassIcons53",
-            "page:Coins3",
-            DAMAGE,
-        ],
     },
     {
         id: "crucible",
         label: "Crucible",
-        record: { key: "628", name: "Best Crucible round", picture: "page:ClassIcons50" },
+        record: { key: "628", name: "Best Crucible round" },
         needs: () => readCList("RANDOlist[115]"),
-        pictures: [
-            GREY_DNA,
-            "town:Owl",
-            RESEARCH,
-            SPELUNKING,
-            "page:LumiJel",
-            COOKING,
-            GREY_DNA,
-            "town:Kangaroo",
-            SPELUNKING,
-            RESEARCH,
-            "town:Seal",
-            GREY_DNA,
-            COOKING,
-            GREY_DNA,
-            "page:LumiJel",
-            "page:ClassIcons1",
-        ],
     },
 ];
 
@@ -111,7 +72,7 @@ const ArenaTab = () => {
         crucibleOpen.val = toInt(unlock, { min: 0 }) > 0;
         const words = toIndexedArray(texts ?? []);
         let at = 0;
-        const groups = ARENAS.map(({ id, label, record, pictures }, i) => {
+        const groups = ARENAS.map(({ id, label, record }, i) => {
             const path = `OptionsListAccount[${record.key}]`;
             const opened = openedBy(ctx, {
                 id: record.key,
@@ -126,21 +87,20 @@ const ArenaTab = () => {
             return {
                 id,
                 label,
-                columns: [6, 4],
+                words: true,
+                picture: BREEDING,
                 ...(id === "crucible" && {
                     note: () => (crucibleOpen.val ? "" : "Not open yet: a Menagerie unlock opens it"),
                 }),
                 flip: {
                     on: "Reach all",
                     did: "reached",
-                    picture: record.picture,
                     off: { label: "Clear all", verb: "Clear" },
                     ...opened.flip,
                 },
                 things: rounds.map((need, n) => ({
                     id: `${id}:${n}`,
                     name: bonusName(words[start + n]),
-                    picture: pictures[n] ?? record.picture,
                     need,
                     note: () => `Round ${need}`,
                     lines: [`From round ${need} of the ${label}.`],
@@ -152,10 +112,11 @@ const ArenaTab = () => {
             {
                 id: "records",
                 small: true,
+                words: true,
                 things: ARENAS.map(({ record }) => ({
                     id: record.key,
                     name: record.name,
-                    picture: record.picture,
+                    picture: BREEDING,
                     note: (round) => round.toLocaleString("en-US"),
                     fields: [
                         {

@@ -1,18 +1,21 @@
 /**
- * History › Config history: each settings change, newest first, like History › Changes. A line says the change in the
- * menu's words ("Pets: Pets+ on for 10 pets", "Autostart: Pets+ turned on"), with Undo (Undo all for several settings)
- * at its end; the picked line's settings, old → new, each with its own Undo, stand beside the list (detailSide.js). Saves less than 5 minutes apart are
- * one change. An undo puts the old values back through the settings save, so the game gets them, and a startup cheat
- * turned back is turned on or off in the game too; it is a change of its own ("Undo of 17:12"), so it can be undone.
- * "Your settings before 3.0" (the file an older injector wrote) is put back the same way.
+ * History › Settings: each change to the menu's settings, newest first under its day, like History › Game. A line says
+ * the change in the menu's words ("Pets: Pets+ on for 10 pets", "Autostart: Pets+ turned on"), with Undo (Undo all for
+ * several settings) at its end; the picked line's settings, old → new, each with its own Undo, stand beside the list
+ * (detailSide.js). Saves less than 5 minutes apart are one change. What the menu writes down by itself (`isOwnNote`) isn't
+ * shown, and no Undo here touches it. An undo puts the old values back through the settings save, so the game gets them,
+ * and a startup cheat turned back is turned on or off in the game too; it is a change of its own ("Undo of 17:12"), so it
+ * can be undone. "Your settings before 3.0" (the file an older injector wrote) is put back the same way.
  */
 import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
 import { Icons } from "../../assets/icons.js";
 import { fetchConfigHistory, undoConfigChange } from "../../services/api.js";
+import { hasPicture } from "../../services/pagePictures.js";
 import { configDescriptions } from "../../config/configDescriptions.js";
 import { AUTOMATIONS } from "../../menu/automations.js";
+import { cheatPicture } from "../../menu/cheatPictures.js";
 import { CHEAT_NAMES } from "../../menu/cheatNames.js";
 import { PAGE_RUNS, pageRowOf } from "../../menu/pageCheats.js";
 import { headingOf, injectorLabel, settingLabel } from "../../menu/menuModel.js";
@@ -22,9 +25,9 @@ import { AccountRow } from "./account/components/AccountRow.js";
 import { ListPanel } from "./account/tabShared.js";
 import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
-import { SHOWN, isPlain } from "./History.js";
+import { LineArt, SHOWN, Turned, changes } from "./History.js";
 import { SideHead, beside, usePicked } from "./detailSide.js";
-import { copyName as when, hhmm } from "./copyShared.js";
+import { DayList, byDay, copyName as when, dayName, hhmm } from "./copyShared.js";
 
 const { div, span, button, time, details, summary } = van.tags;
 
@@ -46,6 +49,15 @@ const KEPT = {
     outfits: () => "outfit bonuses",
 };
 
+/** What a page writes down by itself, that nobody pressed: the largest golden food stack the Wardrobe saw on a character. */
+const isOwnNote = ({ path }) => path.slice(0, 4).join(".") === "cheatConfig.wide.wardrobe.goldenfood";
+/** A change as the page shows it, without those notes; null where nothing else is in it. */
+const seen = (line) => {
+    const entries = line.entries.filter((entry) => !isOwnNote(entry));
+    return entries.length || line.id === BEFORE_3 ? { ...line, entries } : null;
+};
+
+const isPlain = (value) => typeof value === "number" || (typeof value === "string" && value.length <= 16);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 // A change's id is its copy's time with - for : ("2026-12-07T16-12-00-000Z").
@@ -208,6 +220,18 @@ const titleOf = (line) =>
               : `Undo of ${when(timeOfId(line.label.of))}`
           : sentence(line.entries[0]);
 
+/** A line's picture: its cheat's, or the place its setting is in; the menu's own drawing where the game has none. */
+const artOf = (line) => {
+    const [first] = line.entries;
+    if (line.id === BEFORE_3 || line.label?.kind === "undo" || !first) return LineArt("History");
+    if (first.path[0] === "startupCheats") {
+        const { picture, drawing } = cheatPicture(first.path[1]);
+        return LineArt(picture, drawing);
+    }
+    const place = Object.values(KEPT_BY).includes(placeOf(first.path)) ? "Player" : placeOf(first.path);
+    return LineArt(hasPicture(place) || Icons.System({ name: place }) ? place : "Settings");
+};
+
 /** Under a line's name: the rest of its change ("Autostart: Pets+ turned on · 2 more"). */
 const underOf = (line) => {
     if (line.id === BEFORE_3)
@@ -232,12 +256,13 @@ const refusalText = (answer) => {
 const Entry = (entry, canUndo, undoOne) =>
     div(
         { class: joinClasses("change-entry config-entry", entry.undoneAt && "is-undone-entry") },
-        span({ class: "change-entry__path config-entry__what", title: sentence(entry) }, sentence(entry)),
         span(
-            { class: "change-entry__values" },
-            span({ class: "change-entry__before" }, valueText(entry.before, entry.path)),
-            span({ class: "change-entry__arrow" }, "→"),
-            span({ class: "change-entry__after" }, valueText(entry.after, entry.path))
+            { class: "change-entry__words" },
+            span({ class: "change-entry__name config-entry__what", title: sentence(entry) }, sentence(entry)),
+            span(
+                { class: "change-entry__values" },
+                Turned({ before: valueText(entry.before, entry.path), after: valueText(entry.after, entry.path) })
+            )
         ),
         span(
             { class: "change-entry__who" },
@@ -279,7 +304,8 @@ const Line = (data, picked, reload) => {
     const left = () => data.val.entries.filter((entry) => !entry.undoneAt && entry.before !== undefined);
     const undoneAt = () => Math.max(0, ...data.val.entries.map((entry) => entry.undoneAt ?? 0));
 
-    const undo = async (paths) => {
+    // Undo all names what it puts back: a note the page keeps for itself (`seen`) isn't undone unseen with the rest.
+    const undo = async (paths = left().map(({ path }) => path)) => {
         if (state.val === "loading") return;
         picked.show(id());
         state.val = "loading";
@@ -348,24 +374,27 @@ const Line = (data, picked, reload) => {
                 datetime: () => new Date(data.val.time).toISOString(),
                 title: () => new Date(data.val.time).toLocaleString(),
             },
-            () => when(data.val.time)
+            () => hhmm(data.val.time)
         ),
+        () => artOf(data.val),
         span(
             { class: "account-row__titles change-group__titles" },
             span({ class: "account-row__bonus change-group__label" }, () => titleOf(data.val)),
-            span({ class: "account-row__name change-group__where" }, () => underOf(data.val))
-        ),
-        // One plain value's change reads on the line itself ("8 → 7").
-        span({ class: "change-group__change" }, () => {
-            const [entry] = data.val.entries;
-            if (isBefore3() || data.val.label || data.val.entries.length !== 1) return span();
-            if (!isPlain(entry.before) || !isPlain(entry.after)) return span();
-            return span(
-                span({ class: "change-group__before" }, valueText(entry.before, entry.path)),
-                span({ class: "change-entry__arrow" }, "→"),
-                span({ class: "change-group__after" }, valueText(entry.after, entry.path))
-            );
-        })
+            span(
+                { class: "account-row__name change-group__under" },
+                // One plain value's change reads on the line itself ("8 → 7").
+                span({ class: "change-group__change" }, () => {
+                    const [entry] = data.val.entries;
+                    if (isBefore3() || data.val.label || data.val.entries.length !== 1) return span();
+                    if (!isPlain(entry.before) || !isPlain(entry.after)) return span();
+                    return Turned({
+                        before: valueText(entry.before, entry.path),
+                        after: valueText(entry.after, entry.path),
+                    });
+                }),
+                span({ class: "change-group__where" }, () => underOf(data.val))
+            )
+        )
     );
 
     // Once all of it is undone the button goes: focus moves to the line's opener, never back to the top of the page.
@@ -452,34 +481,26 @@ export const ConfigHistory = () => {
     const warning = van.state("");
     const count = van.state(0);
     const picked = usePicked("The picked change");
-    const lines = new Map();
-    const list = div({ class: "change-log" });
-
-    // Lines keep their node (and Undo its focus) as the list is read again; new changes go on top.
-    const sync = (changes) => {
-        for (const change of changes) {
-            const line = lines.get(change.id);
-            if (line) line.data.val = change;
-            else {
-                const data = van.state(change);
-                lines.set(change.id, { data, node: Line(data, picked, load) });
-            }
+    // A heading per day. Lines keep their node (and Undo its focus) as the list is read again; new changes go on top.
+    const days = DayList();
+    const datas = new Map();
+    const sync = (all) => {
+        const shown = all.map(seen).filter(Boolean);
+        for (const change of shown) {
+            if (datas.has(change.id)) datas.get(change.id).val = change;
+            else datas.set(change.id, van.state(change));
         }
-        const ids = new Set(changes.map((change) => change.id));
-        for (const [id, line] of lines)
-            if (!ids.has(id)) {
-                line.node.remove();
-                lines.delete(id);
-            }
-        if (!ids.has(picked.openId.val)) picked.openId.val = null;
-        let at = list.firstChild;
-        for (const change of changes) {
-            const node = lines.get(change.id).node;
-            if (node === at) at = at.nextSibling;
-            else list.insertBefore(node, at);
-        }
-        count.val = changes.length;
-        picked.newestId.val = changes[0]?.id ?? null;
+        days.sync(
+            byDay(shown).map(([key, own]) => [
+                key,
+                { name: dayName(own[0].time), note: changes(own.length), startOpen: true, items: own },
+            ]),
+            ({ id }) => Line(datas.get(id), picked, load),
+            (id) => datas.delete(id)
+        );
+        if (!datas.has(picked.openId.val)) picked.openId.val = null;
+        count.val = shown.length;
+        picked.newestId.val = shown[0]?.id ?? null;
     };
 
     // Reads can overlap (an undo's read and a reopened tab's); only the newest one's answer is shown.
@@ -511,8 +532,8 @@ export const ConfigHistory = () => {
             div(
                 { class: "account-sub-tab-pane active history-pane config-history" },
                 AccountTabHeader({
-                    title: "Config history",
-                    description: "Each change to your settings, newest first. Undo puts back what it was before.",
+                    title: "Settings",
+                    description: "What you changed in the menu's settings. Undo puts it back.",
                 }),
                 () =>
                     warning.val
@@ -527,7 +548,7 @@ export const ConfigHistory = () => {
                                 subtitle: "Each change to your settings shows here, ready to undo.",
                             })
                           : span(),
-                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: list }), picked.side)
+                div({ class: "history-panel", hidden: () => !count.val }, ListPanel({ body: days.list }), picked.side)
             )
         )
     );
