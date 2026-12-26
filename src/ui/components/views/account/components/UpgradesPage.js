@@ -19,6 +19,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { gga, readGgaMany } from "../../../../services/api.js";
+import { tellPath } from "../../../../services/changeWords.js";
 import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
@@ -213,7 +214,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   `board`: its things are squares of a board that many to a line, each at its `place` ([column, row], from 1) with only
  *     its level on it: they have no pictures, their names stand on the right;
  *   `missing`: the words of a switch over the grid that leaves only the things that are off ("Missing only");
- *   `words`: its things have no pictures in the game: tiles of their names, with a level under those that have one;
+ *   `words`: its things have no pictures in the game: tiles of their names, with a level or their note under those that have one;
  *     `picture` stands for them on the right;
  *   `fits`: other words under its names that stand whole on one line ("Cloud Discover");
  *   `box`: its pictures' room in a tile ([width, height]), for ones that lie flat;
@@ -445,7 +446,7 @@ export const UpgradesPage = ({
             press,
             id: thing.id,
             name: thing.name,
-            small: Boolean(group.small),
+            small: Boolean(group.small && !group.words),
             note: () => {
                 if (group.board) return square(thing);
                 if (!has(thing)) return noteOf(thing);
@@ -637,7 +638,7 @@ export const UpgradesPage = ({
                     group.columns && "press-grid--own",
                     group.board && "press-grid--board",
                     group.words && "press-grid--words",
-                    group.words && group.things.some(has) && "has-levels",
+                    group.words && group.things.some((thing) => has(thing) || thing.note) && "has-levels",
                     isMany && "press-grid--many",
                     group.wraps && "press-grid--wraps"
                 ),
@@ -1098,20 +1099,26 @@ export const UpgradesPage = ({
     const jobPicker = () => {
         const all = jobs();
         if (all.length < 2) return span({ hidden: true });
+        // A pick has a picture only where the game has one of the very thing (a colour's essence), and then all have: one
+        // of its things in its place would say something else. Without, they are words, as the menu's other tabs are.
+        // Two picks with one picture say nothing apart either. "All" beside them shows one of all it changes.
+        const signs = all.map(({ id, group, set, things: own }) => {
+            if (id === ALL) return standsFor(own[0]);
+            const alone = all.filter((other) => other.id !== ALL && other.group === group).length === 1;
+            return (set ?? group.flip)?.picture ?? (alone ? group.picture : null);
+        });
+        const own = signs.filter((_, i) => all[i].id !== ALL);
+        const words = !signs.every(Boolean) || new Set(own).size < own.length;
         const box = choiceBox(all.length);
+        const many = all.length === 3 ? "is-three" : all.length > 3 && "is-many";
         return PressChoices({
             name: "Change all of",
-            className: joinClasses("press-jobs", all.length === 3 && "is-three", all.length > 3 && "is-many"),
-            options: all.map(({ id, group, things: own, label, set }, i) => {
-                // What the pick is (a kitchen's Fire), its group's sign, or one of its things: two picks of one group show two.
-                const nth = all.slice(0, i).filter((other) => other.group === group).length;
-                const src = () => {
-                    const sign = id !== ALL && ((set ?? group.flip)?.picture ?? group.picture);
-                    const thing = own[Math.min(nth, own.length - 1)];
-                    return wholeIn(sign || standsFor(thing), box, !sign && Boolean(thing.trim));
-                };
-                return { id, art: img({ alt: "", src }), label };
-            }),
+            className: joinClasses("press-jobs", words ? "is-words" : many),
+            options: all.map(({ id, label }, i) => ({
+                id,
+                art: words ? null : img({ alt: "", src: () => wholeIn(signs[i], box) }),
+                label,
+            })),
             picked: () => job()?.id,
             onPick: (id) => (pickedNow().val = id),
             disabled: (id) => isSearching() && !shownOf(all.find((each) => each.id === id)).length,
@@ -1274,6 +1281,23 @@ export const UpgradesPage = ({
             group.things.flatMap((thing) => (thing.fields ?? []).map((field) => ({ thing, field })))
         );
         for (const { thing, field } of fields) valueOf(thing, field).val = field.value;
+        // What History calls a value saved here, by itself or with all the others.
+        for (const { things } of found)
+            for (const { name, full = name, picture, fields: own = [], on } of things) {
+                const about = { name: full, ...(typeof picture === "string" && { picture }) };
+                for (const { path, label } of own)
+                    if (path)
+                        tellPath(path, own.length > 1 && label ? { ...about, name: `${full} · ${label}` } : about);
+                const [off, held] = on?.held ?? [0, 1];
+                if (on?.path)
+                    tellPath(on.path, {
+                        ...about,
+                        words: [
+                            [off, on.off ?? "Off"],
+                            [held, on.label ?? "On"],
+                        ],
+                    });
+            }
         for (const { thing, field } of fields)
             if (typeof field.max !== "function") maxOf(thing, field).val = field.max ?? null;
         // The first ones are asked before the grid shows, so no tile gains its picture's room later and moves.

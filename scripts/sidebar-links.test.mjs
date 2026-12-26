@@ -18,7 +18,7 @@ router.post("/api/open-url", async (req, res) => {
     if (refuse(url)) return res.status(500).json({ error: "Failed to open URL", details: "no browser" });
     res.json({ message: "URL opened successfully" });
 });
-await loadUi(router);
+const { store } = await loadUi(router);
 globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
 globalThis.document.addEventListener = () => {};
 const { Sidebar } = await importRepo("src/ui/components/Sidebar.js");
@@ -70,4 +70,18 @@ test("Discord and GitHub stand by name at the bottom, with the fold button after
     assert.equal(foot.children[2].attributes["aria-label"], "Collapse sidebar");
     const entries = find(sidebar, (node) => classOf(node).includes("menu-nav-btn")).map(text);
     assert.equal(entries.indexOf("Support"), entries.indexOf("History") + 1, "right under History");
+});
+
+test("History opens its first page, Game, right away, with Backups and Settings beside it", async () => {
+    const text = (node) => node.data ?? (typeof node === "string" ? node : (node.childNodes ?? []).map(text).join(""));
+    const sidebar = Sidebar();
+    const entries = () => find(sidebar, (node) => classOf(node).includes("menu-nav-btn"));
+    store.app.activeTab = "account-tab";
+    entries()
+        .find((node) => text(node) === "History")
+        .listeners.click({});
+    await settle();
+    assert.equal(store.app.activeTab, "history-tab", "the page is open");
+    const names = entries().map(text);
+    assert.deepEqual(names.slice(names.indexOf("Game"), names.indexOf("Game") + 3), ["Game", "Backups", "Settings"]);
 });

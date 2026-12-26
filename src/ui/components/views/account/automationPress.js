@@ -226,11 +226,19 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     /**
      * A grid of things: { id, name, picture ("kind:name", or a function), note, bare, trouble, search, detail(page),
      * onTile(node), scale (its own step), whole (never cut) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
-     * there is room. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
+     * there is room; `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
+     * Fire), and a thing's own picture stands on the right. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
      */
     page.group = (
         key,
-        { small = false, three = false, nine = false, box: most = small ? SMALL : box, scale: step = scale } = {}
+        {
+            small = false,
+            three = false,
+            nine = false,
+            words = false,
+            box: most = small ? SMALL : box,
+            scale: step = scale,
+        } = {}
     ) => {
         const tileWide = (width) => tileWidth(width, { three, most: nine ? 9 : 8 });
         const ids = van.state([]);
@@ -263,7 +271,10 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
         };
         const node = BoxGrid({
             box: () => own.val,
-            className: small ? "auto-small" : three ? "auto-three" : nine ? "auto-nine" : "",
+            className: joinClasses(
+                small ? "auto-small" : three ? "auto-three" : nine && "auto-nine",
+                words && "auto-words"
+            ),
         });
         let signature = null;
         const tileOf = (thing) => {
@@ -906,7 +917,13 @@ export const AutomationPress = ({
             stack: () => {
                 const pictured = shown().filter(({ picture }) => resolveValue(picture));
                 const working = pictured.filter((thing) => !thing.bare?.());
-                return working.length ? working : pictured;
+                // Things that share one picture show it once.
+                const looks = new Map();
+                for (const thing of working.length ? working : pictured) {
+                    const look = resolveValue(thing.picture);
+                    if (!looks.has(look)) looks.set(look, thing);
+                }
+                return [...looks.values()];
             },
             tools: (ask) => (bulk ? [bulk.tools(ask)].flat() : []),
             activeId,

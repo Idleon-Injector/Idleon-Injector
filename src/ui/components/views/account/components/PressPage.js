@@ -169,11 +169,14 @@ export const moveByKeys = (e, items) => {
         const from = shown[at].getBoundingClientRect();
         const boxes = shown.map((item) => item.getBoundingClientRect());
         const past = boxes.filter((box) => (down ? box.top >= from.bottom - 1 : box.bottom <= from.top + 1));
-        const line = down ? Math.min(...past.map((box) => box.top)) : Math.max(...past.map((box) => box.top));
+        // The next line starts at its first box; bigger ones beside it start higher or end lower (the printer's prints).
+        const tops = past.map((box) => box.top);
+        const line = past[tops.indexOf(down ? Math.min(...tops) : Math.max(...tops))];
+        const isOnLine = (box) => past.includes(box) && (down ? box.top < line.bottom : box.bottom > line.top);
         let nearest = Infinity;
         boxes.forEach((box, i) => {
             const off = Math.abs(box.left + box.width / 2 - from.left - from.width / 2);
-            if (Math.abs(box.top - line) > 1 || off >= nearest) return;
+            if (!isOnLine(box) || off >= nearest) return;
             nearest = off;
             to = i;
         });
@@ -444,8 +447,8 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
  *
  * @param {object} opts
  * @param {string} opts.name what is picked, for assistive technology
- * @param {{ id: *, art: Node, label: string | (() => string), note?: string, say?: string }[]} opts.options `say`: the
- *   label in full where it is short ("Tier 1")
+ * @param {{ id: *, art: Node | null, label: string | (() => string), note?: string, say?: string }[]} opts.options `say`: the
+ *   label in full where it is short ("Tier 1"); `art` null for a pick of words
  * @param {() => *} opts.picked
  * @param {(id: *) => boolean} [opts.on] in `picked`'s place where each choice is on or off by itself (a loadout's parts):
  *   every press counts then, and one that is on has the class `is-on`
@@ -479,7 +482,7 @@ export const PressChoices = ({
                     if (again || !isOn(id)) onPick(id, e.currentTarget);
                 },
             },
-            span({ class: "press-choice__art", "aria-hidden": "true" }, art),
+            art ? span({ class: "press-choice__art", "aria-hidden": "true" }, art) : null,
             span({ class: "press-choice__name" }, label),
             note ? span({ class: "press-choice__note" }, note) : null
         )

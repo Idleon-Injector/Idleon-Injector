@@ -429,10 +429,15 @@ test("a cape switched off leaves the vine and the Slab, so the game won't put it
 
 test("a Tome record with no field shows its value as plain text", async () => {
     const root = await openPage("src/ui/pages/world-4/tome/tome.js");
-    const row = rowNamed(root, "Statue Total LV");
-    assert.equal(byTag(row, "input").length, 0, "the Tome only counts it");
-    assert.equal(text(byClass(row, "tome-row__value")[0]), "791");
-    assert.ok(rowNamed(root, "Total Talent Max LV"), "the game's marks are taken off the names");
+    const record = tileNamed(root, "Statue Total LV");
+    assert.notEqual(record.nodeName, "button", "the Tome only counts it");
+    assert.equal(noteOf(root, "Statue Total LV"), "791");
+    assert.ok(tileNamed(root, "Total Talent Max LV"), "the game's marks are taken off the names");
+    assert.equal(
+        tileNamed(root, "Average kills for a Crystal Spawn").nodeName,
+        "button",
+        "one with a field is pressed"
+    );
 });
 
 test("Tome: Set all with a number a record can't hold writes no record, and the tray says which (#241)", async () => {
@@ -455,7 +460,7 @@ test("Tome: Set all with a number a record can't hold writes no record, and the 
 test("Tome: 0 on a 1 / x record says it can't be 0 and writes nothing", async () => {
     const before = gga.OptionsListAccount[202];
     const root = await openPage("src/ui/pages/world-4/tome/tome.js");
-    const row = rowNamed(root, "Average kills for a Crystal Spawn");
+    const row = await pressField(root, "Average kills for a Crystal Spawn");
     const field = byTag(row, "input")[0];
     field.listeners.focus?.({ target: field });
     field.value = "0";
@@ -474,7 +479,7 @@ test("Tome: record 94 shows its cap of 13, and Max writes it", async (t) => {
     t.after(() => (gga.OptionsListAccount[353] = before));
     gga.OptionsListAccount[353] = 3;
     const root = await openPage("src/ui/pages/world-4/tome/tome.js");
-    const row = rowNamed(root, MEMORY);
+    const row = await pressField(root, MEMORY);
     assert.match(text(byClass(row, "number-input__cap")[0]), /13/);
     click(buttonNamed(row, "Max"));
     await until(() => gga.OptionsListAccount[353] === 12, "Max to write 12 (the game shows 13)");
@@ -504,20 +509,22 @@ for (const answer of ["Stop at max", "Go past"])
         field.value = "1000000000";
         field.listeners.input({ target: field });
         click(buttonNamed(setAll, "Set all"));
-        await until(() => /^1 record has a max under 1,000,000,000\./.test(trayLine(root)), "the question");
+        await until(() => /^1 record has a max under 1B\./.test(trayLine(root)), "the question");
         click(buttonNamed(root, answer));
         await until(() => gga.OptionsListAccount[353] === 12, "record 94 to get 12 (13 shown)");
-        await until(() => fieldOf(rowNamed(root, MEMORY)).value === "13", "the row to show 13");
+        await until(() => noteOf(root, MEMORY) === "13", "the record to show 13");
     });
 
-test("Tome: Set all 0 gives record 94 its floor of 1, not 0", async (t) => {
+test("Tome: record 94 can't go under its floor of 1", async (t) => {
     const before = gga.OptionsListAccount[353];
     t.after(() => (gga.OptionsListAccount[353] = before));
     gga.OptionsListAccount[353] = 5;
     const root = await openPage("src/ui/pages/world-4/tome/tome.js");
-    const { linesIn } = await importRepo("src/ui/components/views/account/EditableNumberRow.js");
-    const line = linesIn(root).find((l) => text(byClass(l.row, "account-row__name")[0]) === MEMORY);
-    assert.equal(line.min, 1);
+    const row = await pressField(root, MEMORY);
+    typeAndEnter(row, fieldOf(row), "0");
+    await until(() => stateOf(row) === "error", "the row to refuse it");
+    assert.match(text(byClass(row, "save-state")[0]), /min 1/);
+    assert.equal(gga.OptionsListAccount[353], 5, "nothing written");
 });
 
 test("Eggs: Max all raises every egg in one press; Reset all asks first", async (t) => {
@@ -642,6 +649,14 @@ test("Jewels: a switch unlocks one jewel; Lock all asks first", async (t) => {
     await until(() => gga.Lab[14].every((jewel) => jewel === 0), "every jewel locked");
 });
 
+test("Arena: the game has no pictures of its bonuses, so tiles and picks are words with their round", async () => {
+    const root = await openPage("src/ui/pages/world-4/breeding/6-arena.js");
+    const grids = byClass(root, "press-grid");
+    assert.ok(grids.length > 1 && grids.every((grid) => /press-grid--words.* has-levels/.test(classes(grid))));
+    assert.match(text(byClass(root, "press-choices")[0]), /^Mob ArenaCrucible$/);
+    assert.equal(byClass(root, "press-choice__art").length, 0);
+});
+
 // What opens one after another as a number goes up: a switch moves that number, the ones before it with it.
 for (const [what, file, list, at] of [
     ["territory", "breeding/5-territory.js", "OptionsListAccount", 85],
@@ -653,7 +668,10 @@ for (const [what, file, list, at] of [
         t.after(() => (gga[list][at] = before));
         gga[list][at] = 0;
         const root = await openPage(`src/ui/pages/world-4/${file}`);
-        const tiles = byClass(root, "press-tile").filter((tile) => !classes(tile).includes("press-tile--small"));
+        // The number itself stands over them.
+        const tiles = byClass(root, "press-tile").filter(
+            (tile) => !classes(tile).includes("press-tile--small") && !text(tile).startsWith("Best")
+        );
         const nameAt = (i) => text(byClass(tiles[i], "press-tile__name")[0]);
         const closed = () => String(tiles.slice(0, 6).map((tile) => Number(classes(tile).includes("is-bare"))));
         assert.equal(closed(), "1,1,1,1,1,1", "none is open");

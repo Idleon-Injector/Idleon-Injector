@@ -18,7 +18,7 @@ import { RowTitles } from "./account/components/AccountRow.js";
 import { Said, replay, useSaid } from "../inPlace.js";
 import { clearCaches } from "./account/undo.js";
 import { CHARACTER_CHANGED, NO_CHARACTER, cleanName, normalCase } from "./account/accountShared.js";
-import { keyName } from "./SaveCopies.js";
+import { keyName } from "./saveKeyNames.js";
 
 const { div, span, button, a, kbd, pre, h4, dl, dt, dd } = van.tags;
 
@@ -173,7 +173,7 @@ const SaveCheck = () => {
             headSaid.say(
                 "done",
                 `${answer.before ? "Fixed." : "Already fixed."}${cleared ? "" : " Totals may be off. Refresh."}${
-                    answer.before ? " Undo it in History › Save copies." : ""
+                    answer.before ? " Undo it in History › Backups." : ""
                 }`
             );
         } catch (error) {

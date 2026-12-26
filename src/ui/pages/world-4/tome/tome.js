@@ -6,28 +6,47 @@
  *   cList.Tome[n][0]        - the record's name
  *   cList.NinjaInfo[32]     - the game's order of the records
  *
- * One list in the game's order. A record the injector can change has a field, written to where the game keeps the
- * value (TOME_EDITORS); the others show their value as plain text, since the Tome only counts them.
+ * Two parts, each in the game's order. A record the injector can change is pressed, and its field on the right writes
+ * to where the game keeps the value (TOME_EDITORS); the others show their value as plain text, since the Tome only
+ * counts them. The game has no pictures for records, so they are names and values alone; the right
+ * side has the Tome's own.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { AccountRow } from "../../../components/views/account/components/AccountRow.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
+import {
+    ACCOUNT,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressFrame,
+    PressList,
+    PressPart,
+    PressRest,
+    SetAllLevels,
+    useFailures,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
+import { shownBySearch } from "../../../menu/pageSearch.js";
 import {
     adjustFormattedIntInput,
     cleanName,
-    createStaticRowReconciler,
     getOrCreateState,
     largeFormatter,
     largeParser,
     resolveNumberInput,
+    useWriteStatus,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
@@ -187,74 +206,161 @@ const writeEditableValue = async (editor, nextValue) => {
     return typeof editor.normalize === "function" ? editor.normalize(nextValue) : nextValue;
 };
 
-const TomeEditableRow = ({ entry, valueState }) =>
-    EditableNumberRow({
-        valueState,
-        normalize: (rawValue) => normalizeEditableValue(rawValue, entry.editor),
-        write: (nextValue) => writeEditableValue(entry.editor, nextValue),
-        renderInfo: () => span({ class: "account-row__name" }, entry.name),
-        adjustInput: (rawValue, delta, currentValue) => adjustFormattedIntInput(rawValue, delta, currentValue ?? 0),
-        inputMode: "float",
-        inputProps: { formatter: largeFormatter, parser: largeParser },
-        cap: entry.editor.cap ?? null,
-        // Its write takes the value as the field shows it, so Set all saves through it; a value its record can't hold
-        // (0 in a 1 / x or 2 ^ x record) stops Set all before anything is written.
-        setAll: {
-            min: entry.editor.min ?? 0,
-            refuse: (value) => (gameValueOf(entry.editor, value) === null ? `${entry.name} can't be ${value}.` : null),
-        },
-    });
+// Four to a line beside the right side. The records have no pictures, so no room is kept for one.
+const GRID = { box: [0, 0], per: 4, small: true, atLeast: 200, longWords: true };
+const BOOK = "town:Tome";
+const recordWord = (n) => (n === 1 ? "record" : "records");
 
-// A record only the game counts: its value as plain text where a field would be.
-const TomeRow = ({ entry, valueState }) =>
-    AccountRow({
-        rowClass: "tome-row",
-        info: span({ class: "account-row__name" }, entry.name),
-        controls: span({ class: "tome-row__value" }, () => largeFormatter(valueState.val ?? 0)),
-    });
+// A record only the game counts: its value as plain text, found by the search like the others.
+const CountedRecord = ({ entry, valueState }) =>
+    div(
+        { class: "press-tile press-tile--small tome-counted", "data-search": entry.name },
+        span({ class: "press-tile__name" }, entry.name),
+        span({ class: "press-tile__note" }, () => largeFormatter(valueState.val ?? 0))
+    );
 
 const TomeTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Tome" });
     const valueStates = new Map();
-    const listNode = div();
-    const reconcileRows = createStaticRowReconciler(listNode);
+    const stateOf = ({ index }) => getOrCreateState(valueStates, index);
+    const records = van.state([]);
+    // Whether the game hands the Tome's picture over; without it no room is kept for one.
+    const pictures = van.state(true);
+    const bulk = useWriteStatus();
+    const press = usePress({ want: () => Promise.resolve(), whose: ACCOUNT });
+    const failures = useFailures(press);
+    const remake = useTiles(press);
+    const changed = div();
+    const counted = div();
 
-    const load = async () =>
+    const tile = (entry) =>
+        PressTile({
+            press,
+            id: entry.key,
+            name: entry.name,
+            small: true,
+            note: () => largeFormatter(stateOf(entry).val ?? 0),
+            failed: () => failures.on(entry.key),
+        });
+    const detail = (key) => {
+        const entry = records.rawVal.find((each) => each.key === key);
+        const { editor, name } = entry;
+        const row = EditableNumberRow({
+            valueState: stateOf(entry),
+            failure: failures.of(key),
+            normalize: (rawValue) => normalizeEditableValue(rawValue, editor),
+            write: (nextValue) => writeEditableValue(editor, nextValue),
+            renderInfo: () => span({ class: "press-field__word" }, "Record"),
+            rowClass: "press-values press-field",
+            more: false,
+            adjustInput: (rawValue, delta, currentValue) => adjustFormattedIntInput(rawValue, delta, currentValue ?? 0),
+            inputMode: "float",
+            inputProps: { formatter: largeFormatter, parser: largeParser, "aria-label": name },
+            cap: editor.cap ?? null,
+        });
+        row.setAttribute("data-change-label", name);
+        return div({ class: "press-lines" }, PressHead({ art: BigPicture(press, BOOK), name }), row);
+    };
+
+    const load = () =>
         run(async () => {
             const [rawValues, rawTomeRows, rawOrder] = await Promise.all([
                 gga(TOME_VALUES_PATH),
                 readCList("Tome"),
                 readCList("NinjaInfo[32]"),
+                loadArt("town", ["Tome"]),
             ]);
+            pictures.val = Boolean(art.get(BOOK));
             const entries = buildTomeEntries(rawValues, rawTomeRows, rawOrder);
-            reconcileRows(entries.map((entry) => entry.key).join("|"), () =>
-                entries.map((entry) => {
-                    const valueState = getOrCreateState(valueStates, entry.index);
-                    return entry.editor ? TomeEditableRow({ entry, valueState }) : TomeRow({ entry, valueState });
-                })
-            );
-            for (const entry of entries) getOrCreateState(valueStates, entry.index).val = entry.value;
+            for (const entry of entries) stateOf(entry).val = entry.value;
+            const own = entries.filter(({ editor }) => editor);
+            records.val = own;
+            remake({
+                key: entries.map(({ key }) => key),
+                side,
+                ids: own.map(({ key }) => key),
+                make: () => {
+                    changed.replaceChildren(BoxGrid(GRID, ...own.map(tile)));
+                    counted.replaceChildren(
+                        BoxGrid(
+                            GRID,
+                            ...entries
+                                .filter(({ editor }) => !editor)
+                                .map((entry) => CountedRecord({ entry, valueState: stateOf(entry) }))
+                        )
+                    );
+                },
+            });
         });
+
+    // ---- Nothing pressed: every record with a field ----
+    // Each one's write takes the value as its field shows it, so Set all saves through it; a value its record can't hold
+    // (0 in a 1 / x or 2 ^ x record) stops Set all before anything is written.
+    const lines = () =>
+        records.val
+            .filter(({ key }) => shownBySearch(press.tiles.get(key)?.node))
+            .map((entry) => ({
+                row: entry.key,
+                id: entry.key,
+                valueState: stateOf(entry),
+                max: entry.editor.cap ?? null,
+                min: entry.editor.min ?? 0,
+                write: (value) => writeEditableValue(entry.editor, value),
+                refuse: (value) =>
+                    gameValueOf(entry.editor, value) === null ? `${entry.name} can't be ${value}.` : null,
+            }));
+    const rest = PressRest({
+        press,
+        things: lines,
+        word: recordWord,
+        stack: () => [BOOK],
+        picture: (key) => key,
+        busy: () => bulk.status.val === "loading",
+        tools: (ask) => [
+            SetAllLevels({
+                press,
+                ask,
+                bulk,
+                lines,
+                word: recordWord,
+                isLevel: () => false,
+                big: true,
+                disabled: () => loading.val || !lines().length,
+                onDone: (result, all) => {
+                    if (result?.ok) all.forEach(({ id }) => failures.saved(id));
+                },
+            }),
+        ],
+    });
+    const list = PressList({
+        line: PressAllLine(press),
+        body: div(
+            { class: "tome-records" },
+            PressPart({ title: "Records you can change" }, changed),
+            PressPart({ title: "Counted by the game" }, counted)
+        ),
+    });
+    const side = PressSide({ press, list, name: "Record", rest, detail });
+    // Only the player's own Refresh takes back what failed.
+    const refresh = () => {
+        failures.clear();
+        rest.clear();
+        return load();
+    };
 
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Tome",
-        description: "Tome records. The ones with a field change where the game keeps them.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        description: "What the Tome has counted. Press a record to change it.",
+        reads: "the tome",
+        load: refresh,
+        busy: () => bulk.status.val === "loading",
         state: { loading, error },
-        loadingText: "Reading the tome",
-        errorTitle: "Couldn't read the tome",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                setAll: { word: (n) => (n === 1 ? "record" : "records"), placeholder: "Value" },
-                className: "field-columns tome-list",
-                body: listNode,
-            })
-        ),
+        pictures,
+        className: "tome-page",
+        list,
+        side,
     });
 };
 
