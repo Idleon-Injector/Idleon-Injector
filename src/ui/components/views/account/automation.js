@@ -49,6 +49,7 @@ import { saveFailureReason, useAutoSave } from "./autoSave.js";
 import { AccountRow } from "./components/AccountRow.js";
 import { ActionButton } from "./components/ActionButton.js";
 import { joinClasses, useWriteStatus } from "./accountShared.js";
+import { noCommas } from "../../../utils/numberFormat.js";
 import { AllToTool } from "./BulkActionBar.js";
 import { onScreen } from "../../../state/onScreen.js";
 import { useAccountLoad } from "./accountLoadPolicy.js";
@@ -668,7 +669,7 @@ const showStopAt = (item) => setNumberInputValue(item.draft, valueText(item.stop
 
 /** An item's typed stop-at as the number to save, null for none; throws the reason one can't be saved. */
 export const parseStopAt = (raw) => {
-    const text = String(raw ?? "").trim();
+    const text = noCommas(raw).trim();
     if (text === "") return null;
     // A number too big to store exactly would be saved as a different one.
     if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text)))
@@ -811,7 +812,7 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
     const number = mode === "float" ? `a number${range}, with one decimal at most` : `a whole number${range}`;
     const words = empty === null ? number : `${number}, or empty`;
     const parse = (raw) => {
-        const text = String(raw ?? "").trim();
+        const text = noCommas(raw).trim();
         if (text === "" && empty !== null) return null;
         const shape = mode === "float" ? /^\d+(\.\d)?$/ : /^\d+$/;
         // A number too big to store exactly would be saved as a different one.

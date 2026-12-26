@@ -492,6 +492,35 @@ test("a stop-at that isn't a whole number is refused at its field and nothing is
     assert.doesNotMatch(saveState("Royal Pebble"), /save-state--error/);
 });
 
+test("a stop-at typed key by key as 1.2M is 1,200,000, and one with a point or letters never saves as another number", async () => {
+    const input = field("Royal Pebble");
+    const press = (key) => metric("Royal Pebble").listeners.keydown({ key, target: input, preventDefault() {} });
+    const typeKeys = (word) => {
+        const target = { value: "" };
+        for (const key of word) {
+            target.value += key;
+            input.listeners.input({ target });
+        }
+    };
+    for (const word of ["2.5", "abc", "1.2"]) {
+        const before = updates.length;
+        typeKeys(word);
+        press("Enter");
+        await until(() => /save-state--error/.test(saveState("Royal Pebble")), `${word} to be refused`);
+        assert.equal(updates.length, before, word);
+        press("Escape");
+        await settle();
+    }
+    const before = updates.length;
+    typeKeys("1.2M");
+    press("Enter");
+    await until(() => updates.length > before, "the save");
+    assert.match(JSON.stringify(updates[updates.length - 1]), /"stopAt":1200000\b/);
+    input.listeners.input({ target: { value: "" } });
+    press("Enter");
+    await until(() => !/stopAt/.test(JSON.stringify(updates[updates.length - 1])), "no limit again");
+});
+
 test("quick switch flips save one after another, so the file keeps the last choice", async () => {
     const box = checkbox(pickRow("Golden Bramble"));
     const flips = [true, false, true].map((checked) => box.listeners.change({ target: { checked } }));
