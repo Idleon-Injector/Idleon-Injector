@@ -246,7 +246,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * (`note`, `mark`, `lines` that are functions, `write`, `disabled`) stays the first read's: it asks a state for what can
  * change, never what `read` had in hand.
  * A Thing is { id, name, full?, picture: "kind:name", instead?, looks?, trim?, moving?, words?, lines?, note?, mark?,
- * bare?, search?, fields?, on?, switches?, more?, remove? };
+ * bare?, search?, fields?, on?, switches?, more?, sideClass?, remove? };
  * one the game never gives a level (its max is 0) comes without fields.
  *   `instead`: the picture of one whose own the game may not have;
  *   `picture`: a function for one that changes with what the page holds, `looks` then every one it can be;
@@ -258,7 +258,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) }; `is()`
  *     in `value`'s place where a number or a list says it (the 12th territory is open once 12 are): `write` moves that;
  *   `switches`: more switches, as PressSwitch takes them (without `thing`);
- *   `more()`: what only this page has, as nodes under its fields;
+ *   `more()`: what only this page has, as nodes under its fields; `sideClass`: a class for what shows of it when pressed;
  *   `remove`: { label: "Remove", question, yes, write() } for one that can be taken away: a button that asks in its place.
  *     `write` runs in turn with the page's saves and throws an Error with the reason where it can't; the page reads the
  *     game again after it either way.
@@ -270,7 +270,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * what it counts as while the game has no place for it yet (a crop never held: 0), so Undo can put it back, `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
  * runs in turn with the page's other saves, and resolves to the value). A `max` or `min` that depends on what the page holds
- * is a function.
+ * is a function. `still`: what the game must still hold for it to save ([{ path, value }], the item in a slot).
  */
 export const UpgradesPage = ({
     title,
@@ -737,7 +737,10 @@ export const UpgradesPage = ({
     const save = async (thing, field, next) => {
         const saved = await inTurn(async () => {
             const write = async () => {
-                if (field.missing === undefined) return writeVerified(field.path, next);
+                if (field.missing === undefined)
+                    return writeVerified(field.path, next, { still: field.still }).catch((error) => {
+                        throw error.changedSince ? new Error("It changed in the game. Refresh.") : error;
+                    });
                 await writeManyVerified([{ path: field.path, value: next, missing: field.missing }]);
                 return next;
             };
@@ -895,7 +898,7 @@ export const UpgradesPage = ({
         if (fields.length === 1 && !fields[0].steps && !thing.on && !switches.length && !more.length && !thing.remove)
             return numberRow(thing, fields[0], true);
         return div(
-            { class: "press-lines" },
+            { class: `press-lines ${thing.sideClass ?? ""}` },
             PressHead(headOf(thing)),
             thing.on ? onSwitch(thing) : null,
             ...fields.filter(({ under }) => !under).map((field) => numberRow(thing, field, false)),

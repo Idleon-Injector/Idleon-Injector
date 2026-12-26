@@ -382,7 +382,7 @@ test("Hat Rack: a hat's name leads its picture and its big one, and what it adds
     const words = (tile) =>
         ["press-tile__name", "press-tile__note"].map((name) => spaced(text(byClass(tile, name)[0])).trim());
     const topper = "3rd Anniversary Ice Cream Topper";
-    assert.deepEqual(words(hatTile(root, hat(11))), [topper, "XP From Monsters % · Drop Rate %"]);
+    assert.deepEqual(words(hatTile(root, hat(11))), [topper, "XP From Monsters · Drop Rate"]);
     assert.deepEqual(words(hatTile(root, "InGameHat")), ["InGameHat", "Not a premium hat"]);
     assert.deepEqual(
         [hat(11), hat(1)].map((itemId) => onRack(root, itemId)),
@@ -1524,6 +1524,24 @@ test("Equinox: the Pingy penguins save the count the game reads", async (t) => {
     assert.equal(gga.OptionsListAccount[320], 7);
 });
 
+test("Equinox: Undo of a completed cloud the save held nothing for puts its progress back to 0", async (t) => {
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const before = gga.WeeklyBoss.h.d_0;
+    t.after(() => (gga.WeeklyBoss.h.d_0 = before));
+    delete gga.WeeklyBoss.h.d_0;
+    const root = await openPage("src/ui/pages/world-3/equinox/equinox.js", hasTiles);
+    const cloud = byClass(root, "press-tile").find((node) => text(node).startsWith("Greenstack 20"));
+    click(cloud);
+    await until(() => buttonIn(root, "Complete"), "the cloud on the right");
+    click(buttonIn(root, "Complete"));
+    await until(() => gga.WeeklyBoss.h.d_0 === 20, "the cloud completed");
+    let done;
+    await until(async () => (done = (await fetchChanges()).actions[0])?.entries[0].path.includes("d_0"), "the log");
+    await undoAction(done.id);
+    assert.equal(gga.WeeklyBoss.h.d_0, 0);
+});
+
 // CodeRabbit on #226: a count saved while the fill rate couldn't be read again said nothing, and the bar kept its old
 // rate; an odd value in the slot showed as 0.
 const EQUINOX = "src/ui/pages/world-3/equinox/equinox.js";
@@ -2206,6 +2224,28 @@ test("Cogs: Unlock takes off this spot's own flag, wherever the game has it by n
     } finally {
         gga.FlagsPlaced.splice(0, before[0].length, ...before[0]);
         [gga.FlagUnlock[flagged], gga.CogOrder[flagged]] = before.slice(1);
+    }
+});
+
+// Live test of the new pages: the Undo stood cut off over the cog's name, and would have locked a spot with a cog in it.
+test("Cogs: an Unlock's Undo goes once a cog is put on that spot", async () => {
+    const before = [gga.FlagUnlock[96], gga.CogOrder[228]];
+    [gga.FlagUnlock[96], gga.CogOrder[228]] = [0, "Blank"];
+    try {
+        const { popup, open } = await openCogs();
+        open(96);
+        const unlock = buttonIn(popup, "Unlock");
+        await until(() => !isDisabled(unlock), "the tiny spot's Unlock");
+        click(unlock);
+        const acts = byClass(popup, "cogs-acts")[0];
+        await until(() => gga.FlagUnlock[96] === -11 && !/is-another/.test(classes(acts)), "the Unlock and its Undo");
+        const editor = () => byClass(popup, "cogs-tiny-editor")[0];
+        await until(editor, "the tiny editor");
+        click(byClass(editor(), "pick-in-place__option")[0]);
+        await until(() => gga.CogOrder[228] !== "Blank", "the tiny cog");
+        await until(() => /is-another/.test(classes(acts)), "no Undo over the cog");
+    } finally {
+        [gga.FlagUnlock[96], gga.CogOrder[228]] = before;
     }
 });
 

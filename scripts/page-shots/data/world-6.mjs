@@ -67,6 +67,15 @@ const KNOWLEDGE = [
     ["Grievance_Garlands", 25, 1e28, 323.5, 0],
     ["Omnijade_Usable", 1, 1e20, 1e15, 0],
 ];
+// Some of Sneaking's items (CustomMaps.NjEQ): [kind, which of it, name, base, line, most].
+const NINJA_ITEMS = {
+    Blank: ["0", "0", "Nothing", "0", "0"],
+    NjItem1: ["0", "1", "Wig_Bandana", "A_hat", "filler"],
+    NjWep0: ["1", "1", "Wood_Nunchaku", "10", "0"],
+    NjTr0: ["2", "0", "Ninja_Log", "8", "If_detected,_+{%_chance_to_not_be_knocked_out", "13"],
+    NjTr9: ["2", "9", "Gold_Coin", "5", "If_in_Inventory,_all_ninjas_find_}x_Jade_Coins.", "100"],
+    NjGem0: ["4", "130", "Aquamarine", "40", "Hold_down_to_add_this_Gemstone_to_your_collection.", "10000"],
+};
 const KNOWLEDGE_LEVELS = { 13: 40, 14: 35, 12: 30, 15: 25, 8: 20, 16: 3, 7: 12, 2: 10, 11: 4 };
 const knowledgeLevel = (i) => KNOWLEDGE_LEVELS[i] ?? 0;
 const GOLD_FOOD_IDS = GOLD_FOODS.filter((_, i) => i % 3 === 2);
@@ -136,7 +145,12 @@ const computed = {
     _customBlock_CommaNotation: new Proxy({}, { get: (_, n) => String(Math.round(Number(n) * 100) / 100) }),
     _customBlock_timeDisp2: new Proxy({}, { get: (_, n) => `${Math.floor(Number(n) / 3600)}h` }),
     // The Knowledge price, without the game's discounts.
-    _customBlock_Ninja: { JadeUpgCost: (i) => KNOWLEDGE[i][2] * KNOWLEDGE[i][3] ** knowledgeLevel(i) },
+    _customBlock_Ninja: {
+        InvSpace: 39,
+        // The best level a ninja finds a weapon, a charm or a gemstone at, by the upgrade that raises it.
+        NLbonuses: (i) => ({ 6: 12, 7: 40, 10: 25, 11: 55, 12: 60 })[i] ?? 0,
+        JadeUpgCost: (i) => KNOWLEDGE[i][2] * KNOWLEDGE[i][3] ** knowledgeLevel(i),
+    },
     // The game's number text, keyed by the number: whole for "Big", two decimals for a multiplier.
     _customBlock_NotateNumber: new Proxy(
         {},
@@ -179,6 +193,18 @@ export default () => ({
         // [102][1] jade, [102][9] Jade upgrades bought (letters), [103] Ninja Knowledge levels, [104] beanstalk,
         // [107] charms unlocked.
         Ninja: {
+            // The ninjas' inventory: two charms, a gemstone and a hat, then empty slots.
+            ...Object.fromEntries(
+                list(40, (i) => [
+                    60 + i,
+                    [
+                        ["NjTr0", 30],
+                        ["NjTr9", 12],
+                        ["NjGem0", 5],
+                        ["NjItem1", 0],
+                    ][i] ?? ["Blank", 0],
+                ])
+            ),
             102: list(10, (i) => (i === 9 ? "_acdhkmqx" : i === 1 ? 42500000 : 0)),
             103: list(KNOWLEDGE.length, knowledgeLevel),
             104: list(GOLD_FOOD_IDS.length, (i) => (i < 9 ? 1 + (i % 3) : 0)),
@@ -198,7 +224,9 @@ export default () => ({
         TimeAway: { h: { ShopRestock: 43200 } },
         CustomMaps: {
             // Pristine charms: [?, index, name, ?, how to add it, bonus].
-            h: { NjEQ: h(Object.fromEntries(CHARMS.map((charm, i) => [`NjTrP${i}`, charm]))) },
+            h: {
+                NjEQ: h({ ...NINJA_ITEMS, ...Object.fromEntries(CHARMS.map((charm, i) => [`NjTrP${i}`, charm])) }),
+            },
         },
         // The game's caches: the Emperor's reward totals, the summoning win bonuses.
         DNSM: { h: { EmperorBon: list(12, (i) => i * 3), SummWinBonus: list(32, (i) => (i < 3 ? 8 - i : 0)) } },

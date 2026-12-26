@@ -161,7 +161,8 @@ const HatRackTab = () => {
             press,
             id: hat.itemId,
             name: hat.name,
-            note: () => words(hat) || "\u00a0",
+            // The right side says it with its %; here a % would stand on a line of its own.
+            note: () => words(hat)?.replaceAll(" %", "") || "\u00a0",
             picture: hat.itemId,
             art: () => pictureIn(`item:${hat.itemId}`, HAT),
             search: `${hat.bonus ?? ""} ${hat.itemId}`,
@@ -213,7 +214,7 @@ const HatRackTab = () => {
             each: new Map(next.map(({ itemId, name }) => [itemId, name])),
             make: () =>
                 tilesNode.replaceChildren(
-                    BoxGrid({ box: HAT, per: 7, atLeast: 96, longWords: true }, ...next.map(tile))
+                    BoxGrid({ box: HAT, per: 7, atLeast: 96, longWords: true, wraps: true }, ...next.map(tile))
                 ),
         });
     };

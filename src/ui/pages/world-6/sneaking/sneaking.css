@@ -1,0 +1,25 @@
+/* A pressed inventory slot (ninjaItems.js): Remove, then why it didn't work; an empty one what was there, then the list. */
+.ninja-tools {
+    margin-top: 14px;
+}
+.ninja-removed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 40px;
+    font-size: 0.9375rem;
+    color: var(--c-text-muted);
+}
+.ninja-said {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    color: var(--c-danger-soft-text);
+}
+.ninja-said:empty {
+    margin: 0;
+}
+/* Not the room of the Jade Emporium's long words over an item's level: Remove would go under the cheats. */
+.press-page .press-side__stage.has-head-room .press-side__one .ninja-slot > .press-head {
+    min-height: calc(var(--press-box-h, 190) * 1px);
+}
