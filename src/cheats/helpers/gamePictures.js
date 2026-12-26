@@ -12,7 +12,8 @@ import { getMonsterStill } from "./petPictures.js";
 // EquipmentHats38 the item's own icon, as the inventory shows it, talent 10 UISkillIcon10, royal 3 the Royal Armory's
 // resource RGres3). World 4's, each by the number its own screen draws it with (game 146, checked 2026-12-22): meal n
 // (Meals[0][n]), spice n (Meals[3][n]), egg by rarity (Breeding[0][slot], from 1), breeding upgrade n (Breeding[2][n + 1]:
-// the game's first upgrade has none), chip n (Lab[15][n]) and jewel n (Lab[14][n]). The Account's and the Classes', each
+// the game's first upgrade has none), gene n (PetGenes[n], as a mob in a fight shows it once it is ready; game 146), chip n
+// (Lab[15][n]) and jewel n (Lab[14][n]). The Account's and the Classes', each
 // by the number the game draws it with (game 146, checked 2026-12-22): vault upgrade n (UpgVault[n]), event shop item n
 // (NinjaInfo[39][2 * n]), Ballot bonus n (NinjaInfo[38][3 * n]) and Meritocracy bonus n (NinjaInfo[41][3 * n]); task: a
 // merit shop upgrade by its own file (TaskShopDesc[world][n][10], "Sa1") or an achievement ("AchA1": World 1's first, 70 a
@@ -42,6 +43,7 @@ const FILES = {
     spice: "CookingSpice",
     egg: "PetEgg",
     "breeding-upgrade": "PetUpg",
+    gene: "GeneReady",
     chip: "ConsoleChip",
     jewel: "ConsoleJwl",
     vault: "VaultUpg",

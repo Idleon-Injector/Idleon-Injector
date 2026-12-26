@@ -12,9 +12,13 @@ const { gga } = game;
 let resize = () => {};
 globalThis.ResizeObserver = class {
     constructor(changed) {
-        resize = changed;
+        this.changed = changed;
     }
-    observe() {}
+    observe(node) {
+        // The pick lists watch their own size.
+        if (!String(node.attributes?.class ?? "").includes("press-items")) resize = this.changed;
+    }
+    unobserve() {}
     disconnect() {}
 };
 const pageKeys = new Set();

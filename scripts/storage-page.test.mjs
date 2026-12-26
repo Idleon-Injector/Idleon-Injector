@@ -510,7 +510,8 @@ test("Change item on a stack starts from its amount, and saves nothing typed bef
     const field = byClass(chest.card(), "press-field").pop();
     assert.equal(elements(field).find((node) => node.nodeName === "input").value, "7");
     await click(chest.button("Another item"));
-    await click(chest.button("Cancel"));
+    assert.ok(await optionOf(chest, "Copper"), "the list stands open again");
+    await click(byClass(chest.card(), "pick-in-place__close").pop());
     assert.match(chest.words(), /Copper Ore.*Slot 1.*Remove/s);
     assert.deepEqual(chestIs(1), ["Copper", 7, {}]);
 });

@@ -709,6 +709,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         press.close();
         if (back && from) from.focus({ preventScroll: true });
     };
+    press.leave = () => leave(true);
     press.enter = () =>
         requestAnimationFrame(() =>
             [...stage.querySelectorAll("button, input")]
@@ -966,7 +967,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         "touchstart",
         (e) => {
             from = null;
-            if (!press.sheet.rawVal || e.touches.length > 1 || side.scrollTop > 0 || e.target.closest("input")) return;
+            if (
+                !press.sheet.rawVal ||
+                e.touches.length > 1 ||
+                side.scrollTop > 0 ||
+                e.target.closest("input, .pick-in-place__list")
+            )
+                return;
             from = { x: e.touches[0].clientX, y: e.touches[0].clientY, since: e.timeStamp, by: 0 };
         },
         { passive: true }
