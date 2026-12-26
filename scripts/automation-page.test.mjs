@@ -518,9 +518,8 @@ test("a stop-at typed key by key as 1.2M is 1,200,000, and one with a point or l
     press("Enter");
     await until(() => updates.length > before, "the save");
     assert.match(JSON.stringify(updates[updates.length - 1]), /"stopAt":1200000\b/);
-    input.listeners.input({ target: { value: "" } });
-    press("Enter");
-    await until(() => !/stopAt/.test(JSON.stringify(updates[updates.length - 1])), "no limit again");
+    await until(() => /save-state--success/.test(saveState("Royal Pebble")), "the save to end");
+    await typeStopAt("Royal Pebble", "");
 });
 
 test("quick switch flips save one after another, so the file keeps the last choice", async () => {
