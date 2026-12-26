@@ -70,3 +70,30 @@ test("a read-only number says when it has no cap, so its cap's room stays free",
     assert.ok(classes(null).includes("capped-value--no-cap"));
     assert.ok(!classes(10).includes("capped-value--no-cap"));
 });
+
+// Live test of the new pages: a whole-number field dropped the point of "1.2M" as it was typed, so 12M was saved, 2.5
+// was 25, and "abc" was no number at all.
+test("what is typed key by key is never another number: short forms are read whole, a fraction rounds, words stay", async () => {
+    const left = async (mode, keys, leave = "blur") => {
+        const value = van.state("7");
+        const field = NumberInput({ value, mode, onIncrement: () => (value.val = String(Number(value.val) + 1)) });
+        const [, input, raise] = field.childNodes.filter((node) => /^(input|button)$/i.test(node.nodeName));
+        input.value = "";
+        for (const key of keys) {
+            input.value += key;
+            input.listeners.input({ target: input });
+        }
+        if (!keys) input.listeners.input({ target: input });
+        if (leave === "+") raise.listeners.click({});
+        else input.listeners[leave]({ key: "Enter", target: input });
+        await drawn();
+        return value.val;
+    };
+    const each = (mode) =>
+        Promise.all(["1.2M", "8.44Q", "2.5", "12,345", "1,5", "abc", "", "-3"].map((keys) => left(mode, keys)));
+    assert.deepEqual(await each("int"), ["1200000", "8440000000000000", "3", "12345", "1,5", "abc", "", "-3"]);
+    assert.deepEqual(await each("float"), ["1200000", "8440000000000000", "2.5", "12345", "1,5", "abc", "", "-3"]);
+    assert.equal(await left("any", "8.44Q"), "8.44Q", "its page checks the text itself");
+    assert.equal(await left("int", "8.44Q", "keydown"), "8440000000000000", "Enter, before the row saves");
+    assert.equal(await left("int", "2.5", "+"), "4", "+ goes on from the number typed");
+});
