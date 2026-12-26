@@ -13,7 +13,7 @@
  * When setting a building level, write both TowerInfo[i] and TowerInfo[i + 27].
  *
  * A grid in the game's order, in its three kinds. A pressed building shows on the right with its level; with none pressed
- * the same place maxes the ones the top bar's search shows (components/PressLevels.js). The Cogs tab has no right side.
+ * the same place maxes the ones the top bar's search shows (components/PressLevels.js). The Cogs tab has its own.
  */
 
 /*
@@ -32,7 +32,8 @@
  *   gga.CogMap[0..251].h            - stat fields per slot (a-k); each key is a named bonus
  *   cList.CogMatrices               - the spots each reach covers, as [columns, rows] away
  *
- * Side-rail UI slots (96-119) map to CogOrder[228-251] (tiny cog range): two rows under the board.
+ * Side-rail UI slots (96-119) map to CogOrder[228-251] (tiny cog range): 12 at each side of the board, as in the game.
+ * The board is drawn with the game's own pieces (kind `cog` of game-pictures): its wood squares and each cog by its name.
  * A board cog's kind, reach and stats are its name and stats: every change writes both together (saveCog).
  * FlagReq formula for main slots: 25 * cList.FlagReqs[index].
  * FlagReq formula for side slots:
@@ -55,9 +56,18 @@ import { ActionButton } from "../../../components/views/account/components/Actio
 import { TabbedList } from "../../../components/views/account/tabShared.js";
 import { EmptyState } from "../../../components/EmptyState.js";
 import { AccountRow, RowTitles } from "../../../components/views/account/components/AccountRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PressFrame } from "../../../components/views/account/components/PressParts.js";
+import {
+    ACCOUNT,
+    PressHead,
+    PressSide,
+    bigBox,
+    layersIn,
+    pictureIn,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import { PressFrame, PressRest } from "../../../components/views/account/components/PressParts.js";
+import { readPeople } from "../../../components/views/account/components/PressFaces.js";
 import { usePressLevels } from "../../../components/views/account/components/PressLevels.js";
 import {
     buildNodes,
@@ -77,15 +87,15 @@ import {
 } from "../../../components/views/account/accountShared.js";
 
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
+import { NOTHING, art, artReady, loadArt } from "../../../services/gamePictures.js";
 import { Icons } from "../../../assets/icons.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
 import { SaveState, saveStateClass, useAutoSave } from "../../../components/views/account/autoSave.js";
 import { NumberInput, getNumberInputLiveRaw, setNumberInputValue } from "../../../components/NumberInput.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
-import { StepPicker } from "../../../components/views/account/components/StepPicker.js";
 
-const { div, button, span, p } = van.tags;
+const { div, button, span, p, img } = van.tags;
 
 const MAIN_COLS = 12;
 const MAIN_ROWS = 8;
@@ -254,89 +264,53 @@ export const reachOf = (pattern, spot, matrices) => {
         .map(([x, y]) => x + MAIN_COLS * y);
 };
 
-// The cogs' pictures: line shapes in the kind's colour, never the game's art. A cog has more teeth the better its kind;
-// the mark inside says its reach.
-const svgTag = van.tags("http://www.w3.org/2000/svg");
-const MARKS = {
-    up: "M12 14.5v-5M9.8 11.6 12 9.4l2.2 2.2",
-    down: "M12 9.5v5M9.8 12.4 12 14.6l2.2-2.2",
-    left: "M14.5 12h-5M11.6 9.8 9.4 12l2.2 2.2",
-    right: "M9.5 12h5M12.4 9.8 14.6 12l-2.2 2.2",
-    row: "M8.8 12h6.4",
-    column: "M12 8.8v6.4",
-    adjacent: "M12 9.6v4.8M9.6 12h4.8",
-    diagonal: "m10.3 10.3 3.4 3.4M13.7 10.3l-3.4 3.4",
-};
-const teeth = (n, r1, r2, c = 12) =>
-    Array.from({ length: n }, (_, i) => {
-        const a = (i / n) * Math.PI * 2 + Math.PI / n;
-        const at = (r) => `${(c + Math.cos(a) * r).toFixed(2)} ${(c + Math.sin(a) * r).toFixed(2)}`;
-        return `M${at(r1)}L${at(r2)}`;
-    }).join("");
-const dot = (cx, cy, r = 0.7) => svgTag.circle({ cx, cy, r, fill: "currentColor" });
-const picture = (tone, ...shapes) =>
-    svgTag.svg(
-        {
-            viewBox: "0 0 24 24",
-            class: `cogs-pic cogs-pic--${tone}`,
-            fill: "none",
-            stroke: "currentColor",
-            "stroke-width": "1.6",
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-            "aria-hidden": "true",
-        },
-        ...shapes
-    );
-const cogShape = (tone, count, mark) =>
-    picture(tone, svgTag.circle({ cx: 12, cy: 12, r: 6 }), svgTag.path({ d: teeth(count, 6, 8.6) }), mark);
-const reachMark = (pattern, plain) => {
-    if (pattern === "corners") return svgTag.g(dot(10, 10), dot(14, 10), dot(10, 14), dot(14, 14));
-    return MARKS[pattern] ? svgTag.path({ d: MARKS[pattern] }) : plain;
-};
-
-/** A spot's picture, from the name and stats in it; null for an empty spot. */
-const CogPicture = (id, stats = {}) => {
-    const name = String(id ?? "Blank");
-    if (name === "Blank") return null;
-    if (isPlayerCog(name))
-        return picture(
-            "player",
-            svgTag.circle({ cx: 12, cy: 9, r: 3.2 }),
-            svgTag.path({ d: "M6 19c0-3.3 2.7-6 6-6s6 2.7 6 6" })
-        );
-    if (/^CogZA0[0-3]$/.test(name)) {
-        // A quarter of the Yin cog: the four make one round cog as a 2×2 square.
-        const part = Number(name.slice(-1));
-        const cx = part % 2 ? 2 : 22;
-        const cy = part > 1 ? 2 : 22;
-        return picture("yin", svgTag.circle({ cx, cy, r: 15 }), svgTag.circle({ cx, cy, r: 8 }));
+/** The spot beside `index`, `by` -1 to the left and 1 to the right, over the board's edges and its tiny sides; null past them. */
+export const spotBeside = (index, by) => {
+    if (index < MAIN_SLOT_COUNT) {
+        const [column, row] = [(index % MAIN_COLS) + by, Math.floor(index / MAIN_COLS)];
+        if (column >= 0 && column < MAIN_COLS) return index + by;
+        const from = by < 0 ? LEFT_SIDE_START : LEFT_SIDE_START + SIDE_SLOT_COUNT;
+        return from + Math.floor(((row + 0.5) * SIDE_SLOT_COUNT) / MAIN_ROWS);
     }
-    if (name.startsWith("CogSm"))
-        return picture("tiny", svgTag.circle({ cx: 12, cy: 12, r: 4 }), svgTag.path({ d: teeth(6, 4, 6.4) }));
-    const kind = cogKind(name);
-    if (kind === "Y") return cogShape("yang", 6, dot(12, 12, 1.6));
-    if (kind === "C")
-        return cogShape("jeweled", 9, reachMark(stats.h, svgTag.path({ d: "M12 9.4 14.6 12 12 14.6 9.4 12Z" })));
-    const plain = svgTag.circle({ cx: 12, cy: 12, r: 1.8 });
-    if (kind === null) return cogShape("other", 8, plain);
-    return cogShape(`tier-${kind}`, [7, 8, 10, 12][Number(kind)], reachMark(stats.h, plain));
+    const isLeft = index < LEFT_SIDE_START + SIDE_SLOT_COUNT;
+    if (isLeft !== by > 0) return null;
+    const row = Math.floor((((index - LEFT_SIDE_START) % SIDE_SLOT_COUNT) + 0.5) * (MAIN_ROWS / SIDE_SLOT_COUNT));
+    return row * MAIN_COLS + (isLeft ? 0 : MAIN_COLS - 1);
 };
 
-const FlagMark = () =>
-    svgTag.svg(
-        {
-            viewBox: "0 0 24 24",
-            class: "cogs-flag",
-            fill: "none",
-            stroke: "currentColor",
-            "stroke-width": "2",
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-            "aria-hidden": "true",
+// The game's own pieces, each by the end of its file's name (CogSq1 is "Sq1"): a spot that takes cogs, one that is locked,
+// one with a flag, and the tiny ones of the board's sides.
+const SQUARES = { open: "Sq1", locked: "Sq0", flag: "FLflag" };
+const TINY_SQUARES = { open: "Sq_S1", locked: "Sq_S0", flag: "FLflagS1" };
+const YIN = ["ZA00", "ZA01", "ZA02", "ZA03"];
+// A pick's list: each option with its cog's picture (press-page.css, tabbed-list.css).
+const LIST = "press-items pick-in-place--pictures cogs-list";
+const cogFile = (id) => String(id).slice("Cog".length);
+/** Asks the game for the pictures of what stands in these spots, by the names in CogOrder. */
+const loadCogs = (ids) => {
+    const cogs = ids.filter((id) => String(id).startsWith("Cog")).map(cogFile);
+    return loadArt("cog", [...new Set([...Object.values(SQUARES), ...Object.values(TINY_SQUARES), ...cogs])]);
+};
+// Painted at twice the game's size and shown as big as the spot is, so it stays sharp on any window.
+const TWICE = 2;
+const PIECE = {
+    cog: [94, 94],
+    tiny: [90, 90],
+    square: [84, 86],
+    "tiny-square": [60, 62],
+    face: [72, 72],
+    option: [36, 36],
+};
+const STEP = { face: null, option: 1 };
+const Piece = (what, key) =>
+    img({
+        class: `cogs-piece cogs-piece--${what}`,
+        alt: "",
+        src: () => {
+            const now = key();
+            return now ? pictureIn(now, PIECE[what], STEP[what] ?? TWICE) : NOTHING;
         },
-        svgTag.path({ d: "M7 20V5M7 5h9l-2 3.5 2 3.5H7" })
-    );
+    });
 
 const isMainSlot = (index) => index >= 0 && index < MAIN_SLOT_COUNT;
 const isSideSlot = (index) => index >= MAIN_SLOT_COUNT && index < TOTAL_SLOT_COUNT;
@@ -423,17 +397,26 @@ const renderWriteStatus = (statusState, labels, reason) =>
  * One of the cog's values as the shared value row: what it is, what it means under it, and its field or pick.
  * `save` (a useAutoSave) saves this row on its own; `state` only shows one that a group of rows shares.
  */
-const CogsEditorRow = ({ stat, name, meaning, inputNode, save = null, state = save, rowProps = {}, extraClass = "" }) =>
+const CogsEditorRow = ({
+    stat,
+    name,
+    meaning = null,
+    inputNode,
+    save = null,
+    state = save,
+    rowProps = {},
+    extraClass = "",
+}) =>
     AccountRow({
         rowClass: () =>
             joinClasses(
-                "account-row--value",
+                "press-values press-field cogs-field",
                 typeof extraClass === "function" ? extraClass() : extraClass,
                 state && saveStateClass(state.status.val, state.undo)
             ),
         rowProps: { "data-stat": stat, ...(save?.handlers ?? {}), ...rowProps },
-        info: RowTitles({ bonus: name, name: meaning }),
-        controls: [state ? SaveState(state) : null, inputNode],
+        info: RowTitles(meaning ? { bonus: name, name: meaning } : { name }),
+        controls: [state ? SaveState({ ...state, className: "save-state--inline" }) : null, inputNode],
     });
 
 // A value the game holds that can't be changed here, as the row's text.
@@ -449,7 +432,6 @@ const CogsTab = () => {
     const slotValues = Array.from({ length: TOTAL_SLOT_COUNT }, () => van.state(0));
     const slotCaps = Array.from({ length: MAIN_SLOT_COUNT }, () => van.state(0));
     const flaggedSlots = van.state(new Set());
-    const flagsRaw = van.state([]);
     // Lock and Unlock wait for a read of the board that worked: before it, every slot reads as locked and no flag is
     // known, so an Unlock would leave the slot's flag behind.
     const loaded = van.state(false);
@@ -457,6 +439,8 @@ const CogsTab = () => {
     const cogMapStats = Array.from({ length: TOTAL_SLOT_COUNT }, () => van.state({}));
     // The game's CogMatrices: for each reach that isn't a row or column, the spots it reaches as [columns, rows] away.
     const matrices = van.state([]);
+    // The account's characters by name: each stands on the board with its class's picture, as on the other pages.
+    const people = van.state(new Map());
     const activeCogName = van.state("Blank");
     const activeCogNameStatus = van.state("idle");
     const cogNameCache = new Map();
@@ -559,6 +543,7 @@ const CogsTab = () => {
                 Object.assign(stats, next);
             else cogMapStats[index].val = next;
             if (nextId !== id) {
+                void loadCogs([nextId]);
                 cogOrders[index].val = nextId;
                 if (activeSlot.val === index) void refreshActiveCogName(index);
             }
@@ -606,13 +591,15 @@ const CogsTab = () => {
     const load = async () => {
         movedAt.val = null;
         return run(async () => {
-            const [rawUnlock, rawCaps, rawFlags, rawCogOrder, rawCogMap, rawMatrices] = await Promise.all([
+            const [rawUnlock, rawCaps, rawFlags, rawCogOrder, rawCogMap, rawMatrices, who] = await Promise.all([
                 gga("FlagUnlock"),
                 readCList("FlagReqs"),
                 gga("FlagsPlaced"),
                 gga("CogOrder"),
                 gga("CogMap"),
                 matrices.rawVal.length ? matrices.rawVal : readCList("CogMatrices"),
+                // Only their pictures: a board without them still works.
+                readPeople().catch(() => []),
             ]);
 
             const unlockArr = toIndexedArray(rawUnlock ?? []);
@@ -622,8 +609,7 @@ const CogsTab = () => {
             const cogMapArr = toIndexedArray(rawCogMap ?? []);
             const nextSlotValues = Array.from({ length: TOTAL_SLOT_COUNT }, (_, i) => toNum(unlockArr[i]));
             const nextSlotCaps = Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => toNum(capArr[i]));
-            const nextFlagsRaw = [...flagsArr];
-            const nextFlaggedSlots = new Set(nextFlagsRaw.map((v) => toNum(v)).filter((v) => v >= 0));
+            const nextFlaggedSlots = new Set(flagsArr.map((v) => toNum(v, -1)).filter((v) => v >= 0));
             const nextCogOrders = Array.from({ length: TOTAL_SLOT_COUNT }, (_, i) => {
                 const cogIdx = getCogOrderIndex(i);
                 return cogOrderArr[cogIdx] ?? "Blank";
@@ -632,6 +618,10 @@ const CogsTab = () => {
                 const cogIdx = getCogOrderIndex(i);
                 return cloneCogMapStats(cogMapArr[cogIdx]);
             });
+
+            // Asked before the board shows, so its pieces come up together.
+            await loadCogs(nextCogOrders);
+            people.val = new Map(who.map(({ name, picture }) => [name, picture]));
 
             // Another cog: another name or other stats. New values alone are the same cog's.
             const another = (i) =>
@@ -649,7 +639,6 @@ const CogsTab = () => {
             matrices.val = toIndexedArray(rawMatrices ?? []).map((row) => toIndexedArray(row).map(toIndexedArray));
 
             flaggedSlots.val = nextFlaggedSlots;
-            flagsRaw.val = nextFlagsRaw;
             loaded.val = true;
             if (activeSlot.val !== null) {
                 void refreshActiveCogName(activeSlot.val);
@@ -664,20 +653,14 @@ const CogsTab = () => {
         await runLockWrite(async () => {
             // The flag goes first: if that fails the slot is as it was, and if the slot's write fails the flag's
             // removal stays, so the press can be tried again either way.
-            if (flaggedSlots.val.has(index)) {
-                const arr = flagsRaw.val;
-                const pos = arr.findIndex((v) => toNum(v) === index);
-                if (pos >= 0) {
-                    const flagPath = `FlagsPlaced[${pos}]`;
-                    await writeToSlot(index, flagPath, -1);
-                    const newRaw = [...arr];
-                    newRaw[pos] = -1;
-                    flagsRaw.val = newRaw;
-                    const newFlagged = new Set(flaggedSlots.val);
-                    newFlagged.delete(index);
-                    flaggedSlots.val = newFlagged;
-                }
+            // Where it stands comes from the game: one moved there since the read would be another spot's.
+            const flags = toIndexedArray((await gga("FlagsPlaced")) ?? []).map((spot) => toNum(spot, -1));
+            const pos = flags.indexOf(index);
+            if (pos >= 0) {
+                await writeToSlot(index, `FlagsPlaced[${pos}]`, -1);
+                flags[pos] = -1;
             }
+            flaggedSlots.val = new Set(flags.filter((spot) => spot >= 0));
 
             await writeToSlot(index, `FlagUnlock[${index}]`, next);
             slotValues[index].val = next;
@@ -714,6 +697,7 @@ const CogsTab = () => {
                         } finally {
                             if (pendingTiny.get(index) === newId) pendingTiny.delete(index);
                         }
+                        void loadCogs([newId]);
                         cogOrders[index].val = newId;
                         if (activeSlot.val === index) void refreshActiveCogName(index);
                     },
@@ -754,6 +738,15 @@ const CogsTab = () => {
         gemNames.val = names.map((name) => name.replace(/ Cog$/, ""));
     };
 
+    // Each pick's options show the cog it would make. Asked once the pick opens, not with every pressed cog.
+    const artFor = (cogId) => () => Piece("option", () => `cog:${cogFile(cogId)}`);
+    const withArt = (pick, ids) => {
+        pick.opener.addEventListener("click", () => void loadCogs(ids()));
+        return pick;
+    };
+    // Whose list is open ("kind", "gem", "reach", "add", "type"): it stands in the other rows' place (cogs.css).
+    const openPick = van.state("");
+
     const renderTinyEditor = (index) => {
         const tinySave = tinySaveFor(index);
         void readTinyTypeNames();
@@ -762,6 +755,25 @@ const CogsTab = () => {
             setNumberInputValue(tinyTierInput, String(Math.max(1, Math.min(TINY_COG_MAX_TIER, tier))));
             void tinySave.save();
         };
+
+        const typeName = (of) => tinyTypeNames.val[of] ?? of;
+        const types = [...TINY_COG_TYPES];
+        const cogOf = (of) => `CogSm${of}${getTinyTier(getSlotCogId(index)) ?? 0}`;
+        const type = withArt(
+            PickInPlace({
+                name: "Tiny type",
+                opener: () => typeName(tinyTypeInput.val),
+                options: () => types.map((of) => ({ id: of, label: typeName(of), art: artFor(cogOf(of)) })),
+                picked: () => tinyTypeInput.val,
+                onPick: (picked) => {
+                    tinyTypeInput.val = picked;
+                    return tinySave.save();
+                },
+                panelClass: LIST,
+            }),
+            () => types.map(cogOf)
+        );
+        van.derive(() => (openPick.val = type.isOpen() ? "type" : ""));
 
         return div(
             {
@@ -773,23 +785,12 @@ const CogsTab = () => {
                 stat: "type",
                 name: "Tiny type",
                 meaning: "What the tiny cog adds to",
-                inputNode: StepPicker({
-                    name: "Tiny type",
-                    steps: [...TINY_COG_TYPES].map((type) => ({
-                        value: type,
-                        label: () => tinyTypeNames.val[type] ?? type,
-                    })),
-                    picked: () => tinyTypeInput.val,
-                    onPick: (type) => {
-                        tinyTypeInput.val = type;
-                        void tinySave.save();
-                    },
-                }),
+                inputNode: type.opener,
             }),
+            type.panel,
             CogsEditorRow({
                 stat: "tier",
                 name: "Tiny tier",
-                meaning: `1 to ${TINY_COG_MAX_TIER}`,
                 inputNode: NumberInput({
                     value: tinyTierInput,
                     mode: "int",
@@ -803,24 +804,25 @@ const CogsTab = () => {
         );
     };
 
-    // The cog buttons by slot, so Escape can give focus back to the cog it opened.
-    const slotButtons = [];
+    // Its own right side beside the board (PressSide), as the page's other tab has one for the buildings.
+    const press = usePress({ whose: ACCOUNT });
+    // Closed by its cross, by Escape or by going back: the spot closes with it.
+    van.derive(() => press.open.val === null && activeSlot.rawVal !== null && (activeSlot.val = null));
 
     const openSlot = (index, event) => {
         activeSlot.val = index;
+        press.all.val = false;
+        press.open.val = String(index);
         movedAt.val = null;
         syncTinyInputsFromSlot(index);
         void refreshActiveCogName(index);
-        // Pressed from the keyboard (a click with no pointer), focus goes to the editor, so Tab reaches its fields
-        // next instead of the rest of the board. A mouse press scrolls nothing: the next cog stays under the pointer.
-        // After VanJS shows it: its update was queued first.
-        if (event?.detail === 0) setTimeout(() => editor.focus());
+        // From the keyboard (a click no pointer made) the keys go on in what it opened.
+        if (event?.detail === 0) press.enter?.();
     };
 
-    const closeSlot = (backToCog = false) => {
-        const index = activeSlot.val;
+    const closeSlot = () => {
         activeSlot.val = null;
-        if (backToCog && index !== null) slotButtons[index].focus({ preventScroll: true });
+        press.close();
     };
 
     // The spots the open cog's boosts reach, washed on the board.
@@ -850,45 +852,80 @@ const CogsTab = () => {
         return `${spotName(index)}: ${what}`;
     };
 
-    const renderSlot = (index) =>
-        (slotButtons[index] = button(
+    // What a spot holds as a picture's key: a cog's own piece, or a character's class.
+    const pieceOf = (index) => {
+        const id = getSlotCogId(index);
+        if (id === "Blank") return "";
+        return isPlayerCog(id) ? `class:${people.val.get(id.slice("Player_".length)) ?? 1}` : `cog:${cogFile(id)}`;
+    };
+    const squareOf = (index) => {
+        const squares = isMainSlot(index) ? SQUARES : TINY_SQUARES;
+        const open = getSlotState(slotValues[index].val) === "unlocked";
+        return `cog:${flaggedSlots.val.has(index) ? squares.flag : open ? squares.open : squares.locked}`;
+    };
+
+    const renderSlot = (index) => {
+        const tiny = !isMainSlot(index);
+        const node = button(
             {
                 type: "button",
                 class: () =>
                     joinClasses(
                         "cogs-slot",
+                        tiny && "cogs-slot--tiny",
                         `cogs-slot--${getSlotState(slotValues[index].val)}`,
                         getSlotCogId(index) !== "Blank" && "cogs-slot--filled",
                         activeSlot.val === index && "cogs-slot--selected",
                         reached.val.has(index) && "cogs-slot--reached"
                     ),
                 "data-spot": index,
-                // The slot opens its editor under the board; pressed again, it closes it.
-                "aria-expanded": () => String(activeSlot.val === index),
-                "aria-controls": "cogs-editor",
+                // Its cog opens on the right; pressed again, it closes.
+                "aria-pressed": () => String(activeSlot.val === index),
                 "aria-label": () => spotLabel(index),
                 title: () => spotLabel(index),
+                tabindex: "-1",
                 onclick: (e) => (activeSlot.val === index ? closeSlot() : openSlot(index, e)),
             },
-            () => CogPicture(getSlotCogId(index), cogMapStats[index].val) ?? span(),
-            () => (flaggedSlots.val.has(index) ? FlagMark() : span())
-        ));
+            Piece(tiny ? "tiny-square" : "square", () => squareOf(index)),
+            Piece(tiny ? "tiny" : "cog", () => (isPlayerCog(getSlotCogId(index)) ? "" : pieceOf(index))),
+            tiny ? null : Piece("face", () => (isPlayerCog(getSlotCogId(index)) ? pieceOf(index) : ""))
+        );
+        // Escape and the arrow keys find the spot as a page's tiles are found.
+        const tile = { node, picture: "", near: van.state(false) };
+        press.tiles.set(String(index), tile);
+        press.watch(node, tile);
+        return node;
+    };
 
-    // The board as the game lays it out, 12 by 8; the 24 tiny cog spots of its two sides as two rows under it.
-    const boardPane = div(
-        { class: "cogs-scroll" },
+    // The board as the game lays it out: 12 by 8, with 12 tiny cog spots down each of its sides.
+    const tinyColumn = (from, name) =>
         div(
-            { class: "cogs-board", "data-board": "" },
-            div(
-                { class: "cogs-grid", role: "group", "aria-label": "Cog board" },
-                ...Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => renderSlot(i))
-            ),
-            div({ class: "cogs-board__label", "aria-hidden": "true" }, "Tiny cogs"),
-            div(
-                { class: "cogs-grid cogs-grid--tiny", role: "group", "aria-label": "Tiny cogs" },
-                ...Array.from({ length: SIDE_SLOT_COUNT * 2 }, (_, i) => renderSlot(LEFT_SIDE_START + i))
-            )
-        )
+            { class: "cogs-side", role: "group", "aria-label": name },
+            ...Array.from({ length: SIDE_SLOT_COUNT }, (_, i) => renderSlot(from + i))
+        );
+    // Without the game's pictures the spots are plain squares.
+    const isPlain = van.derive(() => {
+        void artReady.val;
+        return !art.get(`cog:${SQUARES.open}`);
+    });
+    // Left and Right go to the spot beside: down a tiny column, the next one in the page's order stands below. The other
+    // keys are the list's (moveByKeys).
+    const toBeside = (e) => {
+        const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        if (!by || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const beside = spotBeside(Number(e.target.closest(".cogs-slot").dataset.spot), by);
+        if (beside !== null) press.tiles.get(String(beside)).node.focus();
+    };
+    const boardPane = div(
+        { class: () => joinClasses("cogs-board", isPlain.val && "is-plain"), onkeydown: toBeside },
+        tinyColumn(LEFT_SIDE_START, "Tiny cogs, left"),
+        div(
+            { class: "cogs-grid", role: "group", "aria-label": "Cog board" },
+            ...Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => renderSlot(i))
+        ),
+        tinyColumn(LEFT_SIDE_START + SIDE_SLOT_COUNT, "Tiny cogs, right")
     );
 
     // What a cog's panel shows: its kind, reach and stats for a board cog that can be changed; its values alone for
@@ -1073,15 +1110,57 @@ const CogsTab = () => {
         };
         void readGemNames();
 
+        // The cog each pick would make it, by name: its picture stands before the pick's words.
+        const asKind = (key) => cogIdFor(key, toKind(stats(), key).stats, id());
+        const asReach = (pattern) => cogIdFor(kindKey(), toReach(stats(), pattern).stats, id());
+        const reaches = () => kindByKey(kindKey())?.reach ?? [];
+        const kind = withArt(
+            PickInPlace({
+                name: "Kind",
+                opener: () => kindByKey(pending.kind.val ?? kindKey())?.name ?? "",
+                options: () => KINDS.map(({ key, name }) => ({ id: key, label: name, art: artFor(asKind(key)) })),
+                picked: () => pending.kind.val ?? kindKey(),
+                onPick: (key) => {
+                    reach.close();
+                    return pickAndSave("kind", key, kindSave, (now, nowId) => {
+                        const { stats: next, said } = toKind(now, key);
+                        return { stats: next, id: cogIdFor(key, next, nowId), said };
+                    });
+                },
+                panelClass: LIST,
+            }),
+            () => KINDS.map(({ key }) => asKind(key))
+        );
+        const gemOf = () => pending.gem.val ?? Number(/^CogCry([0-5])$/.exec(id())?.[1] ?? -1);
+        const gemName = (gem) => gemNames.val[gem] ?? `Gem ${gem + 1}`;
+        const gem = withArt(
+            PickInPlace({
+                name: "Gem",
+                opener: () => (gemOf() < 0 ? "" : gemName(gemOf())),
+                options: () =>
+                    GEMS.map((each) => ({ id: String(each), label: gemName(each), art: artFor(`CogCry${each}`) })),
+                picked: () => String(gemOf()),
+                onPick: (picked) =>
+                    pickAndSave("gem", Number(picked), gemSave, (now, nowId) => {
+                        // Made another kind by a save before this one: a gem would make it jeweled again.
+                        if (cogKind(nowId) !== "C") throw new Error("Only Jeweled cogs have a gem.");
+                        return { stats: now, id: `CogCry${picked}` };
+                    }),
+                panelClass: LIST,
+            }),
+            () => GEMS.map((each) => `CogCry${each}`)
+        );
+
         const reach = PickInPlace({
             name: "Reach",
             opener: () => (stats().h === undefined ? "Nothing" : (REACH[stats().h]?.name ?? stats().h)),
             options: () => [
-                { id: "none", label: "Nothing", note: "No boosts" },
-                ...(kindByKey(kindKey())?.reach ?? []).map((pattern) => ({
+                { id: "none", label: "Nothing", note: "No boosts", art: artFor(asReach("none")) },
+                ...reaches().map((pattern) => ({
                     id: pattern,
                     label: REACH[pattern].name,
                     note: REACH[pattern].words,
+                    art: artFor(asReach(pattern)),
                 })),
             ],
             picked: () => pending.reach.val ?? stats().h ?? "none",
@@ -1090,8 +1169,9 @@ const CogsTab = () => {
                     const { stats: next, said } = toReach(now, pattern);
                     return { stats: next, id: cogIdFor(cogKind(nowId), next, nowId), said };
                 }),
-            panelClass: "row-detail cogs-list",
+            panelClass: LIST,
         });
+        withArt(reach, () => ["none", ...reaches()].map(asReach));
         const reachRow = CogsEditorRow({
             stat: "reach",
             name: "Reach",
@@ -1132,7 +1212,7 @@ const CogsTab = () => {
                 if (outcome.ok) setTimeout(() => statsHost.querySelector(`[data-stat="${key}"] input`)?.focus());
                 return outcome;
             },
-            panelClass: "row-detail cogs-list",
+            panelClass: LIST,
         });
         const addRow = div(
             {
@@ -1144,48 +1224,24 @@ const CogsTab = () => {
             add.panel
         );
 
+        const picks = { kind, gem, reach, add };
+        van.derive(() => {
+            openPick.val = Object.keys(picks).find((which) => picks[which].isOpen()) ?? "";
+        });
+
         return [
-            CogsEditorRow({
-                stat: "kind",
-                name: "Kind",
-                meaning: "Which cog it is",
-                inputNode: StepPicker({
-                    name: "Kind",
-                    className: "cogs-kinds",
-                    steps: KINDS.map((kind) => ({ value: kind.key, label: kind.name })),
-                    picked: () => pending.kind.val ?? kindKey(),
-                    onPick: (key) => {
-                        reach.close();
-                        return pickAndSave("kind", key, kindSave, (now, nowId) => {
-                            const { stats: next, said } = toKind(now, key);
-                            return { stats: next, id: cogIdFor(key, next, nowId), said };
-                        });
-                    },
-                }),
-                state: kindSave,
-            }),
+            CogsEditorRow({ stat: "kind", name: "Kind", inputNode: kind.opener, state: kindSave }),
+            kind.panel,
             CogsEditorRow({
                 stat: "gem",
                 name: "Gem",
-                meaning: "Its jewel",
-                inputNode: StepPicker({
-                    name: "Gem",
-                    className: "cogs-gems",
-                    steps: GEMS.map((gem) => ({ value: gem, label: () => gemNames.val[gem] ?? `Gem ${gem + 1}` })),
-                    picked: () => pending.gem.val ?? Number(/^CogCry([0-5])$/.exec(id())?.[1] ?? -1),
-                    onPick: (gem) =>
-                        pickAndSave("gem", gem, gemSave, (now, nowId) => {
-                            // Made another kind by a save before this one: a gem would make it jeweled again.
-                            if (cogKind(nowId) !== "C") throw new Error("Only Jeweled cogs have a gem.");
-                            return { stats: now, id: `CogCry${gem}` };
-                        }),
-                }),
+                inputNode: gem.opener,
                 state: gemSave,
                 rowProps: { hidden: () => kindKey() !== "C" },
             }),
+            div({ hidden: () => kindKey() !== "C" }, gem.panel),
             reachRow,
             reach.panel,
-            div({ class: "cogs-sub" }, "Stats"),
             statsHost,
             addRow,
             p(
@@ -1309,7 +1365,12 @@ const CogsTab = () => {
         status: shownLockStatus,
         variant: "danger",
         // Only the change the slot can take shows: Lock on an unlocked slot, Unlock on the others.
-        buttonProps: { hidden: () => getSlotState(slotValues[getActiveIndex()].val) !== "unlocked" },
+        // An unlocked slot with something in it can't be locked: nothing shows then.
+        buttonProps: {
+            hidden: () =>
+                getSlotState(slotValues[getActiveIndex()].val) !== "unlocked" ||
+                getSlotCogId(getActiveIndex()) !== "Blank",
+        },
         disabled: () => {
             const index = getActiveIndex();
             return (
@@ -1337,56 +1398,89 @@ const CogsTab = () => {
         onClick: () => lockAndHandOver(true),
     });
 
-    // The editor opens in place, under the board, as one group of the page's value rows: the cog's picture and its
-    // game name on the group's line, where it sits, Lock and Unlock at its end, then the cog's rows.
+    // The pressed cog on the right: big, its name, where it stands, its rows, and Lock or Unlock under them. A part of a Yin
+    // cog shows the whole one it belongs to.
+    const bigPicture = () => {
+        const index = getActiveIndex();
+        const id = getSlotCogId(index);
+        const box = bigBox(press);
+        if (YIN.includes(cogFile(id)))
+            return layersIn(
+                YIN.map((part, i) => [`cog:${part}`, 47 * (i % 2), 47 * Math.floor(i / 2)]),
+                [94, 94],
+                box
+            );
+        return pictureIn(id === "Blank" ? squareOf(index) : pieceOf(index), box);
+    };
     const editor = div(
         {
             id: "cogs-editor",
             class: "cogs-editor",
+            "data-pick": () => openPick.val,
+            hidden: () => activeSlot.val === null,
             role: "region",
             "aria-label": () => `Cog at ${spotName(getActiveIndex())}`,
             tabindex: "-1",
-            hidden: () => activeSlot.val === null,
         },
-        AccountSection({
-            title: [
-                span({ class: "cogs-editor__pic" }, () => {
-                    const index = getActiveIndex();
-                    return CogPicture(getSlotCogId(index), cogMapStats[index].val) ?? span();
-                }),
-                span(cogTitle),
-            ],
-            meta: [
-                span({ class: "cogs-editor__state" }, stateWords),
-                renderWriteStatus(
-                    shownLockStatus,
-                    { loading: "Saving…", success: "Saved", error: "Couldn't save" },
-                    () => (activeSlot.val !== null && movedAt.val === activeSlot.val ? COGS_MOVED : "")
-                ),
-                lockButton,
-                unlockButton,
-            ],
-            body: editorHost,
-        })
+        PressHead({ art: img({ alt: "", src: bigPicture }), name: cogTitle, lines: [stateWords] }),
+        editorHost,
+        div(
+            // Its Undo is the spot's the press was for: over another one it hides (cogs.css).
+            { class: () => joinClasses("press-acts cogs-acts", activeSlot.val !== lockSlot.val && "is-another") },
+            lockButton,
+            unlockButton,
+            renderWriteStatus(shownLockStatus, { loading: "Saving…", success: "Saved", error: "Couldn't save" }, () =>
+                activeSlot.val !== null && movedAt.val === activeSlot.val ? COGS_MOVED : ""
+            )
+        )
     );
 
-    const node = div({ class: "cogs-tab" }, boardPane, editor);
-    // Escape closes the editor and gives focus back to its cog. Escape in a field holding a draft only puts the
-    // game's value back (the row does that), and an open pick closes itself first.
-    // The field's text as Escape reached the tab, before its row put the game's value back.
-    let escapeFrom;
-    node.addEventListener("keydown", (e) => (escapeFrom = e.target.value), true);
-    node.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || e.defaultPrevented || activeSlot.val === null || e.target.value !== escapeFrom)
-            return;
-        e.preventDefault();
-        closeSlot(true);
+    // It waits here, in the page: VanJS lets go of a node that isn't in it.
+    const node = div({ class: "cogs-tab" }, boardPane, div({ hidden: true }, editor));
+
+    // With no spot pressed: how the board stands. Automation arranges it.
+    const onBoard = van.derive(() =>
+        Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => i).filter((i) => getSlotCogId(i) !== "Blank")
+    );
+    const openSpots = () =>
+        slotValues.slice(0, MAIN_SLOT_COUNT).filter(({ val }) => getSlotState(val) === "unlocked").length;
+    const rest = PressRest({
+        press,
+        things: () => onBoard.val,
+        word: () => "on the board",
+        label: () => `${onBoard.val.length || "Nothing"} on the board`,
+        // Three that differ, the first in front.
+        stack: () => {
+            const kinds = new Map(onBoard.val.map((i) => [pieceOf(i), i]));
+            YIN.forEach((part) => kinds.delete(`cog:${part}`));
+            return [...kinds.values()].slice(0, 3);
+        },
+        artOf: (i, box) => pictureIn(pieceOf(i), box),
+        where: () => `${openSpots()} of ${MAIN_SLOT_COUNT} spots unlocked`,
+        tools: () => [],
     });
+    /** Its right side, beside the page's `list`; `on` says whether its tab is open. */
+    const sideFor = (list, on) => {
+        // One editor for every spot, moved to the pressed one's place: a save that ends later still finds its fields.
+        const side = PressSide({
+            press,
+            list,
+            name: "Cog",
+            rest: div({ class: "cogs-room" }, rest),
+            detail: (id) => div({ class: "cogs-room", "data-cog-room": id }),
+            on,
+        });
+        van.derive(() => {
+            const id = press.open.val;
+            if (id !== null) queueMicrotask(() => side.querySelector(`[data-cog-room="${id}"]`)?.append(editor));
+        });
+        return side;
+    };
 
     load();
 
-    // The board and its editor as the Cogs tab's content; the Workbench page reads it with the buildings.
-    return { node, load, loading, error, close: () => closeSlot() };
+    // The board as the Cogs tab's content; the Workbench page reads it with the buildings.
+    return { node, load, loading, error, sideFor, press, close: closeSlot };
 };
 
 const BUILDING_COUNT = 27;
@@ -1571,7 +1665,7 @@ const WorkbenchTab = () => {
         state: { loading, error },
         pictures: buildings.pictures,
         list: buildings.list,
-        side: buildings.side,
+        side: [buildings.side, cogs.sideFor(buildings.list, () => activeId.val === "cogs" && !cogs.error.val)],
     });
 };
 
