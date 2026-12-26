@@ -19,3 +19,7 @@
 .ninja-said:empty {
     margin: 0;
 }
+/* Not the room of the Jade Emporium's long words over an item's level: Remove would go under the cheats. */
+.press-page .press-side__stage.has-head-room .press-side__one .ninja-slot > .press-head {
+    min-height: calc(var(--press-box-h, 190) * 1px);
+}

@@ -187,6 +187,7 @@ export const useNinjaItems = () => {
                     id: `slot-${slot}`,
                     search: () => (item === EMPTY ? "" : "Sneaking item"),
                     bare: () => item === EMPTY,
+                    sideClass: "ninja-slot",
                     more: () => Slot({ slot, item, defs, best, inTurn, reload }),
                 };
                 if (item === EMPTY)
