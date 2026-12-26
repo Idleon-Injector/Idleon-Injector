@@ -18,6 +18,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readGgaEntries } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
@@ -58,6 +59,8 @@ const { div } = van.tags;
 
 const RACK_PATH = "Spelunk[46]";
 const SLAB_HISTORY_PATH = "Cards[1]";
+// What History says of the rack; the Slab only goes along.
+const COUNTED = { word: (hats) => countWord(hats, "on the rack") };
 const ITEM_DEFS_PATH = "ItemDefinitionsGET.h";
 
 const normalizeRackIds = (rawRack) =>
@@ -279,7 +282,7 @@ const HatRackTab = () => {
     // The game refuses the Slab write ("changed since") if it added to the Slab after the read, so nothing it added
     // is written over; the page reads the game again and the next flip starts from that.
     const writeSlab = (slabRead, next) =>
-        writeManyVerified([{ path: SLAB_HISTORY_PATH, value: next, expect: slabRead }]);
+        writeManyVerified([{ path: SLAB_HISTORY_PATH, value: next, expect: slabRead, says: { beside: true } }]);
     // Every eligible hat on the rack goes in the Slab, so one an earlier add placed but couldn't add there (it
     // failed between the two writes) is added by the next add.
     const addToSlab = async ({ slab, slabRead }, rack) => {
@@ -297,7 +300,8 @@ const HatRackTab = () => {
             if (rack.includes(itemId))
                 await writeVerified(
                     RACK_PATH,
-                    rack.filter((id) => id !== itemId)
+                    rack.filter((id) => id !== itemId),
+                    { says: COUNTED }
                 );
         });
 
@@ -307,7 +311,7 @@ const HatRackTab = () => {
             if (!toAdd.length) return { cancelled: true };
             // The whole rack in one write: Undo all puts the old one back (a new place alone has no old value).
             const rack = [...lists.rack, ...toAdd];
-            await writeManyVerified([{ path: RACK_PATH, value: rack, expect: lists.rackRead }]);
+            await writeManyVerified([{ path: RACK_PATH, value: rack, expect: lists.rackRead, says: COUNTED }]);
             await addToSlab(lists, rack);
             return { ok: true };
         });

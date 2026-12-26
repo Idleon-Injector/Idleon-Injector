@@ -2,6 +2,7 @@
  * The save's own keys in a player's words: a backup's line, what it compares, a value of History that has no name of its
  * own. As the menu names their systems; a key the game adds later is split into its words ("AchieveReg" → "Achieve reg").
  */
+import { listText } from "../../services/changeWords.js";
 
 const KEY_NAMES = {
     AFKtarget: "What characters fight",
@@ -143,7 +144,5 @@ export const keysText = (keys) => {
     const told = keys.filter((key) => !SMALL.has(key));
     const names = [...new Set(told.map(keyName))];
     if (!names.length) return "Small changes";
-    const [last, ...first] = [...names].reverse();
-    if (names.length <= 3) return first.length ? `${first.reverse().join(", ")} and ${last}` : last;
-    return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+    return listText(names);
 };

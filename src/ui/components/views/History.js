@@ -11,7 +11,7 @@ import { VIEWS } from "../../state/constants.js";
 import { Icons } from "../../assets/icons.js";
 import { fetchChanges, readCList } from "../../services/api.js";
 import { changesVersion } from "../../services/changeLog.js";
-import { listsFor, wordsOf } from "../../services/changeWords.js";
+import { lineOf, listsFor } from "../../services/changeWords.js";
 import { hasPicture } from "../../services/pagePictures.js";
 import { menuTree } from "../../menu/pageRegistry.js";
 import { PagePicture } from "../PagePicture.js";
@@ -37,8 +37,13 @@ export const changes = (n) => `${n} ${n === 1 ? "change" : "changes"}`;
 // The undo's own words ("changed since: now 12") start a line of their own here.
 const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-/** Old → new in words; one of them alone where the other isn't known; "Changed" where only the game reads either. */
-export const Turned = ({ before, after }) => {
+/**
+ * Old → new in words; one of them alone where the other isn't known; "Changed" where only the game reads either. Of
+ * several things (`things`) which they are, and what all of them have now.
+ */
+export const Turned = ({ things = null, before, after }) => {
+    if (things !== null)
+        return after === null ? span({ class: "change-turn" }, things) : Turned({ before: things, after });
     if (after === null) return span({ class: "change-turn" }, "Changed");
     if (before === null) return span({ class: "change-turn" }, "Set to ", span({ class: "change-turn__after" }, after));
     return span(
@@ -61,36 +66,17 @@ const systemOf = ({ place }) => {
     return place?.view === VIEWS.ACCOUNT_OPTIONS.id ? "Account Options" : "History";
 };
 
-/**
- * What a line is called: the words of what was pressed ("Kitchen 1 · Speed"). A slot says of what ("4_Fiona · Chip slot
- * 2"), and what went into it stands under the name already.
- */
-const titleOf = (action, words) => {
-    const [entry] = action.entries;
-    if (action.entries.length === 1 && entry.says?.name) return entry.says.name;
-    if (!action.label) return action.page || "The menu";
-    if (action.entries.length !== 1) return action.label;
-    const [{ name, after }] = words;
-    const parts = action.label.split(" · ");
-    const at = parts.findIndex((part) => /^slot \d+$/i.test(part) && name.toLowerCase().endsWith(part.toLowerCase()));
-    if (at !== -1) return [...parts.slice(0, at), name].join(" · ");
-    return (parts.length > 1 && parts[parts.length - 1] === after ? parts.slice(0, -1) : parts).join(" · ");
-};
-
-/** One value of an action: its thing, old → new in words, and the character when the action saved on several. */
-const Entry = (entry, words, { alone, oneCharacter, partly, system }) =>
+/** One value of an action: its thing, old → new in words, and whose it is when the action saved on several characters. */
+const Entry = (value, { alone, oneCharacter, partly, system }) =>
     div(
-        { class: joinClasses("change-entry", alone && "is-alone", entry.undone && "is-undone-entry") },
-        LineArt(words.picture || system, system, alone ? 48 : 26),
+        { class: joinClasses("change-entry", alone && "is-alone", value.entry.undone && "is-undone-entry") },
+        LineArt(value.picture || system, system, alone ? 48 : 26),
         span(
             { class: "change-entry__words" },
-            alone ? null : span({ class: "change-entry__name" }, words.name || placeName(entry.path)),
-            span({ class: "change-entry__values" }, Turned(words))
+            alone ? null : span({ class: "change-entry__name" }, value.name || placeName(value.entry.path)),
+            span({ class: "change-entry__values" }, Turned(value))
         ),
-        span(
-            { class: "change-entry__who" },
-            entry.undone && partly ? "Undone" : oneCharacter ? "" : (entry.character ?? "")
-        )
+        span({ class: "change-entry__who" }, value.entry.undone && partly ? "Undone" : oneCharacter ? "" : value.who)
     );
 
 let opened = 0;
@@ -111,8 +97,8 @@ const Group = (data, picked, lists) => {
     // "N more" stays as the player left it while the log refreshes (a save, an undo).
     let moreOpen = false;
     const left = () => data.val.entries.filter((entry) => !entry.undone);
-    const wordsNow = () => data.val.entries.map((entry) => wordsOf(entry, lists.val));
-    const title = () => titleOf(data.val, data.val.entries.length === 1 ? wordsNow() : []);
+    const line = van.derive(() => lineOf(data.val, lists.val));
+    const title = () => line.val.title;
     const characters = () => [...new Set(data.val.entries.map((entry) => entry.character).filter(Boolean))];
 
     const undo = async (event) => {
@@ -153,13 +139,12 @@ const Group = (data, picked, lists) => {
             // Stays while it runs (busy, not gone), so a refusal leaves focus where it was.
             hidden: () => !left().length,
             "aria-disabled": () => String(state.val === "loading"),
-            "aria-label": () =>
-                `${data.val.entries.length === 1 ? "Undo" : "Undo all"}: ${title()} at ${clock(data.val.time)}`,
+            "aria-label": () => `${line.val.several ? "Undo all" : "Undo"}: ${title()} at ${clock(data.val.time)}`,
             onclick: (event) => void undo(event),
             onkeydown: ignoreHeldKey,
         },
         Icons.Undo({ class: "undo-all__icon" }),
-        () => span(data.val.entries.length === 1 ? "Undo" : "Undo all")
+        () => span(line.val.several ? "Undo all" : "Undo")
     );
     const opener = button(
         {
@@ -175,17 +160,16 @@ const Group = (data, picked, lists) => {
         () => {
             // Several of a page's things: the page's own picture, or the first of them where it has none.
             const system = systemOf(data.val);
-            const own = data.val.entries.length === 1 || !hasPicture(system);
-            return LineArt((own && wordsNow().find(({ picture }) => picture)?.picture) || system, system);
+            const { picture, values } = line.val;
+            const first = !hasPicture(system) && values.find((value) => value.picture)?.picture;
+            return LineArt(picture || first || system, system);
         },
         span(
             { class: "account-row__titles change-group__titles" },
             span({ class: "account-row__bonus change-group__label" }, title),
             span(
                 { class: "account-row__name change-group__under" },
-                span({ class: "change-group__change" }, () =>
-                    data.val.entries.length === 1 ? Turned(wordsNow()[0]) : span(changes(data.val.entries.length))
-                ),
+                span({ class: "change-group__change" }, () => Turned(line.val.change)),
                 span({ class: "change-group__where" }, () =>
                     [
                         data.val.label && data.val.page,
@@ -243,20 +227,22 @@ const Group = (data, picked, lists) => {
         { id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() },
         SideHead(
             title,
-            () => [data.val.label && data.val.page, clock(data.val.time), ...characters()].filter(Boolean).join(" · "),
+            () =>
+                [data.val.label && data.val.page, clock(data.val.time), characters().length === 1 && characters()[0]]
+                    .filter(Boolean)
+                    .join(" · "),
             said
         ),
         () => {
             if (!drawn.val) return div();
             const partly = left().length > 0 && left().length < data.val.entries.length;
             const own = {
-                alone: data.val.entries.length === 1,
+                alone: !line.val.several,
                 oneCharacter: characters().length === 1,
                 partly,
                 system: systemOf(data.val),
             };
-            const words = wordsNow();
-            const entries = data.val.entries.map((entry, i) => Entry(entry, words[i], own));
+            const entries = line.val.values.map((value) => Entry(value, own));
             const more = entries.splice(SHOWN);
             return div(
                 { class: "change-group__entries" },

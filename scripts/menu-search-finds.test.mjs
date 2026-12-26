@@ -297,13 +297,17 @@ test("what stands on the right of a pressed thing only is found as its tab", () 
 test("what stands only in a card is found as its tab, whose line says to press one", async () => {
     const { default: page } = await importRepo("src/ui/pages/world-7/sushi-station/sushi.js");
     const { PAGE_PARTS } = await importRepo("src/ui/menu/pageParts.js");
-    for (const [query, tab] of [
-        ["sushi empty", "Station"],
-        ["sushi state", "Collection"],
-        ["knowledge xp", "Collection"],
-        ["add knowledge xp", "Collection"],
+    for (const [query, tab, first] of [
+        ["sushi empty", "Station", 1],
+        ["sushi state", "Collection", 1],
+        // After the setting and the command of that name.
+        ["knowledge xp", "Collection", 3],
+        ["add knowledge xp", "Collection", 3],
     ])
-        assert.equal(listed(query)[0], `World 7 › Sushi Station › ${tab}`, `${query}: ${listed(query).join("; ")}`);
+        assert.ok(
+            listed(query).slice(0, first).includes(`World 7 › Sushi Station › ${tab}`),
+            `${query}: ${listed(query).join("; ")}`
+        );
     for (const word of page.tabs.flatMap((tab) => tab.inCards))
         assert.ok(!PAGE_PARTS[page.id].some(([name]) => name === word), word);
 });

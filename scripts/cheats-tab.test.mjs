@@ -70,7 +70,8 @@ test("the short names are real cheats of the area, on one line, and a cheat that
     for (const [command, { label }] of Object.entries(CHEAT_NAMES)) {
         // A cheat a page runs itself ("wide attire") has no row here, but Home lists it when it's on.
         assert.ok(
-            area.some((cheat) => cheat.value === command) || command in PAGE_RUNS,
+            area.some((cheat) => cheat.value === command) ||
+                Object.keys(PAGE_RUNS).some((run) => `${command} `.startsWith(`${run} `)),
             `${command} is a cheat of the Cheats area, or one a page runs`
         );
         assert.ok(label.length <= 30, `"${label}" fits on one line`);

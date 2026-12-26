@@ -306,6 +306,8 @@ function SushiStation() {
     const SlotDetail = (index) => {
         const { tier, plate, failure } = slots[index];
         const path = `Sushi[0][${index}]`;
+        // The game keeps a sushi's tier less one, -1 for none.
+        const sushiIn = (kept) => (Number(kept ?? -1) < 0 ? "Empty" : nameOf(Number(kept) + 1));
         const about = (what) => (what?.does ? `${what.name}: ${what.does}` : "");
         return PressLevel({
             art: BigSushi(() => tier.val - 1),
@@ -319,7 +321,12 @@ function SushiStation() {
             valueState: tier,
             writePath: path,
             // Saved and read back as the game holds it: one less, -1 for an empty slot.
-            write: (next) => inTurn(async () => Number(await writeVerified(path, next - 1)) + 1),
+            write: (next) =>
+                inTurn(async () => {
+                    const picture = `sushi:${(next || tier.val) - 1}`;
+                    const says = { name: `Slot ${index + 1}`, picture, word: sushiIn };
+                    return Number(await writeVerified(path, next - 1, { says })) + 1;
+                }),
             max: () => maxTier.val,
             integerMode: "round",
             inputProps: { "aria-label": `Slot ${index + 1} tier` },

@@ -64,7 +64,7 @@ const writeCell = (id) => async (next) => {
     let uncounted = null;
     await writeManyVerified([
         { path: `Research[16][${id}]`, value: next },
-        { path: `Research[15][${id}]`, value: 0 },
+        { path: `Research[15][${id}]`, value: 0, says: { beside: true } },
     ]).catch((error) => (failed = error));
     // The game's own total of the levels, which it works out again once it is gone.
     await deleteGga("DNSM.h.CellLV_tot").catch((error) => (uncounted = error));

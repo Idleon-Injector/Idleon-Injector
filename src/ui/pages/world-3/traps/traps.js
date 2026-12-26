@@ -128,13 +128,18 @@ const TrappingTab = () => {
     });
 
     // PlacedTraps holds the traps of the character in play now, so a save asks the game who that is first.
-    const writeField = async ({ player, trapIndex }, fieldIndex, value) => {
+    const writeField = async ({ player, trapIndex, name, picture }, fieldIndex, value) => {
+        const number = FIELDS.find(({ index }) => index === fieldIndex);
+        // Finishing sets the time gone by to all it takes: History says how far it was.
+        const says = number
+            ? { name: `${name} · ${number.label}`, picture }
+            : { name, picture, word: (gone) => (gone >= value ? "Done" : `${Math.floor((gone / value) * 100)}%`) };
         const playing = await readCharacterInPlay(inPlay.val);
         if (player === playing) {
             // The game refuses it if another character is in play by the time it writes.
-            await writeVerified(`PlacedTraps[${trapIndex}][${fieldIndex}]`, value, { character: playing });
+            await writeVerified(`PlacedTraps[${trapIndex}][${fieldIndex}]`, value, { character: playing, says });
         }
-        return writeVerified(`${trapBasePath(player, trapIndex)}[${fieldIndex}]`, value);
+        return writeVerified(`${trapBasePath(player, trapIndex)}[${fieldIndex}]`, value, { says });
     };
 
     const isDone = ({ index }) => valueOf(index, "elapsed").val >= valueOf(index, "completion").val;

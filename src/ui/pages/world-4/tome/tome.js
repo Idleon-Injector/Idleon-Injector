@@ -58,16 +58,19 @@ const reciprocalOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
     source: `1 / OptionsListAccount[${index}]`,
     toWrite: (value) => (value === 0 ? null : 1 / value),
+    toShow: (kept) => 1 / kept,
 });
 const thousandMinusOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
     source: `1000 - OptionsListAccount[${index}]`,
     toWrite: (value) => 1000 - value,
+    toShow: (kept) => 1000 - kept,
 });
 const powerOfTwoOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
     source: `2 ^ OptionsListAccount[${index}]`,
     toWrite: (value) => (value <= 0 ? null : Math.log2(value)),
+    toShow: (kept) => 2 ** kept,
 });
 // Its record shows 1 to 13: the row has that cap and floor, so Max and Set all stay inside them (#247).
 const roundedClampedPlusOneOption = (index) => ({
@@ -77,6 +80,7 @@ const roundedClampedPlusOneOption = (index) => ({
     min: 1,
     normalize: (value) => Math.round(Math.max(1, Math.min(13, value))),
     toWrite: (value) => Math.max(0, Math.min(12, Math.round(value) - 1)),
+    toShow: (kept) => Math.min(12, kept) + 1,
 });
 const roundedOption = (index) => ({
     path: `OptionsListAccount[${index}]`,
@@ -89,6 +93,7 @@ const divinityMinusTenOption = () => ({
     source: "Max(0, Divinity[25] - 10)",
     normalize: (value) => Math.max(0, value),
     toWrite: (value) => value + 10,
+    toShow: (kept) => Math.max(0, kept - 10),
 });
 
 const TOME_EDITORS = new Map(
@@ -198,10 +203,12 @@ const gameValueOf = (editor, value) => {
     return writeValue === undefined || Number.isNaN(writeValue) ? null : writeValue;
 };
 
-const writeEditableValue = async (editor, nextValue) => {
+const writeEditableValue = async ({ name, editor }, nextValue) => {
     const writeValue = gameValueOf(editor, nextValue);
     if (writeValue === null) throw new Error(`Can't be ${nextValue}.`);
-    await writeVerified(editor.path, writeValue);
+    // The game keeps some records turned around (1000 less, 1 / x): History says them as the page does.
+    const word = (kept) => largeFormatter(editor.toShow?.(Number(kept ?? 0)) ?? kept ?? 0);
+    await writeVerified(editor.path, writeValue, { says: { name, word } });
     // What the record shows for it: a Set all that went past a cap shows the cap, as the game does.
     return typeof editor.normalize === "function" ? editor.normalize(nextValue) : nextValue;
 };
@@ -249,7 +256,7 @@ const TomeTab = () => {
             valueState: stateOf(entry),
             failure: failures.of(key),
             normalize: (rawValue) => normalizeEditableValue(rawValue, editor),
-            write: (nextValue) => writeEditableValue(editor, nextValue),
+            write: (nextValue) => writeEditableValue(entry, nextValue),
             renderInfo: () => span({ class: "press-field__word" }, "Record"),
             rowClass: "press-values press-field",
             more: false,
@@ -305,7 +312,7 @@ const TomeTab = () => {
                 valueState: stateOf(entry),
                 max: entry.editor.cap ?? null,
                 min: entry.editor.min ?? 0,
-                write: (value) => writeEditableValue(entry.editor, value),
+                write: (value) => writeEditableValue(entry, value),
                 refuse: (value) =>
                     gameValueOf(entry.editor, value) === null ? `${entry.name} can't be ${value}.` : null,
             }));
