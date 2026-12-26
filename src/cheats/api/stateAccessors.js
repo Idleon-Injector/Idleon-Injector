@@ -38,9 +38,11 @@ import { getAutomationShops } from "../helpers/automation/shops.js";
 import { getAutomationGemShop } from "../helpers/automation/gemshop.js";
 import { getAutomationSneaking } from "../helpers/automation/sneaking.js";
 import { getAutomationSummoning } from "../helpers/automation/summoning.js";
+import { adviceFish } from "../helpers/automation/advicefish.js";
 import { getAutomationVault } from "../helpers/automation/vault.js";
 import { getAutomationResfund } from "../helpers/automation/resfund.js";
 import { getAutomationTraps } from "../helpers/automation/traps.js";
+import { getAutomationOutposts } from "../helpers/automation/outposts.js";
 import {
     captureWardrobe,
     wardrobeCompare,
@@ -117,8 +119,10 @@ const AUTOMATION_TABS = {
     construction: getAutomationConstruction,
     cogs: getAutomationCogs,
     vault: getAutomationVault,
+    advicefish: adviceFish.read,
     resfund: getAutomationResfund,
     traps: getAutomationTraps,
+    outposts: getAutomationOutposts,
 };
 
 const COMPUTED_SOURCES = {

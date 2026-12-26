@@ -231,6 +231,7 @@ const ALL_LABELS = [
     "Summoning",
     "Summoning Autoplay",
     "Sushi Auto Play",
+    "Advice Fish",
     "Orion",
     "Poppy",
     "Bubba",
@@ -238,6 +239,7 @@ const ALL_LABELS = [
     "Compass",
     "Tesseract",
     "Royal Armory",
+    "Outposts",
     "Shops",
     "Gem shop",
     "Upgrade Vault",
@@ -245,6 +247,7 @@ const ALL_LABELS = [
 ];
 // Their cheats, in the order the game lists (and Disable all switches) them.
 const ALL_CHEATS = [
+    "automation advicefish",
     "automation armory",
     "automation bubba",
     "automation bubbles",
@@ -260,6 +263,7 @@ const ALL_CHEATS = [
     "automation gamingloop",
     "automation gemshop",
     "automation grimoire",
+    "automation outposts",
     "automation pets",
     "automation refinery",
     "automation resfund",
