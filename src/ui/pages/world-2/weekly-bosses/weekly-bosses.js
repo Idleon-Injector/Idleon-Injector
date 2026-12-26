@@ -276,7 +276,7 @@ const WeeklyBossTab = () => {
                     entries: all,
                     getTargetValue: () => on,
                     getValueState: ({ unlocked }) => unlocked,
-                    getWrites: ({ entry }) => [{ path: `WeeklyBoss.h.${entry.key}`, value: on ? 1 : 0 }],
+                    getWrites: ({ entry }) => [{ path: `WeeklyBoss.h.${entry.key}`, value: on ? 1 : 0, missing: 0 }],
                 });
                 for (const { flip } of all) flip.val = null;
             })

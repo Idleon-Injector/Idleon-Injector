@@ -407,7 +407,7 @@ const openLine = async (group) => {
 };
 
 test("History lists the actions newest first, grouped, with old → new and Undo", async () => {
-    const { History, readable } = await importRepo("src/ui/components/views/History.js");
+    const { History } = await importRepo("src/ui/components/views/History.js");
     store.app.activeTab = "history-tab";
     const root = History();
     const { actions } = await fetchChanges();
@@ -424,15 +424,18 @@ test("History lists the actions newest first, grouped, with old → new and Undo
     assert.equal(byClass(root, "change-entry").length, 0, "no values drawn before a line is opened");
     for (const group of groups) await openLine(group);
     groups.forEach((group, i) => {
-        const [entry] = actions[i].entries;
-        const after = readable(entry.after).text;
-        assert.ok(text(group).includes(entry.path) && text(group).includes(after), `group ${i} shows action ${i}`);
+        const title = text(byClass(group, "change-group__label")[0]);
+        assert.ok(title.includes(actions[i].label.split(" · ")[0]), `group ${i} shows action ${i}`);
+        assert.doesNotMatch(text(group), /\w\[\d+\]|\.h\.|-1/, "never the save's own path or code");
     });
-    assert.match(text(groups[0]), /Player/);
-    const bulk = groups.find((group) => /CauldronInfo\[4\]/.test(text(group)));
-    assert.match(text(bulk), /values/);
+    assert.match(text(groups[0]), /Lumi_Alt/);
+    const bulk = groups.find((group, i) => actions[i].entries.some(({ path }) => path.startsWith("CauldronInfo[4]")));
+    assert.match(text(bulk), /changes/);
     assert.match(text(bulk), /undone/i);
-    const refused = groups.find((group) => /OptionsListAccount\[254\]/.test(text(group)) && /47/.test(text(group)));
+    const refused = groups.find(
+        (group, i) =>
+            actions[i].entries.some(({ path }) => path === "OptionsListAccount[254]") && /47/.test(text(group))
+    );
     assert.match(text(refused), /47/);
     assert.match(text(refused), /→/);
     const [button] = byClass(refused, "change-group__button");
@@ -677,13 +680,14 @@ test("the research grid's Undo stays with its square when another is picked", as
     assert.ok(!undoOffered(other), "the other square's row without that Undo");
 });
 
-// A 3D Printer slot: its title opens the items in place, and an item there is picked by its name (it saves at once).
+// A pressed 3D Printer slot: Change item opens the items, and one there is picked by its name (it saves at once).
 const PRINTER = "src/ui/pages/world-3/3d-printer/printer.js";
-/** The first character's first slot, a print, pressed so its row is open; the row. */
-const openPrint = (root) => {
+/** The first character's first print, pressed: what stands on the right for it. */
+const openPrint = async (root) => {
     const [slot] = byClass(root, "printer-slots--print").flatMap((part) => byClass(part, "item-slot"));
     slot.listeners.click({ currentTarget: slot, detail: 1, preventDefault() {} });
-    return byClass(root, "printer-row")[0];
+    await until(() => byClass(root, "printer-slot").length, "the slot on the right");
+    return byClass(root, "printer-slot")[0];
 };
 const printerRead = (root) => byClass(root, "item-slot").length > 0;
 const itemName = (id) => String(gga.ItemDefinitionsGET.h[id]?.h?.displayName ?? "").replace(/_/g, " ");
@@ -692,21 +696,17 @@ const itemIds = (row) =>
         Object.keys(gga.ItemDefinitionsGET.h).find((id) => itemName(id) === text(node).trim())
     );
 const pickItem = (row, id) => {
-    const opener = byClass(row, "row-opener")[0];
+    const opener = byClass(row, "pick-in-place__opener")[0];
     opener.listeners.click({ preventDefault() {}, currentTarget: opener, target: opener });
     const option = byClass(row, "pick-in-place__option").find((node) => text(node).trim() === itemName(id));
     option.listeners.click({ preventDefault() {}, currentTarget: option, target: option });
 };
-const printSlot = (row) => {
-    let panel = row;
-    while (!panel.attributes["data-printer-character"]) panel = panel.parentNode;
-    return 15 + 14 * gga.GetPlayersUsernames.indexOf(panel.attributes["data-printer-character"]); // print 1
-};
+const PRINT_1 = 15; // where Printer keeps it
 
 test("Printer's reload after an undo elsewhere keeps an unsaved draft", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPage(PRINTER, printerRead);
-    const row = openPrint(root);
+    const row = await openPrint(root);
     const field = elements(row).find((node) => node.nodeName === "input");
     field.value = "777";
     field.listeners.input({ target: field });
@@ -796,7 +796,7 @@ test("History shows the newest read of the log when two overlap", async () => {
 });
 
 // Coordinator's look at #323: "Exalt all" showed the game's raw list on its line (["_1","a0","b4"] → ["_0",…).
-test("History says a plain value's change on its line, and a list's only by its size when opened", async () => {
+test("History says a value's change on its line in words, and a list's by how many it holds", async () => {
     const { History } = await importRepo("src/ui/components/views/History.js");
     const entry = (path, before, after) => ({ path, before, hasBefore: true, after, character: null, live: false });
     const actions = [
@@ -809,6 +809,24 @@ test("History says a plain value's change on its line, and a list's only by its 
         },
         { id: "word", page: "Pets", label: "Tier", time: 1, entries: [entry("Pets[3]", "Normal", "Pets+")] },
         { id: "number", page: "Stamps", label: "Level", time: 0, entries: [entry("StampLevel[0][1]", 8, 7)] },
+        {
+            id: "told",
+            page: "Research · Observations",
+            label: "Carrot PatchLv 5 Unlocked",
+            time: 0,
+            entries: [
+                {
+                    ...entry("Research[2][3]", 0, 1),
+                    says: {
+                        name: "Carrot Patch",
+                        words: [
+                            [0, "Locked"],
+                            [1, "Unlocked"],
+                        ],
+                    },
+                },
+            ],
+        },
     ];
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options = {}) =>
@@ -818,15 +836,17 @@ test("History says a plain value's change on its line, and a list's only by its 
     try {
         store.app.activeTab = "history-tab";
         const root = History();
-        await until(() => byClass(root, "change-group").length === 3, "History to list the three actions");
-        const [list, word, number] = byClass(root, "change-group");
+        await until(() => byClass(root, "change-group").length === 4, "History to list the four actions");
+        const [list, word, number, told] = byClass(root, "change-group");
         const line = (group) => text(byClass(group, "change-group__change")[0]);
-        assert.equal(line(list), "", "a list says nothing on its line");
+        assert.equal(line(list), "2 entries→3 entries");
         assert.equal(line(word), "Normal→Pets+");
         assert.equal(line(number), "8→7");
+        assert.equal(line(told), "Locked→Unlocked");
+        assert.equal(text(byClass(told, "change-group__label")[0]), "Carrot Patch", "the page's own name for it");
         await openLine(list);
         const opened = text(byClass(list, "change-group__open")[0]);
-        assert.match(opened, /2 items→3 items/);
+        assert.match(opened, /2 entries→3 entries/);
         assert.doesNotMatch(opened, /"_1"|\["/, "no raw game data");
     } finally {
         globalThis.fetch = realFetch;
@@ -843,7 +863,7 @@ test("with room, History shows the picked line's values beside the list, the new
         label: `Level ${id}`,
         time,
         entries: [
-            { path: `StampLevel[0][${time}]`, before: 1, hasBefore: true, after: 2, character: null, live: false },
+            { path: `Bribe[${time}]`, before: 1, hasBefore: true, after: 70 + time, character: null, live: false },
         ],
     });
     let actions = [action("b", 2), action("a", 1)];
@@ -862,10 +882,10 @@ test("with room, History shows the picked line's values beside the list, the new
             changesVersion.val++;
             await until(() => byClass(root, "change-group").length === n, `${n} lines`);
         };
-        await shows("StampLevel[0][2]");
+        await shows("72");
         actions = [action("c", 3), ...actions];
         await refresh(3);
-        await shows("StampLevel[0][3]");
+        await shows("73");
         // Found in the app: the first press in the side did nothing, as what it pressed was drawn again under it.
         const [entry] = byClass(side, "change-entry");
         side.listeners.pointerdown({});
@@ -874,8 +894,8 @@ test("with room, History shows the picked line's values beside the list, the new
 
         const groups = byClass(root, "change-group");
         byClass(groups[2], "change-group__head")[0].listeners.click({});
-        await shows("StampLevel[0][1]");
-        assert.doesNotMatch(text(side), /StampLevel\[0\]\[3\]/, "one line's values at a time");
+        await shows("71");
+        assert.doesNotMatch(text(side), /→73/, "one line's values at a time");
         assert.equal(byClass(groups[2], "change-entry").length, 0, "nothing opens under the line");
         assert.equal(byClass(side, "change-entry").length, 1);
 
@@ -884,7 +904,7 @@ test("with room, History shows the picked line's values beside the list, the new
         await refresh(4);
         byClass(groups[2], "change-group__head")[0].listeners.click({});
         await new Promise((resolve) => setTimeout(resolve, 20));
-        assert.match(text(side), /StampLevel\[0\]\[1\]/);
+        assert.match(text(side), /→71/);
 
         // Picked by key, focus goes on to the side's name (its buttons are a list away with Tab); Escape goes back.
         const head = byClass(groups[2], "change-group__head")[0];
@@ -1086,8 +1106,8 @@ test("Undo all isn't offered beside a switch, − / +, a step picker or a dropdo
 test("Printer saves a picked item over the one an undo put back", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPage(PRINTER, printerRead);
-    const row = openPrint(root);
-    const index = printSlot(row);
+    const row = await openPrint(root);
+    const index = PRINT_1;
     const was = gga.Printer[index];
     const [undone] = itemIds(row).filter((id) => id && id !== was);
 
@@ -1105,8 +1125,8 @@ test("Printer saves the exact quantity a rounded draft stood for, even after a s
     const { largeFormatter } = await importRepo("src/ui/components/views/account/accountShared.js");
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
     const root = await openPage(PRINTER, printerRead);
-    const row = openPrint(root);
-    const index = printSlot(row);
+    const row = await openPrint(root);
+    const index = PRINT_1;
     const field = elements(row).find((node) => node.nodeName === "input");
     const before = { item: gga.Printer[index], qty: gga.Printer[index + 1] };
     const other = itemIds(row).find((id) => id && id !== before.item);

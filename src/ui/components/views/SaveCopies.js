@@ -1,26 +1,28 @@
 /**
- * History › Save copies (#32): the copies of the save the injector keeps (one per cloud save), as a timeline. Each line
- * is one copy of the character in play: its time and what changed since the copy before it ("Cards, Stamps, 3 more"),
- * grouped by day, today's open. Other characters' copies wait in one folded group at the end.
+ * History › Backups (#32): the copies of the save the injector keeps (one per cloud save), as a timeline. Each line is one
+ * backup of the character in play: its time and what changed since the one before it ("Cards, Stamps and 3 more"), grouped
+ * by day, today's open. Other characters' backups wait in one folded group at the end.
  *
- * A picked copy is compared, beside the list (detailSide.js), with the save now, one line per save key, the values the game moves by itself in one
- * closed line. Restore puts a key's values back, Restore all all of them. A restore is a fork, not an undo: the
- * injector copies the save first ("Before restore") and after ("Restored from 18:36"), and going back is restoring
- * "Before restore" like any other copy.
+ * A picked backup is compared, beside the list (detailSide.js), with the save now: "Go back to this" on top puts all of it
+ * back, and under it stands what is different, one line per save key with its own Put back, the values the game moves by
+ * itself in one closed line. Going back is a fork, not an undo: the injector copies the save first ("Before restore") and
+ * after ("Restored from 18:36"), and returning is going back to "Before restore" like any other backup.
  */
 import van from "../../vendor/van-1.6.0.js";
 import { ago } from "../../utils/numberFormat.js";
 import store from "../../state/store.js";
 import { VIEWS } from "../../state/constants.js";
 import { Icons } from "../../assets/icons.js";
-import { compareSaveCopy, fetchCopiesSince, fetchSaveCopies, restoreSaveCopy } from "../../services/api.js";
+import { compareSaveCopy, fetchCopiesSince, fetchSaveCopies, readCList, restoreSaveCopy } from "../../services/api.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { AccountRow } from "./account/components/AccountRow.js";
 import { ListPanel } from "./account/tabShared.js";
 import { NO_CHARACTER, readCharacterInPlay } from "./account/accountShared.js";
 import { clearCaches } from "./account/undo.js";
 import { EmptyState } from "../EmptyState.js";
-import { SHOWN, shown } from "./History.js";
+import { listsFor, wordsOf } from "../../services/changeWords.js";
+import { SHOWN } from "./History.js";
+import { keyName, keysText, placeName } from "./saveKeyNames.js";
 import { beside, usePicked } from "./detailSide.js";
 import {
     CompareBody,
@@ -35,88 +37,18 @@ import {
     keepInView,
 } from "./copyShared.js";
 
-const { div, span, button } = van.tags;
+const { div, span, button, p } = van.tags;
 
 export { copyName };
 
 const values = (n) => `${n} ${n === 1 ? "value" : "values"}`;
 
-// The game's names for the save keys a player changes, as the menu names their systems; any other key is split at
-// its capitals ("AchieveReg" → "Achieve reg").
-// ponytail: the keys players touch most; a key missing here still reads, only less nicely.
-const KEY_NAMES = {
-    AnvilPA: "Anvil production",
-    AnvilPAstats: "Anvil stats",
-    ArcadeUpg: "Arcade Shop",
-    Atoms: "Atom Collider",
-    BribeStatus: "Bribes",
-    CauldronBubbles: "Bubbles",
-    CauldronInfo: "Cauldrons",
-    CauldronP2W: "Pay 2 Win",
-    ChestMap: "Storage items",
-    ChestQuantity: "Storage amounts",
-    CogMap: "Cogs",
-    CurrenciesOwned: "Currencies",
-    Dream: "Equinox",
-    EquipmentMap: "Equipment",
-    Exp0: "EXP",
-    FarmCrop: "Crops",
-    FarmPlot: "Farming plots",
-    FarmRank: "Farming ranks",
-    FarmUpg: "Farming upgrades",
-    ForgeItemQuantity: "Forge",
-    GemItemsPurchased: "Gem shop",
-    GemsOwned: "Gems",
-    GemsPacksPurchased: "Gem packs",
-    ServerGemsReceived: "Gems received",
-    Holes: "Hole",
-    ItemMap: "Inventory items",
-    ItemQuantity: "Inventory amounts",
-    KRbest: "Killroy",
-    Lab: "Laboratory",
-    Lv0: "Levels",
-    MoneyBANK: "Money bank",
-    Ninja: "Sneaking",
-    OptionsList: "Character options",
-    OptionsListAccount: "Account options",
-    Pets: "Mobs",
-    PetsStored: "Stored mobs",
-    PlayerDATABASE: "Other characters",
-    PostOfficeInfo: "Post Office",
-    PrayersActive: "Prayers in use",
-    PrayersUnlocked: "Prayers",
-    Printer: "3D Printer",
-    QuestComplete: "Quests",
-    RoyalG: "Armory",
-    SaltLick: "Salt Lick",
-    ShrineInfo: "Shrines",
-    SkillLevels: "Talents",
-    Spelunk: "Spelunking",
-    StampLevel: "Stamps",
-    StampLevelMAX: "Stamp max levels",
-    StarSignProg: "Star sign progress",
-    StarSignsUnlocked: "Star Signs",
-    StatueG: "Statue tiers",
-    StatueLevels: "Statues",
-    Summon: "Summoning",
-    Sushi: "Sushi Station",
-    Territory: "Mob territory",
-    Tess: "Tesseract",
-    TotemInfo: "Worship",
-    TowerInfo: "Construction",
-    UpgVault: "Upgrade Vault",
-    WeeklyBoss: "Weekly Bosses",
-};
-export const keyName = (key) =>
-    KEY_NAMES[key] ?? key.replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/ (\w)/g, (_, c) => ` ${c.toLowerCase()}`);
-
-/** What changed since the copy before, as a line says it: "Cards, Stamps, 3 more". */
+/** What changed since the backup before, as a line says it: "Cards, Stamps and 3 more". */
 const sinceText = (since) => {
     if (!since) return "";
-    if (since.first) return "Oldest copy";
-    const names = [...new Set(since.keys.map(({ key }) => keyName(key)))];
-    if (!names.length) return since.itself ? "Game's own progress" : "Same as before";
-    return names.length <= 3 ? names.join(", ") : `${names[0]}, ${names[1]}, ${names.length - 2} more`;
+    if (since.first) return "Oldest backup";
+    if (since.keys.length) return keysText(since.keys.map(({ key }) => key));
+    return since.itself ? "Only what the game does by itself" : "Same as before";
 };
 
 /** What a restore's or a fix's own copy says in the list; "" for a copy of a cloud save. */
@@ -126,7 +58,7 @@ export const labelText = (label) =>
         : label?.kind === "fix"
           ? "Before fix"
           : label?.kind === "restored"
-            ? `Restored from ${label.from ? copyName(label.from) : "a copy"}`
+            ? `Restored from ${label.from ? copyName(label.from) : "a backup"}`
             : "";
 
 /**
@@ -166,23 +98,28 @@ const keptBecause = (changes) => {
     return "Can't be restored";
 };
 
-// Where a value sits under its key, without the game's map wrapper: "Cards[0].h.mob0" → "0 › mob0".
-const placeIn = (path, key) =>
-    path
-        .slice(key.length)
-        .split(/[.[\]]+/)
-        .filter((part) => part && part !== "h")
-        .join(" › ");
+// What the values' names are read from: the cheat list and the game's own lists (changeWords.js), kept once read.
+const lists = {};
+const readLists = async (groups) => {
+    const paths = groups.flatMap(({ changes }) => changes.map(({ path }) => ({ path })));
+    await Promise.all(
+        listsFor(paths)
+            .filter((name) => !lists[name])
+            .map(async (name) => (lists[name] = (await readCList(name).catch(() => null)) ?? undefined))
+    );
+};
 
-/** One value: where it sits, the copy's value (what Restore puts back), and the value now, smaller. */
+/** One value: what it is, the backup's value (what Put back brings), and the value now, smaller. */
 const Value = (change, key, markKept) => {
-    const copy = shown(change.copy);
-    const now = shown(change.now);
+    const words = wordsOf(
+        { path: change.path, hasBefore: true, before: change.copy, after: change.now },
+        { ...lists, cheats: store.data.cheats ?? [] }
+    );
     return div(
         { class: `save-value ${change.restorable ? "" : "is-kept"}` },
-        span({ class: "save-value__place", title: change.path }, placeIn(change.path, key) || keyName(key)),
-        span({ class: "save-value__copy", title: copy.full }, copy.text),
-        span({ class: "save-value__now", title: now.full }, `now ${now.text}`),
+        span({ class: "save-value__place" }, words.name || placeName(change.path)),
+        span({ class: "save-value__copy" }, words.before ?? (words.after === null ? "Different" : "")),
+        span({ class: "save-value__now" }, words.after === null ? "" : `now ${words.after}`),
         span({ class: "save-value__kept" }, markKept && !change.restorable ? "kept" : "")
     );
 };
@@ -275,6 +212,7 @@ const CopyBody = (copy, onRestored) => {
     return CompareBody({
         read: async () => {
             const { groups } = await compareSaveCopy(copy.id);
+            await readLists(groups);
             return { groups };
         },
         failedText: (error) =>
@@ -285,16 +223,20 @@ const CopyBody = (copy, onRestored) => {
         isSame: ({ groups }) => !groups.some((group) => group.changes.length),
         sameText: "Same as your save now.",
         lines: ({ groups }, restoreButton, openState) => {
-            const { own, itself } = sortGroups(groups);
+            const { own: differs, itself } = sortGroups(groups);
+            // What can be put back first, then what stays as it is.
+            const stays = ({ changes }) => Boolean(keptBecause(changes));
+            const own = [...differs.filter((group) => !stays(group)), ...differs.filter(stays)];
             const moved = itself.reduce((sum, group) => sum + group.changes.length, 0);
             return div(
                 { class: "save-copy__keys" },
+                p({ class: "save-copy__heading" }, "Different now"),
                 ...(own.length
                     ? own.map((group) => keyRow(group, "", restoreButton, openState))
-                    : [div({ class: "save-copy__note" }, "Only the game's own progress differs.")]),
+                    : [div({ class: "save-copy__note" }, "Only what the game does by itself.")]),
                 itself.length
                     ? OpenerRow({
-                          name: "Game's own progress",
+                          name: "What the game does by itself",
                           note: values(moved),
                           open: openState("\u0000itself"),
                           rowClass: "save-key is-itself",
@@ -309,7 +251,9 @@ const CopyBody = (copy, onRestored) => {
         },
         canRestore: ({ groups }) => groups.some((group) => group.changes.some((change) => change.restorable)),
         restore,
+        allQuestion: `Put your whole save back to ${copyName(copy.time)}?`,
         allTitle: `Put back every value as it was at ${hhmm(copy.time)}`,
+        allNote: "Your save now is kept first, as “Before restore” on top.",
         onRestored,
     });
 };
@@ -344,7 +288,7 @@ export const SaveCopies = () => {
     const warning = van.state("");
     const count = van.state(0);
     const active = van.state(null);
-    const picked = usePicked("The picked copy", "Pick a copy to see what's different now.");
+    const picked = usePicked("The picked backup", "Pick one to see what's different now.");
 
     // What changed in each copy since the one before, asked for a group's copies when it opens, newest first.
     const sinceOf = new Map(); // id -> state: undefined until asked, then the answer (null when unreadable)
@@ -426,7 +370,7 @@ export const SaveCopies = () => {
             warning.val = saved.warning ?? "";
             failed.val = "";
         } catch (error) {
-            if (ticket === newest) failed.val = error?.message || "Couldn't read the copies. Try again.";
+            if (ticket === newest) failed.val = error?.message || "Couldn't read the backups. Try again.";
         } finally {
             if (ticket === newest) loaded.val = true;
         }
@@ -447,8 +391,8 @@ export const SaveCopies = () => {
             div(
                 { class: "account-sub-tab-pane active history-pane save-copies-page" },
                 AccountTabHeader({
-                    title: "Save copies",
-                    description: "A copy of your save at every cloud save.",
+                    title: "Backups",
+                    description: "Something broke? Go back to an earlier save.",
                 }),
                 () =>
                     warning.val
@@ -460,10 +404,10 @@ export const SaveCopies = () => {
                         : span(),
                 () =>
                     failed.val
-                        ? EmptyState({ failed: true, title: "Couldn't read the copies", subtitle: failed.val })
+                        ? EmptyState({ failed: true, title: "Couldn't read the backups", subtitle: failed.val })
                         : loaded.val && !count.val
                           ? EmptyState({
-                                title: "No copies yet",
+                                title: "No backups yet",
                                 subtitle: "Each cloud save leaves one here.",
                             })
                           : span(),

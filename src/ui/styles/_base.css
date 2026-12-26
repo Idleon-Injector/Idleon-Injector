@@ -31,6 +31,10 @@ body {
 ::-webkit-scrollbar-track {
     background: transparent;
 }
+/* Where two bars meet Chrome draws a white square. */
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
 ::-webkit-scrollbar-thumb {
     border-radius: 999px;
     background: var(--c-scrollbar-thumb);

@@ -299,7 +299,7 @@ test("Fix copies the save first, writes the fix, and the row goes; restoring the
     assert.deepEqual(gga.ItemQuantity, [1, 2, 1, 3]);
     assert.equal(rows(page).length, before - 1);
     assert.equal(title(page), expectedTitle());
-    assert.equal(headSaid(page), "Fixed. Undo it in History › Save copies.");
+    assert.equal(headSaid(page), "Fixed. Undo it in History › Backups.");
     const copy = (await listCopies(dir)).find((entry) => entry.label?.kind === "fix");
     assert.ok(copy, "a Before fix copy");
     const { labelText } = await importRepo("src/ui/components/views/SaveCopies.js");
@@ -342,7 +342,7 @@ test("a fix the game refuses or can't land says so on its row, and the next try 
     game.page.writeGamePaths = real;
     await fixOf(rowOf(again, "OptionsListAccount[199]")).listeners.click({});
     await until(() => !rowOf(again, "OptionsListAccount[199]"), "the row to go");
-    assert.equal(headSaid(again), "Fixed. Undo it in History › Save copies.");
+    assert.equal(headSaid(again), "Fixed. Undo it in History › Backups.");
 
     // No character in play: the game refuses.
     gga.OptionsListAccount[199] = Infinity;
@@ -409,7 +409,7 @@ test("a fix that lands but can't clear the game's totals says so; a failed fix s
         await fixOf(rowOf(page, "OptionsListAccount[670]")).listeners.click({});
         await until(() => !rowOf(page, "OptionsListAccount[670]"), "the row to go");
         assert.equal(gga.OptionsListAccount[670], 0);
-        assert.equal(headSaid(page), "Fixed. Totals may be off. Refresh. Undo it in History › Save copies.");
+        assert.equal(headSaid(page), "Fixed. Totals may be off. Refresh. Undo it in History › Backups.");
     } finally {
         game.page.deleteGamePath = realDelete;
     }
