@@ -146,7 +146,7 @@ test("a ready plot is harvested as its click does, then the GMO crops are counte
     assert.equal(gga.OptionsListAccount[306], 0, "the badges' switch is put back");
     assert.equal(gga.FarmPlot[0][3], 1, "still below 100K: locked so the next growth is crop 0 again");
     assert.equal(actor._TRIGGEREDtext, "zz", "the farm's own text is put back");
-    assert.equal(farming().status, "Growing 2 crops to 100K");
+    assert.equal(farming().status, "Growing 2 crops to 100K each");
     await turnOff();
 });
 
@@ -200,7 +200,7 @@ test("with no target ahead in its seed, a harvested plot gets the seed with targ
         ],
         "every plot heads for crops 5 and 6, the empty one too"
     );
-    assert.equal(farming().status, "Growing 2 crops to 100K");
+    assert.equal(farming().status, "Growing 2 crops to 100K each");
     assert.deepEqual(didOf("w6.automation.farming").slice(0, 2), ["Planted 3 plots", "Harvested 3 plots"]);
     await turnOff();
 });
@@ -288,7 +288,7 @@ test("Medal crops grow on one column, with an Instagrow for the column each seco
     assert.equal(gga.FarmUpg[19], 9);
     assert.deepEqual(gga.FarmPlot[0].slice(5), [0, 110], "the clicked plot is watered twice, as the game does");
     assert.ok(triggers.includes("g 1"), "the farm grows a second, as the click does");
-    assert.equal(farming().status, "Growing 5 crops to 100K");
+    assert.equal(farming().status, "Growing 5 crops to 100K each");
     for (let n = 0; n < 6; n++) tick();
     assert.deepEqual(
         [9, 10, 11, 12, 13, 14].map((crop) => gga.FarmCrop.h[crop]),

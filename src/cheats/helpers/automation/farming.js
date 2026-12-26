@@ -153,7 +153,7 @@ const usedPlots = () => {
 };
 const cropOf = (i) => first(gga.FarmPlot[i][0]) + Number(gga.FarmPlot[i][2]);
 const ripe = (i) => Number(gga.FarmPlot[i][1]) >= farm("GrowthReq", i);
-/** Ripe with its crops on the vine: the game puts them there with its next second of growth. */
+/** Ripe with its crops on the vine: the game puts them there the next time the farm grows, every 15 seconds. */
 const ready = (i) => Number(gga.FarmPlot[i][4]) > 0 && ripe(i);
 const ahead = (wanted, seed, crop) => (wanted.get(seed) ?? []).some((id) => id > crop);
 const isTarget = (wanted, seed, crop) => (wanted.get(seed) ?? []).includes(crop);
@@ -436,7 +436,7 @@ export function farmingStatus() {
     if (reason) return reason;
     const need = notate(goal());
     const below = [...targets().values()].reduce((sum, ids) => sum + ids.length, 0);
-    if (below) return `Growing ${plural(below, "crop")} to ${need}`;
+    if (below) return `Growing ${plural(below, "crop")} to ${need}${below === 1 ? "" : " each"}`;
     const done = `Every crop has ${need}`;
     const crop = finalCrop();
     const seed = crop < 0 ? -1 : seedOf(crop);
