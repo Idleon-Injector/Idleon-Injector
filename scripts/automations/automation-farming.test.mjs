@@ -602,3 +602,18 @@ test("it says why it can't grow the picked crop", async () => {
     await turnOff();
     settings({ farmingFinalCrop: 229 });
 });
+
+test("the page reads each plot's crop and growth, and what the account can grow", async () => {
+    const { getAutomationFarming } = await importRepo("src/cheats/helpers/automation/farming.js");
+    setGame({ plots: [plot(1, 1, { growth: 40 }), grown(0, 0), plot(-1)], level: 5, others: [50], instagrows: 7 });
+    assert.deepEqual(getAutomationFarming(), {
+        instagrows: 7,
+        level: 50,
+        medalSeeds: false,
+        plots: [
+            { seed: 1, crop: 5, grown: 0.4 },
+            { seed: 0, crop: 0, grown: 1 },
+            { seed: -1, crop: null, grown: 0 },
+        ],
+    });
+});

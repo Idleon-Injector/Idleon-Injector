@@ -443,3 +443,15 @@ export function farmingStatus() {
     const there = used.filter((i) => Number(gga.FarmPlot[i][0]) >= 0 && cropOf(i) === crop).length;
     return `${done}. ${there} of ${plural(used.length, "plot")} on the picked crop`;
 }
+
+/** What Automation › Farming shows: each plot with its crop and how far it has grown (0 to 1), and the Instagrows left. */
+export const getAutomationFarming = () => ({
+    instagrows: Number(gga.FarmUpg[INSTAGROWS]) || 0,
+    level: farmingLevel(),
+    medalSeeds: plantable(MEDAL),
+    plots: gga.FarmPlot.map((plot, i) => {
+        const seed = Number(plot[0]);
+        if (seed < 0) return { seed, crop: null, grown: 0 };
+        return { seed, crop: cropOf(i), grown: Math.min(1, Number(plot[1]) / farm("GrowthReq", i)) };
+    }),
+});
