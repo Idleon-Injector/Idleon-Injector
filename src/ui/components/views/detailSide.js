@@ -48,6 +48,8 @@ export const usePicked = (label, hint = "") => {
     let typed = null; // what the field Escape was pressed in said before anything heard the key
     const leave = (e) => {
         if (e.key !== "Escape" || !open) return;
+        // A question in the side takes it first (ToolsTray).
+        if (side.querySelector(".is-question")) return;
         e.stopPropagation();
         const { row } = open;
         const back = () => row.querySelector(".row-opener")?.focus();
