@@ -1,5 +1,6 @@
 {
     "asked": [
+        { "type": "funeral flowers", "want": ["World 6 › Sneaking"] },
         { "type": "companion", "want": ["World 1 › Pets"] },
         { "type": "companions", "want": ["World 1 › Pets"] },
         { "type": "pet", "want": ["World 1 › Pets"] },
@@ -301,16 +302,7 @@
         { "type": "save copies", "want": ["History › Save copies"] },
         { "type": "automation", "want": ["Automation"] }
     ],
-    "nothing": [
-        "hotkey",
-        "friends list",
-        "quest editor",
-        "funeral flowers",
-        "world rings",
-        "event wish",
-        "mega grumblo",
-        "asdfgh"
-    ],
+    "nothing": ["hotkey", "friends list", "quest editor", "world rings", "event wish", "mega grumblo", "asdfgh"],
     "items": {
         "Copper": "Copper Ore",
         "Iron": "Iron Ore",

@@ -159,7 +159,7 @@ test("World 6 has five systems; Sneaking's and Summoning's automation are in the
     );
     const tabsOf = (file) => pages.find((page) => page.id === file).tabs.map((tab) => tab.label);
     assert.deepEqual(tabsOf("w6.farming"), ["Plots", "Crop Depot", "Market", "Exotic Market", "Stickers"]);
-    assert.deepEqual(tabsOf("w6.sneaking"), ["Ninja Knowledge", "Jade Emporium", "Charms"]);
+    assert.deepEqual(tabsOf("w6.sneaking"), ["Ninja Knowledge", "Inventory", "Jade Emporium", "Charms"]);
     assert.deepEqual(tabsOf("w6.summoning"), ["Upgrades", "Essence", "Battles"]);
 });
 
@@ -334,6 +334,45 @@ test("Ninja Knowledge: the placeholder stays out, a pressed one says its bonus, 
     typeAndEnter(rows.Level, 7);
     await settled(rows.Level);
     assert.equal(gga.Ninja[103][4], 7);
+});
+
+test("Funeral Flowers has the flowers on each floor", async (t) => {
+    const { put } = await openPane(SNEAKING, "Ninja Knowledge");
+    const { rows } = await put("Funeral Flowers");
+    t.after(() => (gga.Spelunk[15] = []));
+    typeAndEnter(rows["Floor 3"], 250);
+    await settled(rows["Floor 3"]);
+    assert.equal(gga.Spelunk[15][2], 250);
+    assert.equal(rows["Floor 13"], undefined, "the game has 12 floors");
+});
+
+test("Inventory: a level saves, an item goes and comes back, and one is put into an empty slot", async (t) => {
+    const slots = structuredClone(gga.Ninja.slice(60, 100));
+    t.after(() => slots.forEach((slot, i) => (gga.Ninja[60 + i] = slot)));
+    const { root, pane, put } = await openPane(SNEAKING, "Inventory");
+    assert.deepEqual(names(pane).slice(0, 5), ["Ninja Log", "Gold Coin", "Aquamarine", "Wig Bandana", "Empty"]);
+    assert.equal(names(pane).length, 39, "the game's 39 slots");
+    const { one, rows } = await put("Gold Coin");
+    assert.match(text(one), /all ninjas find 1\.\d+x Jade Coins/, "its bonus at that level");
+    typeAndEnter(rows.Level, 60);
+    await settled(rows.Level);
+    assert.deepEqual(gga.Ninja[61], ["NjTr9", 60]);
+    const press = async (label) => {
+        await until(() => buttonNamed(root, label), `the ${label} button`);
+        click(buttonNamed(root, label));
+    };
+    await press("Remove");
+    await until(() => gga.Ninja[61][0] === "Blank" && /Gold Coin removed/.test(text(root)), "the slot to be empty");
+    assert.deepEqual(gga.Ninja[61], ["Blank", 0]);
+    await press("Undo");
+    await until(() => gga.Ninja[61][0] === "NjTr9", "the item to be back");
+    assert.deepEqual(gga.Ninja[61], ["NjTr9", 60]);
+    await until(() => buttonNamed(root, "Remove"), "the page to show it again");
+    await put("Empty");
+    assert.doesNotMatch(text(root), /Straw Hat|Nothing/, "only what the game has and drops");
+    await press("Wood NunchakuWeapons");
+    await until(() => gga.Ninja[64][0] !== "Blank", "the item to be in the slot");
+    assert.deepEqual(gga.Ninja[64], ["NjWep0", 60], "at the best level the ninjas find one at");
 });
 
 test("Jade Emporium: in the emporium's order, without what's still to come; two flips both stay bought", async (t) => {

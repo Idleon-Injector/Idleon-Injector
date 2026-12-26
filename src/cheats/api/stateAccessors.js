@@ -131,6 +131,7 @@ const COMPUTED_SOURCES = {
     atomCollider: { eventId: 579, method: "_customBlock_AtomCollider" },
     runCode: { eventId: 12, method: "_customBlock_RunCodeOfTypeXforThingY" },
     runCodeType: { eventId: 12, method: "_customBlock_RunCodeOfType" },
+    ninja: { eventId: 579, method: "_customBlock_Ninja" },
     dream: { eventId: 579, method: "_customBlock_Dreamstuff" },
     skillStats: { eventId: 12, method: "_customBlock_SkillStats" },
     thingies: { eventId: 579, method: "_customBlock_Thingies" },

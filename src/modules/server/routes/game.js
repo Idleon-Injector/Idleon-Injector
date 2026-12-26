@@ -195,6 +195,7 @@ const PICTURE_KINDS = [
     "ninja-upgrade",
     "jade-upgrade",
     "charm",
+    "ninja-item",
     "summon-upgrade",
     "essence",
     "statue",

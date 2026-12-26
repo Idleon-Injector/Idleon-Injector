@@ -1,8 +1,9 @@
 /**
  * W6 - Sneaking
  *
- * One page, the game's sneaking screens as its tabs: Ninja Knowledge (with Omni Jade on each upgrade that can have it),
- * Jade Emporium and Charms, each thing a picture. The sneaking automation is its own page in the Automation section
+ * One page, the game's sneaking screens as its tabs: Ninja Knowledge (with Omni Jade on each upgrade that can have it, and
+ * the flowers on each floor on Funeral Flowers), the ninjas' inventory (ninjaItems.js), Jade Emporium and Charms, each
+ * thing a picture. The sneaking automation is its own page in the Automation section
  * (automation/sneaking).
  *
  * Data sources:
@@ -15,6 +16,8 @@
  *                                 [2] name, [5] bonus
  *   gga.Menagerie[6][n], [7][n] - Omni Jade on Ninja Knowledge upgrade n (the first 17), and the bonus levels it earned
  *
+ *   gga.Spelunk[15][f]          - Funeral Flowers on floor f, one per knock-out there
+ *
  * Pictures: NjUpgI<n>, NjJupg<JadeUpg[n][3]>, NjTrP<c>.
  */
 
@@ -23,6 +26,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { useNinjaItems } from "../../../components/views/account/ninjaItems.js";
 import {
     bonusText,
     cleanName,
@@ -38,6 +42,9 @@ const JADE_PATH = "Ninja[102][9]";
 const CHARMS_PATH = "Ninja[107]";
 // Omni Jade goes on the first 17 upgrades: each one with it on gets bonus levels every day, kept when it comes off.
 const OMNI_COUNT = 17;
+// The upgrade whose bonus is per flower on a floor, and the sneaking floors.
+const FLOWERS_UPGRADE = 21;
+const FLOORS = 12;
 const CHARM_KEYS = Array.from({ length: 23 }, (_, n) => `NjTrP${n}`);
 
 const listOf = async (asked) => toIndexedArray((await asked) ?? []);
@@ -60,11 +67,13 @@ const TABS = [
         label: "Ninja Knowledge",
         keywords: ["Upgrades", "Sneaking Upgrades", "Ninja", "Omni Jade", "Omnijade", "Bonus levels"],
     },
+    { id: "items", label: "Inventory", keywords: ["Sneaking items", "Ninja items", "Gemstones", "Symbols", "Kunai"] },
     { id: "jade", label: "Jade Emporium", keywords: ["Jade"] },
     { id: "charms", label: "Charms", keywords: ["Pristine Charms"] },
 ];
 
 const SneakingPage = () => {
+    const items = useNinjaItems();
     // Omni Jade on an upgrade, by its number: whether it is on, and its save.
     const omni = new Map();
     const omniOf = (n) => {
@@ -86,12 +95,20 @@ const SneakingPage = () => {
     };
 
     const knowledge = async (held) => {
-        const [levels, isOn, earned, info] = await Promise.all([
+        const [levels, isOn, earned, info, flowers] = await Promise.all([
             listOf(gga(KNOWLEDGE_PATH)),
             listOf(gga("Menagerie[6]")),
             listOf(gga("Menagerie[7]")),
             listOf(readCList("NinjaUpg")),
+            listOf(gga("Spelunk[15]")),
         ]);
+        const floors = Array.from({ length: FLOORS }, (_, floor) => ({
+            key: `flowers-${floor}`,
+            label: `Floor ${floor + 1}`,
+            under: "Flowers",
+            path: `Spelunk[15][${floor}]`,
+            value: toInt(flowers[floor], { min: 0, mode: "floor" }),
+        }));
         return info
             .map((raw, n) => ({ n, def: toIndexedArray(raw ?? []) }))
             .filter(({ def }) => !isPlaceholder(textOf(def[4])))
@@ -104,6 +121,7 @@ const SneakingPage = () => {
                     words: upgradeWords(def[6]),
                     fields: [{ key: "level", path: `${KNOWLEDGE_PATH}[${n}]`, value: toInt(levels[n], { min: 0 }) }],
                 };
+                if (n === FLOWERS_UPGRADE) thing.fields.push(...floors);
                 if (n >= OMNI_COUNT) return thing;
                 omniOf(n).on.val = toNum(isOn[n], 0) >= 1;
                 return {
@@ -171,14 +189,26 @@ const SneakingPage = () => {
     return UpgradesPage({
         title: "Sneaking",
         automation: { page: "automation.sneaking" },
-        description: "Ninja Knowledge, the Jade Emporium and charms.",
+        description: "Ninja Knowledge, the ninjas' items, the Jade Emporium and charms.",
         page: "w6.sneaking",
         tabs: TABS,
         word: word("upgrade", "upgrades"),
-        read: async ({ held }) => {
-            const [upgrades, emporium, pristine] = await Promise.all([knowledge(held), jade(), charms()]);
+        read: async ({ held, inTurn, reload }) => {
+            const [upgrades, slots, emporium, pristine] = await Promise.all([
+                knowledge(held),
+                items.read({ inTurn, reload }),
+                jade(),
+                charms(),
+            ]);
             return [
                 { id: "knowledge", tab: "knowledge", things: upgrades, sets: [{ field: "level", label: "Level" }] },
+                {
+                    id: "items",
+                    tab: "items",
+                    things: slots,
+                    word: word("slot", "slots"),
+                    sets: [{ field: "level", label: "Level", word: word("item", "items") }],
+                },
                 {
                     id: "jade",
                     tab: "jade",
@@ -228,7 +258,7 @@ export default definePage({
     id: "w6.sneaking",
     world: 6,
     system: "Sneaking",
-    description: "Ninja Knowledge, the Jade Emporium and charms.",
+    description: "Ninja Knowledge, funeral flowers, the ninjas' items, the Jade Emporium and charms.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS,
     lines,
