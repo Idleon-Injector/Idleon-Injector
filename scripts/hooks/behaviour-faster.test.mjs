@@ -92,13 +92,17 @@ test("fast clusters: the 5 s timer runs 20 times as often, and does the game's t
     const zenith = { behaviors: { behaviors: [{ name: "ActorEvents_713" }] } };
     timers.length = 0;
     let turns = 0;
-    script.runPeriodically(5000, () => turns++, zenith);
+    const bag = gga.InventoryOrder;
+    gga.InventoryOrder = ["EquipmentStatues1", "Quest110", "LockedInvSpace"];
+    script.runPeriodically(5000, () => (turns += gga.InventoryOrder[0].startsWith("EquipmentStatues") ? 1 : 0), zenith);
     script.runPeriodically(1000, () => {}, zenith);
     script.runPeriodically(5000, () => {}, { behaviors: { behaviors: [{ name: "ActorEvents_34" }] } });
     assert.deepEqual(
         timers.map(({ interval }) => interval),
         [250, 1000, 5000]
     );
+    script.runPeriodically(5000, () => "an abomination attacks", zenith);
+    assert.equal(timers.at(-1).interval, 5000, "another 5 s timer of the same actor");
     const run = (times) => {
         turns = 0;
         for (let i = 0; i < times; i++) timers[0].callback();
@@ -107,8 +111,13 @@ test("fast clusters: the 5 s timer runs 20 times as often, and does the game's t
     assert.equal(run(40), 2);
     set("w7.fastclusters");
     assert.equal(run(40), 40);
+    gga.InventoryOrder[1] = "Copper";
+    assert.equal(run(40), 2, "a full bag without clusters");
+    gga.InventoryOrder[1] = "Blank";
+    assert.equal(run(40), 40);
     set("w7.fastclusters", false);
     assert.equal(run(40), 2);
+    gga.InventoryOrder = bag;
 });
 
 test("fast balloons: 50 at a time, never more than there are, with one balloon's sparks and EXP popup", () => {

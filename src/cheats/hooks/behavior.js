@@ -98,15 +98,19 @@ defineHook(
 // holds 1B at most, so statues that drop faster than that wait on the ground. The timer runs 20 times as often and the
 // game's turn is every 20th; with the cheat on, every turn is.
 const CLUSTER_TURNS = 20;
+// With no room for the clusters they would pile up on the ground 20 times as fast, so the game keeps its own pace.
+const clustersFit = () => gga.InventoryOrder.some((item) => item === "Quest110" || item === "Blank");
 // Around: the timer's interval and callback are arguments, so they must change before the game schedules it.
 defineHook(
     { id: "w7.fastclusters", target: () => behavior, method: "runPeriodically", around: true },
     (callOriginal, interval, callback, actor) => {
         if (interval !== 5e3 || actor?.behaviors?.behaviors?.[0]?.name !== "ActorEvents_713") return callOriginal();
+        // An abomination's attacks in World 1 are a 5 s timer of the same actor.
+        if (!String(callback).includes("EquipmentStatues")) return callOriginal();
         let turn = 0;
         const convert = function (...args) {
             turn = (turn + 1) % CLUSTER_TURNS;
-            if (turn === 0 || cheatState.w7.fastclusters) callback.apply(this, args);
+            if (turn === 0 || (cheatState.w7.fastclusters && clustersFit())) callback.apply(this, args);
         };
         return callOriginal([interval / CLUSTER_TURNS, convert, actor]);
     }
