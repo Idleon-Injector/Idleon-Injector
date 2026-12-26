@@ -1,6 +1,7 @@
 /** Royal Guard unit rebuilding, distribution, and outpost slot rules shared by account views. */
 
 import { deleteGga, gga, readCList } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { toInt, toNum, writeManyVerified } from "./accountShared.js";
 
@@ -169,14 +170,19 @@ export const resetRoyalGuardUnitsToVanilla = async ({ removesAtMost = Infinity }
     const writes = [];
 
     Object.values(rebuilt).forEach((entry) => {
-        writes.push({ path: `RoyalG[${entry.typeArray}]`, value: entry.types });
-        writes.push({ path: `RoyalG[${entry.mapArray}]`, value: entry.maps });
+        writes.push({
+            path: `RoyalG[${entry.typeArray}]`,
+            value: entry.types,
+            says: { name: "Map units", word: (units) => countWord(units, "units") },
+        });
+        writes.push({ path: `RoyalG[${entry.mapArray}]`, value: entry.maps, says: { beside: true } });
     });
 
     royalMaps.forEach((row, mapId) => {
         if (!Array.isArray(row) || row.length < BUILT_OUTPOST_LENGTH) return;
         const nextSlots = normalizeSlotsForCapacity(row[11], row[0]);
-        if (nextSlots !== row[11]) writes.push({ path: `RoyalMaps[${mapId}][11]`, value: nextSlots });
+        if (nextSlots !== row[11])
+            writes.push({ path: `RoyalMaps[${mapId}][11]`, value: nextSlots, says: { beside: true } });
     });
 
     try {

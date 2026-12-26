@@ -227,7 +227,10 @@ const Group = (data, picked, lists) => {
         { id: detailId, class: "row-detail change-group__open", hidden: () => !isOpen() },
         SideHead(
             title,
-            () => [data.val.label && data.val.page, clock(data.val.time), ...characters()].filter(Boolean).join(" · "),
+            () =>
+                [data.val.label && data.val.page, clock(data.val.time), characters().length === 1 && characters()[0]]
+                    .filter(Boolean)
+                    .join(" · "),
             said
         ),
         () => {

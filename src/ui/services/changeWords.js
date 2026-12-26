@@ -194,6 +194,8 @@ const PLACES = [
     },
     { at: /^(?:Cards\[3\]|CSetEq)/, thing: () => ({ name: "Card set" }) },
     { at: /^ObolEquippedOrder(?:\[0\])?\[(\d+)\]$/, thing: slot("Obol") },
+    { at: /^ObolEquippedOrder\[1\]\[(\d+)\]$/, thing: slot("Family obol") },
+    { at: /^EquipmentQuantity\[2\]\[(\d+)\]$/, thing: slot("Food") },
     { at: /^(?:Cards\[0\]|KRbest)\.h\.(\w+)$/, thing: named(mobOf) },
     {
         at: /^CogOrder\[(\d+)\]$/,
@@ -302,9 +304,13 @@ const titleOf = ({ page }, { parts: pressed, turn }, values) => {
     const last = pressed[pressed.length - 1];
     const parts = pressed.length > 1 && ["Max", turn?.[1]].includes(last) ? pressed.slice(0, -1) : pressed;
     const label = parts.join(" · ");
+    // A switch says of what it is; the value behind it can be a count of several ("25 territories").
+    if (label && /^(On|Off)$/.test(turn?.[1])) return label;
     if (values.length === 1) {
         const [{ entry, name, after }] = values;
         const own = entry.says?.name;
+        // An empty slot's first pick ("Slot 8 mob: Frog").
+        if (label.endsWith(`: ${after}`)) return label.slice(0, -after.length - 2);
         if (own) return label === own || label.startsWith(`${own} `) ? label : own;
         const at = parts.findIndex(
             (part) => /^slot \d+$/i.test(part) && name.toLowerCase().endsWith(part.toLowerCase())
@@ -345,13 +351,15 @@ export const lineOf = (action, lists) => {
         line.values = values.map((value) => ({ ...value, name: value.who, who: "" }));
     if (turn) return { ...line, change: { before: turn[0], after: turn[1] } };
     const names = [...new Set(line.values.map(({ name }) => name))];
+    const known = names.filter(Boolean);
     const afters = new Set(values.map(({ after }) => after));
     return {
         ...line,
         change: {
-            things: names.every(Boolean) ? listText(names) : `${values.length} changes`,
-            after:
-                names.every(Boolean) && afters.size === 1 && !title.endsWith(values[0].after) ? values[0].after : null,
+            things: known.length
+                ? listText([...known, ...(known.length < names.length ? ["1 more"] : [])])
+                : `${values.length} changes`,
+            after: known.length && afters.size === 1 && !title.endsWith(values[0].after) ? values[0].after : null,
         },
     };
 };

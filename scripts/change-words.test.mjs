@@ -230,6 +230,13 @@ test("a press on many says which and what they have now; one from an older versi
     const stamp = (n, before, after) => ({ path: `StampLevel[0][${n}]`, before, after, says: { name: `Stamp ${n}` } });
     const all = lineOf(logged("Set all to", [stamp(1, 1, 50), stamp(2, 5, 50), stamp(3, 7, 50)]), lists);
     assert.deepEqual(all.change, { things: "Stamp 1, Stamp 2 and Stamp 3", after: "50" });
+    const some = [stamp(1, 1, 50), stamp(2, 5, 50), { path: "SomeNewKey[1]", before: 1, after: 50 }];
+    assert.equal(lineOf(logged("Set all", some), lists).change.things, "Stamp 1, Stamp 2 and 1 more");
+    const flip = { path: "Territory[0]", before: 3, after: 26, says: { name: "Territories unlocked" } };
+    assert.equal(
+        lineOf(logged(labelWith("Seabed · Unlocked", ["Off", "On"]), [flip]), lists).title,
+        "Seabed · Unlocked"
+    );
     const old = lineOf(
         logged("All to: Eclipse1B", [
             { path: "SomeNewKey[1]", before: 1, after: 2 },

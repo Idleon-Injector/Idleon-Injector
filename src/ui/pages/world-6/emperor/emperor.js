@@ -242,7 +242,9 @@ const EmperorTab = () => {
                 askAtProgress(`lower showdowns won from ${before.progress} to ${next}: their rewards go too`);
             const totals = baseRewards(next, before.metadata);
             await writeVerified(PROGRESS_PATH, next);
-            await writeVerified(CACHE_PATH, totals, { says: { beside: true } });
+            await writeVerified(CACHE_PATH, totals, {
+                says: next === before.progress ? { name: "Showdown rewards" } : { beside: true },
+            });
             const actual = await readSnapshot();
             showSnapshot(actual);
             if (actual.progress !== next || !cacheMatches(actual))

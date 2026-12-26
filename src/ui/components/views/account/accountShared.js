@@ -540,13 +540,17 @@ const toWriteEntries = (writeOrWrites) => {
 // The press page's thing an entry is about, for History (its tile's id).
 const idOf = (entry) => {
     const all = [entry, ...Object.values(entry ?? {})]; // a plan's entry holds its line or its thing
-    const withId = all.find((each) => each?.id !== undefined);
+    const withId = all.find((each) => (each?.id ?? "") !== ""); // a row's node has the id ""
     return withId?.id ?? entry?.key ?? all.find((each) => each?.index !== undefined)?.index;
 };
-// One of a thing's several fields: "Power · Speed", or the field alone.
+// One of a thing's several fields ("Power · Speed"), a field alone, or a row that says its own name.
 const fieldNameOf = (entry) => {
-    const { thing, label } = entry?.line ?? entry ?? {};
-    return typeof label === "string" ? { says: { name: [thing?.name, label].filter(Boolean).join(" · ") } } : null;
+    const { thing, label, row } = entry?.line ?? entry ?? {};
+    const name =
+        typeof label === "string"
+            ? [thing?.name, label].filter(Boolean).join(" · ")
+            : row?.getAttribute?.("data-change-label");
+    return name ? { says: { name } } : null;
 };
 
 /**

@@ -20,6 +20,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 import {
@@ -105,7 +106,8 @@ const readOwned = async () => {
 const change = async (ids, on) => {
     const { raw, held } = await readOwned();
     const next = on ? [...held, ...ids.filter((id) => !held.includes(id))] : held.filter((id) => !ids.includes(id));
-    if (next.length !== held.length) await writeManyVerified([{ path: MEDALLIONS, value: next, expect: raw }]);
+    const says = { word: (medallions) => countWord(medallions, "owned") };
+    if (next.length !== held.length) await writeManyVerified([{ path: MEDALLIONS, value: next, expect: raw, says }]);
     owned.val = next;
 };
 

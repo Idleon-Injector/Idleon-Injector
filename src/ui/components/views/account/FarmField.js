@@ -41,10 +41,14 @@ import {
 } from "./accountShared.js";
 import { SaveState, useAutoSave } from "./autoSave.js";
 import {
+    CROP,
+    GROWN,
+    KEEP,
     MOST_TIMES,
     OVER,
     PLOT_COUNT,
     RIPE,
+    SEED,
     cleared,
     needsOf,
     overOf,
@@ -239,6 +243,31 @@ export const FarmField = ({ pictures: picturesOf }) => {
         void loadPictures();
     };
 
+    /** The `writes` of one plot's change, said once for History: its crop, its growth, or what else of it changed. */
+    const saidOf = (p, bed, next, writes) => {
+        const told = writes.find(({ runs, expect, value }) => runs || value !== expect);
+        const seed = next[SEED] ?? bed.seed;
+        const crop = seed < 0 ? null : farm.seeds[seed].first + (next[CROP] ?? bed.row[CROP]);
+        const nameOf = (id) => (id === null ? "Empty" : cropOf(id).name);
+        const grown = (part) => (part >= 1 ? "Ripe" : `${Math.floor(part * 100)}% grown`);
+        const [from, to] =
+            crop !== bed.crop
+                ? [bed.crop, crop].map(nameOf)
+                : next[KEEP] !== undefined
+                  ? [bed.keep, next[KEEP]].map((on) => (on ? "On" : "Off"))
+                  : next[GROWN] !== undefined
+                    ? [bed.part, next[GROWN] / bed.need].map(grown)
+                    : [bed.over, next[OVER]].map((over) => `${timesOf(over).toLocaleString("en-US")}x`);
+        const word = (value) => (value === told.value ? to : from);
+        return writes.map((write) => ({
+            ...write,
+            says:
+                write === told
+                    ? { name: `Plot ${p + 1}`, picture: `crop:${crop ?? bed.crop}`, word }
+                    : { beside: true },
+        }));
+    };
+
     /**
      * Changes the plots in `list`: `plan(bed, p)` gives what each should hold (null: leave it), from what the game
      * holds when its turn comes. The page then reads the game again, whether it worked or not.
@@ -255,7 +284,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
                 const next = await plan(bed, p);
                 if (!next) continue;
                 const mine = writesOf(p, bed, next);
-                writes.push(...mine);
+                writes.push(...saidOf(p, bed, next, mine));
                 if (mine.length && bed.stage === RIPE) stale.push(p);
             }
             if (!writes.length) return { cancelled: true };

@@ -168,7 +168,7 @@ const StampsTab = () => {
                         path: "Compass[4]",
                         value: [...next].sort(sortPrefixedNumericCodes),
                         expect: read,
-                        says: { word: (codes) => countWord(codes, "exalted") },
+                        says: { name: "Exalted stamps", word: (codes) => countWord(codes, "exalted") },
                     },
                 ]);
                 exaltedCodes.val = next;
