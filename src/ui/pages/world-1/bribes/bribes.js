@@ -44,6 +44,7 @@ import {
 
 const { canvas, div, img, span } = van.tags;
 const STATUS_PATH = "BribeStatus";
+const idAt = (index) => `bribe-${index}`;
 
 // A letter is 315 wide; where two don't fit beside each other, and beside its name on the right, it is some pairs of its
 // edge's stripes shorter, taken out in front of the postmark.
@@ -113,7 +114,7 @@ const BribesTab = () => {
     const applyWrites = async (writes) => {
         if (!writes.length) return;
         try {
-            await writeManyVerified(writes);
+            await writeManyVerified(writes.map((write) => ({ ...write, thing: idAt(write.index) })));
             for (const { index, value } of writes) states.get(index).value.val = value;
         } catch (caughtError) {
             try {
@@ -358,7 +359,7 @@ const BribesTab = () => {
                     states.set(index, { value: van.state(-1), write: useWriteStatus(), flip: van.state(null) });
                 return {
                     index,
-                    id: `bribe-${index}`,
+                    id: idAt(index),
                     // Whose letter it is ("pigbank").
                     kind: `O${definition[3]}`,
                     name: cleanName(definition[0], `Bribe ${index + 1}`),

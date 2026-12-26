@@ -79,7 +79,7 @@
         { "type": "autobuy shops", "want": ["Automation › Shops"] },
         { "type": "td dmg", "want": ["w3 towerdamage", "cheatConfig.w3.towerdamage"] },
         { "type": "sushi combo", "want": ["World 7 › Sushi Station", "w7 sushi"] },
-        { "type": "fountain", "want": ["World 5 › Caverns › Fountain", "Automation › Fountain"] },
+        { "type": "fountain", "want": ["World 5 › Hole › Caverns › Fountain", "Automation › Fountain"] },
         { "type": "fountain speed", "want": ["cheatConfig.w5.holes.FountainBar_Speed"] },
         { "type": "auto refinery", "want": ["Automation › Refinery"] },
         { "type": "carry cap", "want": ["multiply carrycap"] },
@@ -118,9 +118,10 @@
         { "type": "squirrel", "want": ["World 5 › Gaming › Imports"] },
         { "type": "medallions", "want": ["Classes › Compass › Medallions"] },
         { "type": "wind walker", "want": ["Classes › Compass"] },
+        { "type": "items", "want": ["Account › Storage"] },
         { "type": "death bringer", "want": ["Classes › Grimoire"] },
-        { "type": "bones", "want": ["Classes › Grimoire"] },
-        { "type": "tachyons", "want": ["Classes › Tesseract"] },
+        { "type": "bones", "want": ["Classes › Grimoire", "cheatConfig.w6.grimoire.GrimoireBoneQTYbase"] },
+        { "type": "tachyons", "want": ["Classes › Tesseract", "cheatConfig.w6.arcane.ArcaneTachyonQTYbase"] },
         { "type": "summoning auto", "want": ["Automation › Summoning"] },
         { "type": "update", "want": ["update"] },
         { "type": "backup", "want": ["History › Backups"] },
@@ -218,18 +219,26 @@
         { "type": "reset daily", "want": ["daily"] },
         { "type": "gift codes", "want": ["Account › Daily Gifts", "giftcode"] },
         { "type": "missed gifts", "want": ["giftmissed"] },
-        { "type": "arcade balls", "want": ["World 2 › Arcade Shop", "w2 arcadespeed"] },
+        {
+            "type": "arcade balls",
+            "want": [
+                "World 2 › Arcade Shop",
+                "w2 arcadespeed",
+                "World 2 › Arcade Shop › Normal balls",
+                "World 2 › Arcade Shop › Golden balls"
+            ]
+        },
         { "type": "lab chips", "want": ["w4 chips", "World 4 › Laboratory › Chips"] },
         { "type": "jar gems", "want": ["w5 jargems"] },
         {
             "type": "lamp wishes",
             "want": [
-                "World 5 › Caverns › The Lamp",
+                "World 5 › Hole › Caverns › The Lamp",
                 "cheatConfig.w5.holes.LampWishPerDay",
                 "cheatConfig.w5.holes.LampWishCost"
             ]
         },
-        { "type": "gambit", "want": ["World 5 › Caverns › Gambit"] },
+        { "type": "gambit", "want": ["World 5 › Hole › Caverns › Gambit"] },
         { "type": "log book", "want": ["World 5 › Gaming › Garden", "minigame log"] },
         { "type": "crown odds", "want": ["cheatConfig.w5.gaming.RatCrownOdds"] },
         { "type": "sprinkler", "want": ["World 5 › Gaming › Imports", "cheatConfig.w5.gaming.SaveSprinkler"] },

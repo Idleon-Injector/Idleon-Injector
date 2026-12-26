@@ -12,7 +12,7 @@ import { VIEWS } from "../state/constants.js";
 import { AREAS, pageTitle } from "../menu/menuModel.js";
 import { menuTree } from "../menu/pageRegistry.js";
 import { readGgaMany } from "./api.js";
-import { saysOf, turnOf } from "./changeWords.js";
+import { labelWith, optionAt, saysOf, thingsAt, turnOf } from "./changeWords.js";
 
 /**
  * Where the character in play has a PlayerDATABASE field live, when that isn't the top-level key of the same name. From
@@ -100,14 +100,20 @@ const newAction = (label, kind, anchor = null) => {
     const place = keptPlace ?? currentPlace();
     return {
         id: `${Date.now().toString(36)}-${++actionCount}`,
-        label: String(label || "").trim(),
+        // As the log keeps it, with what the press turned from and to while that is still its own (`turn`).
+        get label() {
+            return labelWith(String(label || "").trim(), this.turn);
+        },
         page: place.name,
         place,
         kind,
         // The control that made it: a bulk action's Undo all sits beside it.
         anchor,
         // What that control read before and after ("Off", "On"), for a switch or a pick.
-        turn: anchor && anchor === gesture.target ? gesture.turn : null,
+        turn: anchor && (anchor === gesture.target || optionAt(gesture.target)) ? gesture.turn : null,
+        // The page's things, and the one whose right side was pressed.
+        things: gesture.things,
+        thing: gesture.thing,
         // Values logged, and values the game took (logged or not: a log that fails doesn't undo a save).
         entries: 0,
         landed: 0,
@@ -123,7 +129,7 @@ export let savesLogged = 0;
 
 let current = null;
 const open = new Set();
-let gesture = { count: 0, label: "", target: null, turn: null };
+let gesture = { count: 0, label: "", target: null, turn: null, things: null, thing: null };
 let gestureAction = null;
 
 /** The words that name what a click or key landed on: its row's name, the button pressed, or a field's label. */
@@ -139,6 +145,9 @@ export const labelOf = (node) => {
             row?.querySelector(".account-row__name, .account-inline-field__head > :first-child")?.textContent
     );
     const control = node.closest("button");
+    // A pick out of a list: what is picked, and the option where nothing was picked before it ("All to: Gold").
+    const option = optionAt(node);
+    if (option) return `${rowName || option.pick}${turnOf(node) ? "" : `: ${option.name}`}`.slice(0, 80);
     const controlName =
         control && !control.classList.contains("number-input-btn")
             ? clean(
@@ -148,21 +157,28 @@ export const labelOf = (node) => {
               )
             : "";
     const fieldName = rowName || controlName ? "" : clean(node.getAttribute("aria-label"));
-    return [rowName, controlName, fieldName].filter(Boolean).join(" · ").slice(0, 80);
+    // A button or a field that doesn't say of what: the pressed thing's.
+    const thing = rowName ? "" : clean(thingsAt(node)?.open()?.name);
+    const isSaid = !thing || `${controlName}${fieldName}`.includes(thing);
+    const own = control && row === control ? "" : controlName;
+    return [isSaid ? rowName : thing, own, fieldName].filter(Boolean).join(" · ").slice(0, 80);
 };
 
 // Writes that no field or button claimed (a page's own button, say) group by the click or key that led to them.
-const noteGesture = (target) => {
+const noteGesture = (target, key) => {
     // A switch is one control whether its words, its track or its checkbox took the click or key.
     const control =
         typeof target?.closest === "function"
             ? target.closest(".toggle-switch") || target.closest("button, select, label, input")
             : null;
+    const things = thingsAt(target);
     gesture = {
         count: gesture.count + 1,
         label: labelOf(target),
         target: control || target,
-        turn: turnOf(control),
+        turn: turnOf(control ?? target, key),
+        things,
+        thing: things?.open() ?? null,
     };
 };
 
@@ -215,7 +231,7 @@ export const startChangeLog = (appState, root) => {
         (e) => {
             // A step picker's arrow keys pick too; the picker is the control, as the step isn't picked yet.
             const picker = /^(Arrow|Home$|End$)/.test(e.key) ? e.target?.closest?.(".step-picker") : null;
-            if (picker) noteGesture(picker);
+            if (picker) noteGesture(picker, e.key);
             else if (e.key === "Enter" || e.key === " ") noteGesture(e.target);
         },
         true
@@ -236,7 +252,9 @@ export const withAction = ({ label = "", kind = "bulk", anchor = null } = {}, fn
         joined.holds++;
         return keepOpen(joined, () => fn(joined));
     }
-    const action = newAction(label || gesture.label, kind, anchor || gesture.target);
+    // A pick's control is its opener, which says what it had; the option pressed says what it got.
+    const picked = anchor && optionAt(gesture.target);
+    const action = newAction((!picked && label) || gesture.label, kind, anchor || gesture.target);
     open.add(action);
     action.over = new Promise((resolve) => (action.end = resolve));
     action.holds = 1;
@@ -325,8 +343,9 @@ const actionForWrite = () => {
 /**
  * Before a write: claim its action (synchronously, while the caller's code is still running) and read the old
  * values and who is in play. Resolves to what the write and finishChange need; never rejects, as a log can't stop a save.
+ * `abouts`: what each write says of its value, for History ({ says, thing }: tellPath's `about`, or a press page's thing).
  */
-export const startChange = (rawPaths, values = []) => {
+export const startChange = (rawPaths, values = [], abouts = []) => {
     const action = actionForWrite();
     const paths = rawPaths.map((path) => String(path).replace(/^gga\./, ""));
     return (async () => {
@@ -361,11 +380,17 @@ export const startChange = (rawPaths, values = []) => {
                 // Without who is in play, a top-level key may be a character's (Money): its old value is kept as
                 // unknown, so no Undo puts it back on whoever is in play then.
                 const owned = Boolean(saved) || active !== null;
-                const says = saysOf(path, {
-                    turn: paths.length === 1 ? action.turn : null,
-                    before: read?.ok ? read.value : undefined,
-                    after: values[index],
-                });
+                const { says: own, thing } = abouts[index] ?? {};
+                const before = read?.ok ? read.value : undefined;
+                const says = saysOf(
+                    path,
+                    {
+                        turn: (paths.length === 1 && action.turn) || (action.turns?.get(thing) ?? null),
+                        before: before ?? abouts[index]?.missing,
+                        after: values[index],
+                    },
+                    { picture: action.thing?.picture, ...action.things?.of(thing), ...own }
+                );
                 entries.push({
                     path,
                     slot: saved ? `${saved.field}${saved.rest}` : (live && savedPlaceOf(path)) || path,
@@ -389,6 +414,11 @@ export const startChange = (rawPaths, values = []) => {
             };
         }
     })();
+};
+
+/** What the running action turns each of the page's things from and to: a Map of ids to [from, to] (All to's steps). */
+export const tellTurns = (turns) => {
+    if (current) current.turns = turns;
 };
 
 // `count` more of the action's values are in the log.

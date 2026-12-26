@@ -30,6 +30,7 @@ import {
     saveConfigPart,
     startupWith,
 } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { saveWarning } from "../../../components/config/SettingRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
@@ -513,15 +514,20 @@ const CompanionsTab = () => {
                 await readSelection();
                 const { picks = tokens.val.picks } = getChange();
                 if (picks !== tokens.val.picks) {
-                    await writeManyVerified([{ path: TOKEN_PATH, value: picks.join(","), expect: tokenList }]).catch(
-                        (error) => {
-                            throw new Error(
-                                error.message === "changed since"
-                                    ? "Tokens changed in the game. Try again."
-                                    : "Could not save pet token picks"
-                            );
-                        }
-                    );
+                    await writeManyVerified([
+                        {
+                            path: TOKEN_PATH,
+                            value: picks.join(","),
+                            expect: tokenList,
+                            says: { name: "Pet tokens", word: (used) => countWord(used, "used") },
+                        },
+                    ]).catch((error) => {
+                        throw new Error(
+                            error.message === "changed since"
+                                ? "Tokens changed in the game. Try again."
+                                : "Could not save pet token picks"
+                        );
+                    });
                     tokens.val = { ...tokens.val, picks };
                 }
                 let entries;
@@ -646,7 +652,11 @@ const CompanionsTab = () => {
             async () => {
                 writeError.val = null;
                 await writeManyVerified(
-                    tokens.val.missing.map((index) => ({ path: `OptionsListAccount[${index}]`, value: 1 }))
+                    tokens.val.missing.map((index) => ({
+                        path: `OptionsListAccount[${index}]`,
+                        value: 1,
+                        says: { name: "Pet tokens", word: (owned) => (Number(owned) ? "Owned" : "Not owned") },
+                    }))
                 ).catch(() => {
                     throw new Error("Could not grant the missing pet tokens");
                 });

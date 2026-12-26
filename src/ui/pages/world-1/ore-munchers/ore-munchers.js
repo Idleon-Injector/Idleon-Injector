@@ -78,7 +78,7 @@ const OreMunchersPage = () => {
                 ore: van.state(""),
                 level,
                 // One line each and kept, so a question can tell whether its foods changed while it was open.
-                line: { valueState: level, max: null, min: 0 },
+                line: { id: `food-${muncher.m}-${k}`, valueState: level, max: null, min: 0 },
             };
         })
     );

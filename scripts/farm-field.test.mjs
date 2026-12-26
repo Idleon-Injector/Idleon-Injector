@@ -16,6 +16,12 @@ const heard = new Map();
 globalThis.document.addEventListener = (type, listener) => heard.set(type, [...(heard.get(type) ?? []), listener]);
 const gga = game.gga;
 const { fetchChanges } = await importRepo("src/ui/services/api.js");
+const { lineOf } = await importRepo("src/ui/services/changeWords.js");
+/** What History says of the newest change: what it was and is, however many of the plot's values it took. */
+const newestLine = async () => {
+    const { several, picture, change, values } = lineOf((await fetchChanges()).actions[0], { cheats: [] });
+    return { several, picture, name: values[0].name, ...change };
+};
 const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
 
 const first = JSON.stringify([gga.FarmPlot, gga.FarmRank, gga.Research[10]]);
@@ -163,6 +169,13 @@ test("bare soil has nothing to grow, keep or clear; picking a crop plants it", a
     await saved(head(card));
     assert.deepEqual(gga.FarmPlot[33].slice(0, 6), [0, 0, 0, 0, 0, 0]);
     assert.match(says(plot(root, 34)), /Apple, Just planted/);
+    assert.deepEqual(await newestLine(), {
+        several: false,
+        picture: "crop:0",
+        name: "Plot 34",
+        before: "Empty",
+        after: "Apple",
+    });
 });
 
 test("a crop that ripens, is harvested or goes while its card is open shows so", async (t) => {
@@ -198,6 +211,8 @@ test("a step back takes the crops off, and ripe again puts the overgrowth back",
     step(card, 5);
     await until(() => gga.FarmPlot[0][5] === 7, "its overgrowth");
     assert.deepEqual(gga.FarmPlot[0].slice(0, 6), [6, 100800, 13, 0, 5, 7]);
+    const line = await newestLine();
+    assert.deepEqual([line.name, line.before, line.after], ["Plot 1", "40% grown", "Ripe"]);
 });
 
 test("a step to ripe that can't be saved keeps the overgrowth for the next press", async () => {

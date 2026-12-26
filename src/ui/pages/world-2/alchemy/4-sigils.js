@@ -114,6 +114,7 @@ const SigilTab = () => {
             id: sigil.id,
             name: sigil.name,
             note: () => tierOf(sigil.tier.val).label,
+            picture: `sigil:${sigil.index}`,
             drawn: SigilPicture({ key: `sigil:${sigil.index}`, tier: () => sigil.tier.val, box: BOX }),
             search: sigil.bonus,
             failed: () => failures.on(sigil.id),

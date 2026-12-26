@@ -314,6 +314,19 @@ const PrinterTab = () => {
         }
     };
 
+    // A slot's item and amount. For History: what is in it now, or the amount of what stays in it (`name`: said of what).
+    const writesOf = (state, held, item, qty, name = `${nameOf(state)} ${slotName(state)} amount`) => {
+        const { array, index } = state.location;
+        return [
+            { path: `${array}[${index}]`, value: item, says: { name: `${nameOf(state)} ${slotName(state)}` } },
+            {
+                path: `${array}[${index + 1}]`,
+                value: qty,
+                says: held === item ? { name, picture: `item:${item}` } : { beside: true },
+            },
+        ];
+    };
+
     const applyWrites = async (writes) => {
         try {
             await writeManyVerified(writes);
@@ -366,12 +379,7 @@ const PrinterTab = () => {
             }
             const { array, index } = state.location;
             if (!(clear && next[array][index] === "Blank" && Number(next[array][index + 1]) === 0)) {
-                await inAction(() =>
-                    applyWrites([
-                        { path: `${array}[${index}]`, value: item },
-                        { path: `${array}[${index + 1}]`, value: qty },
-                    ])
-                );
+                await inAction(() => applyWrites(writesOf(state, next[array][index], item, qty)));
             }
             const now = draftsOf(state);
             // Typed while this save waited, and not taken back with Escape: the newer draft stays, for its own Enter,
@@ -715,10 +723,9 @@ const PrinterTab = () => {
             const plan = still.map(({ state }) => ({ state, ...valuesOf(state) }));
             await inAction(() =>
                 applyWrites(
-                    plan.flatMap(({ state: { location }, item, qty }) => [
-                        { path: `${location.array}[${location.index}]`, value: item },
-                        { path: `${location.array}[${location.index + 1}]`, value: qty },
-                    ])
+                    plan.flatMap(({ state, item, qty }) =>
+                        writesOf(state, state.saved.val.item, item, qty, labelOf(item))
+                    )
                 )
             );
             for (const { state, item, qty } of plan) {

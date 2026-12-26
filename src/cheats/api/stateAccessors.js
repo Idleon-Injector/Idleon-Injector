@@ -42,6 +42,7 @@ import { adviceFish } from "../helpers/automation/advicefish.js";
 import { getAutomationVault } from "../helpers/automation/vault.js";
 import { getAutomationResfund } from "../helpers/automation/resfund.js";
 import { getAutomationTraps } from "../helpers/automation/traps.js";
+import { getAutomationOutposts } from "../helpers/automation/outposts.js";
 import {
     captureWardrobe,
     wardrobeCompare,
@@ -121,6 +122,7 @@ const AUTOMATION_TABS = {
     advicefish: adviceFish.read,
     resfund: getAutomationResfund,
     traps: getAutomationTraps,
+    outposts: getAutomationOutposts,
 };
 
 const COMPUTED_SOURCES = {

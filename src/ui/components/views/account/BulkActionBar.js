@@ -1,4 +1,5 @@
 import van from "../../../vendor/van-1.6.0.js";
+import { tellTurns } from "../../../services/changeLog.js";
 import { NumberInput } from "../../NumberInput.js";
 import { ActionButton } from "./components/ActionButton.js";
 import { RefreshButton } from "./components/AccountPageChrome.js";
@@ -337,7 +338,13 @@ export const AllToTool = ({
         const changing = () => lines().filter((line) => pickedOf(line) !== step.value);
         // What a press would lower; a line changed while it asks can change that, and then it asks again.
         const lowered = () => (ordered ? changing().filter((line) => rank(pickedOf(line)) > rank(step.value)) : []);
-        const press = () => run(() => write(changing(), step.value));
+        const nameOf = (value) => (steps[rank(value)] ? stepName(steps[rank(value)]) : "");
+        const press = () =>
+            run(() => {
+                const all = changing();
+                tellTurns(new Map(all.map((line) => [line.id, [nameOf(pickedOf(line)), stepName(step)]])));
+                return write(all, step.value);
+            });
         const askOrRun = () => {
             const n = lowered().length;
             if (!n) return press();
@@ -356,8 +363,11 @@ export const AllToTool = ({
             label: step.label,
             status: bulk.status,
             disabled: () => disabled() || (!changing().length && !behind()),
+            buttonProps: {
+                "data-change-label": `All to ${stepName(step)}`,
+                ...(step.art && { "aria-label": stepName(step) }),
+            },
             ...(step.art && {
-                buttonProps: { "aria-label": stepName(step) },
                 // As a picture it is a pick (PressPage.js): the step every line has is the picked one.
                 className: () => (lines().length && !changing().length ? "is-picked" : ""),
             }),
