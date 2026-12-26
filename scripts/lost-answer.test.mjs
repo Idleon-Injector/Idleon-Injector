@@ -649,22 +649,27 @@ test("an Undo's check for newer saves looks at each value a few times, however m
     }
 });
 
-test("the log keeps what the page knew of a value, and nothing that isn't an object", async () => {
+test("the log keeps what the page knew of a value, and nothing else that is sent as such", async () => {
     const log = createChangeLog();
     const says = { name: "Kitchen 1", picture: "town:Kitchen", words: [[1, "On"]] };
-    const writes = [A, B].map((path) => ({ path, value: 1 }));
-    const entries = [says, "Kitchen 1"].map((known, i) => ({
+    let deep = {};
+    for (let i = 0; i < 5000; i++) deep = { deep };
+    const sent = [says, "Kitchen 1", { name: deep, deep, words: [[deep, "On"], [0, deep], "On"] }, { ...says, deep }];
+    const writes = sent.map((_, i) => ({ path: `${A}[${i}]`, value: 1 }));
+    const entries = sent.map((known, i) => ({
         path: writes[i].path,
         before: 0,
         hasBefore: true,
         character: null,
         says: known,
     }));
-    const send = async () => ({ status: 200, body: {}, landed: [true, true] });
+    const send = async () => ({ status: 200, body: {}, landed: sent.map(() => true) });
     await log.run({ change: { action: { id: "a" }, entries } }, writes, send);
-    const [first, second] = log.actions[0].entries;
-    assert.deepEqual(first.says, says);
-    assert.equal("says" in second, false);
+    assert.deepEqual(
+        log.actions[0].entries.map((entry) => entry.says),
+        [says, undefined, undefined, says]
+    );
+    JSON.stringify(log.actions);
 });
 
 // The steps that belong to a change (its stat update, then the food stacks worked out from it) go along with the write:
