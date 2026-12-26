@@ -173,6 +173,16 @@ test("points grow the switched-on upgrades evenly, each up to its stop-at", asyn
     assert.deepEqual(standsOf("classes.automation.outposts").picks, [{ what: "switch", on: 2, total: 4 }]);
 });
 
+test("points the game can't count buy nothing", async () => {
+    setGame();
+    points = { 1: NaN, 2: 1 };
+    setItems([{ id: "2", on: true }]);
+    await turnOn();
+    tick();
+    assert.equal(gga.RoyalMaps[1][2], 0);
+    assert.equal(gga.RoyalMaps[2][2], 1, "the other outpost still spends its own");
+});
+
 test("a saved-for upgrade takes the points first, and Education waits for the Armory", async () => {
     setGame();
     points = { 1: 13 };
