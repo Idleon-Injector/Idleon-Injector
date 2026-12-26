@@ -112,8 +112,15 @@ const typeOf = async (root, name, word, value) => {
 /** The same for a thing of the tab `pane`, where another tab has one of its name; its first number. */
 const oneIn = async (root, pane, name) => {
     click(tileNamed(pane, name));
+    // On the right one that shares its name has its number too: "Bell Ring/hr (Method 3)".
     const own = () =>
-        byClass(root, "press-side__one").find((one) => text(byClass(one, "press-head__name")[0]).trim() === name);
+        byClass(root, "press-side__one").find((one) =>
+            [name, `${name} (`].includes(
+                text(byClass(one, "press-head__name")[0])
+                    .trim()
+                    .slice(0, name.length + 2)
+            )
+        );
     await until(own, name);
     return own();
 };
@@ -602,6 +609,21 @@ test("Caverns › Fountain: Set all is for the picked number, of all three water
     assert.deepEqual(gga.Holes[31], before[0], "the levels stay");
 });
 
+test("Caverns › Fountain: Set all on lucky coins leaves the locked ones locked", async (t) => {
+    const before = [...gga.Holes[30]];
+    t.after(() => (gga.Holes[30] = before));
+    gga.Holes[30].splice(0, 9, 0, 2, 4, 6, 8, -1, -1, -1, -1);
+    const { root } = await openPane(CAVERNS, "Fountain");
+    click(byClass(restOf(root), "press-choice").find((node) => text(node).trim() === "Lucky coins"));
+    await until(() => restLine(root) === "All 5 coins", "only the ones that are open");
+    const [field] = byTag(restOf(root), "input");
+    field.value = "9";
+    field.listeners.input({ target: field });
+    click(buttonNamed(restOf(root), "Set all"));
+    await until(() => gga.Holes[30][4] === 9, "the open ones");
+    assert.deepEqual(gga.Holes[30].slice(0, 9), [9, 9, 9, 9, 9, -1, -1, -1, -1]);
+});
+
 test("Caverns › The Cove: the shape in focus is picked by its name, None too", async () => {
     const { root, pane } = await openPane(CAVERNS, "The Cove");
     const one = await oneIn(root, pane, "Blue in focus");
@@ -610,6 +632,73 @@ test("Caverns › The Cove: the shape in focus is picked by its name, None too",
     await until(() => noteOf(pane, "Blue in focus") === "Gooey Hexagon", "its tile to say so");
     click(radio(one, "None"));
     await until(() => gga.OptionsListAccount[666] === 0, "none in focus");
+});
+
+test("Caverns › The Jars: a collectible's bonus counts the legend talent that raises them all", async (t) => {
+    const before = [gga.Holes[24][0], gga.Spelunk[18][29]];
+    t.after(() => ([gga.Holes[24][0], gga.Spelunk[18][29]] = before));
+    gga.Holes[24][0] = 10;
+    gga.Spelunk[18][29] = 0;
+    const plain = await openPane(CAVERNS, "The Jars");
+    assert.match(text(await oneIn(plain.root, plain.pane, "Abnormal Rupie")), /\+200% more/);
+    gga.Spelunk[18][29] = 2;
+    const raised = await openPane(CAVERNS, "The Jars");
+    // 2 levels of the talent's 20% each.
+    assert.match(text(await oneIn(raised.root, raised.pane, "Abnormal Rupie")), /\+280% more/);
+});
+
+test("Caverns: hours, a run's clock and the Fountain's own numbers have no change-all", async () => {
+    const root = await openPage(CAVERNS);
+    openTab(root, "Bravery");
+    await until(() => restLine(root) === "All 10 bonuses", "only the monument's bonuses to change at once");
+    openTab(root, "Fountain");
+    const choices = () => byClass(restOf(root), "press-choice").map((node) => text(node).trim());
+    await until(() => choices().includes("Lucky coins"), "the Fountain's");
+    assert.ok(choices().includes("Water"), "the fill bars");
+    assert.ok(!choices().includes("The Fountain"));
+});
+
+test("Caverns: − and + move a number of billions by a step one can see", async (t) => {
+    const before = gga.Holes[11][0];
+    t.after(() => (gga.Holes[11][0] = before));
+    gga.Holes[11][0] = 1.234e12;
+    const { root, pane } = await openPane(CAVERNS, "Motherlode");
+    const one = await oneIn(root, pane, "Ore mined this layer");
+    click(byClass(one, "number-input-btn").at(-1));
+    const row = byClass(one, "press-values")[0];
+    row.listeners.keydown({ key: "Enter", target: byTag(row, "input")[0], preventDefault() {} });
+    await until(() => gga.Holes[11][0] !== 1.234e12, "the step");
+    assert.ok(gga.Holes[11][0] >= 1.235e12, `${gga.Holes[11][0]}`);
+});
+
+test("Hole: what stands under another name is found by its own words, on its tab; no two share a full name", async () => {
+    for (const [file, wanted] of [
+        [
+            CAVERNS,
+            [
+                ["Bronze coins", "Lucky coin", "fountain"],
+                ["Blue Water", "Fill bar", "fountain"],
+                ["Blue in focus", "Shape in focus", "cove"],
+            ],
+        ],
+        [VILLAGERS, []],
+    ]) {
+        const lines = await (await importRepo(file)).default.lines();
+        for (const line of wanted)
+            assert.ok(
+                lines.some((has) => line.every((part, n) => has[n] === part)),
+                line.join()
+            );
+    }
+    const { root, pane } = await openPane(CAVERNS, "The Bell");
+    const methods = byClass(pane, "press-tile").filter((tile) => /Bell Ring\/hr/.test(text(tile)));
+    assert.ok(methods.length > 1);
+    click(methods[1]);
+    await until(
+        () =>
+            byTag(root, "input").some((input) => /^Bell Ring\/hr \(Method \d\)/.test(attr(input, "aria-label") ?? "")),
+        "its number"
+    );
 });
 
 test("Rupie Slugs say what they do, and search finds them by the gem shop's words", async () => {

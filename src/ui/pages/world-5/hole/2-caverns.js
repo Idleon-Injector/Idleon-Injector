@@ -18,6 +18,7 @@
  *   Holes[24]           - jar collectibles (cList.HolesInfo[67]: "NAME|base|Filler|bonus")
  *   Holes[30], [33]     - fountain lucky coins (-1 while locked) and each water's fill bar
  *   Holes[31][w], [32][w] - water w's upgrade levels and marbles (cList.HoleFountUPG[w][n]: [0] name, [7] bonus)
+ *   Spelunk[18][29]     - the legend talent that raises what every jar collectible gives (LegendTalents[29][2] a level)
  *   OptionsListAccount  - [355] Rupie Slugs (a past gem shop buy: each is 1.5x Jar Rupie value,
  *                         _customBlock_Holes Math.pow(1.5, OLA[355])), [601] rubber duckies, and the Cove:
  *                         [630 + n] Crystal Glunko upgrades (RandoListo2[11] names, [12] bonuses), [654 + s] shapes
@@ -79,6 +80,7 @@ const NOTES = [
     "Sixteenth Note",
 ];
 const STRINGS = ["C", "D", "E", "F", "G", "A"];
+const JAR_TALENT = 29;
 const JARS = ["Simple", "Tall", "Ornate", "Great", "Enchanted", "Artisan", "Epic", "Gilded", "Ceremony", "Heirloom"];
 // The game draws its rupies and names none: these are the community wiki's names (idleon.wiki, Module:Caverns
 // RUPIE_NAMES, 2026-11-24), rupie 1 first. Each keeps its number under its name, so "Rupie 3" still finds it.
@@ -121,35 +123,42 @@ const counts = (label, things) => ({
     // One alone is changed where it is pressed: there is no "all".
     ...(things.length < 2 && { sets: [] }),
 });
+// One that runs into the millions says so ({ running }): its − and + move it by a step one can see.
+const RUNNING = { running: true };
 const counters = (list) => (data) => [
     {
         ...counts(
             "counts",
-            list.map(([index, name]) => counter(data, index, name))
+            list.map(([index, name, more]) => counter(data, index, name, more))
         ),
         label: "",
     },
 ];
 
+const named = (name, number) => ({ name, full: name === number ? name : `${name} (${number})` });
+
 /** A bonus is named by what it gives, and keeps its number (a few give the same). */
 const bonusThing = (id, number, raw, path, value) => ({
     id,
-    name: normalCase(bonusText(raw)).replace(/ %$/, "") || number,
-    lines: [number],
+    ...named(normalCase(bonusText(raw)).replace(/ %$/, "") || number, number),
     search: number,
     fields: [{ path, value: toNum(value, 0) }],
 });
 const bonuses = (n) => (n === 1 ? "bonus" : "bonuses");
 
 const monument = (m, name) => (data) => [
-    counts(`Monument of ${name}`, [
-        {
-            id: "afk",
-            name: "AFK hours",
-            fields: [amount(`Holes[14][${2 * m}]`, data.holes[14]?.[2 * m], { label: "Hours", running: true })],
-        },
-        counter(data, 11 + m, "Time since the last run"),
-    ]),
+    {
+        ...counts(`Monument of ${name}`, [
+            {
+                id: "afk",
+                name: "AFK hours",
+                fields: [amount(`Holes[14][${2 * m}]`, data.holes[14]?.[2 * m], { label: "Hours", running: true })],
+            },
+            counter(data, 11 + m, "Time since the last run"),
+        ]),
+        // Hours and a run's clock are no "all": each is changed where it is pressed.
+        sets: [],
+    },
     {
         id: "bonuses",
         label: "Bonuses",
@@ -201,11 +210,11 @@ const CAVERNS = [
         id: "motherlode",
         label: "Motherlode",
         groups: counters([
-            [0, "Ore mined this layer"],
+            [0, "Ore mined this layer", RUNNING],
             [1, "Layers completed"],
         ]),
     },
-    { id: "den", label: "The Den", groups: counters([[8, "Highscore"]]) },
+    { id: "den", label: "The Den", groups: counters([[8, "Highscore", RUNNING]]) },
     { id: "bravery", label: "Bravery", groups: monument(0, "Bravery") },
     {
         id: "bell",
@@ -246,7 +255,7 @@ const CAVERNS = [
                     id: `note${n}`,
                     name,
                     picture: `hole:HarpNote${n}`,
-                    fields: [amount(`Holes[9][${10 + n}]`, data.holes[9]?.[10 + n], { running: true })],
+                    fields: [amount(`Holes[9][${10 + n}]`, data.holes[9]?.[10 + n], RUNNING)],
                 })),
             },
             {
@@ -305,7 +314,7 @@ const CAVERNS = [
         id: "hive",
         label: "The Hive",
         groups: counters([
-            [2, "Bugs caught this harvest"],
+            [2, "Bugs caught this harvest", RUNNING],
             [3, "Harvests completed"],
         ]),
     },
@@ -314,8 +323,8 @@ const CAVERNS = [
         label: "Grotto",
         groups: counters([
             [26, "Colonies cleared"],
-            [27, "Gloomies killed this colony"],
-            [28, "Gloomies killed in all"],
+            [27, "Gloomies killed this colony", RUNNING],
+            [28, "Gloomies killed in all", RUNNING],
         ]),
     },
     { id: "justice", label: "Justice", groups: monument(1, "Justice") },
@@ -334,23 +343,24 @@ const CAVERNS = [
                         picture: `hole:JarR${n}`,
                         lines: [`Rupie ${n + 1}`],
                         search: `Rupie ${n + 1}`,
-                        fields: [amount(`Holes[9][${20 + n}]`, data.holes[9]?.[20 + n], { running: true })],
+                        fields: [amount(`Holes[9][${20 + n}]`, data.holes[9]?.[20 + n], RUNNING)],
                     })),
-                    { ...counter(data, 38, "White rupies found", { running: true }), picture: "hole:JarR10" },
-                    { ...counter(data, 39, "Black rupies found", { running: true }), picture: "hole:JarR11" },
+                    { ...counter(data, 38, "White rupies found", RUNNING), picture: "hole:JarR10" },
+                    { ...counter(data, 39, "Black rupies found", RUNNING), picture: "hole:JarR11" },
                 ],
             },
             {
                 id: "collectibles",
                 label: "Collectibles",
                 word: plural("collectible"),
+                // The legend talent "What's in your Jar?" makes each of them give more.
                 things: data.collectibles.map((raw, n) => {
                     const [name, each, , bonus] = String(raw ?? "").split("|");
                     return {
                         id: `collectible${n}`,
                         name: normalCase(name || `Collectible ${n + 1}`),
                         picture: `hole:JarC${n}`,
-                        words: upgradeWords(bonus, (level) => Number(each) * level),
+                        words: upgradeWords(bonus, (level) => Number(each) * level * data.jarBoost),
                         fields: [{ path: `Holes[24][${n}]`, value: toNum(data.holes[24]?.[n], 0) }],
                     };
                 }),
@@ -379,7 +389,7 @@ const CAVERNS = [
         id: "evertree",
         label: "Evertree",
         groups: counters([
-            [4, "Everlog chopped this trunk"],
+            [4, "Everlog chopped this trunk", RUNNING],
             [5, "Trunks whittled"],
         ]),
     },
@@ -429,6 +439,7 @@ const CAVERNS = [
                         name: `${coin} coins`,
                         picture: `hole:FountainCoin${c}`,
                         note: (now) => noteLines(amountText(now), isLocked() ? "\u00a0" : `Lucky ${held(id, "lucky")}`),
+                        search: "Lucky coin",
                         fields: [
                             amount(`Holes[9][${30 + c}]`, data.holes[9]?.[30 + c], { key: "coins", running: true }),
                             {
@@ -437,6 +448,7 @@ const CAVERNS = [
                                 path: `Holes[30][${c}]`,
                                 value: toNum(data.holes[30]?.[c], -1),
                                 min: -1,
+                                locked: -1,
                             },
                         ],
                         more: () =>
@@ -453,6 +465,7 @@ const CAVERNS = [
                     id: `water${w}`,
                     name: `${water} Water`,
                     picture: `hole:FountainBar${w}`,
+                    search: "Fill bar",
                     fields: [amount(`Holes[33][${w}]`, data.holes[33]?.[w], { label: "Fill bar", running: true })],
                 })),
             },
@@ -461,6 +474,8 @@ const CAVERNS = [
                 label: "The Fountain",
                 word: plural("number"),
                 words: true,
+                // A water, marbles, lanterns and duckies are no "all".
+                sets: [],
                 things: [
                     {
                         id: "use",
@@ -521,7 +536,7 @@ const CAVERNS = [
         id: "trench",
         label: "Trench",
         groups: counters([
-            [6, "Fish caught this layer"],
+            [6, "Fish caught this layer", RUNNING],
             [7, "Layers completed"],
         ]),
     },
@@ -534,9 +549,7 @@ const CAVERNS = [
                 id: `shape${s}`,
                 name: shapeName(s),
                 picture: `hole:Gshape${s}`,
-                fields: [
-                    amount(`OptionsListAccount[${COVE_SHAPES + s}]`, option(data, COVE_SHAPES + s), { running: true }),
-                ],
+                fields: [amount(`OptionsListAccount[${COVE_SHAPES + s}]`, option(data, COVE_SHAPES + s), RUNNING)],
             }));
             const shapesOf = (label, own) => ({ id: label, label, word: plural("shape"), things: own });
             // 0 is none; 1 to 6 pick a shape of that colour.
@@ -546,6 +559,7 @@ const CAVERNS = [
                 return {
                     id,
                     name: `${colour} in focus`,
+                    search: "Shape in focus",
                     picture: () => (inFocus() ?? own[0]).picture,
                     looks: own.map(({ picture }) => picture),
                     note: () => inFocus()?.name ?? "None",
@@ -598,7 +612,7 @@ const CAVERNS = [
                     {
                         id: "kills",
                         name: "Crystal Glunko kills",
-                        fields: [amount("OptionsListAccount[668]", option(data, 668))],
+                        fields: [amount("OptionsListAccount[668]", option(data, 668), RUNNING)],
                     },
                 ]),
             ];
@@ -607,7 +621,7 @@ const CAVERNS = [
 ];
 
 const readCaverns = async () => {
-    const [rawHoles, lists, options] = await Promise.all([
+    const [rawHoles, lists, options, jarTalent] = await Promise.all([
         gga("Holes"),
         Promise.all(
             // game names: clist
@@ -620,6 +634,7 @@ const readCaverns = async () => {
                 "HoleFountUPG",
                 "RandoListo2[11]",
                 "RandoListo2[12]",
+                "LegendTalents",
             ].map((path) => readCList(path))
         ),
         readGgaEntries(
@@ -630,10 +645,10 @@ const readCaverns = async () => {
                 ...Array.from({ length: SHAPES }, (_, s) => COVE_SHAPES + s),
             ].map(String)
         ),
+        gga(`Spelunk[18][${JAR_TALENT}]`),
     ]);
-    const [monuments, bellRandom, bellMethods, wishes, collectibles, fountain, coveNames, coveBonuses] = lists.map(
-        (list) => toIndexedArray(list ?? [])
-    );
+    const [monuments, bellRandom, bellMethods, wishes, collectibles, fountain, coveNames, coveBonuses, talents] =
+        lists.map((list) => toIndexedArray(list ?? []));
     const shapeIds = Array.from({ length: SHAPES }, (_, s) => `HoleGshape${s}`);
     return {
         holes: toIndexedArray(rawHoles ?? []).map((part) => toIndexedArray(part ?? [])),
@@ -642,6 +657,7 @@ const readCaverns = async () => {
         bellMethods,
         wishes,
         collectibles: collectibles.slice(0, 40),
+        jarBoost: 1 + (toNum(jarTalent, 0) * toNum(toIndexedArray(talents[JAR_TALENT] ?? [])[2], 0)) / 100,
         fountain,
         coveNames,
         coveBonuses,
