@@ -645,7 +645,8 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   pointed at reaches 14 px past them on both sides. Autostart and the pin share the command's line, before the switch.
 - **A cheat opened there keeps those lines** (2026-12-26): the arrow back, the names, the fields and the switch, which
   stays in its column. It stands in the cheats' place while all of it fits under what is over them, else it takes the
-  whole side from the top, and what stood there is back once it closes. Pressing another thing on the page closes it.
+  whole side from the top, and what stood there is back once it closes. Pressing another thing on the page shows that
+  one from its top, and closes the cheat where it lies over it.
 - **A level under a name is "Lv 15", or "15 / 100" where it has a max,** in one tone; an amount is only its number.
 - **In a small window the button for everything says "Change all"** on every page; how many is in the sheet's title.
 - **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
