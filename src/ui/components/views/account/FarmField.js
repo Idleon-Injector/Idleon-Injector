@@ -496,6 +496,7 @@ export const FarmField = ({ pictures: picturesOf }) => {
         registerSetAllLine(node, {
             row: node,
             column: "rank",
+            name: `Plot ${p + 1}`, // for History
             ownColumn: true,
             valueState: ranks[p],
             cap: () => null,
@@ -525,6 +526,9 @@ export const FarmField = ({ pictures: picturesOf }) => {
         registerSetAllLine(node, {
             row: node,
             column: "level",
+            get name() {
+                return upgrade()?.name;
+            },
             ownColumn: true,
             valueState: levels[n],
             cap: () => upgrade()?.max ?? null,
