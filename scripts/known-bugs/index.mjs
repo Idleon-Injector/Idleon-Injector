@@ -157,6 +157,13 @@ export const answerReadsOf = (matches, answer) => {
     return () => (globalThis.fetch = realFetch);
 };
 
+/** A tile's name without the marks for where it may break (PressPage's breakable). */
+const plainName = (name) =>
+    name
+        .replace(/\u00ad/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
 /** The line on the right of what the page shows as pictures (PressPage.js), its picture pressed first; undefined for none. */
 export function pressedRow(root, name) {
     const nodes = (node) => (node?.nodeType === 1 ? [node, ...[...node.childNodes].flatMap(nodes)] : []);
@@ -165,7 +172,7 @@ export function pressedRow(root, name) {
     const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
     // A tile's warning stands in its name.
     const nameOf = (tile) =>
-        text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
+        plainName(text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), ""));
     const tile = find(root, "press-tile").find((node) => nameOf(node) === name);
     if (!tile) return undefined;
     if (!find(tile, "is-open").length) tile.listeners.click({ detail: 1, preventDefault() {}, currentTarget: tile });
@@ -196,7 +203,7 @@ export async function pressOne(root, name) {
         typeof node === "string" ? node : (node?.data ?? [...(node?.childNodes ?? [])].map(text).join(""));
     const find = (from, part) => nodes(from).filter((node) => String(node.attributes.class).split(" ").includes(part));
     const nameOf = (tile) =>
-        text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), "");
+        plainName(text(find(tile, "press-tile__name")[0]).replace(text(find(tile, "press-tile__warning")[0]), ""));
     let tile;
     await until(() => (tile = find(root, "press-tile").find((node) => nameOf(node) === name)), `a picture ${name}`);
     // The first one on the right is what changes everything at once.
@@ -745,7 +752,9 @@ export const pressNamed = async (root, name, at = 0) => {
     const text = (node) =>
         typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
     const named = () =>
-        byClass(root, "press-tile").filter((tile) => text(byClass(tile, "press-tile__name")[0]).trim() === name)[at];
+        byClass(root, "press-tile").filter((tile) => plainName(text(byClass(tile, "press-tile__name")[0])) === name)[
+            at
+        ];
     await until(named, `${name} on the page`);
     const shown = () => {
         const one = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
