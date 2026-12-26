@@ -1,6 +1,7 @@
 /**
- * Sneaking's items as an UpgradesPage's group: the ninjas' shared inventory, a tile per slot. A pressed one with an item
- * has its level and Remove; an empty one what was removed from it, with Undo, and the list of items to put in.
+ * Sneaking's items as an UpgradesPage's group: the ninjas' shared inventory, a tile per item and one for the first empty
+ * slot. A pressed item has its level and Remove; its slot stays then, with Undo. An empty one has the list of items to
+ * put in.
  *
  * Slot n is gga.Ninja[n] = [item, level] from 60 on, "Blank" and 0 when empty, and the game puts what a ninja finds in
  * the first empty one. An item is gga.CustomMaps.h.NjEQ.h[item]: [0] its kind (0 hat, 1 weapon or gloves, 2 charm, 3
@@ -170,10 +171,16 @@ export const useNinjaItems = () => {
                 PICTURE,
                 ITEMS.map(({ code }) => code.replace(/^Nj/, ""))
             );
-            const slots = toIndexedArray(rawSlots ?? []);
-            return Array.from({ length: toInt(limits[0]?.value, { min: 0 }) }, (_, i) => {
-                const slot = FIRST + i;
-                const [item = EMPTY, level] = toIndexedArray(slots[slot] ?? []);
+            const all = toIndexedArray(rawSlots ?? []);
+            const slots = Array.from({ length: toInt(limits[0]?.value, { min: 0 }) }, (_, i) => {
+                const [item = EMPTY, level] = toIndexedArray(all[FIRST + i] ?? []);
+                return { i, slot: FIRST + i, item, level };
+            });
+            const free = slots.filter(({ item }) => item === EMPTY);
+            const shown = slots.filter(
+                ({ slot, item }) => item !== EMPTY || slot === free[0].slot || removed.has(slot)
+            );
+            return shown.map(({ i, slot, item, level }) => {
                 const def = defs[item];
                 const thing = {
                     id: `slot-${slot}`,
@@ -184,8 +191,8 @@ export const useNinjaItems = () => {
                 if (item === EMPTY)
                     return {
                         ...thing,
-                        name: "Empty",
-                        lines: [`Slot ${i + 1}`, removed.has(slot) ? "" : "Pick what goes in."],
+                        name: "Empty slot",
+                        lines: [`${free.length} of ${slots.length} slots free`, "Pick what goes in."],
                         note: () => "",
                     };
                 const kind = def && levelKind(def);

@@ -350,8 +350,7 @@ test("Inventory: a level saves, an item goes and comes back, and one is put into
     const slots = structuredClone(gga.Ninja.slice(60, 100));
     t.after(() => slots.forEach((slot, i) => (gga.Ninja[60 + i] = slot)));
     const { root, pane, put } = await openPane(SNEAKING, "Inventory");
-    assert.deepEqual(names(pane).slice(0, 5), ["Ninja Log", "Gold Coin", "Aquamarine", "Wig Bandana", "Empty"]);
-    assert.equal(names(pane).length, 39, "the game's 39 slots");
+    assert.deepEqual(names(pane), ["Ninja Log", "Gold Coin", "Aquamarine", "Wig Bandana", "Empty slot"]);
     const { one, rows } = await put("Gold Coin");
     assert.match(text(one), /all ninjas find 1\.\d+x Jade Coins/, "its bonus at that level");
     typeAndEnter(rows.Level, 60);
@@ -368,7 +367,7 @@ test("Inventory: a level saves, an item goes and comes back, and one is put into
     await until(() => gga.Ninja[61][0] === "NjTr9", "the item to be back");
     assert.deepEqual(gga.Ninja[61], ["NjTr9", 60]);
     await until(() => buttonNamed(root, "Remove"), "the page to show it again");
-    await put("Empty");
+    await put("Empty slot");
     assert.doesNotMatch(text(root), /Straw Hat|Nothing/, "only what the game has and drops");
     await press("Wood NunchakuWeapons");
     await until(() => gga.Ninja[64][0] !== "Blank", "the item to be in the slot");
