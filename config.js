@@ -78,6 +78,7 @@ exports.cheatConfig = {
         advicefishSaving: 10, // Automation: while Advice Fish saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
         vault: [], // Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.
         trapsMinReady: 1, // Automation: Critter Traps claims once at least this many traps, across all characters, are done.
+        outposts: [{ id: "collect", on: true }], // Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, save true is "Save for it".
     },
     godlike: {
         respawn: (t) => Math.min(t, 1), // Mob respawn time (lower is faster)
