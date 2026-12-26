@@ -55,6 +55,11 @@ defineCheat({
             category: "Items & drops",
             message: "dungeon runs count x20 alone, any time (see config for free runs)",
         },
+        {
+            name: "fastballoons",
+            category: "Items & drops",
+            message: "hold an EXP balloon to use 50 at a time",
+        },
         { name: "autoparty", category: "Tools", message: "Automatically add on screen players to your party" },
         { name: "arcade", message: "arcade cost nullify" },
         { name: "eventspins", message: "Infinite event spins" },
