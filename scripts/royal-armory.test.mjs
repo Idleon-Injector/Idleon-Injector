@@ -725,6 +725,20 @@ test("outposts: Populate refuses more than 100 of a kind, and takes the outposts
     assert.equal(gga.RoyalG[6].length, 33, "eleven on each of the three outposts");
 });
 
+test("outposts: Populate with a count that is no number says so, and takes no units away", async (t) => {
+    keeps(t, ...UNITS, ["RoyalMaps"]);
+    const root = await open("Outposts");
+    const [count] = byClass(root, "outpost-count");
+    const before = writes();
+    for (const word of ["abc", "", "-3"]) {
+        type(field(count), word);
+        click(button(root, "Populate"));
+        await until(() => /needs a number/.test(text(restOf(root))), `${word || "nothing"} refused`);
+        await until(() => !done(button(root, "Populate")) || word !== "-3", "the button");
+    }
+    assert.equal(writes(), before, "nothing written");
+});
+
 test("outposts: Reset to the game's asks, says how many units go, and stops when more would by then", async (t) => {
     keeps(t, ...UNITS, ["RoyalMaps"]);
     const calm = await open("Outposts");
