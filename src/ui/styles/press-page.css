@@ -51,11 +51,15 @@
     position: relative;
     min-width: 0;
 }
-/* More than the room over the cheats: it scrolls, and they stay. */
+/* More than the room over the cheats: it scrolls, and they stay. Its bar stands in the side's air (8 + 6 = 14 px), so the
+   switches keep their line. */
 .press-page .press-side__stage.is-long {
     margin-right: -14px;
-    padding-right: 14px;
+    padding-right: 8px;
     overflow: hidden auto;
+}
+.press-side__stage.is-long::-webkit-scrollbar {
+    width: 6px;
 }
 /* Built only to see how tall it is. */
 .press-side__trial {
