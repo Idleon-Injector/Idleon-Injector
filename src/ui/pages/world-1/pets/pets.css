@@ -37,7 +37,7 @@
     height: 36px;
 }
 .pets-more {
-    margin-bottom: 14px;
+    margin: 8px 0 14px;
 }
 .pet-empty {
     padding: 28px var(--row-pad);
