@@ -150,7 +150,9 @@ export const bigBox = (press) => boxFor(press.sizes.val.big);
 export const stackBox = (press) => stackFor(press.sizes.val.big);
 
 // What the keys move between: a page's pictures, or the game's own slots (ItemSlot.js).
-const PRESSED = ".press-tile, .item-slot";
+const PRESSED = ".press-tile, .item-slot, .cogs-slot";
+// The right sides that show now, by list: a page whose tabs are of two kinds has one for each (Construction).
+const standing = new WeakMap();
 const visible = (node) => node.getClientRects().length > 0;
 
 /**
@@ -873,6 +875,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     van.derive(() => {
         void press.made.val;
+        void on(); // hidden on another tab it has no size to measure
         keepRoom();
     });
     // A page whose things never come doesn't keep its cheats.
@@ -927,10 +930,14 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     let stepped = false;
     van.derive(() => {
         const opened = press.sheet.val && shows();
-        list.toggleAttribute("data-alone", !on());
-        list.toggleAttribute("data-under-sheet", opened);
+        const sides = standing.get(list) ?? new Set();
+        standing.set(list, sides);
+        if (on()) sides.add(side);
+        else sides.delete(side);
+        list.toggleAttribute("data-alone", !sides.size);
         if (opened === stepped) return;
         stepped = opened;
+        list.toggleAttribute("data-under-sheet", opened);
         if (opened) stepIn(press.close);
         else stepOut();
     });

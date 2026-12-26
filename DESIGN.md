@@ -715,11 +715,12 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   that failed keeps the page where it is.
 - **One character row** (`createCharacterSelector`, built on it) wherever a page shows one character's things: Levels,
   Storage, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character.
-- **A cog opens its editor in place, under the board** (Lumi's pick, #251), the way a row's pick opens under its
-  row: one group of the page's value rows, its line saying the slot and cog, the slot's state in plain words
-  ("Unlocking 2K / 33K · Flag placed") and only the change it can take (Lock or Unlock). The same cog again or Escape
-  closes it, and Escape gives focus back to the cog. A mouse press scrolls nothing, so the next cog stays under the
-  pointer; a press from the keyboard takes focus into the editor.
+- **The cog board is the game's own** (Lumi, 2026-12-26; before, line icons with the editor under them): its wood
+  squares and each cog by its own piece, 12 by 8 with 12 tiny spots down each side, a Yin cog's four parts as one, a
+  character by the class's picture. A pressed cog stands on the page's right side as any pressed thing: big, its name, its
+  spot and state in plain words ("Unlocking 2K / 33K · Flag placed"), then its picks and stats, and Unlock or Lock only
+  where the spot can take it. What its boosts reach is washed lavender on the board. An open pick's list stands in the
+  other rows' place, each option with the cog it would make, so nothing around it moves.
 - **Bonus first everywhere the game has one**: hats (their Hat Rack stat), armor sets (their set bonus), talents
   (their first line), buildings (a town building's current bonus, a tower's or shrine's first line).
 
