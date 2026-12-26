@@ -825,7 +825,9 @@ test("Equinox: Complete leaves a cloud claimed meanwhile alone, and past the dre
     pressTile(cloud(half));
     await until(() => /Dream #36/.test(text(root)), "the cloud on the right");
     gga.WeeklyBoss.h.d_35 = -1;
-    pressTile(button(root, "Complete"));
+    // The Nightmare's own Complete is kept beside it, unseen.
+    const side = byClass(root, "press-side__one").find((node) => /Dream #36/.test(text(node)));
+    pressTile(button(side, "Complete"));
     await until(() => !cloud(half), "the page to read it again");
     assert.equal(gga.WeeklyBoss.h.d_35, -1, "it stays claimed");
 });
