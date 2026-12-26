@@ -314,7 +314,7 @@ const SkullPick = ({ name, steps, kills, save, disabled = () => false }) => {
         onPick: choose,
         disabled,
         openerClass: "press-pick-opener dn-skull-opener",
-        panelClass: "pick-in-place--columns dn-skull-pick",
+        panelClass: "press-items pick-in-place--columns dn-skull-pick",
     });
     const yes = button(
         { type: "button", class: "account-btn btn-danger btn-sm", onclick: () => answer(true) },
@@ -1128,7 +1128,7 @@ const DeathNoteTab = () => {
             onPick: askOrRun,
             disabled: () => bulk.status.val === "loading" || !linesOn(activeId.val).length,
             openerClass: "press-pick-opener",
-            panelClass: "pick-in-place--columns dn-skull-pick dn-skull-pick--tray",
+            panelClass: "press-items pick-in-place--columns dn-skull-pick dn-skull-pick--tray",
         });
         return {
             isOpen: pick.isOpen,

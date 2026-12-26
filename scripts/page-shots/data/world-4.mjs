@@ -23,9 +23,9 @@ const EGGS = 8;
 // PetGenes rows, the columns the Fenceyard reads: [0] the name, [6] what it does (4 Breeder and 5 Shiny work in it).
 const gene = (name, text) => [name, "0", "0", "0", "0", "Ability", text];
 const GENES = [
-    gene("Fighter", "Has_1.25x_power_when_fighting"),
+    gene("Fighter", "When_in_combat,_has_1.25x_power"),
     gene("Defender", "Has_2x_power_when_defending"),
-    gene("Forager", "Forages_faster"),
+    gene("Forager", "When_foraging,_this_mob_contributes_3x_more_Foraging_Speed"),
     gene("Fleeter", "Contributes_12_forage_speed"),
     gene("Breeder", "When_in_Fence_Yard,_increases_breedability"),
     gene("Shiny", "When_in_Fence_Yard,_levels_up_the_shiny_bonus"),

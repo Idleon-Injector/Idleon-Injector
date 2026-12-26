@@ -477,7 +477,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   muted; one that only supports the row's main number is a step smaller in the body colour.
 - **A strength's words, a setting's value, and a number inside a tile** (Lab's chips, a pressed picture's field) aren't
   a column of a list: they stand in the middle of their field.
-- **A cheat's strength reads as words** ("5× faster", "Free"), in the value's own field: see Settings.
+- **A cheat's strength reads as words** ("5× faster", "Free"), in the middle of a field that always shows: see Settings.
 
 ### Tables (decided on Statues, 2026-11-21)
 
@@ -641,6 +641,12 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   that line. _test (press-levels)_
 - **The page's cheats keep one place,** whatever is pressed: the right side measures the page's things ahead and keeps the
   room of the tallest, up to a little over half the window; a taller one scrolls in that room. _test (press-side)_
+- **A cheat's row beside a page** has its name, its command and its switch on the column's lines; the ground of the one
+  pointed at reaches 14 px past them on both sides. Autostart and the pin share the command's line, before the switch.
+- **A cheat opened there keeps those lines** (2026-12-26): the arrow back, the names, the fields and the switch, which
+  stays in its column. It stands in the cheats' place while all of it fits under what is over them, else it takes the
+  whole side from the top, and what stood there is back once it closes. Pressing another thing on the page shows that
+  one from its top, and closes the cheat where it lies over it.
 - **A level under a name is "Lv 15", or "15 / 100" where it has a max,** in one tone; an amount is only its number.
 - **In a small window the button for everything says "Change all"** on every page; how many is in the sheet's title.
 - **Two buttons for everything stand beside each other** (`press-pair`: All on and All off, Own all and Remove all), where
@@ -723,9 +729,20 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
   with its switch on the right, instead of an add pick and Remove buttons. Adding all runs on one press.
 - **A pick out of a list opens in place** (`PickInPlace`): no dropdown and no popup. Its opener is a soft filled shape
   (or a row's own title), the list opens under it on the page's ground, the picked one in lavender, with a search when
-  the list is long. Up, Down, Enter and Escape work in it. On the right side it stands in the place of the fields under
-  it while it is open, so nothing moves: a 3D Printer slot's item (Change item), a Death Note mob's skull. A pick saves at
-  once.
+  the list is long. Up, Down, Enter and Escape work in it. A pick saves at once.
+- **On the right side a list is one opened thing** (`panelClass: "press-items"`, `pickInSide.js`; 2026-12-26, Lumi found
+  the Fenceyard's genes "super hard to read"): one raised ground from under its button down to the side's end, over the
+  cheats, which are back when it closes; with little room under the button, and in the sheet, it takes the whole side.
+  Nothing else moves. Its first line is the search (or what is picked) and a cross. Each row is 56 px: the game's
+  picture at 44, the name, one quiet line under it. Headings are bigger than the rows, stand on the pictures' line and
+  stay at the top while their rows go by. The picked row has a lavender ground, its name in lavender and a tick, and the
+  list opens where it is. No row stands cut in half: the one that doesn't fit whole waits for the next scroll. A press
+  that comes twice opens, picks or closes once. The Fenceyard's genes and mobs, a chip, a cog's kind, gem and reach, a
+  printer slot's item, a Storage slot's item, and in columns without a search a Death Note mob's skull.
+  _test (pick-in-place)_
+- **A long bonus in a list is said short**, its numbers as the game has them: where it works is the group's heading
+  ("In combat"), so the line starts with what it does. One the page doesn't know shows in the game's own words.
+  _test (fenceyard-page)_
 - **The game's own grid of slots keeps its look** (the 3D Printer: every character on a line): a slot is pressed like a
   picture. With nothing pressed the right side first asks which slots (Samples, Printing), then gives them one amount or
   empties them.
@@ -738,7 +755,10 @@ World 3 uses the World 1 and World 2 pieces; a few of them grew, and are now sha
 - **A press on it while a save runs waits for the save's end**, so a number lands on the one it was typed for. A save
   that failed keeps the page where it is.
 - **One character row** (`createCharacterSelector`, built on it) wherever a page shows one character's things: Levels,
-  Storage, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character.
+  Storage, Prayers, Traps, the Map. The class's picture, the name, the class. Never tabs per character. Up to twelve are
+  all in sight from the Steam game's first window (960 x 572) on: where one line can't hold them they stand on two, the
+  picture a little smaller, without the class, whose picture says it, the names in the one size that keeps them whole.
+  Only where two lines can't hold them either (a phone) the row slides. _test (picture-row)_
 - **The cog board is the game's own** (Lumi, 2026-12-26; before, line icons with the editor under them): its wood
   squares and each cog by its own piece, 12 by 8 with 12 tiny spots down each side, a Yin cog's four parts as one, a
   character by the class's picture. A pressed cog stands on the page's right side as any pressed thing: big, its name, its
@@ -1042,8 +1062,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   has nothing to set.
 - **Its values are plain words** ("5× faster", "Free", "Normal"), all in `config/strengthWords.js`: a name of up to four
   words, and one line only where the name can't say it. A test fails for a setting without words, or a reason to have
-  none. − and +, Free and Reset come up left of the value when the row is pointed at or has focus, in room that is
-  always kept; on a phone once the value is tapped. A value that isn't the injector's own is lavender.
+  none. Each stands in the menu's own field with its − and + (2026-12-26: as bare words nobody saw they can be changed),
+  all as wide, on one line with the switches. Free and Reset come up left of the field when the row is pointed at or has
+  focus, over the name's end, which fades out; on a phone once the value is tapped. A value that isn't the injector's own is lavender.
 - **A value that is code** says Boosted, or Custom once somebody wrote it, with a switch. The word opens the code in
   Advanced › **Raw settings**, the searchable list of every setting as the file has it; code is shown nowhere else.
 - **Each setting saves on its own,** on Enter or on leaving its field, a switch or a pick at once, to config.custom.js

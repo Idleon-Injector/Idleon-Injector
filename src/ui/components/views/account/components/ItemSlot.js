@@ -23,7 +23,7 @@ export const ListPicture = (item) => {
             void loadArt("item", [...wanted]);
             wanted = new Set();
         });
-    return ItemPicture(item, { box: 28, size: 24 });
+    return ItemPicture(item, { box: 44, size: 34 });
 };
 
 /**

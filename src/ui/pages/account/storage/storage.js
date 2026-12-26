@@ -503,7 +503,10 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
                     field?.select();
                 });
             },
-            panelClass: "storage-items",
+            none: () => addableFailed.val || "Reading the items",
+            // The list is all an empty slot shows.
+            onLeave: () => (held ? (changing.val = false) : press.leave()),
+            panelClass: "press-items",
         });
         const step = (delta) => () => {
             const raw = noCommas(getNumberInputLiveRaw(amount) ?? amount.val);
@@ -526,21 +529,10 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
                     lines: [`Slot ${slot + 1}`, held ? "Pick what goes in instead." : "Pick what goes in."],
                 }),
                 held ? null : Before(slot),
-                pick.panel,
-                held
-                    ? Row(
-                          ActionButton({
-                              label: "Cancel",
-                              onClick: (e) => {
-                                  e.preventDefault();
-                                  changing.val = false;
-                              },
-                          })
-                      )
-                    : null,
                 p({ class: "storage-said is-failure", role: "status" }, () =>
-                    picked.val ? "" : (said.val?.text ?? addableFailed.val)
-                )
+                    picked.val ? "" : (said.val?.text ?? "")
+                ),
+                pick.panel
             ),
             // Made again for each item picked, around the one number.
             () => {
@@ -600,6 +592,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
                                 e.preventDefault();
                                 said.val = null;
                                 picked.val = null;
+                                pick.show();
                                 lookFor();
                             },
                         })
@@ -616,6 +609,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
     const detail = (slot) => {
         const node = div({ class: "press-lines storage-slot", tabindex: -1 });
         let shown = "";
+        let swapped = false;
         van.derive(() => {
             const { item, state, changing } = made[slot];
             const { owner } = info.val;
@@ -643,10 +637,14 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
                     ).filter(Boolean)
                 )
             );
+            // Back from the list of items, it's at the button that opened it.
+            const back =
+                swapped && !swapping && canHover() ? node.querySelector(".storage-buttons .account-btn") : null;
+            swapped = swapping;
             if (focused && !canHover()) node.focus({ preventScroll: true });
             else if (focused)
                 requestAnimationFrame(
-                    () => node.contains(document.activeElement) || node.focus({ preventScroll: true })
+                    () => node.contains(document.activeElement) || (back ?? node).focus({ preventScroll: true })
                 );
         });
         return node;

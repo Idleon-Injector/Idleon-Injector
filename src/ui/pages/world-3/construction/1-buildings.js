@@ -283,8 +283,8 @@ export const spotBeside = (index, by) => {
 const SQUARES = { open: "Sq1", locked: "Sq0", flag: "FLflag" };
 const TINY_SQUARES = { open: "Sq_S1", locked: "Sq_S0", flag: "FLflagS1" };
 const YIN = ["ZA00", "ZA01", "ZA02", "ZA03"];
-// A pick's list: each option with its cog's picture (press-page.css, tabbed-list.css).
-const LIST = "press-items pick-in-place--pictures cogs-list";
+// A pick's list in the right side (pickInSide.js), each option with its cog's picture.
+const LIST = "press-items";
 const cogFile = (id) => String(id).slice("Cog".length);
 /** Asks the game for the pictures of what stands in these spots, by the names in CogOrder. */
 const loadCogs = (ids) => {
@@ -744,8 +744,6 @@ const CogsTab = () => {
         pick.opener.addEventListener("click", () => void loadCogs(ids()));
         return pick;
     };
-    // Whose list is open ("kind", "gem", "reach", "add", "type"): it stands in the other rows' place (cogs.css).
-    const openPick = van.state("");
 
     const renderTinyEditor = (index) => {
         const tinySave = tinySaveFor(index);
@@ -773,7 +771,6 @@ const CogsTab = () => {
             }),
             () => types.map(cogOf)
         );
-        van.derive(() => (openPick.val = type.isOpen() ? "type" : ""));
 
         return div(
             {
@@ -1224,11 +1221,6 @@ const CogsTab = () => {
             add.panel
         );
 
-        const picks = { kind, gem, reach, add };
-        van.derive(() => {
-            openPick.val = Object.keys(picks).find((which) => picks[which].isOpen()) ?? "";
-        });
-
         return [
             CogsEditorRow({ stat: "kind", name: "Kind", inputNode: kind.opener, state: kindSave }),
             kind.panel,
@@ -1416,7 +1408,6 @@ const CogsTab = () => {
         {
             id: "cogs-editor",
             class: "cogs-editor",
-            "data-pick": () => openPick.val,
             hidden: () => activeSlot.val === null,
             role: "region",
             "aria-label": () => `Cog at ${spotName(getActiveIndex())}`,
