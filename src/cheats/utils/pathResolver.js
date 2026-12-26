@@ -5,7 +5,7 @@
  * Raw Search paths retain their explicit Haxe wrapper segments.
  */
 
-import { gga } from "../core/globals.js";
+import { gameContext, gga } from "../core/globals.js";
 
 /**
  * Parses a path string into segments, handling both dot notation and bracket notation.
@@ -248,6 +248,24 @@ export function writePath(path, value) {
     return { ok: true, value: readPath(path).value };
 }
 
+/** A value from JSON as the game keeps it: its maps (`{ h: {...} }`) are of its own class. */
+const gameValue = (value) => {
+    if (value === null || typeof value !== "object") return value;
+    if (Array.isArray(value)) return value.map(gameValue);
+    if (Object.keys(value).length !== 1 || !value.h || typeof value.h !== "object") return value;
+    const map = new gameContext["haxe.ds.StringMap"]();
+    for (const key of Object.keys(value.h)) map.h[key] = gameValue(value.h[key]);
+    return map;
+};
+
+/** Make a list hold what `values` holds, touching only the entries that differ. */
+const fillList = (list, values) => {
+    list.length = Math.min(list.length, values.length);
+    values.forEach((value, i) => {
+        if (i >= list.length || JSON.stringify(list[i]) !== JSON.stringify(value)) list[i] = gameValue(value);
+    });
+};
+
 /**
  * Write many game values by dot/bracket path strings.
  *
@@ -258,7 +276,10 @@ export function writePath(path, value) {
  * entry with `together` only when every `together` entry's `expect` holds. When one of those can't be written, or the
  * game keeps another value, the others are put back in this same call: they stand or fall as one.
  *
- * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
+ * Two kinds only a restored save copy has: `list` makes the game's own list hold what `value` holds (the list itself
+ * stays: the game may be holding it), and `remove` takes a key out of its map (the answer then has `gone`).
+ *
+ * @param {Array<{ path: string, value?: any, expect?: any, together?: boolean, list?: boolean, remove?: boolean }>} writes
  * @returns {{ ok: boolean, results: Array<{ path: string, ok: boolean, value?: any, error?: string }> } | { error: string }}
  */
 export function writePaths(writes = []) {
@@ -296,7 +317,7 @@ export function writePaths(writes = []) {
         if (!path || typeof path !== "string") {
             return { path: String(path ?? ""), ok: false, error: `Invalid path at index ${index}` };
         }
-        if (!Object.prototype.hasOwnProperty.call(entry, "value")) {
+        if (!entry.remove && !Object.prototype.hasOwnProperty.call(entry, "value")) {
             return { path, ok: false, error: `Missing value at index ${index}` };
         }
         if (!guardsHold && !hasExpect(entry)) return { path, ok: false, error: "changed since" };
@@ -315,7 +336,15 @@ export function writePaths(writes = []) {
                 }
             }
             if (entry.together) olds[index] = { target, prop, old: target[prop] };
-            target[prop] = entry.value;
+            if (entry.remove) {
+                if (Array.isArray(target)) return { path, ok: false, error: "Not a map" };
+                delete target[prop];
+                return { path, ok: !(prop in target), gone: !(prop in target) };
+            }
+            if (entry.list) {
+                if (!Array.isArray(target[prop])) return { path, ok: false, error: "Not a list" };
+                fillList(target[prop], entry.value);
+            } else target[prop] = entry.value && typeof entry.value === "object" ? gameValue(entry.value) : entry.value;
             const { value } = readPath(path);
             // Keep a non-serializable value from failing the entire CDP response.
             JSON.stringify(value);

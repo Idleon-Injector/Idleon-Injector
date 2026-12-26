@@ -158,6 +158,7 @@ test("a restore's copies before and after are waited for", async (t) => {
         "../../shutdown": { track: (promise) => (tracked.push(promise), promise) },
         "../../saveCopies": {
             diffSave: () => [],
+            whatStayed: () => [],
             restoreWrites: () => [{ path: "gga.Money", value: 5 }],
             writeCopy: (dir, time, json, label) => {
                 const promise = Promise.resolve(label.kind);

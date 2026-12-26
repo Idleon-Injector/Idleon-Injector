@@ -213,7 +213,10 @@ test("Restore all writes everything, the game's own progress too, never the prot
     const yes = buttonNamed(root, "Go back");
     yes.listeners.click({});
     yes.listeners.click({});
-    await until(() => /Restored everything\./.test(status(root)), "Restore all to finish");
+    await until(
+        () => /^Restored\. Still different: Gems/.test(status(root)),
+        "Restore all to finish, naming what stayed"
+    );
     assert.equal(gga.Money, atCopy.money);
     assert.equal(gga.Cards[0].h.mob0, atCopy.mob0);
     assert.equal(gga.FarmPlot[0][6], atCopy.farm, "the game's own progress too");
