@@ -215,7 +215,8 @@ export function pageBreaks(node, page, title) {
         ...tabsOf(node),
         ...byClass(node, "account-section__title"),
         ...elements(node).filter((el) => el.nodeName === "button"),
-    ].map(words);
+        // A picture's name and the line under it are two texts ("TV", "DNA 25").
+    ].map((el) => (has(el, "press-tile") ? el.childNodes.map(words).join(" ") : words(el)));
     for (const label of new Set(labels))
         if (shouts(label)) breaks.push(`Names: "${label}" is in capitals; write it in normal case`);
 

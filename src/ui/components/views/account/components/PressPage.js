@@ -17,7 +17,7 @@ import { Icons } from "../../../../assets/icons.js";
 import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { paintFrame } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
-import { buildNodes, joinClasses } from "../accountShared.js";
+import { buildNodes, joinClasses, resolveValue } from "../accountShared.js";
 import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
@@ -205,21 +205,29 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const room = van.state({ width: 0, height: 0 });
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
-    const tiles = new Map(); // id -> { node, picture, near }
+    const tiles = new Map(); // id -> { node, picture, near, inView }
     /** Goes up as tiles are made. */
     const made = van.state(0);
     const byNode = new WeakMap();
     let observer = null;
 
     // Asked first, then painted a few at a time with a pause after each: all of a screen's at once hold the page up.
+    // One lot after another, without the ones scrolled past meanwhile: a drag through 1983 items asks for the few it ends
+    // on, not for every picture on the way.
     const waiting = new Set();
-    const bringNear = async (came) => {
-        came.forEach((tile) => waiting.add(tile));
+    let lots = Promise.resolve();
+    const bringNear = (lot) => {
+        lot.forEach((tile) => waiting.add(tile));
+        lots = lots.then(() => bring(lot)).catch((error) => console.error("[pictures]", error));
+    };
+    const bring = async (lot) => {
+        const came = lot.filter((tile) => tile.inView);
+        for (const tile of lot) if (!tile.inView) waiting.delete(tile);
         const names = came.map((tile) => tile.picture).filter(Boolean);
         if (names.length) await want(names);
         while (came.length) {
             for (const tile of came.splice(0, AT_ONCE)) {
-                tile.near.val = true;
+                tile.near.val = tile.inView;
                 waiting.delete(tile);
             }
             await new Promise((resolve) => setTimeout(resolve, 0));
@@ -264,9 +272,13 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
             const isNear = ({ target, isIntersecting }) => isIntersecting || !scroller.contains(target);
             observer = new IntersectionObserver(
                 (entries) => {
-                    for (const entry of entries) if (!isNear(entry)) byNode.get(entry.target).near.val = false;
+                    for (const entry of entries) {
+                        const tile = byNode.get(entry.target);
+                        tile.inView = isNear(entry);
+                        if (!tile.inView) tile.near.val = false;
+                    }
                     const came = entries.filter(isNear).map(({ target }) => byNode.get(target));
-                    void bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
+                    bringNear(came.filter((tile) => !waiting.has(tile) && !tile.near.rawVal));
                 },
                 { root: scroller, rootMargin: "500px 0px" }
             );
@@ -303,7 +315,7 @@ const breakable = (name) =>
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
- * the tile is near the screen. `search` adds words the top bar's search finds it by (a function where they change).
+ * the tile is near the screen. `search` adds words the top bar's search finds it by, a function where they change.
  *
  * @param {object} opts
  * @param {ReturnType<typeof usePress>} opts.press
@@ -357,7 +369,7 @@ export const PressTile = ({
                         bare() && "is-bare"
                     ),
                 "aria-pressed": () => String(press.open.val === id),
-                "data-search": () => `${called()} ${typeof search === "function" ? search() : search}`,
+                "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
                 onclick: (e) => {
                     press.toggle(id);
@@ -405,12 +417,11 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
             // A long character name breaks at its underscores.
             h2(
                 { class: "press-head__name account-row__name" },
-// The game's longest words get the place they may break (a soft hyphen); a % and a numeral ("Accuracy II") stay with their word.
-const breakable = (name) =>
-    name
-        .replace("Intellectostampo", "Intellecto\u00adstampo")
-        .replace("Wasabaisamarama", "Wasabai\u00adsamarama")
-        .replace(/ (?=%|[IVX]{1,4}$)/g, "\u00a0");
+                ...(typeof name === "function"
+                    ? [() => breakable(name())]
+                    : breakable(name)
+                          .split("_")
+                          .flatMap((part, i) => (i ? ["_", wbr(), part] : [part])))
             ),
             warning ? p({ class: "press-head__line is-warning" }, warning) : null,
             ...lines.map((line, i) =>

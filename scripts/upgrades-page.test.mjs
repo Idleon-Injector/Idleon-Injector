@@ -1053,3 +1053,141 @@ test("a number whose save failed takes what a switch saved after it, and its Not
     assert.equal(held[BESIDE][0], 5);
     assert.ok(rest);
 });
+
+test("a page's own switch for some of a group turns those on and leaves the others", async (t) => {
+    held[OWNED] = [0, 0, 0];
+    const names = ["One", "Two", "Three"];
+    let flips = null;
+    const { root } = await open(null, {
+        read: async ({ held: holds, flip }) => {
+            flips = (on = true) => flip(["o0", "o1"], on);
+            return [
+                {
+                    id: "all",
+                    flip: { on: "Own all", did: "owned" },
+                    things: names.map((name, i) => ({
+                        id: `o${i}`,
+                        name,
+                        picture: "",
+                        note: () => (holds(`o${i}`, "on") ? "owned" : "not owned"),
+                        on: { label: "Owned", off: "Not owned", path: `Spelunk[${OWNED}][${i}]`, value: false },
+                    })),
+                },
+            ];
+        },
+    });
+    assert.deepEqual((await flips()).ok, true);
+    assert.deepEqual(held[OWNED], [1, 1, 0]);
+    await until(() => /^Two\s*owned/.test(text(byClass(root, "press-tile")[1])), "the tiles to follow");
+    assert.match(text(byClass(root, "press-tile")[2]), /not owned/);
+
+    // Refused, the page reads again; flipped once more meanwhile, it still saves.
+    let isRefused = true;
+    failWrites(t, () => !isRefused);
+    assert.equal((await flips(false)).ok, false);
+    isRefused = false;
+    assert.equal((await flips(false)).ok, true);
+    assert.deepEqual(held[OWNED], [0, 0, 0]);
+});
+
+test("with Missing only, one turned on stays where it is until the next read or change for all", async () => {
+    held[OWNED] = [0, 0, 1, 0];
+    const { root, rest } = await open(() => [
+        {
+            id: "all",
+            missing: "Missing only",
+            flip: { on: "Own all", did: "owned" },
+            things: ["One", "Two", "Three", "Four"].map((name, i) => ({
+                id: `m${i}`,
+                name,
+                picture: "",
+                on: {
+                    label: "Owned",
+                    off: "Not owned",
+                    path: `Spelunk[${OWNED}][${i}]`,
+                    held: [0, 1],
+                    value: held[OWNED][i] === 1,
+                },
+            })),
+        },
+    ]);
+    const shown = () =>
+        byClass(root, "press-tile")
+            .filter((tile) => !tile.hidden && !tile.attributes.hidden)
+            .map((tile) => text(byClass(tile, "press-tile__name")[0]));
+    const only = elements(root).find((node) => node.attributes.type === "checkbox" && !node.attributes.role);
+    only.checked = true;
+    only.listeners.change({ target: only });
+    await until(
+        () => shown().join() === "One,Two,Four",
+        () => `only the missing ones (${shown()})`
+    );
+
+    const { one, switches } = await pressOne(root, "One");
+    switches.Owned.box.listeners.change({ target: { checked: true } });
+    await until(() => held[OWNED][0] === 1, "it to save");
+    await settle();
+    assert.equal(shown().join(), "One,Two,Four", "it stays while its page is open");
+    assert.ok(one);
+    await pressOne(root, "Two");
+    assert.equal(shown().join(), "One,Two,Four", "and after it");
+    click(button(rest, "Own all"));
+    await until(() => held[OWNED].join() === "1,1,1,1", "the others");
+    await until(
+        () => !shown().length,
+        () => `none missing (${shown()})`
+    );
+    click(button(root, "Refresh"));
+    await settle();
+    assert.equal(shown().length, 0);
+});
+
+test("one thing removed leaves what is typed at another one, and the next with its id starts clean", async (t) => {
+    held[LEVELS] = [5, 6, 7];
+    let gone = [];
+    let land;
+    const landed = new Promise((resolve) => (land = resolve));
+    const { root } = await open(() => [
+        {
+            id: "all",
+            things: [0, 1, 2]
+                .filter((i) => !gone.includes(i))
+                .map((i) =>
+                    upgrade(i, 50, {
+                        search: () => `level ${held[LEVELS][i]}`,
+                        remove: {
+                            label: "Remove",
+                            question: "Remove it?",
+                            yes: "Remove it",
+                            write: async () => {
+                                await landed;
+                                gone = [...gone, i];
+                            },
+                        },
+                    })
+                ),
+        },
+    ]);
+    assert.match(byClass(root, "press-tile")[1].attributes["data-search"], /level 6/);
+    let isRefused = true;
+    failWrites(t, () => !isRefused);
+    const { one: first, rows } = await pressOne(root, "Upgrade 0");
+    type(rows[0], 9);
+    enter(rows[0]);
+    await until(() => /Not saved/.test(text(byClass(root, "press-tile")[0])), "the refused save on its picture");
+    isRefused = false;
+    click(button(first, "Remove"));
+    await until(() => button(first, "Remove it"), "the question");
+    click(button(first, "Remove it"));
+    const { one: second } = await pressOne(root, "Upgrade 1");
+    input(second).value = "33";
+    land();
+    await until(() => byClass(root, "press-tile").length === 2, "the first one gone");
+    const still = byClass(root, "press-side__one").find((node) => !node.hidden && !node.attributes.hidden);
+    assert.equal(input(still), input(second), "the same field");
+    assert.equal(input(still).value, "33");
+    gone = [];
+    click(button(root, "Refresh"));
+    await until(() => byClass(root, "press-tile").length === 3, "a new one in its place");
+    assert.doesNotMatch(text(byClass(root, "press-tile")[0]), /Not saved/);
+});
