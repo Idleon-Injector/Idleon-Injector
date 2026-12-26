@@ -66,6 +66,8 @@ const systemOf = ({ place }) => {
  * 2"), and what went into it stands under the name already.
  */
 const titleOf = (action, words) => {
+    const [entry] = action.entries;
+    if (action.entries.length === 1 && entry.says?.name) return entry.says.name;
     if (!action.label) return action.page || "The menu";
     if (action.entries.length !== 1) return action.label;
     const [{ name, after }] = words;

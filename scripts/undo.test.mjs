@@ -812,6 +812,24 @@ test("History says a value's change on its line in words, and a list's by how ma
         },
         { id: "word", page: "Pets", label: "Tier", time: 1, entries: [entry("Pets[3]", "Normal", "Pets+")] },
         { id: "number", page: "Stamps", label: "Level", time: 0, entries: [entry("StampLevel[0][1]", 8, 7)] },
+        {
+            id: "told",
+            page: "Research · Observations",
+            label: "Carrot PatchLv 5 Unlocked",
+            time: 0,
+            entries: [
+                {
+                    ...entry("Research[2][3]", 0, 1),
+                    says: {
+                        name: "Carrot Patch",
+                        words: [
+                            [0, "Locked"],
+                            [1, "Unlocked"],
+                        ],
+                    },
+                },
+            ],
+        },
     ];
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, options = {}) =>
@@ -821,12 +839,14 @@ test("History says a value's change on its line in words, and a list's by how ma
     try {
         store.app.activeTab = "history-tab";
         const root = History();
-        await until(() => byClass(root, "change-group").length === 3, "History to list the three actions");
-        const [list, word, number] = byClass(root, "change-group");
+        await until(() => byClass(root, "change-group").length === 4, "History to list the four actions");
+        const [list, word, number, told] = byClass(root, "change-group");
         const line = (group) => text(byClass(group, "change-group__change")[0]);
         assert.equal(line(list), "2 entries→3 entries");
         assert.equal(line(word), "Normal→Pets+");
         assert.equal(line(number), "8→7");
+        assert.equal(line(told), "Locked→Unlocked");
+        assert.equal(text(byClass(told, "change-group__label")[0]), "Carrot Patch", "the page's own name for it");
         await openLine(list);
         const opened = text(byClass(list, "change-group__open")[0]);
         assert.match(opened, /2 entries→3 entries/);
