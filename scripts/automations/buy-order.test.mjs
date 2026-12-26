@@ -8,7 +8,7 @@ import { importRepo, loadGame } from "../known-bugs/index.mjs";
 
 mock.timers.enable({ apis: ["setInterval", "Date"] });
 const { gga, context, cheat, state } = await loadGame();
-const { belowStopAt, buyCheapestFirst } = await importRepo("src/cheats/helpers/automation/engine.js");
+const { belowStopAt, buyCheapestFirst, buyingLine } = await importRepo("src/cheats/helpers/automation/engine.js");
 
 const ACCOUNTS = 40;
 const TICKS = 3;
@@ -395,4 +395,15 @@ test("shops buy in the plain way's order, counting stacks and free slots the sam
             () => gga.MoneyBANK
         );
     await samePurchases("automation shops", setUp, plain);
+});
+
+test("what a buying automation says: its goals by name and price, or cheapest first", () => {
+    const [one, two] = [
+        { name: "Wraith_Damage_製_(Tap_for_more_info)", cost: "5K femur" },
+        { name: "Feather Restart", cost: "7.23E46 feathers" },
+    ];
+    assert.equal(buyingLine(), "Buying cheapest first");
+    assert.equal(buyingLine([one]), "Saving for Wraith Damage, 5K femur");
+    assert.equal(buyingLine([one, two]), "Saving for Wraith Damage, 5K femur and Feather Restart, 7.23E46 feathers");
+    assert.equal(buyingLine([one, two, one]), "Saving for 3 upgrades");
 });

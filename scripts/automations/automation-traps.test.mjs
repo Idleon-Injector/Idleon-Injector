@@ -96,7 +96,7 @@ test("any class claims every done trap of every character in one tick, without o
     assert.equal(gga.PlacedTraps[0][0], 1);
     assert.equal(gga.PlacedTraps[1][2], 100, "a running trap is left alone");
     assert.equal(menu._TRIGGEREDtext, "hef", "the menu's own text is put back");
-    assert.equal(traps().status, "0 of 1 done · 2 claimed", "short: no autoloot note once nothing is due");
+    assert.equal(traps().status, "Waiting for traps, 0 of 1 done", "short: no autoloot note once nothing is due");
     assert.deepEqual(didOf("classes.automation.traps"), ["Claimed 2 traps"]);
     tick();
     assert.equal(claims.length, 2, "nothing done is left");
@@ -182,7 +182,7 @@ test("it waits for enough done traps", async () => {
     await turnOn();
     tick();
     assert.deepEqual(claims, [], "2 done traps are fewer than 3");
-    assert.equal(traps().status, "2 of 3 done", "nothing due, so no autoloot note");
+    assert.equal(traps().status, "Waiting for traps, 2 of 3 done", "nothing due, so no autoloot note");
     gga.PlacedTraps[1][2] = 3600;
     tick();
     assert.equal(claims.length, 3);
@@ -193,9 +193,9 @@ test("it waits for enough done traps", async () => {
 test("the autoloot note shows only while a claim is due and wide autoloot is off", async () => {
     setGame();
     await turnOn(); // not ticked yet: the 2 done traps are due
-    assert.equal(traps().status, "2 done · critters drop at the player (autoloot off)");
+    assert.equal(traps().status, "Claiming 2 traps; critters drop at the player (autoloot off)");
     state.cheatState.wide.autoloot = true;
-    assert.equal(traps().status, "2 done", "with wide autoloot they go to the chest");
+    assert.equal(traps().status, "Claiming 2 traps", "with wide autoloot they go to the chest");
     state.cheatState.wide.autoloot = false;
     await turnOff();
 });

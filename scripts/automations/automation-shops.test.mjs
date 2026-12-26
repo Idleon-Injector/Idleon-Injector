@@ -216,7 +216,7 @@ test("automation shops buys switched-on items into the chest each second, cheape
         [0, 10],
     ]);
     assert.equal(gga.DummyText2, "done");
-    assert.equal(shops().status, "Buying 2 items; 110 bought since it started");
+    assert.equal(shops().status, "Buying cheapest first");
     assert.deepEqual(didOf("account.automation.shops"), ["Bought 50 Bread", "Bought 60 Copper Ore"]);
     assert.deepEqual(standsOf("account.automation.shops").picks, [{ what: "item", on: 2, total: 4 }]);
 

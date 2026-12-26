@@ -101,14 +101,14 @@ test("off: nothing changes, and the status says Off", () => {
 test("a full bar is claimed as the button does: rank up, salts to storage, task progress, charge 0", async () => {
     setRefinery([salt(50.7, 1)]);
     assert.equal((await cheat("automation refinery", true)).ok, true);
-    assert.equal(status(), "Waiting for a full bar.");
+    assert.equal(status(), "Waiting for a full bar");
     second();
     assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
     assert.deepEqual(stored(), ["Refinery1 50"], "the menu sets a full bar to its cap first");
     assert.deepEqual(tasks, [[2, 0, "add", 50]]);
     assert.deepEqual(redraws, ["z"], "the owned-items count is redone, as after the click");
-    assert.equal(status(), "Ranked up Redox Salts to 2, 0m ago.");
-    assert.equal(automation().status, "Ranked up Redox Salts to 2, 0m ago.");
+    assert.equal(status(), "Waiting for a full bar");
+    assert.equal(automation().status, "Waiting for a full bar");
     assert.deepEqual(didOf("w3.automation.refinery"), ["Ranked up Redox Salts to 2"]);
     assert.deepEqual(standsOf("w3.automation.refinery").picks, [{ what: "salt", on: 9, total: 9 }]);
 
@@ -200,13 +200,9 @@ test("with every switched-on salt at its stop-at or on auto-refine, the status s
     await cheat("automation refinery", true);
     second();
     assert.deepEqual(gga.Refinery[4], salt(0, 2, 0.01), "ranked to its stop-at and on auto-refine in the same tick");
-    assert.equal(status(), "Switched-on salts are at their stop-at or on auto-refine.");
+    assert.equal(status(), "All at their stop-at or on auto-refine");
     second();
-    assert.equal(
-        status(),
-        "Switched-on salts are at their stop-at or on auto-refine.",
-        "still, once all are on auto-refine"
-    );
+    assert.equal(status(), "All at their stop-at or on auto-refine", "still, once all are on auto-refine");
     await cheat("automation refinery", false);
 });
 
@@ -223,7 +219,7 @@ test("a locked salt switched on (Enable all) keeps the all-stopped status off", 
     await cheat("automation refinery", true);
     second();
     assert.deepEqual(gga.Refinery[3], salt(50, 2, 0.01));
-    assert.equal(status(), "Waiting for a full bar.");
+    assert.equal(status(), "Waiting for a full bar");
     await cheat("automation refinery", false);
 });
 
@@ -234,7 +230,7 @@ test("a locked salt, a rank-0 salt and a salt with auto-refine on stay as they a
     assert.deepEqual(gga.Refinery.slice(3, 6), [salt(50, 0), salt(50, 1, 0.01), salt(50, 1)]);
     assert.deepEqual(stored(), []);
     assert.deepEqual(redraws, []);
-    assert.equal(status(), "Waiting for a full bar.");
+    assert.equal(status(), "Waiting for a full bar");
     await cheat("automation refinery", false);
 });
 
@@ -251,7 +247,7 @@ test("several full bars in one tick are claimed in tab order, once each", async 
         ]
     );
     assert.deepEqual(stored(), ["Refinery1 50", "Refinery2 200", "Refinery3 800"]);
-    assert.equal(status(), "Ranked up Spontaneity Salts to 4, 0m ago.");
+    assert.equal(status(), "Waiting for a full bar");
     assert.equal(didOf("w3.automation.refinery")[0], "Ranked up 3 salts");
     second();
     assert.deepEqual(stored(), ["Refinery1 50", "Refinery2 200", "Refinery3 800"], "nothing is claimed twice");
@@ -296,7 +292,7 @@ test("storage full of other salts: storage goes to the chest by the button's rul
         "Refinery9 12",
     ]);
     assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
-    assert.equal(status(), "Ranked up Redox Salts to 2, 0m ago.");
+    assert.equal(status(), "Waiting for a full bar");
     await cheat("automation refinery", false);
 });
 
@@ -324,14 +320,14 @@ test("storage and chest both full: nothing moves, nothing is claimed, and the st
     assert.deepEqual(gga.Refinery[3], salt(50, 1));
     assert.deepEqual(tasks, []);
     assert.deepEqual(redraws, []);
-    assert.equal(status(), "Refinery storage is full.");
+    assert.equal(status(), "Refinery storage is full");
 
     // Once the player frees a slot, the claim goes through.
     gga.Refinery[1][0] = "Blank";
     gga.Refinery[2][0] = 0;
     second();
     assert.deepEqual(gga.Refinery[3], [0, 2, 0, 1, 0]);
-    assert.equal(status(), "Ranked up Redox Salts to 2, 0m ago.");
+    assert.equal(status(), "Waiting for a full bar");
     await cheat("automation refinery", false);
 });
 
@@ -357,19 +353,6 @@ test("the refinery menu open, or no refinery actor: nothing happens", async () =
     await cheat("automation refinery", false);
 });
 
-test("the status shows the time since the last rank-up in minutes, then hours and minutes", async () => {
-    const now = mock.method(Date, "now", () => 0);
-    setRefinery([salt(50, 1)]);
-    await cheat("automation refinery", true);
-    second();
-    now.mock.mockImplementation(() => 5 * 60000 + 59000);
-    assert.equal(status(), "Ranked up Redox Salts to 2, 5m ago.");
-    now.mock.mockImplementation(() => (2 * 60 + 7) * 60000);
-    assert.equal(status(), "Ranked up Redox Salts to 2, 2h 7m ago.");
-    now.mock.restore();
-    await cheat("automation refinery", false);
-});
-
 test("only switched-on salts are claimed: a switched-off full bar is left alone", async () => {
     setRefinery([salt(50, 1), salt(200, 2), salt(800, 3)]);
     setPicks(["Refinery2"]);
@@ -379,13 +362,13 @@ test("only switched-on salts are claimed: a switched-off full bar is left alone"
     assert.deepEqual(gga.Refinery[4], [0, 3, 0, 1, 0], "Explosive is switched on");
     assert.deepEqual(gga.Refinery[5], salt(800, 3), "Spontaneity is switched off");
     assert.deepEqual(stored(), ["Refinery2 200"]);
-    assert.equal(status(), "Ranked up Explosive Salts to 3, 0m ago.");
+    assert.equal(status(), "Waiting for a full bar");
 
     // A salt switched off ({ on: false }) is the same as one not listed.
     state.updateCheatConfig({ automation: { refinery: [{ id: "Refinery1", on: false }] } });
     second();
     assert.deepEqual(gga.Refinery[3], salt(50, 1));
-    assert.equal(status(), "No salt is switched on.");
+    assert.equal(status(), "No salt is switched on");
     await cheat("automation refinery", false);
 });
 

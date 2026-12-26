@@ -82,7 +82,6 @@ const buttonNamed = (root, label) =>
     elements(root).find((node) => node.nodeName === "button" && text(node).trim() === label);
 const switchOf = (row) => elements(row).find((node) => node.nodeName === "input" && node.attributes.role === "switch");
 const flip = (row, on) => switchOf(row).listeners.change({ target: { checked: on } });
-const trayLine = (root) => text(byClass(root, "tabbed-list__tools-label")[0]);
 const yes = (root) => click(byClass(root, "tabbed-list__yes")[0]);
 const radio = (root, label) => elements(root).find((node) => node.attributes.role === "radio" && text(node) === label);
 // A tab, or a part in a page's pick (Caverns): both open by a click.
@@ -506,20 +505,72 @@ test("Caverns › Fountain: a water upgrade's level saves and keeps the marbles 
     assert.equal(gga.Holes[32][0][1], 7);
 });
 
-test("Slab: Missing only shows what isn't in, Register all adds them; Unregister all asks first", async (t) => {
+const SLAB = "src/ui/pages/world-5/slab/slab.js";
+const shownTiles = (pane) => byClass(pane, "press-tile").filter((tile) => !attr(tile, "hidden"));
+
+test("Slab: an item whose update isn't out is left away, unless a list has it already", async (t) => {
+    const { CustomLists, Cards, GreenStacks } = gga;
+    const lists = CustomLists.h;
+    const before = [lists.ItemToCraftNAME, lists.ItemToCraftEXP, [...Cards[1]], [...GreenStacks]];
+    t.after(() => {
+        [lists.ItemToCraftNAME, lists.ItemToCraftEXP] = before;
+        [gga.Cards[1], gga.GreenStacks] = before.slice(2);
+    });
+    const itemId = lists.SlabItemSort[0];
+    [lists.ItemToCraftNAME, lists.ItemToCraftEXP] = [[[itemId]], [[0]]];
+    const without = (list) => list.filter((id) => id !== itemId);
+    [gga.Cards[1], gga.GreenStacks] = [without(Cards[1]), [...without(GreenStacks), itemId]];
+    const tilesIn = (root, tab) => byClass(paneOf(root, tab), "press-tile").length;
+    const root = await openPage(SLAB);
+    openTab(root, "Greenstacks");
+    await until(() => tilesIn(root, "Greenstacks") === lists.SlabItemSort.length, "every item, it has this one");
+    openTab(root, "Slab");
+    await until(() => tilesIn(root, "Slab") === lists.SlabItemSort.length - 1, "all but the one that isn't out");
+    click(buttonNamed(restOf(root), "Register all"));
+    await until(() => gga.Cards[1].length >= lists.SlabItemSort.length - 1, "every item registered");
+    assert.ok(!gga.Cards[1].includes(itemId));
+});
+
+test("Slab: Missing only shows what isn't in, Register all adds just those; Unregister all asks first", async (t) => {
     const before = gga.Cards[1];
     t.after(() => (gga.Cards[1] = before));
-    const root = await openPage("src/ui/pages/world-5/slab/slab.js");
-    const missingOnly = byTag(root, "input").find((node) => node.attributes.type === "checkbox");
+    const { root, pane } = await openPane(SLAB, "Slab");
+    const all = shownTiles(pane).length;
+    const missing = shownTiles(pane).filter((tile) => classes(tile).includes("is-bare")).length;
+    assert.ok(missing > 0 && missing < all);
+    const missingOnly = byTag(pane, "input").find((node) => node.attributes.type === "checkbox");
     missingOnly.listeners.change({ target: { checked: true } });
-    await until(() => /^\d+ shown items?$/.test(trayLine(root)), "the tray to count the shown items");
-    click(buttonNamed(root, "Register all"));
-    await until(() => !/^[1-9]/.test(trayLine(root)), "every item registered");
+    await until(() => shownTiles(pane).length === missing, "only the missing ones");
+    assert.equal(restLine(root), `All ${missing} item${missing === 1 ? "" : "s"}`);
+    // The count under it stays the Slab's own.
+    assert.match(text(restOf(root)), new RegExp(`${all - missing} registered`));
+    // One switched on keeps its place, closed again too, until the page is read or changed for all.
+    const name = text(byClass(shownTiles(pane)[0], "press-tile__name")[0]);
+    flip(await oneIn(root, pane, name), true);
+    await until(() => gga.Cards[1].length === before.length + 1, "it to register");
+    assert.equal(shownTiles(pane).length, missing, "nothing moves under the pressed one");
+    click(tileNamed(pane, name));
+    assert.equal(shownTiles(pane).length, missing, "nor once it is closed");
+    click(buttonNamed(restOf(root), "Register all"));
+    await until(() => shownTiles(pane).length === 0, "every item registered");
+    assert.equal(gga.Cards[1].length, before.length + missing);
+    await until(() => /Nothing missing/.test(text(pane)), "the page to say so");
     missingOnly.listeners.change({ target: { checked: false } });
-    click(buttonNamed(root, "Unregister all"));
-    await until(() => /^Unregister \d+ items\?$/.test(trayLine(root)), "the question");
+    click(buttonNamed(restOf(root), "Unregister all"));
+    await until(() => /^Unregister \d+ items\?$/.test(restLine(root)), "the question");
     yes(root);
     await until(() => (gga.Cards[1] ?? []).length === 0, "the Slab empty");
+});
+
+test("Slab: Register all keeps what the game registered since the page read it", async (t) => {
+    const before = gga.Cards[1];
+    t.after(() => (gga.Cards[1] = before));
+    const { root } = await openPane(SLAB, "Slab");
+    gga.Cards[1] = [...before, "NewLoot"];
+    click(buttonNamed(restOf(root), "Register all"));
+    await until(() => gga.Cards[1].length > before.length + 1, "the rest to register");
+    assert.ok(gga.Cards[1].includes("NewLoot"));
+    assert.equal(new Set(gga.Cards[1]).size, gga.Cards[1].length, "none twice");
 });
 
 // Pressed in the grid, typed on the right.
@@ -824,19 +875,20 @@ test("Captains: a Remove that fails says why, and the page reads the game again"
 test("Slab › Greenstacks: its own list, filter and tools; Clear all asks first", async (t) => {
     const before = [...gga.GreenStacks];
     t.after(() => (gga.GreenStacks = before));
-    const { root, pane } = await openPane("src/ui/pages/world-5/slab/slab.js", "Greenstacks");
-    assert.equal(trayLine(root), `All ${byClass(pane, "account-row").length} items`);
-    click(buttonNamed(root, "Greenstack all"));
-    await until(() => gga.GreenStacks.length === byClass(pane, "account-row").length, "every item greenstacked");
-    click(buttonNamed(root, "Clear all"));
-    await until(() => /^Clear \d+ items\?$/.test(trayLine(root)), "the question");
+    const { root, pane } = await openPane(SLAB, "Greenstacks");
+    const all = byClass(pane, "press-tile").length;
+    await until(() => restLine(root) === `All ${all} items`, "the Greenstacks' own tools");
+    click(buttonNamed(restOf(root), "Greenstack all"));
+    await until(() => gga.GreenStacks.length === all, "every item greenstacked");
+    click(buttonNamed(restOf(root), "Clear all"));
+    await until(() => /^Clear \d+ items\?$/.test(restLine(root)), "the question");
     yes(root);
     await until(() => gga.GreenStacks.length === 0, "no greenstacks left");
 });
 
 test("search finds the Greenstacks on the Slab page", async () => {
     const { buildMenuTree, searchEntries, searchMenu } = await importRepo("src/ui/menu/menuModel.js");
-    const slab = (await importRepo("src/ui/pages/world-5/slab/slab.js")).default;
+    const slab = (await importRepo(SLAB)).default;
     for (const query of ["greenstack", "greenstacks"]) {
         const hit = searchMenu(searchEntries(buildMenuTree([slab])), query)[0];
         assert.equal(hit.label, "Greenstacks");

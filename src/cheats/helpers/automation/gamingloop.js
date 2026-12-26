@@ -99,8 +99,6 @@ let picked = 0; // plants picked since it last said so
 let harvestClicksLeft = 0; // Harvest All clicks still to come in this round
 let step = 0; // the next button in the loop
 let wait = 0; // ms left of the pause after the last press
-let presses = 0;
-let last = null;
 
 /** A human-like pause: mostly between the two settings, leaning to the middle, now and then a longer look away. */
 function pause() {
@@ -118,9 +116,8 @@ export function noteHarvest() {
 
 export const startGamingLoop = () => {
     picked = 0;
-    step = wait = presses = harvestClicksLeft = 0;
+    step = wait = harvestClicksLeft = 0;
     harvesting = [];
-    last = null;
 };
 
 export function runGamingLoop() {
@@ -148,8 +145,6 @@ export function runGamingLoop() {
     if (harvestClicksLeft > 0) {
         harvestClicksLeft--;
         clickHarvestAll();
-        presses++;
-        last = "Harvest All";
         if (!harvesting.length) wait = pause();
         return;
     }
@@ -160,8 +155,6 @@ export function runGamingLoop() {
         step = (step + 1) % STEPS.length;
         if (!button.ready(station)) continue;
         button.press(station);
-        presses++;
-        last = button.name;
         if (!harvesting.length) wait = pause(); // Harvest All pauses once its last plot is picked
         return;
     }
@@ -176,9 +169,5 @@ export function gamingLoopWaiting() {
 }
 
 export function gamingLoopStatus() {
-    if (!inMap()) return "Waiting for a character to be in game";
-    const parts = [gamingLoopWaiting() ?? `Next: ${STEPS[step].name}`];
-    if (last) parts.push(`last pressed ${last}`);
-    if (presses) parts.push(presses === 1 ? "1 press" : `${presses} presses`);
-    return parts.join("; ");
+    return gamingLoopWaiting() ?? `Next: ${STEPS[step].name}`;
 }

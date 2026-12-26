@@ -17,7 +17,7 @@
 import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatState } from "../../core/state.js";
-import { inMap, notate } from "./engine.js";
+import { buyingLine, inMap, notate } from "./engine.js";
 import { reachable } from "./construction.js";
 
 const COSTS = 5; // ResourceFundInfo's cost tiers, after one bonus list per tab
@@ -27,8 +27,6 @@ const OPEN_TABS = [0, 4];
 const menuOpen = () => gga.MenuType2 === 14;
 
 let rows = null; // every live row, cheapest first: { tab, row, name, resource, cost }
-let bought = 0; // upgrades bought since the automation turned on
-let last = null; // the latest buy: { name, time }
 
 // A row whose cost isn't a number can't be bought in the menu either (its check `owned >= NaN` fails), so it's left.
 function liveRows() {
@@ -49,8 +47,6 @@ const unowned = () => (rows ??= liveRows()).filter(({ tab, row }) => Number(gga.
 
 export const startResfund = () => {
     rows = null; // sorted again on the first tick
-    bought = 0;
-    last = null;
 };
 
 export function runResfund() {
@@ -67,8 +63,6 @@ export function runResfund() {
         events(189)._customBlock_removeitems(entry.resource, entry.cost, "InventoryStorage");
         gga.ResFund[entry.tab][entry.row] = 1;
         left.set(entry.resource, have - entry.cost);
-        bought++;
-        last = { name: entry.name, time: Date.now() };
         logDone("Bought", entry.name, { many: "upgrades" });
         any = true;
     }
@@ -80,25 +74,20 @@ export function runResfund() {
 }
 
 export function resfundWaiting() {
-    if (!inMap()) return "Waiting for a character to be in game.";
-    return menuOpen() ? "Waiting for Stamps to close." : null;
+    if (!inMap()) return "Waiting for a character to be in game";
+    return menuOpen() ? "Waiting for Stamps to close" : null;
 }
 
 export function resfundStatus() {
     const wait = resfundWaiting();
     if (wait) return wait;
     const [next] = unowned();
-    if (!next) return "Every upgrade is owned.";
-    if (last) {
-        const minutes = Math.floor((Date.now() - last.time) / 60000);
-        const ago = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-        return `Bought ${last.name}, ${ago} ago (${bought} since it started).`;
-    }
+    if (!next) return "Every upgrade is owned";
     const ore = String(gga.ItemDefinitionsGET.h[next.resource].h.displayName)
         .replace(/_/g, " ")
         .replace(/ Ore$/, "")
         .trim();
-    return `Next: ${next.name} for ${notate(next.cost)} ${ore}.`;
+    return buyingLine([{ name: next.name, cost: `${notate(next.cost)} ${ore}` }]);
 }
 
 /** For Automation › Resource Fund: the status, and how many of the live upgrades are owned. */

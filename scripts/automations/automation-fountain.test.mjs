@@ -245,7 +245,7 @@ test("it buys switched-on upgrades cheapest first with their own coin, as the bu
     assert.equal(gga.Holes[31][0][12], 0, "switched off: untouched though Bronze pays for it");
     assert.equal(gga.Holes[31][0][9], 10, "switched off: untouched");
     assert.equal(recounts.length, 5, "each buy recounts the cached bonuses, as the button does");
-    assert.equal(fountain().status, "Buying 2 upgrades; 5 levels bought since it started");
+    assert.equal(fountain().status, "Buying cheapest first");
     assert.deepEqual(didOf("w5.automation.fountain"), ["Bought Penny Lane to 3", "Bought Currency Booster I to 2"]);
     assert.deepEqual(standsOf("w5.automation.fountain").picks, [{ what: "upgrade", on: 2, total: 60 }]);
 
@@ -382,31 +382,31 @@ test("a full stack with a coin worth less than 0 is left, and the status says wh
     assert.equal(gga.Holes[9][BRONZE], 30, "the bronze stack is claimed");
     assert.equal(
         fountain().status,
-        "No upgrade is switched on; 1 full stack claimed since it started. Full silver stacks are left: worth less than 0 until a LUCKY one"
+        "Claiming full stacks; no upgrade is switched on. Full silver stacks are left: worth less than 0 until a LUCKY one"
     );
     // A LUCKY silver coin makes silver worth something again: its stacks are claimed and the note goes.
     values[1] = 7.5;
     mock.timers.tick(1000);
     assert.equal(gga.Holes[9][SILVER], 93 + 3 * 7.5 + 7.5);
-    assert.equal(fountain().status, "No upgrade is switched on; 3 full stacks claimed since it started");
+    assert.equal(fountain().status, "Claiming full stacks; no upgrade is switched on");
     await cheat("automation fountain", false);
 });
 
-test("claimed coins pay for buys in the same tick, and the status counts both", async () => {
+test("claimed coins pay for buys in the same tick", async () => {
     setFountain();
     gga.Holes[29][0] = [0, 0, 0];
     setPicks([{ id: id(0, 9), on: true }]);
     await cheat("automation fountain", true);
-    assert.equal(fountain().status, "Buying 1 upgrade");
+    assert.equal(fountain().status, "Buying cheapest first");
     mock.timers.tick(1000);
     assert.equal(gga.Holes[31][0][9], 2, "30 bronze: 5 and 10");
-    assert.equal(fountain().status, "Buying 1 upgrade; 2 levels bought, 1 full stack claimed since it started");
+    assert.equal(fountain().status, "Buying cheapest first");
     await cheat("automation fountain", false);
     setPicks([]);
     await cheat("automation fountain", true);
     gga.Holes[29][0] = [0, 0, 0];
     mock.timers.tick(1000);
-    assert.equal(fountain().status, "No upgrade is switched on; 1 full stack claimed since it started");
+    assert.equal(fountain().status, "Claiming full stacks; no upgrade is switched on");
     await cheat("automation fountain", false);
 });
 
@@ -466,7 +466,7 @@ test("in the Fountain's cavern with its menu closed it claims through the stack 
     setPicks([{ id: id(0, 10), on: true, stopAt: 1 }]);
     await cheat("automation fountain", true);
     mock.timers.tick(1000);
-    assert.equal(fountain().status, "Buying 1 upgrade; 1 level bought, 2 full stacks claimed since it started");
+    assert.equal(fountain().status, "Buying cheapest first");
     await cheat("automation fountain", false);
     assert.deepEqual(
         cavernEvents,

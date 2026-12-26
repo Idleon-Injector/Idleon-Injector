@@ -33,7 +33,6 @@ const NAMES = { build: "build rate", flaggy: "flaggy rate", exp: "construction E
 
 let seen = null; // the board as of the last search: { rate, cogs, characters, failed }
 let ticks = 0; // since the last look at the board
-let arranged = null; // when it last moved cogs since it turned on
 
 // Typed into the config file, it can be anything.
 const picked = () =>
@@ -67,7 +66,6 @@ const changed = (now) =>
 export const startCogs = () => {
     seen = null;
     ticks = 0;
-    arranged = null;
 };
 
 /** One tick; a search is handed to the core, which runs it a little at a time (see core/automations.js). */
@@ -89,7 +87,6 @@ function* arrange(rate, now) {
         if (!moves || rate !== picked() || blocker()) return;
         const { before, after } = placeCogs(rate, moves, false);
         if (after > before) {
-            arranged = Date.now();
             logDone("Moved", `cogs for ${NAMES[rate]}`);
         }
         seen = look(rate);
@@ -111,11 +108,7 @@ export function cogsStatus() {
     const rate = picked();
     if (seen?.rate !== rate) return "Checking the board";
     if (seen.failed) return cogsFailed();
-    const best = `Best layout found for ${NAMES[rate]}`;
-    if (!arranged) return best;
-    const minutes = Math.floor((Date.now() - arranged) / 60000);
-    const ago = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-    return `${best} · cogs moved ${ago} ago`;
+    return `Keeping the best layout for ${NAMES[rate]}`;
 }
 
 /**

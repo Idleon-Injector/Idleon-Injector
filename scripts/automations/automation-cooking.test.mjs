@@ -96,7 +96,7 @@ test("a spice levels its switched-on upgrades cheapest first, up to the stop-at,
         [0, 0, 0],
     ]);
     assert.equal(gga.Meals[3][2], 15);
-    assert.equal(cooking().status, "Levelling 2 kitchen upgrades; 4 levels bought since it started");
+    assert.equal(cooking().status, "Buying cheapest first");
     assert.deepEqual(didOf("w4.automation.cooking"), ["Raised Kitchen 1 Luck to 3", "Raised Kitchen 2 Speed to 1"]);
     assert.deepEqual(standsOf("w4.automation.cooking").picks, [
         { what: "kitchen upgrade", on: 2, total: 9 },
@@ -145,6 +145,7 @@ test("a saved-for upgrade goes first when affordable; the others spend only savi
     });
     await cheat("automation cooking", true);
     tick();
+    assert.match(cooking().status, /^Saving for Kitchen 2 Speed, \d+ spice$/);
     // Saved-for kitchen 2 Speed (25) before the cheaper kitchen 1 Luck (10); the 5 left buys nothing.
     assert.deepEqual([levels()[0][2], levels()[1][0]], [0, 1]);
     assert.equal(gga.Meals[3][2], 5);
@@ -425,4 +426,32 @@ test("the status says when nothing is switched on", async () => {
     assert.equal(cooking().status, "No kitchen upgrade or meal is switched on");
     await cheat("automation cooking", false);
     assert.equal(cooking().on, false);
+});
+
+test("the status names what can still be levelled: upgrades, meals or both", async () => {
+    const says = async (picks) => {
+        setGame();
+        setPicks(picks);
+        await cheat("automation cooking", true);
+        const { status } = cooking();
+        await cheat("automation cooking", false);
+        return status;
+    };
+    const meals = [{ id: "1", on: true }];
+    assert.equal(await says({ kitchens: [{ id: "0", on: true }], meals }), "Buying cheapest first; levelling meals");
+    assert.match(
+        await says({ kitchens: [{ id: "0", on: true, save: true }], meals }),
+        /^Saving for Kitchen 1 Speed, \d+ spice; levelling meals$/
+    );
+    assert.equal(
+        await says({ kitchens: [{ id: "0", on: true, stopAt: 0 }], meals }),
+        "Levelling meals",
+        "at its stop-at"
+    );
+    assert.equal(
+        await says({ kitchens: [{ id: "6", on: true }], meals }),
+        "Levelling meals",
+        "a kitchen not owned yet"
+    );
+    assert.equal(await says({ meals }), "Levelling meals");
 });

@@ -10,7 +10,7 @@
 import { logDone } from "../../core/automations.js";
 import { cList, events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
-import { belowStopAt, buyCheapestFirst, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
+import { belowStopAt, buyCheapestFirst, buyingLine, comma, countOn, inMap, nextGoal, notate } from "./engine.js";
 
 const ola = () => gga.OptionsListAccount;
 const summoning = (...args) => events(579)._customBlock_Summoning(...args);
@@ -66,13 +66,11 @@ export function shinyFish(tiers, sizes) {
 // The catch on its way in: { lands (ms), fish }. It lives only here, so a page reload loses it (its bar was paid);
 // ponytail: keeping it in the save would need a save key of our own, add one if lost catches get reported.
 let shinyCatch = null;
-let shinyCatches = 0; // shiny catches played since Poppy's automation started
 
 /** Puts the catch on its way into the shiny fish (OLA 281 + tier); the game then adds up its shiny total again. */
 function landShinyCatch() {
     const { fish } = shinyCatch;
     shinyCatch = null; // first, so a throw below can't pay the same fish again every second
-    shinyCatches++;
     const o = ola();
     for (const [tier, amount] of fish) o[281 + tier] += amount;
     summoning("RooShinyMulti", -99, 0);
@@ -166,6 +164,7 @@ function watchOrionRun() {
 const CLICKERS = {
     // OLA 253 feathers, 254 + i levels, 263 feathers produced this run. Owlz rows 0-8; 4 = Feather Restart, 8 = Mega Reset.
     orion: {
+        coin: "feathers",
         rows: () => cList.Owlz.slice(0, 9),
         money: () => ola()[253],
         rate: () => summoning("OwlFeatherRate", 0, 0),
@@ -193,10 +192,11 @@ const CLICKERS = {
             runStart = null;
             lastProduced = ola()[263];
         },
-        held: () => megaHeld !== null && `Feather Restart waits for The Great Mega Reset (${notate(megaHeld)})`,
+        held: () => megaHeld !== null && `Feather Restart waits for The Great Mega Reset, ${notate(megaHeld)} feathers`,
     },
     // OLA 267 fish, 268 + i levels, 280 fish caught this run. Owlz rows 9-20; 6 = Fisheroo Reset, 11 = Greatest Catch.
     poppy: {
+        coin: "fish",
         rows: () => cList.Owlz.slice(9, 21),
         money: () => ola()[267],
         level: (i) => ola()[268 + i],
@@ -212,16 +212,13 @@ const CLICKERS = {
             landCatches();
             playShinyCatch();
         },
-        start: () => {
-            shinyCatches = 0;
-        },
         // A catch on its way in still lands.
         stop: () => shinyCatch && landShinyCatch(),
-        note: () => (shinyCatches === 1 ? "1 shiny catch" : shinyCatches ? `${shinyCatches} shiny catches` : ""),
     },
     // Poppy's second shop. OLA 296 tartar fish, 297 + i levels. Owlz rows 21-28; RooTarOwned of them are open (it grows with megafish).
     tarpit: {
         list: "poppyTarpit",
+        coin: "tartar fish",
         rows: () => cList.Owlz.slice(21, 29),
         money: () => ola()[296],
         level: (i) => ola()[297 + i],
@@ -235,7 +232,6 @@ const CLICKERS = {
 
 // The shops each automation buys from. Each has its own currency, so they buy and save apart.
 const SHOPS = { orion: ["orion"], poppy: ["poppy", "tarpit"] };
-const bought = { orion: 0, poppy: 0 }; // levels bought since each automation turned on
 
 const picksOf = (key) => cheatConfig.automation[CLICKERS[key].list ?? key];
 const savingOf = (key) => cheatConfig.automation[`${CLICKERS[key].list ?? key}Saving`];
@@ -323,7 +319,6 @@ export function getAutomationClicker(key) {
 }
 
 export const startClicker = (key) => () => {
-    bought[key] = 0;
     CLICKERS[key].start?.();
 };
 
@@ -342,7 +337,7 @@ export const runClicker = (key) => () => {
         try {
             CLICKERS[shop].before?.();
             const kept = new Map();
-            bought[key] += buyCheapestFirst(() => buyable(shop, kept, true), CLICKERS[shop].money, savingOf(shop));
+            buyCheapestFirst(() => buyable(shop, kept, true), CLICKERS[shop].money, savingOf(shop));
         } catch (error) {
             failure ??= error;
         }
@@ -367,13 +362,10 @@ export const clickerPicks = (key) => () => {
 export const clickerStatus = (key) => () => {
     const wait = clickerWaiting(key)();
     if (wait) return wait;
-    const anyOn = anyOnIn(key);
-    const goals = SHOPS[key].map((shop) => nextGoal(buyable(shop))).filter(Boolean);
-    const saving = goals.map(({ row, cost }) => `${label(row)} (${notate(cost)})`).join(" and ");
-    let doing = saving ? `Saving for ${saving}` : "Buying cheapest first";
-    doing = CLICKERS[key].held?.() || doing;
-    if (!anyOn) doing = "Landing catches; no upgrade is switched on";
-    const levels = bought[key] === 1 ? "1 level" : `${bought[key]} levels`;
-    const done = [bought[key] && `${levels} bought`, CLICKERS[key].note?.()].filter(Boolean).join(" and ");
-    return done ? `${doing}; ${done} since it started` : doing;
+    if (!anyOnIn(key)) return "Landing catches; no upgrade is switched on";
+    const goals = SHOPS[key].flatMap((shop) => {
+        const goal = nextGoal(buyable(shop));
+        return goal ? [{ name: label(goal.row), cost: `${notate(goal.cost)} ${CLICKERS[shop].coin}` }] : [];
+    });
+    return CLICKERS[key].held?.() || buyingLine(goals);
 };
