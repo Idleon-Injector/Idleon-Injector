@@ -25,7 +25,7 @@
 }
 /* What the page has besides: small tiles, each over one and a half of the grid's. */
 .upgrades-page .press-grid.press-stats {
-    grid-template-columns: repeat(auto-fill, minmax(min(188px, calc(50% - 1px)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(184px, calc(50% - 1px)), 1fr));
     gap: 2px;
 }
 .viewport .press-stats .press-tile {
@@ -291,13 +291,19 @@
     grid-column: 2;
     margin-left: 8px;
 }
-/* Reset all, where a number for all stands: under Set all, whose line keeps its end free for Undo all. */
+/* Reset all, where a number for all stands: on the line under it, at its end. What a press said and Undo all
+   take the line under them. */
 .viewport .upgrades-page .press-pair .tabbed-list__tools-row:not(.tabbed-list__answer) > .account-btn.is-under {
-    grid-row: 5;
+    grid-row: 4;
     grid-column: 2 / -1;
+    align-self: start;
+    justify-self: end;
     height: 32px;
     margin: 8px 0 0;
     padding: 0 14px;
+}
+.upgrades-page .press-pair .account-btn.is-under:not([hidden]) ~ .press-values__line {
+    grid-row: 5;
 }
 .upgrades-page .press-values--all .account-setall-row input::placeholder {
     font-size: 0.875rem;

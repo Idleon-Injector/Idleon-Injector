@@ -89,7 +89,7 @@ test("Traps refuses a save or Finish once another character is in play, and writ
     const storedBefore = structuredClone(db[first].h.PldTraps);
 
     const [name, second] = tiles(root).map(tileName);
-    const row = await pressField(root, name, "Qty");
+    const row = await pressField(root, name, "Amount");
     type(inputs(row)[0], 99);
     enter(row, inputs(row)[0]);
     await until(() => saved(row), "the trap save to end");
@@ -145,9 +145,9 @@ test("Traps' Set all sets the picked column of the picked character's traps, and
     };
     const column = (index) => db[other].h.PldTraps.filter((trap) => trap[0] !== -1).map((trap) => trap[index]);
 
-    // Qty first: the other character's traps get it; EXP and Rare, and the first character's traps, stay.
+    // Amount first: the other character's traps get it; EXP and Rare, and the first character's traps, stay.
     setAll(50);
-    await until(() => column(4).every((qty) => qty === 50), "Qty to reach every trap");
+    await until(() => column(4).every((qty) => qty === 50), "Amount to reach every trap");
     assert.deepEqual(
         column(7),
         before.other.filter((trap) => trap[0] !== -1).map((trap) => trap[7])
@@ -160,7 +160,7 @@ test("Traps' Set all sets the picked column of the picked character's traps, and
     exp.listeners.click({ preventDefault() {}, currentTarget: exp });
     setAll(77);
     await until(() => column(7).every((value) => value === 77), "EXP to reach every trap");
-    assert.deepEqual(column(4), [50, 50, 50], "Qty stays as it was set");
+    assert.deepEqual(column(4), [50, 50, 50], "Amount stays as it was set");
     assert.deepEqual(gga.PlacedTraps, before.live);
 });
 
@@ -210,7 +210,7 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
     const expPick = elements(tray).find((node) => node.attributes.role === "radio" && text(node) === "EXP");
     expPick.listeners.click({ preventDefault() {}, currentTarget: expPick });
 
-    // The row's Qty write waits at the game until Set all has set every trap's EXP.
+    // The row's Amount write waits at the game until Set all has set every trap's EXP.
     let setAllLanded;
     const held = new Promise((resolve) => (setAllLanded = resolve));
     globalThis.fetch = async (url, options) => {
@@ -222,7 +222,7 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
     const row = await pressField(
         { ...theirs, childNodes: [theirs, byClass(root, "press-side")[0]] },
         tileName(tiles(theirs)[0]),
-        "Qty"
+        "Amount"
     );
     type(inputs(row)[0], 99);
     enter(row, inputs(row)[0]);
@@ -236,7 +236,7 @@ test("A trap row's save keeps a Set all that lands on another column while it sa
 
     await until(() => saved(row), "the row save to end");
     assert.match(saveState(row), /save-state--success/);
-    assert.equal(db[other].h.PldTraps[0][4], 99, "the row's Qty saved");
+    assert.equal(db[other].h.PldTraps[0][4], 99, "the row's Amount saved");
     assert.deepEqual(exps(), [900, 900, 900], "the row's save left Set all's EXP in place");
 });
 
@@ -703,7 +703,7 @@ test("Traps: Set all clears the failure of the number it set, not of the one pic
         throw new Error("the connection dropped");
     });
     failing.release();
-    const row = await pressField(root, name, "Qty");
+    const row = await pressField(root, name, "Amount");
     type(inputs(row)[0], 5);
     enter(row, inputs(row)[0]);
     await until(() => /Not saved/.test(text(tiles(root)[0])), "the save to fail");
@@ -798,7 +798,7 @@ test("Traps: Finish takes the time of the trap that stands there now", async (t)
     const at = gga.PlacedTraps.findIndex((trap) => trap[0] !== -1);
     gga.PlacedTraps[at][2] = 0;
     const root = await openPage("src/ui/pages/world-3/traps/traps.js", hasTiles);
-    await pressField(root, tileName(tiles(root)[0]), "Qty");
+    await pressField(root, tileName(tiles(root)[0]), "Amount");
     gga.PlacedTraps[at][6] = 500000;
     const finish = button(root, "Finish");
     pressTile(finish);
@@ -817,11 +817,17 @@ test("Equinox: Complete leaves a cloud claimed meanwhile alone, and past the dre
     gga.WeeklyBoss.h.d_35 = 0;
     gga.Dream[2] = 5;
     const root = await openPage("src/ui/pages/world-3/equinox/equinox.js", hasTiles);
-    const names = tiles(root).map(tileName);
-    assert.ok(names.includes("Dream #36") && names.includes("Nightmare 1"), names.join());
-    await pressNamed(root, "Dream #36");
+    // A cloud is named by what it asks for; pressed, the right side says which one it is.
+    const cloud = (asks) => tiles(root).find((tile) => tileName(tile).endsWith(asks));
+    const half = "HALF of monsters in World 1 through 6";
+    pressTile(cloud("Mr. Minehead's Depth Charge 5 times"));
+    await until(() => /Nightmare 1/.test(text(root)), "the first Nightmare on the right");
+    pressTile(cloud(half));
+    await until(() => /Dream #36/.test(text(root)), "the cloud on the right");
     gga.WeeklyBoss.h.d_35 = -1;
-    pressTile(button(root, "Complete"));
-    await until(() => !tiles(root).some((tile) => tileName(tile) === "Dream #36"), "the page to read it again");
+    // The Nightmare's own Complete is kept beside it, unseen.
+    const side = byClass(root, "press-side__one").find((node) => /Dream #36/.test(text(node)));
+    pressTile(button(side, "Complete"));
+    await until(() => !cloud(half), "the page to read it again");
     assert.equal(gga.WeeklyBoss.h.d_35, -1, "it stays claimed");
 });

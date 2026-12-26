@@ -55,9 +55,23 @@ test("a page that lists what the game names gives its lines to the search", () =
 // match on the open one first.
 test("the Classes pages say which tab each line stands on", async () => {
     for (const page of pages.filter(({ id }) => id.startsWith("classes."))) {
-        const ids = page.tabs.map(({ id }) => id);
+        const ids = page.tabs?.map(({ id }) => id) ?? [undefined]; // the Grimoire is one page
         const without = (await page.lines()).filter(([, , tab]) => !ids.includes(tab));
         assert.deepEqual(without, [], page.id);
+    }
+});
+
+test("the Classes pages' collected amounts are found by their whole names", async () => {
+    for (const [id, name] of [
+        ["classes.compass", "Dust collected"],
+        ["classes.grimoire", "Bones collected"],
+        ["classes.tesseract", "Tachyons collected"],
+    ]) {
+        const page = pages.find((each) => each.id === id);
+        assert.ok(
+            (await page.lines()).some(([line]) => line === name),
+            name
+        );
     }
 });
 

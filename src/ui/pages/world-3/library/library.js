@@ -18,7 +18,7 @@
  *   p._customBlock_WorkbenchStuff("maxBookLv", 0, 0)             — global max book level cap
  *
  * The game's talent pages are a row of pictures: the class path to the character in play, then the special talents. The
- * picked page's talents are tiles; a pressed one's max level shows on the right, and with none pressed Max books sets the
+ * picked page's talents are tiles; a pressed one's max level shows on the right, and with none pressed Max all sets the
  * ones the top bar's search shows to the book cap. The special talents have no book cap: there it is Set all.
  */
 
@@ -163,7 +163,7 @@ const LibraryTab = () => {
     const pathOf = ({ talentId }) => `SkillLevelsMAX[${talentId}]`;
 
     const isKnown = ({ index }) => library.levels(index).val !== -1;
-    // The shown talents Max books can set: not a locked one.
+    // The shown talents Max all can set: not a locked one.
     const books = () => (isSpecial() ? [] : library.shown().filter(isKnown));
     const maxBooks = async () => {
         const talents = books();
@@ -188,7 +188,7 @@ const LibraryTab = () => {
     const unread = () => loading.val || Boolean(error.val);
     const tools = (ask, press) => {
         const max = ActionButton({
-            label: "Max books",
+            label: "Max all",
             status: bulk.status,
             disabled: () => unread() || !books().length,
             onClick: (e) => {
@@ -304,7 +304,7 @@ const LibraryTab = () => {
     return library.page({
         title: "Library",
         description: () =>
-            `Talent max levels for the ${className.val || "character"} in play. Max books sets them to the book cap${bookCap.val ? ` (${bookCap.val})` : ""}.`,
+            `Talent max levels for the ${className.val || "character"} in play. Max all sets them to the book cap${bookCap.val ? ` (${bookCap.val})` : ""}.`,
         reads: "the library",
         toolbar: PictureRow({
             name: "Talent page",

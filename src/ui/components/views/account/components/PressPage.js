@@ -823,7 +823,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     const grew = new ResizeObserver(() => grow(Math.max(...[...stage.children].map((node) => node.offsetHeight))));
     // And as tall as the page's things will need, from the start: of each of its grids the first one, the last one and the
-    // three with the most words, built unseen.
+    // six with the most words, built unseen.
     // ponytail: a taller one between them still moves the cheats, once; measure every thing if a page shows it.
     const usual = () => {
         const grids = new Map();
@@ -837,7 +837,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             own[own.length - 1].id,
             ...[...own]
                 .sort((a, b) => b.words.length - a.words.length)
-                .slice(0, 3)
+                .slice(0, 6)
                 .map(({ id }) => id),
         ]);
         return [...new Set(picks)].slice(0, MEASURED);

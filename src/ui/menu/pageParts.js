@@ -89,21 +89,7 @@ export const PAGE_PARTS = {
         ["Enable all", ""],
     ],
     "automation.sushi": [["Sort the board", ""]],
-    "classes.compass": [
-        ["Stardust", ""],
-        ["Moondust", ""],
-        ["Solardust", ""],
-        ["Cooldust", ""],
-        ["Novadust", ""],
-        ["Dust collected", ""],
-    ],
-    "classes.grimoire": [
-        ["Femur", ""],
-        ["Ribcage", ""],
-        ["Cranium", ""],
-        ["Bovinae", ""],
-        ["Bones collected", ""],
-    ],
+    "classes.grimoire": [["AFK Bones", ""]],
     "classes.royalarmory": [
         ["Grade", ""],
         ["Collected", ""],
@@ -225,14 +211,12 @@ export const PAGE_PARTS = {
         ["Dream bar", ""],
         ["Pingy penguins", ""],
     ],
-    "w3.library": [["Max books", ""]],
     "w3.prayers": [["Unequip all", ""]],
     "w3.printer": [
         ["Samples", ""],
         ["Printing", ""],
     ],
     "w3.traps": [
-        ["Qty", ""],
         ["Rare", ""],
         ["Finish all", ""],
     ],
