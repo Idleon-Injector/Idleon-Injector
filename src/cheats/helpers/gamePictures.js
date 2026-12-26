@@ -100,6 +100,9 @@ const FILES = {
     reef: "Reef",
     minehead: "MineUpg",
     observation: "ResObj",
+    // A square of the research grid by its max and its level ("4_2"), and the look of the shape on it ("H3": Research[1][n]),
+    // as the grid draws them (checked in the code of game 146, 2026-12-26).
+    "research-square": "ResSq",
     sushi: "Sushi",
     jelly: "Jelly",
     menagerie: "Mena",
@@ -232,7 +235,7 @@ const PAGE_FILES = (
     "ClassIcons50 ClassIcons52 ClassIcons53 ClassIcons54 ClassIcons55 ClassIcons57 ClassIcons58 ClassIcons59 ClassIcons60 " +
     "ClassIcons61 Pigbank BribeW PachiBall0 ConTower2 HoleUIvillager0 Boss6 LumiJel W7_fish MineH30 Sushi29 " +
     "ClassSwap VaultBut DG_Gift0 UImapsel UImapselB PetDeadCell Coins3 Coins5 ForgeB ExaltFrag SignStar2a " +
-    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43 GemP53 aSigLOCK KillsSkullB"
+    "Cooking_x1 CookingF1 CookingNew GemP26 GemP28 GemP32 GemP43 GemP53 aSigLOCK KillsSkullB RAupg42"
 ).split(" ");
 const TOWN = {
     Scenery: "Anvil Furnace StatueMan DesAnv Printer Refinery SaltLick PrayRock Books Kitchen Chest",
@@ -414,9 +417,9 @@ const letterPicture = (resource, letter) => {
         : null;
 };
 
-/** A Death Note skull, "0" to "7". */
+/** A Death Note skull, "0" to "7", and the Celestial Skull, "8". */
 const skullPicture = (name) =>
-    /^[0-7]$/.test(name) ? letterPicture(gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT), name) : null;
+    /^[0-8]$/.test(name) ? letterPicture(gameContext["com.stencyl.Data"].get().resources.get(SKULL_FONT), name) : null;
 
 /** What Equinox's screen shows: an upgrade ("Upg0") or a dream's cloud ("Cloud", "Cloud2"). */
 const dreamPicture = (name) => {

@@ -280,12 +280,32 @@ test("Your settings before 3.0 is the last line, and Put back makes the settings
     assert.doesNotMatch(openPart(before3), /is-named/);
     assert.match(openPart(lines().find((line) => /: /.test(title(line)))), /is-named/);
     assert.equal(text(undoButton(before3)), "Put back");
-    await undoButton(before3).listeners.click({});
+
+    // It asks first, in the button's place; Cancel changes nothing, and two presses on the answer put it back once.
+    const question = () => text(byClass(before3, "tabbed-list__tools-label")[0]);
+    const undos = () => requests.filter((request) => request.endsWith("/api/config-history/undo")).length;
+    const start = undos();
+    const asks = async () => {
+        undoButton(before3).listeners.click({});
+        await until(() => question() === "Put back your settings from before 3.0?", "the question");
+        assert.ok(isHidden(undoButton(before3)));
+    };
+    await asks();
+    const cancel = elements(before3).find((node) => node.listeners?.click && text(node) === "Cancel");
+    cancel.listeners.click({});
+    await until(() => question() === "" && !isHidden(undoButton(before3)), "the question gone");
+    assert.equal(undos(), start);
+    assert.equal(live.cheatConfig.unlock.islands, "then");
+    await asks();
+    const yes = byClass(before3, "tabbed-list__yes")[0];
+    yes.listeners.click({});
+    yes.listeners.click({});
     await until(() => title(lines()[0]) === "Put back your settings before 3.0", "the put back's own line");
     assert.equal(live.cheatConfig.unlock.islands, "old");
     assert.deepEqual([...live.startupCheats], ["a"]);
     await until(() => under(lines().at(-1)) === "Same as your settings now", "nothing left to put back");
     assert.ok(isHidden(undoButton(lines().at(-1))));
+    assert.equal(undos(), start + 1);
 });
 
 test("a setting's own Undo keeps focus: on its button when refused, on the line once undone", async () => {

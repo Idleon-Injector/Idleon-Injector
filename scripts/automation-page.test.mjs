@@ -231,6 +231,7 @@ const ALL_LABELS = [
     "Summoning",
     "Summoning Autoplay",
     "Sushi Auto Play",
+    "Advice Fish",
     "Orion",
     "Poppy",
     "Bubba",
@@ -238,6 +239,7 @@ const ALL_LABELS = [
     "Compass",
     "Tesseract",
     "Royal Armory",
+    "Outposts",
     "Shops",
     "Gem shop",
     "Upgrade Vault",
@@ -245,6 +247,7 @@ const ALL_LABELS = [
 ];
 // Their cheats, in the order the game lists (and Disable all switches) them.
 const ALL_CHEATS = [
+    "automation advicefish",
     "automation armory",
     "automation bubba",
     "automation bubbles",
@@ -260,6 +263,7 @@ const ALL_CHEATS = [
     "automation gamingloop",
     "automation gemshop",
     "automation grimoire",
+    "automation outposts",
     "automation pets",
     "automation refinery",
     "automation resfund",
@@ -2364,4 +2368,33 @@ test("Sushi Auto Play on the overview: off it says it needs the board, and Enabl
     assert.ok(shopsOn(), "the rest still switched on");
     assert.ok(!startup().includes("w7 sushitools"), "never in the startup cheats");
     for (const { id } of getAutomations()) switchAutomation(id, false);
+});
+
+// Last: its ✓ on Royal Pebble would still show in the tests that wait for one there.
+test("a stop-at typed key by key as 1.2M is 1,200,000, and one with a point or letters never saves as another number", async () => {
+    const input = field("Royal Pebble");
+    const press = (key) => metric("Royal Pebble").listeners.keydown({ key, target: input, preventDefault() {} });
+    const typeKeys = (word) => {
+        const target = { value: "" };
+        for (const key of word) {
+            target.value += key;
+            input.listeners.input({ target });
+        }
+    };
+    for (const word of ["2.5", "abc", "1.2"]) {
+        const before = updates.length;
+        typeKeys(word);
+        press("Enter");
+        await until(() => /save-state--error/.test(saveState("Royal Pebble")), `${word} to be refused`);
+        assert.equal(updates.length, before, word);
+        press("Escape");
+        await settle();
+    }
+    const before = updates.length;
+    typeKeys("1.2M");
+    press("Enter");
+    await until(() => updates.length > before, "the save");
+    assert.match(JSON.stringify(updates[updates.length - 1]), /"stopAt":1200000\b/);
+    await until(() => /save-state--success/.test(saveState("Royal Pebble")), "the save to end");
+    await typeStopAt("Royal Pebble", "");
 });

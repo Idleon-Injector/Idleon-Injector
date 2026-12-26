@@ -117,7 +117,7 @@ export async function fetchMobFrames(key) {
 
 /**
  * Up to 40 small pictures of one kind ("card": A0, Blank; "card-frame": 2; "card-set": 0; "item": StampA1; "talent": 10;
- * "royal": 3; "skull": 0 to 7, the Death Note's; "dot": the world map's, open; "page" and "town": the pages' own
+ * "royal": 3; "skull": 0 to 7, the Death Note's, and 8, the Celestial Skull; "dot": the world map's, open; "page" and "town": the pages' own
  * pictures, ClassIcons49, Doggy; "background": a
  * world's or its map, one at a time, 6bg, UImap1) from the running game's files, side by side: `{ png, pictures }`, each name's
  * `{ x, width, height }` in the strip or null; null with no game or no picture.

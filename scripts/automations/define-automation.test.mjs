@@ -206,6 +206,7 @@ test("the toggle cheat starts and stops its automation, which ticks only while o
         getAutomations().map(({ id, on }) => [id, on]),
         [
             ["w7.sushi", false],
+            ["w7.automation.advicefish", false],
             ["classes.automation.armory", false],
             ["wide.autoboss", false],
             ["w7.automation.bubba", false],
@@ -223,6 +224,7 @@ test("the toggle cheat starts and stops its automation, which ticks only while o
             ["account.automation.gemshop", false],
             ["classes.automation.grimoire", false],
             ["w3.bookcap", false],
+            ["classes.automation.outposts", false],
             ["w1.automation.pets", false],
             ["w3.automation.refinery", false],
             ["w1.automation.resfund", false],
@@ -397,6 +399,7 @@ test("every automation's cheat is a command, and the folder holds the real ones"
             .filter((id) => !id.startsWith("fixture")),
         [
             "w7.sushi",
+            "w7.automation.advicefish",
             "classes.automation.armory",
             "wide.autoboss",
             "w7.automation.bubba",
@@ -414,6 +417,7 @@ test("every automation's cheat is a command, and the folder holds the real ones"
             "account.automation.gemshop",
             "classes.automation.grimoire",
             "w3.bookcap",
+            "classes.automation.outposts",
             "w1.automation.pets",
             "w3.automation.refinery",
             "w1.automation.resfund",

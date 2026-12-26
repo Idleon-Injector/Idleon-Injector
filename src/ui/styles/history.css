@@ -309,6 +309,34 @@
     min-width: 108px; /* Undo and Undo all as wide as Put back, so all three stand in one column */
     gap: 6px;
 }
+/* The question in Put back's place; in a smaller window under the line, so its name keeps its room (it is the last line). */
+.viewport .change-group__ask .tabbed-list__tools {
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+}
+.viewport .change-group__ask .tabbed-list__tools-label {
+    flex: 0 1 auto;
+    padding: 0;
+    line-height: 1.35;
+}
+.viewport .change-group__ask .tabbed-list__tools-row {
+    flex: none;
+    padding: 0;
+}
+@media (max-width: 1279px) {
+    .change-group.is-asking > .account-row__controls {
+        grid-area: 2 / 1 / auto / -1;
+    }
+}
+@media (max-width: 600px) {
+    .viewport .change-group__ask .tabbed-list__tools {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+}
 .change-group.is-undone {
     animation: confirm-wash 800ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -732,9 +760,6 @@
     .change-group {
         row-gap: 6px;
     }
-    .change-group > .account-row__info {
-        grid-area: 1 / 1 / auto / -1;
-    }
     .change-group .change-group__head {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
@@ -744,8 +769,12 @@
     .change-group .change-art {
         grid-area: 1 / 1 / span 2 / auto;
     }
+    /* Only the name keeps clear of the arrow, so a long value has the whole width. */
     .change-group__titles {
-        grid-area: 1 / 2;
+        grid-area: 1 / 2 / auto / -1;
+    }
+    .change-group__label {
+        padding-right: 28px;
     }
     .change-group__time {
         grid-area: 2 / 2;
@@ -760,20 +789,29 @@
         flex-direction: column;
     }
     .change-group__where {
-        padding-right: 80px;
         white-space: normal;
     }
+    /* Undo keeps a column of its own, as narrow as its words, so the line's words never run under it. */
     .change-group > .account-row__controls {
-        grid-area: 1 / 2;
         align-self: end;
+        min-width: 84px;
+    }
+    .change-group__button {
+        min-width: 84px;
+    }
+    .change-group__button .undo-all__icon {
+        display: none;
     }
     /* The words stand in the change's place, beside the picture, so no line moves. */
     .change-group.is-said .change-group__under,
     .change-group.is-said .change-group__time {
         visibility: hidden;
     }
+    .change-group.is-said > .account-row__info,
     .change-group.is-said > .account-row__controls {
         grid-area: 1 / 1 / auto / -1;
+    }
+    .change-group.is-said > .account-row__controls {
         gap: 12px;
         padding-left: 42px;
         pointer-events: none;

@@ -5,7 +5,8 @@
  * (detailSide.js). Saves less than 5 minutes apart are one change. What the menu writes down by itself (`isOwnNote`) isn't
  * shown, and no Undo here touches it. An undo puts the old values back through the settings save, so the game gets them,
  * and a startup cheat turned back is turned on or off in the game too; it is a change of its own ("Undo of 17:12"), so it
- * can be undone. "Your settings before 3.0" (the file an older injector wrote) is put back the same way.
+ * can be undone. "Your settings before 3.0" (the file an older injector wrote) is put back the same way, and asks first:
+ * it replaces every setting.
  */
 import van from "../../vendor/van-1.6.0.js";
 import store from "../../state/store.js";
@@ -22,7 +23,8 @@ import { headingOf, injectorLabel, settingLabel } from "../../menu/menuModel.js"
 import { automationPageOf, placeOfSetting } from "../../menu/settingPlaces.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { AccountRow } from "./account/components/AccountRow.js";
-import { ListPanel } from "./account/tabShared.js";
+import { ListPanel, ToolsTray } from "./account/tabShared.js";
+import { ignoreHeldKey, isSecondPress } from "../inPlace.js";
 import { joinClasses } from "./account/accountShared.js";
 import { EmptyState } from "../EmptyState.js";
 import { LineArt, SHOWN, Turned, changes } from "./History.js";
@@ -346,16 +348,43 @@ const Line = (data, picked, reload) => {
         }
     };
 
+    // The question for Put back stands in its place on the line.
+    let ask = null;
+    const tray = isBefore3() ? ToolsTray({ activeId: van.state(""), tools: (_, asks) => ((ask = asks), []) }) : null;
+    const isAsking = () => Boolean(tray?.asking.val);
+    // Another line picked beside the list drops it.
+    if (tray) van.derive(() => beside.val && !isOpen() && tray.drop());
+    const askFirst = () => {
+        if (state.val === "loading") return;
+        picked.show(id());
+        ask({
+            question: "Put back your settings from before 3.0?",
+            confirmLabel: "Put back",
+            from: undoButton,
+            onConfirm: async () => {
+                await undo();
+                // A clicked answer is gone, and focus with it.
+                if (document.activeElement === document.body)
+                    (left().length ? undoButton : opener).focus({ preventScroll: true });
+            },
+        });
+        // Under the last line of a full list it would be out of sight.
+        requestAnimationFrame(() => tray.node.scrollIntoView({ block: "nearest" }));
+    };
+
     const label = () => (isBefore3() ? "Put back" : data.val.entries.length === 1 ? "Undo" : "Undo all");
     const undoButton = button(
         {
             type: "button",
             class: "account-btn btn-quiet btn-sm change-group__button",
             // Stays while it runs (busy, not gone), so a refusal leaves focus where it was.
-            hidden: () => !left().length,
+            hidden: () => !left().length || isAsking(),
             "aria-disabled": () => String(state.val === "loading"),
             "aria-label": () => `${label()}: ${titleOf(data.val)}, ${when(data.val.time)}`,
-            onclick: () => void undo(),
+            onkeydown: ignoreHeldKey,
+            // A click leaves focus alone, so the answer it brings isn't ringed (ToolsTray).
+            onmousedown: (event) => tray && event.preventDefault(),
+            onclick: () => void (tray ? askFirst() : undo()),
         },
         Icons.Undo({ class: "undo-all__icon" }),
         () => span(label())
@@ -366,7 +395,8 @@ const Line = (data, picked, reload) => {
             class: "row-opener change-group__head",
             "aria-expanded": () => String(isOpen()),
             "aria-controls": detailId,
-            onclick: (event) => picked.press(id(), event),
+            // A double press on Put back lands here once the question took its place.
+            onclick: (event) => isSecondPress(event, tray?.asking.val?.askedAt) || picked.press(id(), event),
         },
         time(
             {
@@ -409,7 +439,8 @@ const Line = (data, picked, reload) => {
                 isOpen() && "is-open",
                 !left().length && !isBefore3() && undoneAt() && "is-all-undone",
                 washed.val && "is-undone",
-                said() && !beside.val && "is-said",
+                said() && !beside.val && !isAsking() && "is-said",
+                isAsking() && "is-asking",
                 state.val === "refused" && "is-refused"
             ),
         info: opener,
@@ -419,6 +450,7 @@ const Line = (data, picked, reload) => {
                     class: () => joinClasses("change-group__reason", said() && !beside.val && "is-said"),
                     role: "status",
                     title: () => reason.val,
+                    hidden: isAsking,
                 },
                 // Beside the list the side has the whole of it.
                 () =>
@@ -433,6 +465,7 @@ const Line = (data, picked, reload) => {
                               : `Undone ${hhmm(undoneAt())}`
             ),
             undoButton,
+            tray && div({ class: "change-group__ask", hidden: () => !isAsking() }, tray.node),
         ],
     });
     // Its settings are drawn once it is picked, so a long history opens at once.

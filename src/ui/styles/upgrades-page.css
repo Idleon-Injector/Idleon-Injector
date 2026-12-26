@@ -87,6 +87,16 @@
     font-weight: 600;
     color: var(--c-text-main);
 }
+.press-square.is-drawn {
+    position: relative;
+    background: none;
+}
+.press-square.is-drawn > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
 /* Things the game shows as names alone: the board's squares, a name in the middle of each, lit once it is on. */
 .upgrades-page .press-grid.press-grid--words {
     gap: 4px;
