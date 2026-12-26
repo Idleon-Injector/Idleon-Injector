@@ -26,7 +26,7 @@ import {
 const { div, span } = van.tags;
 
 const CHEAT = "automation outposts";
-const NODES = "page:RGmapB0"; // the World Map's button that links depots to nodes
+const NODES = "royal:0"; // the first resource, World 1's wheat
 const UPGRADES = [
     { picture: "armory:28", bonus: "Opens unit slots, then adds to what it collects." },
     { picture: "armory:74", bonus: "Collects more and reaches further." },
@@ -57,7 +57,7 @@ const OutpostsAutomationTab = () => {
             picture: NODES,
             bonus: "Your depots move to the nodes with the least collected.",
             facts: [
-                () => (stats.val?.collectTool ? `Unlocks with ${stats.val.collectTool}` : ""),
+                () => (stats.val?.collectTool ? `Unlocks with the Armory's ${stats.val.collectTool}` : ""),
                 ...Array.from({ length: WORLDS }, (_, w) => worldLine(w)),
             ],
             note: () => span("On"),
@@ -78,7 +78,7 @@ const OutpostsAutomationTab = () => {
                 () => `Level ${levels()}`,
                 () =>
                     state.val.unlocks
-                        ? `Unlocks with ${state.val.unlocks}`
+                        ? `Unlocks with the Armory's ${state.val.unlocks}`
                         : `Next level ${plural(state.val.cost, "point")}`,
             ],
             note: () => span(`Lv ${levels()}`),

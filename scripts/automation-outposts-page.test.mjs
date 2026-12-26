@@ -19,10 +19,10 @@ test("the page shows the outposts, their points, the nodes left and each upgrade
     assert.match(text(tab), /4\s*points left/);
     assert.match(
         text(await row("Resource nodes")),
-        /Unlocks with Collect Resources Tool.*World 1: 4 of 16 nodes empty, 13 out of reach/
+        /Unlocks with the Armory's Collect Resources Tool.*World 1: 4 of 16 nodes empty, 13 out of reach/
     );
     assert.match(text(await row("Expanded Barracks")), /Level 2 to 3.*Next level 12 points/);
-    assert.match(text(await row("Greater Education")), /Unlocks with \S+/, "locked in the Armory");
+    assert.match(text(await row("Greater Education")), /Unlocks with the Armory's \S+/, "locked in the Armory");
     assert.equal(note(tab, "Resource nodes"), "On", "on from the start");
     assert.equal(note(tab, "Expanded Barracks"), "Off", "points are only spent when asked");
 });
