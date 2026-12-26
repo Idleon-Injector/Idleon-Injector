@@ -36,7 +36,6 @@ const inputs = (row) => elements(row).filter((node) => node.nodeName === "input"
 // A value shows in its field (VanJS writes a bound value to the attribute here).
 const fieldValue = (row) => String(inputs(row)[0]?.attributes.value ?? "");
 const rowName = (row) => text(byClass(row, "account-row__name")[0]);
-const findRow = (root, label) => byClass(root, "account-row").find((row) => rowName(row) === label);
 const saveState = (row) => classes(byClass(row, "save-state")[0] ?? { attributes: {} });
 const pageRead = (root) =>
     !byClass(root, "account-page-shell__body").some((node) =>
@@ -44,6 +43,17 @@ const pageRead = (root) =>
     );
 const switchOf = (row) => elements(row).find((node) => node.attributes.role === "switch");
 const wordsOf = (row) => text(byClass(row, "state-switch__words")[0]);
+const isOn = (row) => Boolean(switchOf(row).attributes.checked);
+// Presses each in turn: what a page shows on the right for it.
+const pressAll = async (root, names) => {
+    const rows = [];
+    for (const name of names) {
+        await until(() => pressedRow(root, name), `${name} on the right`);
+        rows.push(pressedRow(root, name));
+    }
+    return rows;
+};
+const tileNames = (root) => byClass(root, "press-tile").map((tile) => text(byClass(tile, "press-tile__name")[0]));
 const switchRows = (root, words) =>
     byClass(root, "account-row").filter((row) => switchOf(row) && wordsOf(row) === words);
 
@@ -167,9 +177,12 @@ test("Bribes: a reload asked for while two switches save waits for both, then re
     const before = bribes.slice();
     t.after(() => bribes.splice(0, before.length, ...before));
     bribes.splice(0, 4, 1, 1, 0, 0);
-    const root = await openPage("src/ui/pages/world-1/bribes/bribes.js", (r) => findRow(r, "Sleeping on the Job"));
-    const [first, second] = ["Mandatory Fire Sale", "Sleeping on the Job"].map((name) => findRow(root, name));
-    const owned = switchRows(root, "Owned")[0]; // bribe 0
+    const root = await openPage("src/ui/pages/world-1/bribes/bribes.js", (r) => pressedRow(r, "Insider Trading"));
+    const [owned, first, second] = await pressAll(root, [
+        "Insider Trading", // bribe 0
+        "Mandatory Fire Sale",
+        "Sleeping on the Job",
+    ]);
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -177,12 +190,12 @@ test("Bribes: a reload asked for while two switches save waits for both, then re
         afterWrites: () => (bribes[0] = 0),
         pageReads: ["gga.BribeStatus"],
     });
-    await until(() => wordsOf(owned) === "", "the reload to read after both edits");
+    await until(() => !isOn(owned), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.deepEqual(bribes.slice(2, 4), [1, 1], "both flips landed");
-    assert.equal(wordsOf(first), "Owned");
-    assert.equal(wordsOf(second), "Owned");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Event Shop: a reload asked for while two switches save waits for both, then reads", async (t) => {
@@ -214,9 +227,9 @@ test("Event Shop: a reload asked for while two switches save waits for both, the
 test("Stamps: a reload asked for while two exalted switches save waits for both, then reads", async (t) => {
     const before = gga.Compass[4];
     t.after(() => (gga.Compass[4] = before));
-    const root = await openPage("src/ui/pages/world-1/stamps/stamps.js", (r) => findRow(r, "Sword Stamp"));
-    // Not exalted, the first page's first three in its order: codes _0, _2 and _3 (_1 is exalted).
-    const [first, second, third] = switchRows(root, "");
+    const root = await openPage("src/ui/pages/world-1/stamps/stamps.js", (r) => pressedRow(r, "Sword Stamp"));
+    // Not exalted, in the first page's order: codes _0, _2 and _3 (_1 is exalted).
+    const [first, second, third] = await pressAll(root, ["Sword Stamp", "Mana Stamp", "Tomahawk Stamp"]);
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -224,24 +237,24 @@ test("Stamps: a reload asked for while two exalted switches save waits for both,
         afterWrites: () => (gga.Compass[4] = [...gga.Compass[4], "_3"]),
         pageReads: ["gga.StampLevel"],
     });
-    await until(() => wordsOf(third) === "Exalted", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.ok(
         ["_0", "_2"].every((code) => gga.Compass[4].includes(code)),
         "both flips landed"
     );
-    assert.equal(wordsOf(first), "Exalted");
-    assert.equal(wordsOf(second), "Exalted");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Bubbles: a reload asked for while two Prisma switches save waits for both, then reads", async (t) => {
     const before = ola[384];
     t.after(() => (ola[384] = before));
     ola[384] = "0";
-    const root = await openPage("src/ui/pages/world-2/alchemy/1-bubbles.js", (r) => switchRows(r, "").length > 2);
+    const root = await openPage("src/ui/pages/world-2/alchemy/1-bubbles.js", (r) => tileNames(r).length > 2);
     // The orange cauldron's first three bubbles: codes _0, _1 and _2.
-    const [first, second, third] = switchRows(root, "");
+    const [first, second, third] = await pressAll(root, tileNames(root).slice(0, 3));
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -249,25 +262,23 @@ test("Bubbles: a reload asked for while two Prisma switches save waits for both,
         afterWrites: () => (ola[384] += ",_2"),
         pageReads: ["gga.CauldronInfo"],
     });
-    await until(() => wordsOf(third) === "Prisma", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.ok(
         ["_0", "_1"].every((code) => String(ola[384]).split(",").includes(code)),
         "both flips landed"
     );
-    assert.equal(wordsOf(first), "Prisma");
-    assert.equal(wordsOf(second), "Prisma");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Islands: a reload asked for while two island switches save waits for both, then reads", async (t) => {
     const before = ola[169];
     t.after(() => (ola[169] = before));
     ola[169] = "";
-    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => findRow(r, "Crystal Island"));
-    const [first, second, third] = ["Trash Island", "Rando Island", "Crystal Island"].map((name) =>
-        findRow(root, name)
-    );
+    const root = await openPage("src/ui/pages/world-2/islands/islands.js", (r) => pressedRow(r, "Crystal Island"));
+    const [first, second, third] = await pressAll(root, ["Trash Island", "Rando Island", "Crystal Island"]);
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
         first: () => flip(first, true),
@@ -275,26 +286,30 @@ test("Islands: a reload asked for while two island switches save waits for both,
         afterWrites: () => (ola[169] += "b"),
         pageReads: ["gga.OptionsListAccount"],
     });
-    await until(() => wordsOf(third) === "Unlocked", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.ok(
         ["_", "a"].every((token) => String(ola[169]).includes(token)),
         "both flips landed"
     );
-    assert.equal(wordsOf(first), "Unlocked");
-    assert.equal(wordsOf(second), "Unlocked");
+    assert.equal(isOn(first), true);
+    assert.equal(isOn(second), true);
 });
 
 test("Weekly Bosses: a reload asked for while two skin switches save waits for both, then reads", async (t) => {
     const weekly = gga.WeeklyBoss.h;
     const locked = Object.keys(weekly).filter((key) => key.startsWith("UI_") && Number(weekly[key]) === 0);
     t.after(() => locked.forEach((key) => (weekly[key] = 0)));
-    const root = await openPage(
-        "src/ui/pages/world-2/weekly-bosses/weekly-bosses.js",
-        (r) => switchRows(r, "").length > 2
+    assert.ok(locked.length > 2, "three locked skins in the fake game");
+    const root = await openPage("src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", (r) => tileNames(r).length > 4);
+    // After the trophies and the game's own bar: the skins, whose keys are in the same order.
+    const skins = Object.keys(weekly).filter((key) => key.startsWith("UI_"));
+    const names = tileNames(root).slice(2);
+    const [first, second, third] = await pressAll(
+        root,
+        locked.slice(0, 3).map((key) => names[skins.indexOf(key)])
     );
-    const [first, second, third] = switchRows(root, "");
     let landed = 0;
 
     const readsWhileWriting = await reloadDuringTwoEdits(t, {
@@ -306,7 +321,7 @@ test("Weekly Bosses: a reload asked for while two skin switches save waits for b
         },
         pageReads: ["gga.WeeklyBoss"],
     });
-    await until(() => wordsOf(third) === "Unlocked", "the reload to read after both edits");
+    await until(() => isOn(third), "the reload to read after both edits");
 
     assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     assert.equal(landed, 2, "both flips landed");
@@ -648,50 +663,34 @@ test("Cape Vine: Refresh waits while a cape switch saves", async (t) => {
     await until(() => on(0) && !disabled(), "the save to land and Refresh to come back");
 });
 
-const organicButtons = (root) =>
-    elements(root).filter((node) => node.nodeName === "button" && text(node).trim() === "Organic");
-
-test("Farming: a reload asked for while two Organic presses save waits for both", async (t) => {
-    keep(t, gga.Spelunk, 50, []);
-    const root = await openPage("src/ui/pages/world-6/farming/farming.js", (r) => organicButtons(r).length > 1);
-    const [first, second] = organicButtons(root);
-    const press = (node) => node.listeners.click({ preventDefault() {}, currentTarget: node, target: node });
-    const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => press(first),
-        second: () => press(second),
-        pageReads: ["gga.Spelunk[50]"],
+// Two of World 6's pictures whose switch is off, each with it on the right, flipped one after the other.
+for (const [page, file, tab, label, list, path] of [
+    ["Farming", "farming/farming.js", "Exotic Market", "Organic", [gga.Spelunk, 50, []], "gga.Spelunk[50]"],
+    ["Sneaking", "sneaking/1-sneaking.js", "Jade Emporium", "Bought", [gga.Ninja[102], 9, ""], "gga.Ninja[102][9]"],
+    ["Summoning", "summoning/1-summoning.js", "Battles", "Won", [gga.Summon, 1, []], "gga.Summon[1]"],
+])
+    test(`${page}: a reload asked for while two ${label} switches save waits for both`, async (t) => {
+        keep(t, ...list);
+        const root = await openPage(`src/ui/pages/world-6/${file}`, (r) => byClass(r, "press-tile").length > 1);
+        const tabNode = elements(root).find((node) => node.attributes.role === "tab" && text(node) === tab);
+        tabNode.listeners.click({});
+        const pane = elements(root).find((node) => node.attributes.id === tabNode.attributes["aria-controls"]);
+        const tiles = byClass(pane, "press-tile");
+        const boxes = [];
+        for (const tile of tiles) {
+            if (boxes.length === 2) break;
+            const { switches } = await pressOne(root, text(byClass(tile, "press-tile__name")[0]));
+            if (switches[label]) boxes.push(switches[label].box);
+        }
+        const readsWhileWriting = await reloadDuringTwoEdits(t, {
+            first: () => boxes[0].listeners.change({ target: { checked: true } }),
+            second: () => boxes[1].listeners.change({ target: { checked: true } }),
+            pageReads: [path],
+        });
+        const [holder, key] = list;
+        await until(() => holder[key].length === 2, "both flips to land");
+        assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
     });
-    await until(() => gga.Spelunk[50].length === 2, "both presses to land");
-    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-});
-
-test("Sneaking: a reload asked for while two Jade Emporium switches save waits for both", async (t) => {
-    keep(t, gga.Ninja[102], 9, "");
-    const root = await openPage("src/ui/pages/world-6/sneaking/1-sneaking.js", (r) => paneOf(r, "jade"));
-    const [first, second] = switchRows(paneOf(root, "jade"), "");
-    const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => flip(first, true),
-        second: () => flip(second, true),
-        pageReads: ["gga.Ninja[102][9]"],
-    });
-    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.equal(String(gga.Ninja[102][9]).length, 2, "both flips landed");
-    await until(() => wordsOf(first) === "Bought" && wordsOf(second) === "Bought", "both rows to show it");
-});
-
-test("Summoning: a reload asked for while two win switches save waits for both", async (t) => {
-    keep(t, gga.Summon, 1, []);
-    const root = await openPage("src/ui/pages/world-6/summoning/1-summoning.js", (r) => switchRows(r, "").length > 1);
-    const [first, second] = switchRows(root, "");
-    const readsWhileWriting = await reloadDuringTwoEdits(t, {
-        first: () => flip(first, true),
-        second: () => flip(second, true),
-        pageReads: ["gga.Summon[1]"],
-    });
-    assert.deepEqual(readsWhileWriting, [], "the reload waited for both edits");
-    assert.equal(gga.Summon[1].length, 2, "both flips landed");
-    await until(() => wordsOf(first) === "Won" && wordsOf(second) === "Won", "both rows to show it");
-});
 
 // World 7's pages of pictures: two of them that are off, each with its switch on the right.
 const tileName = (tile) => text(byClass(tile, "press-tile__name")[0]);

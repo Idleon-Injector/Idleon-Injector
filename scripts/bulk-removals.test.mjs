@@ -2,7 +2,7 @@
 // on one click.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerReadsOf, importRepo, loadUi, pathsRead, until } from "./known-bugs/index.mjs";
+import { answerReadsOf, importRepo, loadUi, pathsRead, pressedRow, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 // The tooltip that says "Click again to …" places itself on the next frame.
@@ -39,17 +39,15 @@ const levelShown = (root, index) => {
     return notes[index] ? text(notes[index]).split(" / ")[0].replace(/,/g, "") : "";
 };
 const settle = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
-// The tray's first line (its question while it asks), opening a tab, and typing into the tray's level field: Islands'
-// Set all acts on the open tab's upgrades.
+// The tray's first line (its question while it asks), and typing into Set all's field.
 const trayQuestion = (root) =>
     elements(root).find((node) => String(node.attributes.id).startsWith("tabbed-list-question-"));
-const openTab = (root, label) =>
-    elements(root)
-        .find((node) => node.attributes.role === "tab" && text(node).trim().startsWith(label))
-        .listeners.click({});
+/** What stands in a field of the pressed picture `name` ("Trash Island"), once it shows `value`. */
+const showsIn = (root, name, field, value) =>
+    until(() => pressedRow(root, name) && fieldValue(root, field) === value, `${field} to show ${value}`);
 const typeLevel = (root, value) =>
     elements(root)
-        .find((node) => node.nodeName === "input" && node.attributes.placeholder === "Level")
+        .find((node) => node.nodeName === "input" && node.attributes.placeholder === "Same for all")
         .listeners.input({ target: { value: String(value) } });
 // The page openPage opened last.
 let lastRoot = null;
@@ -221,21 +219,21 @@ test("value search: clearing the saved list asks in place first", async () => {
     assert.equal(cleared, 1, "the second click clears it");
 });
 
-// Disabling takes away, so it asks in the tools tray first; the answer runs it.
-test("bribes: Disable all asks in the tray, then runs on the answer", async () => {
-    const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+// Unpaying takes away, so it asks where the name was first; the answer runs it.
+test("bribes: Unpay all asks where the name was, then runs on the answer", async () => {
+    const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
     let before = writes();
     await click(enable);
-    await until(() => writes() > before, "Enable all to write");
+    await until(() => writes() > before, "Pay all for free to write");
     await settle(100);
     let root = enable;
     while (root.parentNode) root = root.parentNode;
     const inTray = (name) => elements(root).find((node) => String(node.attributes.class).split(" ").includes(name));
-    const disable = buttonsNamed(root, "Disable all").find((node) => !node.attributes.disabled);
+    const disable = buttonsNamed(root, "Unpay all").find((node) => !node.attributes.disabled);
     before = writes();
     await click(disable);
     await settle(100);
-    assert.match(text(inTray("tabbed-list__tools-label")), /^Disable \d+ bribes? in Set 1\?$/, "the first click asks");
+    assert.match(text(inTray("tabbed-list__tools-label")), /^Unpay \d+ bribes?\?$/, "the first click asks");
     assert.equal(writes(), before);
     await click(inTray("tabbed-list__yes"));
     await until(() => writes() > before, "the answer to write");
@@ -261,68 +259,65 @@ for (const file of [
     });
 }
 
-// CodeRabbit on #212: the answer reads the game again, and a bribe the game enabled meanwhile wasn't in the question.
-test("bribes: Disable all asks again when the game enabled a bribe the question didn't name", async () => {
+// CodeRabbit on #212: the answer reads the game again, and a bribe paid in the game meanwhile wasn't in the question.
+test("bribes: Unpay all asks again when the game paid a bribe the question didn't name", async () => {
     const status = game.gga.BribeStatus;
     const before = [...status];
     for (let index = 0; index < 6; index++) status[index] = 0;
     status[0] = 1;
     try {
-        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
         let root = enable;
         while (root.parentNode) root = root.parentNode;
         const inTray = (name) => elements(root).find((node) => String(node.attributes.class).split(" ").includes(name));
         const label = () => text(inTray("tabbed-list__tools-label"));
-        await click(buttonsNamed(root, "Disable all").find((node) => !node.attributes.disabled));
+        await click(buttonsNamed(root, "Unpay all").find((node) => !node.attributes.disabled));
         await settle(100);
-        assert.equal(label(), "Disable 1 bribe in Set 1?");
-        status[1] = 1; // enabled in the game; its row still shows it off
+        assert.equal(label(), "Unpay 1 bribe?");
+        status[1] = 1; // paid in the game; its letter still shows it unpaid
         const written = writes();
         await click(inTray("tabbed-list__yes"));
-        await until(() => label() === "Disable 2 bribes in Set 1?", "it to ask again");
+        await until(() => label() === "Unpay 2 bribes?", "it to ask again");
         assert.equal(writes(), written, "nothing was written");
         assert.deepEqual([status[0], status[1]], [1, 1]);
         await click(inTray("tabbed-list__yes"));
-        await until(() => status[0] === 0 && status[1] === 0, "the answer to disable both");
+        await until(() => status[0] === 0 && status[1] === 0, "the answer to unpay both");
     } finally {
         before.forEach((value, index) => (status[index] = value));
     }
 });
 
-// Owning Set 1's expansion unlocks Set 2, the same as flipping the expansion's own switch.
-test("bribes: Enable all on a set unlocks the next set when it owns the expansion", async () => {
+// Every set is paid at once, the ones still locked too.
+test("bribes: Pay all opens every set", async () => {
     const status = game.gga.BribeStatus;
     const before = [...status];
     status[5] = 0; // Set 1's expansion, The Art of the Deal
     for (let index = 6; index < 13; index++) status[index] = -1; // Set 2, locked
     try {
-        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
         await click(enable);
-        await until(() => status[5] === 1, "the expansion to be owned");
-        await until(() => status.slice(6, 13).every((value) => value === 0), "Set 2 to unlock");
+        await until(() => status[5] === 1, "the expansion to be paid");
+        await until(() => status.slice(6, 13).every((value) => value === 1), "Set 2 to be paid");
     } finally {
         before.forEach((value, index) => (status[index] = value));
     }
 });
 
-// The tools act on the bribes the search showed at the press; a search typed while the game is read doesn't change that.
-test("bribes: Enable all changes the bribes shown at the press, even if the search changes during the read", async () => {
+// The buttons act on the bribes the search showed at the press; a search typed while the game is read doesn't change that.
+test("bribes: Pay all changes the bribes shown at the press, even if the search changes during the read", async () => {
     const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
     const status = game.gga.BribeStatus;
     const before = [...status];
-    for (let index = 0; index < 5; index++) status[index] = 0; // Set 1's bribes before its expansion, not owned
+    for (let index = 0; index < 5; index++) status[index] = 0; // Set 1's bribes before its expansion, not paid
     try {
-        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Enable all");
+        const enable = await openPage("src/ui/pages/world-1/bribes/bribes.js", "Pay all for free");
         const read = holdNext((url, body) => /read/.test(url) && JSON.stringify(body).includes("BribeStatus"));
         const pressed = click(enable);
         await until(() => read.reached, "the read");
         searchHits.val = new Set(); // a search that shows none of them
         read.release();
         await pressed;
-        await until(
-            () => status.slice(0, 5).every((value) => value === 1),
-            "the bribes shown at the press to be owned"
-        );
+        await until(() => status.slice(0, 5).every((value) => value === 1), "the bribes shown at the press to be paid");
     } finally {
         searchHits.val = null;
         before.forEach((value, index) => (status[index] = value));
@@ -361,7 +356,7 @@ test("weekly bosses: Unlock all unlocks the skins shown at the press and says do
 });
 
 for (const [file, label] of [
-    ["src/ui/pages/world-1/bribes/bribes.js", "Enable all"],
+    ["src/ui/pages/world-1/bribes/bribes.js", "Pay all for free"],
     ["src/ui/pages/world-2/weekly-bosses/weekly-bosses.js", "Unlock all"],
     ["src/ui/pages/world-3/prayers/prayers.js", "Unlock all"],
     ["src/ui/pages/account/event-shop/event-shop.js", "Own all"],
@@ -549,13 +544,13 @@ test("islands: a Set all the game refused in part shows the values the game hold
     try {
         const root = (await importRepo("src/ui/pages/world-2/islands/islands.js")).default.component();
         const setAll = () => buttonsNamed(root, "Set all").filter((node) => !node.attributes.disabled);
-        await until(() => setAll().length === 1 && fieldValue(root, "Garbage %") === "3", "Islands");
-        openTab(root, "Trash");
+        await until(() => setAll().length === 1, "Islands");
+        await showsIn(root, "Garbage %", "Level", "3");
         typeLevel(root, 200);
         await click(setAll()[0]);
         await until(() => options[163] === 200, "the first value to land");
-        await until(() => fieldValue(root, "Garbage %") === "200", "the row to show what the game holds");
-        assert.equal(fieldValue(root, "Bottles %"), "5", "the refused row still shows what the game kept");
+        await showsIn(root, "Garbage %", "Level", "200");
+        await showsIn(root, "Bottles %", "Level", "5"); // the refused one still shows what the game kept
     } finally {
         Object.defineProperty(options, 164, { value: 0, writable: true, configurable: true });
         options[163] = 0;
@@ -646,7 +641,6 @@ test("islands: while a Set all runs, the tray's other tools and Refresh wait, an
         const named = (label) => buttonsNamed(root, label);
         const tools = () => [...named("Unlock all"), ...named("Lock all"), ...named("Set all")];
         await until(() => tools().length === 3 && tools().every((node) => !node.attributes.disabled), "Islands");
-        openTab(root, "Trash");
         typeLevel(root, 200);
         const slow = holdNext((url) => url.endsWith("/game/gga/write-many"));
         const pressed = click(named("Set all")[0]);
@@ -666,8 +660,8 @@ test("islands: while a Set all runs, the tray's other tools and Refresh wait, an
         await until(() => reads.count() > 0, "the read after the refused Set all");
         reads.release();
         await until(() => tools().every((node) => !node.attributes.disabled), "the tools after the read");
-        assert.equal(fieldValue(root, "Garbage %"), "200");
-        assert.equal(fieldValue(root, "Bottles %"), "5", "the refused row shows what the game kept");
+        await showsIn(root, "Garbage %", "Level", "200");
+        await showsIn(root, "Bottles %", "Level", "5"); // the refused one shows what the game kept
     } finally {
         held = null;
         answersHeld = null;
@@ -692,23 +686,23 @@ test("islands: a reload after an undo waits for a Set all still running", async 
         await until(() => options[169] === "abcde_", "the unlocks to land");
         const [action] = (await fetchChanges()).actions;
         const slow = holdNext(
-            (url, body) => url.endsWith("/game/gga/write-many") && body.writes?.[0]?.path?.includes("[166]")
+            (url, body) =>
+                url.endsWith("/game/gga/write-many") && body.writes?.some(({ path }) => path.includes("[166]"))
         );
-        openTab(root, "Rando");
         typeLevel(root, 200);
-        const rando = click(named("Set all")[0]);
-        await until(() => slow.reached, "Rando's Set all to be sent");
+        const setAll = click(named("Set all")[0]);
+        await until(() => slow.reached, "the Set all to be sent");
         const reads = holdAnswers((url) => url.endsWith("/game/gga/read-entries"));
         await undoAction(action.id);
         // The Islands pages earlier tests opened reload at once; this one's reload waits for its Set all.
         await settle(100);
         const others = reads.count();
         slow.release();
-        await rando;
+        await setAll;
         await until(() => reads.count() > others, "this page's reload after the undo");
         reads.release();
         await until(() => !named("Refresh")[0].attributes.disabled, "the reload to end");
-        assert.equal(fieldValue(root, "Loot %"), "200", "Rando's Set all stays shown");
+        await showsIn(root, "Loot %", "Level", "200");
     } finally {
         held = null;
         answersHeld = null;
@@ -735,26 +729,26 @@ test("islands: a reload waiting for a Set all still runs after another page's un
     await buttonsNamed(root, "Refresh")[0].listeners.click({});
     // With every island locked, Lock all has nothing to do.
     const ready = () => [...named("Unlock all"), ...named("Set all")].every((node) => !node.attributes.disabled);
-    await until(() => !/Unlocked/.test(text(root)) && ready(), "locked");
+    await until(() => text(root).split("Locked").length === 7 && ready(), "locked");
     try {
         await click(named("Unlock all")[0]);
         await until(() => options[169] === "abcde_", "the unlocks to land");
         const [action] = (await fetchChanges()).actions;
         const slow = holdNext(
-            (url, body) => url.endsWith("/game/gga/write-many") && body.writes?.[0]?.path?.includes("[166]")
+            (url, body) =>
+                url.endsWith("/game/gga/write-many") && body.writes?.some(({ path }) => path.includes("[166]"))
         );
-        openTab(root, "Rando");
         typeLevel(root, 200);
-        const rando = click(named("Set all")[0]);
-        await until(() => slow.reached, "Rando's Set all to be sent");
+        const setAll = click(named("Set all")[0]);
+        await until(() => slow.reached, "the Set all to be sent");
         await undoAction(action.id);
         reloadPlace.val = { view: "elsewhere", page: "another page" };
-        assert.match(text(root), /Unlocked/, "the rows show the unlocks until the reload");
+        assert.doesNotMatch(text(root), /Locked/, "the signs show the unlocks until the reload");
         slow.release();
-        await rando;
+        await setAll;
         await until(ready, "the bulk actions once the reload ran");
         assert.equal(options[169], "", "the undo landed");
-        assert.doesNotMatch(text(root), /Unlocked/, "the reload shows what the undo put back");
+        assert.match(text(root), /Locked/, "the reload shows what the undo put back");
     } finally {
         held = null;
         options[169] = unlocks;

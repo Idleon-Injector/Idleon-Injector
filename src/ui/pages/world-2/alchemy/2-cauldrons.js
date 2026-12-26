@@ -1,8 +1,7 @@
 /**
- * World 2 › Alchemy › Cauldrons: one page, a tab per brewing cauldron the way Bubbles has them (Power, Quicc, High-IQ,
- * Kazam: their Pay 2 Win upgrades), then Liquids (each liquid's amount and cauldron upgrades, their Pay 2 Win upgrades
- * and the Draconic count) and Vials and player (the Pay 2 Win upgrades that belong to no cauldron). Each tab's tray has
- * Max all for its upgrades.
+ * World 2 › Alchemy › Cauldrons: the four brewing cauldrons and the four liquid ones as the game draws them, then the vials'
+ * and the player's Pay 2 Win upgrades. The pressed one's numbers are on the right; with none pressed, Max all for the
+ * upgrades and one amount for every liquid.
  *
  * Liquid names are hardcoded - they couldn't be easily sourced from game data at runtime and were taken from the IdleOn
  * wiki / in-game descriptions:
@@ -19,7 +18,9 @@
  *   CauldronP2W[1][f + 2*e]    -> Liquid cauldrons
  *   CauldronP2W[2][e]          -> Vial upgrades
  *   CauldronP2W[3][e]          -> Player boosts
- *   OptionsListAccount[123]    -> Draconic cauldron count
+ *   OptionsListAccount[123]    -> Draconic cauldron count: liquid cauldron n is draconic from n + 1 on
+ *   GemItemsPurchased[106]     -> golden liquid cauldrons, counted the same way
+ *   OptionsListAccount[32]     -> golden brewing cauldrons, a "1" at each one's place
  *
  * Max levels are read via readComputedMany("alchemy", "CauldronLvMAX", ...).
  */
@@ -28,20 +29,35 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readComputedMany, readGgaEntries } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { toIndexedArray } from "../../../utils/index.js";
-import { ValueTableHead, ValueTableRow } from "../../../components/views/account/EditableFieldsRow.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { tabPictures } from "../../../components/views/account/components/GamePicture.js";
-import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { TabbedList, toolsPerTab } from "../../../components/views/account/tabShared.js";
-import { runBulkSet, useWriteStatus, writeVerified } from "../../../components/views/account/accountShared.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { SetAllTool } from "../../../components/views/account/BulkActionBar.js";
+import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
+import {
+    ACCOUNT,
+    bigBox,
+    layersIn,
+    PressHead,
+    PressSide,
+    PressTile,
+    stepFor,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BoxGrid,
+    PressAllLine,
+    PressAmount,
+    PressField,
+    PressFrame,
+    PressList,
+    PressPart,
+    PressRest,
+    SetAllLevels,
+    useFailures,
+} from "../../../components/views/account/components/PressParts.js";
+import { runBulkSet, useWriteStatus, writeManyVerified } from "../../../components/views/account/accountShared.js";
 
-const { div, span } = van.tags;
+const { div, img, p } = van.tags;
 
 const LIQUIDS = [
     { id: "water-droplets", label: "Water Droplets", index: 0, upgradeIndex: 4 },
@@ -78,46 +94,7 @@ const liquidValues = ({ raw, copies }, liquid, states) => {
     };
 };
 
-// A liquid's picture and name.
-const liquidPicture = (liquid) => `${liquid.index + 1}_x1`;
-const liquidInfo = (liquid, pictures) => [
-    pictures.of(liquidPicture(liquid)),
-    span({ class: `account-row__name liquid-name liquid-name--${liquid.id}` }, liquid.label),
-];
-
-// One liquid per line: Amount, Cap upgrade and Rate upgrade in the list's columns. Both copies of an upgrade go in one
-// request, so a dropped connection can't leave them split. The game still writes them one by one: if it refuses one,
-// the other stays written (History lists it, and the row says why), and the line keeps the old value so the same
-// save can be tried again. ponytail: an all-or-nothing write needs the game's writePaths to put the first back.
-const LiquidRow = ({ liquid, states, pictures }) =>
-    ValueTableRow({
-        name: liquid.label,
-        info: liquidInfo(liquid, pictures),
-        fields: [
-            { key: "amount", label: "Amount", valueState: states.amount, paths: [`CauldronInfo[6][${liquid.index}]`] },
-            {
-                key: "cap",
-                label: "Cap upgrade",
-                valueState: states.cap,
-                paths: [
-                    `CauldronInfo[8][${liquid.upgradeIndex}][2][1]`,
-                    `OptionsListAccount[${371 + 2 * liquid.index}]`,
-                ],
-            },
-            {
-                key: "rate",
-                label: "Rate upgrade",
-                valueState: states.rate,
-                paths: [
-                    `CauldronInfo[8][${liquid.upgradeIndex}][3][1]`,
-                    `OptionsListAccount[${372 + 2 * liquid.index}]`,
-                ],
-            },
-        ],
-        read: async () => liquidValues(await readLiquids(), liquid, states),
-    });
-
-// Kept while the menu runs, not per opening: a line whose save split an upgrade's copies still shows the copy the save
+// Kept while the menu runs, not per opening: a liquid whose save split an upgrade's copies still shows the copy the save
 // didn't change when the page opens again, so saving the new value writes both.
 // ponytail: lost when the injector restarts; a split found then shows CauldronInfo's copy.
 const liquidStates = LIQUIDS.map(() => ({
@@ -138,308 +115,358 @@ const PLAYER = { bucket: 3, rows: ["Alchemy speed", "Extra EXP"] };
 const P2W_GROUPS = [BREWING, LIQUID_P2W, VIALS, PLAYER];
 const slotsOf = (group) => (group.rows ? group.rows.length : 4 * group.stride);
 
-// The four brewing cauldrons, in the game's order (Bubbles' Orange, Green, Purple, Yellow).
+// The brewing cauldrons, in the game's order (Bubbles' Orange, Green, Purple, Yellow).
 const CAULDRONS = [
-    { id: "power", label: "Power", colour: "Orange" },
-    { id: "quicc", label: "Quicc", colour: "Green" },
-    { id: "high-iq", label: "High-IQ", colour: "Purple" },
-    { id: "kazam", label: "Kazam", colour: "Yellow" },
+    { id: "power", name: "Power", colour: "Orange" },
+    { id: "quicc", name: "Quicc", colour: "Green" },
+    { id: "high-iq", name: "High-IQ", colour: "Purple" },
+    { id: "kazam", name: "Kazam", colour: "Yellow" },
 ];
-const TABS = [
-    ...CAULDRONS.map(({ id, label, colour }) => ({
-        id,
-        label,
-        keywords: [`${label} Cauldron`, colour, "Pay 2 Win", ...BREWING.columns],
-    })),
-    {
-        id: "liquids",
-        label: "Liquids",
-        keywords: ["Liquid", ...LIQUIDS.map((liquid) => liquid.label), "Draconic", "Regen", "Capacity"],
-    },
-    { id: "vials-player", label: "Vials and player", keywords: ["Vials", ...VIALS.rows, ...PLAYER.rows] },
+const DRACONIC_MAX = 4;
+const PARTS = [
+    { id: "brewing", title: "Brewing cauldrons" },
+    { id: "liquid", title: "Liquid cauldrons" },
+    { id: "other", title: "Vials and player" },
 ];
-const DRACONIC = { label: "Draconic cauldrons", max: 4, writePath: "OptionsListAccount[123]" };
-
-const P2WRow = ({ label, valueState, maxState, writePath, picture = null, rowClass = "" }) =>
-    EditableNumberRow({
-        valueState,
-        // A value pulled into range is refused with the bound (useFieldEditor), so nothing past the max is written.
-        normalize: (rawValue) => {
-            const parsed = Math.max(0, Math.round(Number(rawValue)));
-            const max = Number(maxState.val);
-            if (Number.isNaN(parsed)) return null;
-            // A count the game holds above the max may come down step by step (Lower); nothing goes up past the max.
-            if (max > 0 && parsed > max && parsed < Number(valueState.val ?? 0)) return parsed;
-            return max > 0 ? Math.min(max, parsed) : parsed;
-        },
-        write: async (nextValue) => writeVerified(writePath, nextValue),
-        renderInfo: () => [picture, span({ class: "account-row__name" }, label)],
-        rowClass,
-        // The max level, where −/+ stop; none until it's read.
-        cap: () => (maxState.val > 0 ? maxState.val : null),
-        adjustInput: (rawValue, delta, currentValue) => {
-            const base = Number(rawValue);
-            const next = Number.isFinite(base) ? base : Number(currentValue ?? 0);
-            const max = Number(maxState.val);
-            const updated = Math.max(0, next + delta);
-            // A count the game holds past the max: Raise leaves it, Lower takes one off and saves it.
-            if (max > 0 && next > max) return delta > 0 ? next : updated;
-            return max > 0 ? Math.min(max, updated) : updated;
-        },
-        inputMode: "int",
-    });
+const BOX = [192, 144];
 
 const CauldronsTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Cauldrons" });
+    const pictures = van.state(true);
+    const press = usePress({ whose: ACCOUNT });
+    const failures = useFailures(press);
     // Each Pay 2 Win upgrade's level and max, at its place in its group's bucket.
-    const valueStates = P2W_GROUPS.map((group) => Array.from({ length: slotsOf(group) }, () => van.state(0)));
-    const maxStates = P2W_GROUPS.map((group) => Array.from({ length: slotsOf(group) }, () => van.state(0)));
-    const draconic = { value: van.state(0), max: van.state(DRACONIC.max) };
-    // The liquids, as the game draws them; the other tabs' upgrades have no pictures in the game.
-    const activeTab = van.state(TABS[0].id);
-    const pictures = tabPictures(activeTab)("liquids", { kind: "liquid", box: 40, size: 32 });
+    const levels = P2W_GROUPS.map((group) => Array.from({ length: slotsOf(group) }, () => van.state(0)));
+    const maxes = P2W_GROUPS.map((group) => Array.from({ length: slotsOf(group) }, () => van.state(0)));
+    const draconic = van.state(0);
+    // Which cauldrons are golden: a "1" at each brewing one's place, and how many of the liquid ones.
+    const goldenBrewing = van.state("");
+    const goldenLiquid = van.state(0);
 
-    const load = async () => {
+    // ---- What stands on the page: each thing's picture (layers on `size` px of the game) and its fields ----
+    const upgrade = (g, slot, label) => ({
+        label,
+        state: levels[g][slot],
+        max: () => maxes[g][slot].val || Infinity,
+        paths: [`CauldronP2W[${P2W_GROUPS[g].bucket}][${slot}]`],
+    });
+    const things = [
+        ...CAULDRONS.map(({ id, name, colour }, c) => ({
+            id,
+            name,
+            colour,
+            part: "brewing",
+            size: [192, 144],
+            // The cauldron with what brews in it, as they stand in the game.
+            layers: () => [
+                [`cauldron:Cauldron${goldenBrewing.val[c] === "1" ? "B" : ""}`, 0, 30],
+                [`brew:${c}5`, 41, 0],
+            ],
+            lines: ["Pay 2 Win upgrades of this cauldron."],
+            fields: BREWING.columns.map((label, column) => upgrade(0, column + BREWING.stride * c, label)),
+        })),
+        ...LIQUIDS.map((liquid, i) => ({
+            id: liquid.id,
+            name: liquid.label,
+            part: "liquid",
+            size: [148, 120],
+            layers: () => [
+                [`cauldron:CauldronB${i}${draconic.val > i ? "c" : goldenLiquid.val > i ? "b" : ""}`, 0, 32],
+                [`liquid:${i + 1}_x1`, 56, 0],
+            ],
+            lines: [() => (draconic.val > i ? "A draconic cauldron." : "")],
+            liquid,
+            states: liquidStates[i],
+            fields: [
+                { label: "Amount", state: liquidStates[i].amount, paths: [`CauldronInfo[6][${i}]`] },
+                {
+                    label: "Cap upgrade",
+                    state: liquidStates[i].cap,
+                    paths: [`CauldronInfo[8][${liquid.upgradeIndex}][2][1]`, `OptionsListAccount[${capCopy(liquid)}]`],
+                },
+                {
+                    label: "Rate upgrade",
+                    state: liquidStates[i].rate,
+                    paths: [`CauldronInfo[8][${liquid.upgradeIndex}][3][1]`, `OptionsListAccount[${rateCopy(liquid)}]`],
+                },
+                ...LIQUID_P2W.columns.map((label, column) => ({
+                    ...upgrade(1, column + LIQUID_P2W.stride * i, label),
+                    part: column === 0 ? "Pay 2 Win" : "",
+                })),
+            ],
+        })),
+        {
+            id: "draconic",
+            name: "Draconic cauldrons",
+            part: "liquid",
+            size: [148, 120],
+            layers: () => [["cauldron:CauldronB0c", 0, 32]],
+            lines: ["How many liquid cauldrons are draconic, from Water Droplets on."],
+            fields: [
+                { label: "Cauldrons", state: draconic, max: () => DRACONIC_MAX, paths: ["OptionsListAccount[123]"] },
+            ],
+        },
+        {
+            id: "vials",
+            name: "Vials",
+            part: "other",
+            size: [104, 120],
+            layers: () => [["vial:6", 0, 0]],
+            lines: ["Pay 2 Win upgrades of the vials."],
+            fields: VIALS.rows.map((label, i) => upgrade(2, i, label)),
+        },
+        {
+            id: "player",
+            name: "Player",
+            part: "other",
+            size: [38, 36],
+            layers: () => [["class:46", 0, 0]],
+            lines: ["Pay 2 Win upgrades of every character."],
+            fields: PLAYER.rows.map((label, i) => upgrade(3, i, label)),
+        },
+    ];
+    for (const thing of things)
+        for (const field of thing.fields) Object.assign(field, { thing, failure: failures.of(thing.id, field.label) });
+    const artOf = ({ layers, size }, box, scale = null) => layersIn(layers(), size, box, scale);
+    const upgradesOf = ({ fields }) => fields.filter(({ max }) => max);
+    const isMax = ({ state, max }) => state.val === max();
+
+    // ---- Saving ----
+    // Both copies of a liquid's upgrade go in one request, so a dropped connection can't leave them split. The game still
+    // writes them one by one: if it refuses one, the other stays written (History lists it, and the field says why), and
+    // the field keeps the old value so the same save can be tried again. ponytail: an all-or-nothing write needs the
+    // game's writePaths to put the first back.
+    const save = async ({ thing, paths }, value) => {
+        try {
+            await writeManyVerified(paths.map((path) => ({ path, value })));
+        } catch (caught) {
+            if (thing.liquid)
+                await readLiquids().then(
+                    (read) => showLiquid(read, thing),
+                    () => {}
+                );
+            throw caught;
+        }
+        return value;
+    };
+    const showLiquid = (read, { liquid, states }) => {
+        const values = liquidValues(read, liquid, states);
+        for (const key of Object.keys(values)) states[key].val = values[key];
+    };
+
+    // ---- The tiles ----
+    const noteOf = ({ liquid, states, fields, ...thing }) => {
+        if (liquid) return states.amount.val.toLocaleString("en-US");
+        if (thing.id === "draconic") return `${draconic.val} / ${DRACONIC_MAX}`;
+        const done = fields.filter(isMax).length;
+        return done === fields.length ? "At max" : `${done} of ${fields.length} at max`;
+    };
+    // The cauldrons' pixels are two of the screen's each: in a narrow window, one each.
+    const zoom = () => (press.narrow.val ? 0.5 : 1);
+    const box = () => BOX.map((side) => side * zoom());
+    // The small ones (Player's) stand as big as a liquid cauldron.
+    const step = ({ size }) => stepFor(size, 148, 120) * zoom();
+    const tile = (thing) =>
+        PressTile({
+            press,
+            id: thing.id,
+            name: thing.name,
+            note: () => noteOf(thing),
+            art: () => artOf(thing, box(), step(thing)),
+            search: [thing.colour && `${thing.colour} cauldron`, ...thing.fields.map(({ label }) => label)]
+                .filter(Boolean)
+                .join(" "),
+            failed: () => failures.on(thing.id),
+            bare: () => thing.fields.every(({ state }) => state.val === 0),
+        });
+    const shown = () => things.filter(({ id }) => shownBySearch(press.tiles.get(id)?.node));
+    const list = PressList({
+        line: PressAllLine(press, () => "Change all"),
+        body: PARTS.map(({ id, title }) => {
+            const own = things.filter(({ part }) => part === id);
+            return PressPart({ title }, BoxGrid({ box, per: 5 }, ...own.map(tile)));
+        }),
+    });
+
+    // ---- A pressed one ----
+    const rowOf = ({ name }, field) => ({
+        thing: name,
+        label: field.label,
+        valueState: field.state,
+        write: (value) => save(field, value),
+        failure: field.failure,
+    });
+    const detail = (id) => {
+        const thing = things.find((each) => each.id === id);
+        return div(
+            { class: "press-lines" },
+            PressHead({
+                art: img({ alt: "", src: () => artOf(thing, bigBox(press)) }),
+                name: thing.name,
+                lines: thing.lines,
+            }),
+            ...thing.fields.flatMap((field) => [
+                field.part ? p({ class: "press-head__line is-quiet" }, field.part) : null,
+                field.max
+                    ? PressField({ ...rowOf(thing, field), max: field.max, integerMode: "round" })
+                    : PressAmount(rowOf(thing, field)),
+            ])
+        );
+    };
+
+    // ---- Nothing pressed: an amount for every liquid and Max all for every upgrade, on what the search shows ----
+    const bulk = useWriteStatus();
+    const upgrades = () => shown().flatMap(upgradesOf);
+    const liquids = () => shown().filter(({ liquid }) => liquid);
+    // One line each and kept, so a question can tell whether its liquids changed while it was open.
+    const amounts = new Map(
+        things
+            .filter(({ liquid }) => liquid)
+            .map(({ id, fields: [field] }) => [id, { field, valueState: field.state, max: null, path: field.paths[0] }])
+    );
+    const rest = PressRest({
+        press,
+        things: shown,
+        label: () => (isSearching() ? `${shown().length} matching` : "All cauldrons"),
+        artOf,
+        where: () => `${upgrades().filter(isMax).length} of ${upgrades().length} upgrades at max`,
+        busy: () => bulk.status.val === "loading",
+        fieldWord: "Liquids",
+        tools: (ask) => [
+            // The liquids' amounts have no max, so Set all asks only before it lowers one.
+            SetAllLevels({
+                press,
+                ask,
+                bulk,
+                lines: () => liquids().map(({ id }) => amounts.get(id)),
+                word: (n) => `liquid${n === 1 ? "" : "s"}`,
+                disabled: () => !liquids().length,
+                onDone: (result, all) => {
+                    if (result?.ok) for (const { field } of all) field.failure.val = "";
+                },
+            }),
+            // Each upgrade to its max; one above it comes down to it.
+            div(
+                { class: "press-buttons" },
+                ActionButton({
+                    label: "Max all upgrades",
+                    status: bulk.status,
+                    disabled: () => loading.val || upgrades().every(isMax),
+                    onClick: (e) => {
+                        e.preventDefault();
+                        const all = upgrades().filter(({ max }) => Number.isFinite(max()));
+                        return bulk.run(async () => {
+                            await runBulkSet({
+                                entries: all,
+                                getTargetValue: ({ max }) => max(),
+                                getValueState: ({ state }) => state,
+                                getPath: ({ paths }) => paths[0],
+                            });
+                            for (const { failure } of all) failure.val = "";
+                        });
+                    },
+                })
+            ),
+        ],
+    });
+    const side = PressSide({ press, list, name: "Cauldron", rest, detail });
+
+    // ---- Reading ----
+    const load = () => {
         const id = ++liquidLoads;
         return run(async () => {
-            const [liquids, rawP2W, rawDraconic] = await Promise.all([
+            const [liquids, rawP2W, options, gems] = await Promise.all([
                 readLiquids(),
                 gga("CauldronP2W"),
-                gga("OptionsListAccount[123]"),
+                readGgaEntries("OptionsListAccount", ["32", "123"]),
+                gga("GemItemsPurchased[106]").catch(() => 0),
             ]);
             const p2w = toIndexedArray(rawP2W ?? []);
-            const maxTargets = [];
-            const levels = [];
-            P2W_GROUPS.forEach((group, g) => {
-                const bucket = toIndexedArray(p2w[group.bucket] ?? []);
-                valueStates[g].forEach((_, at) => {
-                    levels.push([g, at, Number(bucket[at] ?? 0)]);
+            const slots = P2W_GROUPS.flatMap((group, g) =>
+                levels[g].map((_, at) => ({
+                    g,
+                    at,
+                    level: Number(toIndexedArray(p2w[group.bucket] ?? [])[at] ?? 0),
                     // The game asks for a max by group, line and column ("0" for a list's row).
-                    maxTargets.push({
-                        args: group.rows
-                            ? [group.bucket, at, "0"]
-                            : [group.bucket, Math.floor(at / group.stride), String(at % group.stride)],
-                        apply: (value) => (maxStates[g][at].val = Number(value ?? 0)),
-                    });
-                });
-            });
-            const maxResults = await readComputedMany(
+                    args: group.rows
+                        ? [group.bucket, at, "0"]
+                        : [group.bucket, Math.floor(at / group.stride), String(at % group.stride)],
+                }))
+            );
+            const read = await readComputedMany(
                 "alchemy",
                 "CauldronLvMAX",
-                maxTargets.map((entry) => entry.args)
+                slots.map(({ args }) => args)
             );
-            maxTargets.forEach((entry, index) => {
-                if (!maxResults[index]?.ok) {
-                    throw new Error(
-                        `CauldronLvMAX failed for target ${index} (args=${JSON.stringify(entry.args)}): ${maxResults[index]?.error ?? "unknown"}`
-                    );
-                }
+            slots.forEach(({ args }, i) => {
+                if (read[i]?.ok) return;
+                throw new Error(
+                    `CauldronLvMAX failed for target ${i} (args=${JSON.stringify(args)}): ${read[i]?.error ?? "unknown"}`
+                );
             });
+            await Promise.all([
+                loadArt("cauldron", [
+                    "Cauldron",
+                    "CauldronB",
+                    ...LIQUIDS.flatMap((_, i) => ["", "b", "c"].map((look) => `CauldronB${i}${look}`)),
+                ]),
+                loadArt(
+                    "brew",
+                    CAULDRONS.map((_, c) => `${c}5`)
+                ),
+                loadArt(
+                    "liquid",
+                    LIQUIDS.map((_, i) => `${i + 1}_x1`)
+                ),
+                loadArt("vial", ["6"]),
+                loadArt("class", ["46"]),
+            ]);
             if (id !== liquidLoads) return;
-            LIQUIDS.forEach((liquid, i) => {
-                const values = liquidValues(liquids, liquid, liquidStates[i]);
-                Object.keys(values).forEach((key) => (liquidStates[i][key].val = values[key]));
+            pictures.val = Boolean(art.get("cauldron:Cauldron"));
+            for (const thing of things) if (thing.liquid) showLiquid(liquids, thing);
+            slots.forEach(({ g, at, level }, i) => {
+                levels[g][at].val = level;
+                maxes[g][at].val = Number(read[i].value ?? 0);
             });
-            levels.forEach(([g, at, level]) => (valueStates[g][at].val = level));
-            maxTargets.forEach((entry, index) => entry.apply(maxResults[index].value));
-            // What the game holds, even past the max, so the row never hides it.
-            const count = Number(rawDraconic ?? 0);
-            draconic.value.val = Number.isFinite(count) ? count : 0;
-            await pictures.load(LIQUIDS.map(liquidPicture));
+            // What the game holds, even past the max, so the page never hides it.
+            draconic.val = Number(options?.["123"] ?? 0) || 0;
+            goldenBrewing.val = String(options?.["32"] ?? "");
+            goldenLiquid.val = Number(gems) || 0;
         });
     };
-
-    // Max all, per tab: its upgrades the top bar's search shows, each to its max (one above it comes down to it).
-    const bulk = useWriteStatus();
-    const upgradesOf = new Map(TABS.map((tab) => [tab.id, []])); // tab id -> [{ row, valueState, maxState, path }]
-    const upgrade = (tabId, { row, valueState, maxState, path }) => {
-        upgradesOf.get(tabId).push({ row, valueState, maxState, path });
-        return row;
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        failures.clear();
+        rest.clear();
+        return load();
     };
-    const shownUpgrades = (tabId) => upgradesOf.get(tabId).filter(({ row }) => shownBySearch(row));
-    const maxAll = (tabId) =>
-        div(
-            { class: "tabbed-list__tool-group" },
-            ActionButton({
-                label: "Max all",
-                status: bulk.status,
-                disabled: () =>
-                    loading.val ||
-                    !shownUpgrades(tabId).some(
-                        ({ valueState, maxState }) =>
-                            maxState.val > 0 && Number(valueState.val) !== Number(maxState.val)
-                    ),
-                onClick: (e) => {
-                    e.preventDefault();
-                    return bulk.run(() =>
-                        runBulkSet({
-                            entries: shownUpgrades(tabId).filter(({ maxState }) => maxState.val > 0),
-                            getTargetValue: ({ maxState }) => Number(maxState.val),
-                            getValueState: ({ valueState }) => valueState,
-                            getPath: ({ path }) => path,
-                        })
-                    );
-                },
-            })
-        );
-    const upgradeWord = (tabId, n) => {
-        const cauldron = CAULDRONS.find((c) => c.id === tabId);
-        return `${cauldron ? `${cauldron.label} ` : ""}upgrade${n === 1 ? "" : "s"}`;
-    };
-    // The Liquids tab's tools act on its liquids (their amounts and upgrades), so its line counts the liquids.
-    const toolsLabel = (activeId) => {
-        const liquids = activeId.val === "liquids";
-        const n = liquids ? liquidRows.filter((row) => shownBySearch(row)).length : shownUpgrades(activeId.val).length;
-        const word = liquids ? `liquid${n === 1 ? "" : "s"}` : upgradeWord(activeId.val, n);
-        return isSearching() ? `${n} matching ${word}` : `All ${n} ${word}`;
-    };
-
-    // A list's Pay 2 Win rows, each an upgrade of `tabId`.
-    const listRows = (tabId, g, labels, at = (row) => row) =>
-        labels.map((label, i) => {
-            const slot = at(i);
-            const path = `CauldronP2W[${P2W_GROUPS[g].bucket}][${slot}]`;
-            const valueState = valueStates[g][slot];
-            const maxState = maxStates[g][slot];
-            return upgrade(tabId, {
-                row: P2WRow({ label, valueState, maxState, writePath: path }),
-                valueState,
-                maxState,
-                path,
-            });
-        });
-
-    const cauldronPane = (cauldron, c) =>
-        div(
-            { class: "account-page-pane" },
-            AccountSection({
-                title: "Pay 2 Win",
-                body: listRows(cauldron.id, 0, BREWING.columns, (column) => column + BREWING.stride * c),
-            })
-        );
-
-    // The liquids: each one's amount and its cauldron's two upgrades, then their Pay 2 Win upgrades and the Draconic
-    // count, which is the liquid cauldrons' own.
-    // The liquids' amounts have no max: the Liquids tab's Set all fills them, asking before it lowers one.
-    const liquidRows = [];
-    const amountAll = (ask) =>
-        SetAllTool({
-            ask,
-            bulk,
-            placeholder: "Amount",
-            word: (n) => `liquid${n === 1 ? "" : "s"}`,
-            lines: () =>
-                LIQUIDS.map((liquid, i) => ({
-                    row: liquidRows[i],
-                    valueState: liquidStates[i].amount,
-                    max: null,
-                    path: `CauldronInfo[6][${liquid.index}]`,
-                })).filter(({ row }) => row && shownBySearch(row)),
-        });
-    const liquidPane = () => {
-        const p2wLine = (liquid, l) => {
-            const at = (column) => column + LIQUID_P2W.stride * l;
-            const row = ValueTableRow({
-                name: liquid.label,
-                info: liquidInfo(liquid, pictures),
-                fields: LIQUID_P2W.columns.map((label, column) => ({
-                    key: String(column),
-                    label,
-                    valueState: valueStates[1][at(column)],
-                    max: () => maxStates[1][at(column)].val,
-                    paths: [`CauldronP2W[${LIQUID_P2W.bucket}][${at(column)}]`],
-                })),
-                read: async () => {
-                    const bucket = toIndexedArray((await gga(`CauldronP2W[${LIQUID_P2W.bucket}]`)) ?? []);
-                    return Object.fromEntries(
-                        LIQUID_P2W.columns.map((_, column) => [String(column), Number(bucket[at(column)] ?? 0)])
-                    );
-                },
-            });
-            LIQUID_P2W.columns.forEach((_, column) =>
-                upgradesOf.get("liquids").push({
-                    row,
-                    valueState: valueStates[1][at(column)],
-                    maxState: maxStates[1][at(column)],
-                    path: `CauldronP2W[${LIQUID_P2W.bucket}][${at(column)}]`,
-                })
-            );
-            return row;
-        };
-        return div(
-            { class: "account-page-pane" },
-            ValueTableHead({ name: "Liquid", columns: ["Amount", "Cap upgrade", "Rate upgrade"] }),
-            ...LIQUIDS.map((liquid, i) => (liquidRows[i] = LiquidRow({ liquid, states: liquidStates[i], pictures }))),
-            AccountSection({
-                title: "Pay 2 Win",
-                body: [
-                    ValueTableHead({ name: "Liquid", columns: LIQUID_P2W.columns }),
-                    ...LIQUIDS.map(p2wLine),
-                    upgrade("liquids", {
-                        row: P2WRow({
-                            label: DRACONIC.label,
-                            valueState: draconic.value,
-                            maxState: draconic.max,
-                            writePath: DRACONIC.writePath,
-                            picture: pictures.of(""), // none in the game: its name stays in line
-                            rowClass: pictures.rowClass,
-                        }),
-                        valueState: draconic.value,
-                        maxState: draconic.max,
-                        path: DRACONIC.writePath,
-                    }),
-                ],
-            })
-        );
-    };
-
-    const vialsPlayerPane = () =>
-        div(
-            { class: "account-page-pane" },
-            AccountSection({ title: "Vials", body: listRows("vials-player", 2, VIALS.rows) }),
-            AccountSection({ title: "Player", body: listRows("vials-player", 3, PLAYER.rows) })
-        );
-
-    const content = {
-        ...Object.fromEntries(CAULDRONS.map((cauldron, c) => [cauldron.id, cauldronPane(cauldron, c)])),
-        liquids: liquidPane(),
-        "vials-player": vialsPlayerPane(),
-    };
-
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Cauldrons",
         description: "Each cauldron's Pay 2 Win upgrades, the liquids, and the vial and player upgrades.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        reads: "cauldrons",
+        load: refresh,
+        busy: () => bulk.status.val === "loading",
         state: { loading, error },
-        loadingText: "Reading cauldrons",
-        errorTitle: "Couldn't read cauldrons",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            TabbedList({
-                name: "Cauldrons",
-                page: "w2.cauldrons",
-                activeId: activeTab,
-                // Six tabs: on a phone they take two rows instead of running off the side.
-                wrap: true,
-                busy: () => bulk.status.val === "loading",
-                tabs: TABS.map((tab) => ({ id: tab.id, label: tab.label, content: content[tab.id] })),
-                tools: toolsPerTab(
-                    Object.fromEntries(
-                        TABS.map((tab) => [
-                            tab.id,
-                            (ask) => (tab.id === "liquids" ? [amountAll(ask), maxAll(tab.id)] : maxAll(tab.id)),
-                        ])
-                    )
-                ),
-                toolsLabel,
-            })
-        ),
+        pictures,
+        className: "cauldrons-page",
+        list,
+        side,
     });
 };
+
+// Its lines, for the menu's search.
+const lines = () => [
+    ...CAULDRONS.map(({ name, colour }) => [name, `${colour} cauldron: ${BREWING.columns.join(", ")}`]),
+    ...LIQUIDS.map(({ label }) => [
+        label,
+        `Liquid: amount, cap upgrade, rate upgrade, ${LIQUID_P2W.columns.join(", ")}`,
+    ]),
+    ["Draconic cauldrons", ""],
+    ["Vials", VIALS.rows.join(", ")],
+    ["Player", PLAYER.rows.join(", ")],
+];
 
 export default definePage({
     id: "w2.cauldrons",
@@ -448,7 +475,6 @@ export default definePage({
     tab: "Cauldrons",
     description: "Each cauldron's Pay 2 Win upgrades, the liquids, and the vial and player upgrades.",
     keywords: ["Cauldrons", "Liquid", "Liquids", "Pay 2 Win", "P2W", "Draconic", "Brewing"],
-    // Each tab is found by its own name and words, and opens there.
-    tabs: TABS.map(({ id, label, keywords }) => ({ id, label, keywords })),
+    lines,
     component: CauldronsTab,
 });

@@ -302,8 +302,8 @@ export const onOther = (what, then) => {
     });
 };
 
-// The game's longest word gets the place it may break (a soft hyphen).
-const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo");
+// The game's longest word gets the place it may break (a soft hyphen), and a % stays with its word.
+const breakable = (name) => name.replace("Intellectostampo", "Intellecto\u00adstampo").replace(/ %/g, "\u00a0%");
 
 /**
  * One thing in the grid: its picture, its name and a quiet line under it. `art` gives the picture's URL and is asked once
@@ -408,7 +408,9 @@ export const PressHead = ({ art, name, lines = [], warning = "" }) =>
             // A long character name breaks at its underscores.
             h2(
                 { class: "press-head__name account-row__name" },
-                ...name.split("_").flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
+                ...breakable(name)
+                    .split("_")
+                    .flatMap((part, i) => (i ? ["_", wbr(), part] : [part]))
             ),
             warning ? p({ class: "press-head__line is-warning" }, warning) : null,
             ...lines.map((line, i) =>
@@ -536,9 +538,11 @@ export const PressSwitch = ({
 };
 /** What a picture or a line says of a save or undo that failed: `words`, unless nobody knows. "" for no reason. */
 export const notSaved = (reason, words = "Not saved") => {
-    if (!reason) return "";
+    // It did save, and only what comes after it didn't: the right side says what.
+    if (!reason || /^saved\b/i.test(reason)) return "";
     if (isMaybeUndone(reason)) return "May be undone";
-    return isMaybeSaved(reason) ? "May have saved" : words;
+    if (isMaybeSaved(reason)) return "May have saved";
+    return /^some changes/i.test(reason) ? "Check it" : words;
 };
 /** Why the last flip of a switch failed, "" once the game holds something else (StateSwitch's `failed`). */
 export const failedFlip = ({ val: record }, on) =>

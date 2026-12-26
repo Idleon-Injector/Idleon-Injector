@@ -1,5 +1,5 @@
 /**
- * W2 - Arcade Tab
+ * World 2 › Arcade Shop: the balls and the upgrades, each its own picture in the game's order.
  *
  * Ball counts in OptionsListAccount:
  *   [74]  -> normal balls
@@ -16,113 +16,220 @@
  *   Allowed range is 0-102.
  *   Level 101 is COSMIC; level 102 is OMEGA.
  *
- * One list: the balls, then the upgrades in the game's order. The tray's "All to" (0, 100, Cosmic, Omega) sets the
- * upgrades the top bar's search shows; lowering asks first.
+ * The pressed one's number is changed on the right. With none pressed: Set all, and every upgrade to 0, 100, cosmic or
+ * omega; lowering asks first. The balls are never part of it.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
-import { readGgaEntries, readCList } from "../../../services/api.js";
+import { readCList, readGgaEntries } from "../../../services/api.js";
+import { art, loadArt } from "../../../services/gamePictures.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
-import { ClampedLevelRow } from "../../../components/views/account/ClampedLevelRow.js";
-import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
-import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
-import { rowPictures } from "../../../components/views/account/components/GamePicture.js";
-import { AccountSection } from "../../../components/views/account/components/AccountSection.js";
-import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
-import { ListPanel } from "../../../components/views/account/tabShared.js";
 import {
-    adjustFormattedIntInput,
+    ACCOUNT,
+    pictureIn,
+    PressHead,
+    PressSide,
+    PressTile,
+    usePress,
+} from "../../../components/views/account/components/PressPage.js";
+import {
+    BigPicture,
+    BoxGrid,
+    PressAllLine,
+    PressAmount,
+    PressFrame,
+    PressLevel,
+    PressList,
+    PressPart,
+    PressRest,
+    SetAllLevels,
+    useFailures,
+    useTiles,
+} from "../../../components/views/account/components/PressParts.js";
+import {
     bonusText,
-    createStaticRowReconciler,
-    largeFormatter,
-    largeParser,
+    linesOf,
     readLevelDefinitions,
-    resolveFormattedIntInput,
     runBulkSet,
     useWriteStatus,
     writeVerified,
-    linesOf,
 } from "../../../components/views/account/accountShared.js";
 
-const { div, span } = van.tags;
-const ARCADE_LEVEL_MAX = 102;
-const BALL_FIELDS = [
-    { id: "normal", label: "Normal balls", optionIndex: 74, picture: "normal" },
-    { id: "golden", label: "Golden balls", optionIndex: 75, picture: "gold" },
-    { id: "cosmic", label: "Cosmic balls", optionIndex: 324, picture: "cosmic" },
-    { id: "omega", label: "Omega balls", optionIndex: 625, picture: "omega" },
-    { id: "omegaDropped", label: "Omega balls dropped", optionIndex: 626, picture: "omega" },
+const { div } = van.tags;
+
+const LEVEL_MAX = 102;
+const BALLS = [
+    { index: 74, label: "Normal balls", picture: "normal" },
+    { index: 75, label: "Golden balls", picture: "gold" },
+    { index: 324, label: "Cosmic balls", picture: "cosmic" },
+    { index: 625, label: "Omega balls", picture: "omega" },
+    { index: 626, label: "Omega balls dropped", picture: "omega", says: "How many have ever dropped." },
 ];
-// The levels "All to" sets: 0, the top normal level, then cosmic and omega.
+// What every upgrade can be set to at once: nothing, the top normal level, then cosmic and omega.
 const ALL_TO = [
-    { level: 0, label: "0", aim: "0" },
-    { level: 100, label: "100", aim: "level 100" },
-    { level: 101, label: "Cosmic", aim: "Cosmic" },
-    { level: 102, label: "Omega", aim: "Omega" },
+    { level: 0, label: "Reset all", aim: "0" },
+    { level: 100, label: "All to 100", aim: "level 100" },
+    { level: 101, label: "All cosmic", aim: "Cosmic" },
+    { level: 102, label: "All omega", aim: "Omega" },
 ];
-
-// An upgrade's picture, by its number. The game's places for later upgrades ("Who knows") have an empty one.
-const upgradePicture = ({ index, name }) => (/who knows/i.test(name) ? "" : String(index));
-
-const ArcadeRow = ({ entry, pictures }) =>
-    ClampedLevelRow({
-        valueState: entry.levelState,
-        writePath: `ArcadeUpg[${entry.index}]`,
-        max: ARCADE_LEVEL_MAX,
-        renderInfo: () => [
-            span({ class: "account-row__index" }, `#${entry.index}`),
-            pictures.of(upgradePicture(entry)),
-            span({ class: "account-row__name" }, entry.name),
-        ],
-        rowClass: pictures.rowClass,
-        // Level 101 is cosmic and 102 omega: the plain state word before the field.
-        renderBadge: () => {
-            const level = Number(entry.levelState.val ?? 0);
-            return level >= 102 ? "Omega" : level >= 101 ? "Cosmic" : "";
-        },
-    });
-
-const ArcadeBallRow = ({ field, valueState, pictures }) =>
-    EditableNumberRow({
-        valueState,
-        normalize: (rawValue) => resolveFormattedIntInput(rawValue, null, { min: 0 }),
-        write: async (nextValue) => {
-            const path = `OptionsListAccount[${field.optionIndex}]`;
-            await writeVerified(path, nextValue);
-            return nextValue;
-        },
-        renderInfo: () => [pictures.of(field.picture), span({ class: "account-row__name" }, field.label)],
-        rowClass: pictures.rowClass,
-        adjustInput: (rawValue, delta, currentValue) =>
-            adjustFormattedIntInput(rawValue, delta, currentValue ?? 0, { min: 0 }),
-        inputProps: {
-            formatter: largeFormatter,
-            parser: largeParser,
-        },
-        setAll: { path: `OptionsListAccount[${field.optionIndex}]` },
-    });
+const BOX = [64, 64];
+const BALL_BOX = [40, 40];
+const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
+// The game's places for later upgrades ("Who knows") have an empty picture.
+const pictureOf = ({ index, name }) => (/who knows/i.test(name) ? "" : `arcade:${index}`);
+const levelWords = (level) => (level >= 102 ? "Omega" : level >= 101 ? "Cosmic" : level.toLocaleString("en-US"));
 
 const ArcadeTab = () => {
     const { loading, error, run } = useAccountLoad({ label: "Arcade" });
+    const pictures = van.state(true);
+    const press = usePress({ whose: ACCOUNT });
+    const failures = useFailures(press);
+    const tiles = useTiles(press);
+    const balls = BALLS.map((ball) => ({ ...ball, id: `ball-${ball.index}`, count: van.state(0) }));
+    // Every upgrade: its number, name and level.
+    const upgrades = van.state([]);
+
+    // ---- The tiles ----
+    const ballTile = (ball) =>
+        PressTile({
+            press,
+            id: ball.id,
+            name: ball.label,
+            note: () => ball.count.val.toLocaleString("en-US"),
+            art: () => pictureIn(`arcade-ball:${ball.picture}`, BALL_BOX),
+            failed: () => failures.on(ball.id),
+            small: true,
+        });
+    const upgradeTile = (upgrade) =>
+        PressTile({
+            press,
+            id: upgrade.id,
+            name: upgrade.name,
+            note: () => levelWords(upgrade.valueState.val),
+            art: () => pictureIn(upgrade.picture, BOX),
+            failed: () => failures.on(upgrade.id),
+            bare: () => upgrade.valueState.val === 0,
+        });
+    const grid = BoxGrid({ box: BOX, longWords: true });
+    const shown = () => upgrades.val.filter(({ id }) => shownBySearch(press.tiles.get(id)?.node));
+    const list = PressList({
+        line: PressAllLine(press, () => `Change all ${shown().length} ${upgradeWord(shown().length)}`),
+        body: [
+            BoxGrid({ box: BALL_BOX, small: true, per: 5, atLeast: 118 }, ...balls.map(ballTile)),
+            PressPart({ title: "Upgrades" }, grid),
+        ],
+    });
+
+    // ---- A pressed one ----
+    const detail = (id) => {
+        const ball = balls.find((each) => each.id === id);
+        if (ball)
+            return div(
+                { class: "press-lines" },
+                PressHead({
+                    art: BigPicture(press, `arcade-ball:${ball.picture}`),
+                    name: ball.label,
+                    lines: ball.says ? [ball.says] : [],
+                }),
+                PressAmount({
+                    thing: ball.label,
+                    label: "Amount",
+                    valueState: ball.count,
+                    write: (value) => writeVerified(`OptionsListAccount[${ball.index}]`, value).then(() => value),
+                    failure: failures.of(id),
+                })
+            );
+        const upgrade = upgrades.val.find((each) => each.id === id);
+        return PressLevel({
+            valueState: upgrade.valueState,
+            max: LEVEL_MAX,
+            writePath: upgrade.path,
+            failure: failures.of(id),
+            art: BigPicture(press, upgrade.picture),
+            name: upgrade.name,
+            lines: ["Up to level 100. 101 makes it cosmic, 102 omega."],
+        });
+    };
+
+    // ---- Nothing pressed: the upgrades, or the ones the top bar's search shows ----
     const bulk = useWriteStatus();
+    const saved = (result, all) => {
+        if (result?.ok) for (const { id } of all) failures.of(id).val = "";
+    };
+    const writeAll = async (all, level) =>
+        saved(
+            await bulk.run(() =>
+                runBulkSet({
+                    entries: all,
+                    getTargetValue: () => level,
+                    getValueState: ({ valueState }) => valueState,
+                    getPath: ({ path }) => path,
+                })
+            ),
+            all
+        );
+    const levelButton = (ask, { level, label, aim }) => {
+        const above = (all) => all.filter(({ valueState }) => valueState.val > level);
+        // One press when it only raises; lowering (cosmic or omega back to 100, or to 0) asks first.
+        const askOrWrite = (all) => {
+            const n = above(all).length;
+            if (!n) return writeAll(all, level);
+            const verb = level === 0 ? "Reset" : "Lower";
+            ask({
+                question: `${verb} ${n} ${upgradeWord(n)} to ${aim}?`,
+                confirmLabel: `${verb} ${n === 1 ? "it" : "them"}`,
+                from: button,
+                lowers: () => above(all),
+                again: () => askOrWrite(all),
+                onConfirm: () => writeAll(all, level),
+            });
+            return undefined;
+        };
+        const button = ActionButton({
+            label,
+            status: bulk.status,
+            variant: level === 0 ? "danger" : "quiet",
+            disabled: () => loading.val || shown().every(({ valueState }) => valueState.val === level),
+            onClick: (e) => {
+                e.preventDefault();
+                return askOrWrite(shown());
+            },
+        });
+        return button;
+    };
+    const rest = PressRest({
+        press,
+        things: shown,
+        word: upgradeWord,
+        picture: ({ picture }) => picture,
+        where: () => `${shown().filter(({ valueState }) => valueState.val >= LEVEL_MAX).length} omega`,
+        busy: () => bulk.status.val === "loading",
+        fieldWord: "Level",
+        tools: (ask) => [
+            SetAllLevels({
+                press,
+                ask,
+                bulk,
+                lines: shown,
+                word: upgradeWord,
+                disabled: () => !shown().length,
+                onDone: saved,
+            }),
+            div({ class: "press-buttons is-four" }, ...ALL_TO.map((to) => levelButton(ask, to))),
+        ],
+    });
+    const side = PressSide({ press, list, name: "Arcade upgrade", rest, detail });
 
-    const ballStates = new Map(BALL_FIELDS.map((field) => [field.id, van.state(0)]));
-
-    const upgradeEntries = van.state([]);
-    const upgradeList = div({ class: "account-page-pane" });
-    const reconcileUpgrades = createStaticRowReconciler(upgradeList);
-    const ballPictures = rowPictures({ kind: "arcade-ball", box: 48, size: 28 });
-    const pictures = rowPictures({ kind: "arcade" });
-
-    const load = async () =>
+    // ---- Reading ----
+    const load = () =>
         run(async () => {
-            const [rawOptions, parsed] = await Promise.all([
+            const [counts, read] = await Promise.all([
                 readGgaEntries(
                     "OptionsListAccount",
-                    BALL_FIELDS.map((field) => String(field.optionIndex))
+                    BALLS.map(({ index }) => String(index))
                 ),
                 readLevelDefinitions({
                     levelsPath: "ArcadeUpg",
@@ -133,116 +240,54 @@ const ArcadeTab = () => {
                         return { index, name: bonusText(rawName), level: Number(rawLevel ?? 0) };
                     },
                 }),
+                loadArt(
+                    "arcade-ball",
+                    BALLS.map(({ picture }) => picture)
+                ),
             ]);
-
-            BALL_FIELDS.forEach((field) => {
-                ballStates.get(field.id).val = Number(rawOptions?.[String(field.optionIndex)] ?? 0);
-            });
-
-            await Promise.all([
-                ballPictures.load(BALL_FIELDS.map((field) => field.picture)),
-                pictures.load(parsed.map(upgradePicture).filter(Boolean)),
-            ]);
-
-            const existing = upgradeEntries.val;
-            const sameShape =
-                existing.length === parsed.length &&
-                existing.every((entry, i) => entry.index === parsed[i].index && entry.name === parsed[i].name);
-            if (sameShape) {
-                parsed.forEach((item, i) => (existing[i].levelState.val = item.level));
-                return;
-            }
-            const entries = parsed.map((item) => ({
-                index: item.index,
-                name: item.name,
-                levelState: van.state(item.level),
-            }));
-            reconcileUpgrades(entries.map((entry) => `${entry.index}:${entry.name}`).join("|"), () =>
-                entries.map((entry) => (entry.row = ArcadeRow({ entry, pictures })))
+            const all = read.filter(Boolean).map((each) => ({ ...each, picture: pictureOf(each) }));
+            await loadArt(
+                "arcade",
+                all.filter(({ picture }) => picture).map(({ index }) => String(index))
             );
-            upgradeEntries.val = entries;
+            pictures.val = all.some(({ picture }) => art.get(picture));
+            for (const { index, count } of balls) count.val = Number(counts[String(index)] ?? 0);
+            const known = new Map(upgrades.val.map((upgrade) => [upgrade.index, upgrade]));
+            for (const { index, level } of all) if (known.has(index)) known.get(index).valueState.val = level;
+            tiles({
+                key: all.map(({ index, name }) => [index, name]),
+                side,
+                ids: [...balls.map(({ id }) => id), ...all.map(({ index }) => String(index))],
+                make: () => {
+                    upgrades.val = all.map(({ level, ...each }) => ({
+                        ...each,
+                        id: String(each.index),
+                        path: `ArcadeUpg[${each.index}]`,
+                        max: LEVEL_MAX,
+                        valueState: known.get(each.index)?.valueState ?? van.state(level),
+                    }));
+                    grid.replaceChildren(...upgrades.val.map(upgradeTile));
+                },
+            });
         });
-
-    // The upgrades the tools act on: every one, or the ones the top bar's search shows.
-    const shown = () => upgradeEntries.val.filter((entry) => shownBySearch(entry.row));
-    const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
-
-    // "All to" a level: one press when it only raises; lowering (cosmic or omega back to 100, or to 0) asks first.
-    const tools = (_activeId, ask) =>
-        div(
-            { class: "tabbed-list__tool-group" },
-            span({ class: "tabbed-list__tool-label" }, "All to"),
-            ...ALL_TO.map(({ level, label, aim }) => {
-                const writeAll = (entries) =>
-                    bulk.run(() =>
-                        runBulkSet({
-                            entries,
-                            getTargetValue: () => level,
-                            getValueState: (entry) => entry.levelState,
-                            getPath: (entry) => `ArcadeUpg[${entry.index}]`,
-                        })
-                    );
-                const loweredOf = (entries) => entries.filter((entry) => Number(entry.levelState.val) > level);
-                const askOrWrite = (entries) => {
-                    const n = loweredOf(entries).length;
-                    if (!n) return void writeAll(entries);
-                    const verb = level === 0 ? "Reset" : "Lower";
-                    ask({
-                        question: `${verb} ${n} ${upgradeWord(n)} to ${aim}?`,
-                        confirmLabel: `${verb} ${n === 1 ? "it" : "them"}`,
-                        from: levelButton,
-                        lowers: () => loweredOf(entries),
-                        again: () => askOrWrite(entries),
-                        onConfirm: () => writeAll(entries),
-                    });
-                    return undefined;
-                };
-                const levelButton = ActionButton({
-                    label,
-                    status: bulk.status,
-                    variant: level === 0 ? "danger" : "quiet",
-                    disabled: () => {
-                        const entries = shown();
-                        return !entries.length || entries.every((entry) => Number(entry.levelState.val) === level);
-                    },
-                    onClick: (e) => {
-                        e.preventDefault();
-                        return askOrWrite(shown());
-                    },
-                });
-                return levelButton;
-            })
-        );
-
+    // Only the player's own Refresh takes back what failed: a refused undo reads the page too, and its reason stays.
+    const refresh = () => {
+        failures.clear();
+        rest.clear();
+        return load();
+    };
     load();
 
-    return PersistentAccountListPage({
-        rootClass: "tab-container scroll-container",
+    return PressFrame({
         title: "Arcade Shop",
         description: "Arcade balls and upgrade levels. Level 101 is cosmic, 102 omega.",
-        actions: RefreshButton({ onRefresh: load, disabled: () => loading.val }),
+        reads: "the arcade",
+        load: refresh,
+        busy: () => bulk.status.val === "loading",
         state: { loading, error },
-        loadingText: "Reading the arcade",
-        errorTitle: "Couldn't read the arcade",
-        initialWrapperClass: "account-list",
-        body: div(
-            { class: "account-list account-list--tabbed" },
-            ListPanel({
-                className: "field-columns",
-                body: [
-                    AccountSection({
-                        title: "Balls",
-                        body: BALL_FIELDS.map((field) =>
-                            ArcadeBallRow({ field, valueState: ballStates.get(field.id), pictures: ballPictures })
-                        ),
-                    }),
-                    AccountSection({ title: "Upgrades", body: upgradeList }),
-                ],
-                tools,
-                // Set all acts on every line, the balls too, so the tray counts lines.
-                setAll: { word: (n) => (n === 1 ? "line" : "lines"), placeholder: "Value", bulk },
-            })
-        ),
+        pictures,
+        list,
+        side,
     });
 };
 

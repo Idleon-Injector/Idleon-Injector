@@ -1233,7 +1233,7 @@ export const UpgradesPage = ({
         const key = found.map(({ id, label, things: all }) => [id, label, all.map((thing) => each.get(thing.id))]);
         // Another one may come under the id of one that is gone (a captain's slot): it starts clean.
         for (const id of byId.keys())
-            if (!each.has(id)) (failures.clear(id), (getOrCreateState(flips, id, null).val = null));
+            if (!each.has(id)) (failures.saved(id), (getOrCreateState(flips, id, null).val = null));
         const make = () => {
             byId.clear();
             moving.length = 0;
