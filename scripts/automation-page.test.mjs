@@ -217,6 +217,7 @@ const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation
 // Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
 const ALL_LABELS = [
     "Outposts",
+    "Advice Fish",
     "Pets",
     "Resource Fund",
     "Bubbles",
@@ -246,6 +247,7 @@ const ALL_LABELS = [
 ];
 // Their cheats, in the order the game lists (and Disable all switches) them.
 const ALL_CHEATS = [
+    "automation advicefish",
     "automation armory",
     "automation bubba",
     "automation bubbles",

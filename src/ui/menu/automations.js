@@ -19,6 +19,7 @@ export const AUTOMATIONS = {
         page: "overview",
         does: "Collects nodes and spends points",
     },
+    "automation advicefish": { place: "Advice Fish", page: "overview", does: BUYS },
     "automation pets": {
         place: "Pets",
         size: 46, // his picture is small: this draws it as large as the others

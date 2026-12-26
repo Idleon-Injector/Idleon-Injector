@@ -109,6 +109,10 @@ export const configDescriptions = {
         "Automation: while a royal resource saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.statues":
         "Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.",
+    "cheatConfig.automation.advicefish":
+        'Automation: Advice Fish upgrades to buy with the character\'s coins, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
+    "cheatConfig.automation.advicefishSaving":
+        "Automation: while Advice Fish saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
     "cheatConfig.automation.vault":
         "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
     "cheatConfig.automation.trapsMinReady":
