@@ -6,7 +6,7 @@
  */
 
 import { OLD_NAMES, isPageCheat, pageOfCheat, pageRowOf } from "./pageCheats.js";
-import { VALUE_COMMANDS, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
+import { VALUE_COMMANDS, isLeftover, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
 import { CHEAT_NAMES } from "./cheatNames.js";
 import { PAGE_PARTS } from "./pageParts.js";
 import { pageWords } from "./menuSearch.js";
@@ -662,7 +662,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         };
     };
     // `name` is what the menu calls the cheat ("Never lose HP"), beside the command it runs.
-    const out = [...cheats, ...hiddenRows].map((cheat) => {
+    const out = [...cheats.filter((cheat) => !isLeftover(cheat)), ...hiddenRows].map((cheat) => {
         const name =
             CHEAT_NAMES[cheat.value]?.label ??
             (pageRowOf(cheat.value)?.cheat === cheat.value ? pageRowOf(cheat.value).label : undefined);

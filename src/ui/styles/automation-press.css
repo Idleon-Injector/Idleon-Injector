@@ -55,6 +55,17 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Names alone, where the game has no picture of what they are (a kitchen's Speed, Fire and Luck). */
+.auto-words .press-tile__art {
+    display: none;
+}
+.viewport .auto-press .auto-words .press-tile {
+    padding: 10px 6px;
+}
+.auto-words .press-tile__name {
+    margin-top: 0;
+}
+
 /* The Overview: Home's entries (home.css), with the switch each automation's own page has. */
 .auto-entries {
     display: grid;

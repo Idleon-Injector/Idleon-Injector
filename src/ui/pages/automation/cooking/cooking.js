@@ -34,14 +34,11 @@ import { SPICE_NAMES } from "../../../components/views/account/spiceNames.js";
 const { div } = van.tags;
 
 const CHEAT = "automation cooking";
-const SLOTS = [
-    { name: "Speed", picture: "page:Cooking_x1" },
-    { name: "Fire", picture: "page:CookingF1", scale: 3 },
-    { name: "Luck", picture: "item:StampA15" },
-];
+const SLOTS = ["Speed", "Fire", "Luck"];
+const KITCHEN = "town:Kitchen";
 const WORDS = { kitchens: ["kitchen upgrade", "kitchen upgrades"], meals: ["meal", "meals"] };
 const spiceName = (spice) => SPICE_NAMES[spice] ?? `Spice ${spice + 1}`;
-const kitchenName = (id) => `Kitchen ${Math.floor(id / 3) + 1} ${SLOTS[id % 3].name}`;
+const kitchenName = (id) => `Kitchen ${Math.floor(id / 3) + 1} ${SLOTS[id % 3]}`;
 // Like the kitchen panel, small amounts show whole: what is held rounded down, costs up.
 const whole = (value, round) => formatNumber(value < 1e5 ? round(value) : value);
 
@@ -71,7 +68,7 @@ const CookingAutomationTab = () => {
     };
     const kitchenAt = (k) => {
         if (!kitchens[k]) {
-            kitchens[k] = page.group(`kitchen${k}`, { three: true });
+            kitchens[k] = page.group(`kitchen${k}`, { three: true, words: true });
             kitchensNode.append(
                 GroupPart({ title: `Kitchen ${k + 1}`, hidden: () => !kitchens[k].ids.val.length }, kitchens[k].node)
             );
@@ -84,10 +81,9 @@ const CookingAutomationTab = () => {
         const slot = id % 3;
         return things.kitchens.upgrade({
             id: String(id),
-            name: SLOTS[slot].name,
+            name: SLOTS[slot],
             label: kitchenName(id),
-            picture: SLOTS[slot].picture,
-            scale: SLOTS[slot].scale ?? null, // the flame is a small file
+            picture: KITCHEN,
             state: upgrade,
             bonus: ({ bonus }) => (slot === 2 ? `${Math.round(100 * bonus) / 100}x luck` : `${formatNumber(bonus)}/hr`),
             price: (cost, { spice }) => `${whole(cost, Math.ceil)} ${spiceName(spice)}`,
@@ -141,7 +137,7 @@ const CookingAutomationTab = () => {
         read: async (saved) => {
             const data = await readComputed("automation", "cooking");
             await page.ready([
-                ...SLOTS.map(({ picture }) => picture),
+                KITCHEN,
                 ...data.spices.map(({ spice }) => `spice:${spice}`),
                 ...data.meals.map(({ id }) => `meal:${id}`),
             ]);

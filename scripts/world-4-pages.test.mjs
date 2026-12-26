@@ -649,6 +649,14 @@ test("Jewels: a switch unlocks one jewel; Lock all asks first", async (t) => {
     await until(() => gga.Lab[14].every((jewel) => jewel === 0), "every jewel locked");
 });
 
+test("Arena: the game has no pictures of its bonuses, so tiles and picks are words with their round", async () => {
+    const root = await openPage("src/ui/pages/world-4/breeding/6-arena.js");
+    const grids = byClass(root, "press-grid");
+    assert.ok(grids.length > 1 && grids.every((grid) => /press-grid--words.* has-levels/.test(classes(grid))));
+    assert.match(text(byClass(root, "press-choices")[0]), /^Mob ArenaCrucible$/);
+    assert.equal(byClass(root, "press-choice__art").length, 0);
+});
+
 // What opens one after another as a number goes up: a switch moves that number, the ones before it with it.
 for (const [what, file, list, at] of [
     ["territory", "breeding/5-territory.js", "OptionsListAccount", 85],
@@ -660,7 +668,10 @@ for (const [what, file, list, at] of [
         t.after(() => (gga[list][at] = before));
         gga[list][at] = 0;
         const root = await openPage(`src/ui/pages/world-4/${file}`);
-        const tiles = byClass(root, "press-tile").filter((tile) => !classes(tile).includes("press-tile--small"));
+        // The number itself stands over them.
+        const tiles = byClass(root, "press-tile").filter(
+            (tile) => !classes(tile).includes("press-tile--small") && !text(tile).startsWith("Best")
+        );
         const nameAt = (i) => text(byClass(tiles[i], "press-tile__name")[0]);
         const closed = () => String(tiles.slice(0, 6).map((tile) => Number(classes(tile).includes("is-bare"))));
         assert.equal(closed(), "1,1,1,1,1,1", "none is open");
