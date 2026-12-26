@@ -781,7 +781,7 @@ const CogsTab = () => {
             CogsEditorRow({
                 stat: "type",
                 name: "Tiny type",
-                meaning: "What the tiny cog adds to",
+                meaning: "What it adds to",
                 inputNode: type.opener,
             }),
             type.panel,
@@ -1416,8 +1416,15 @@ const CogsTab = () => {
         PressHead({ art: img({ alt: "", src: bigPicture }), name: cogTitle, lines: [stateWords] }),
         editorHost,
         div(
-            // Its Undo is the spot's the press was for: over another one it hides (cogs.css).
-            { class: () => joinClasses("press-acts cogs-acts", activeSlot.val !== lockSlot.val && "is-another") },
+            // Its Undo is the spot's the press was for: over another one it hides (cogs.css), and once a cog is put there,
+            // as a spot with a cog can't be locked again.
+            {
+                class: () =>
+                    joinClasses(
+                        "press-acts cogs-acts",
+                        (activeSlot.val !== lockSlot.val || getSlotCogId(getActiveIndex()) !== "Blank") && "is-another"
+                    ),
+            },
             lockButton,
             unlockButton,
             renderWriteStatus(shownLockStatus, { loading: "Saving…", success: "Saved", error: "Couldn't save" }, () =>

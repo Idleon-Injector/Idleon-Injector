@@ -17,6 +17,8 @@ const CACHES = [
     [/^Royal(G|Maps)(\[|$)/, "DNSM.h.TotUnitzAllMapz"],
     [/^RoyalMaps(\[|$)/, "DNSM.h.RG_suppo"],
     [/^PrayersActive(\[|$)/, "DNSM.h.PrayNonEq"],
+    // The Gold charms in the ninjas' inventory.
+    [/^Ninja\[[6-9]\d\]/, "DNSM.h.NJbonusPerms"],
     // Stuff2("ResFund_BonTOT") counts the bonuses again when this is gone.
     [/^ResFund(\[|$)/, "DNSM.h.ResFund_TOT"],
 ];
