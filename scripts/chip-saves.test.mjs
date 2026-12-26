@@ -316,10 +316,10 @@ test("A chip a character may have only once is refused for a second slot, with t
     click(optionsOf(root)[POTATO]);
     await quiet();
     assert.deepEqual(writes.sent, []);
-    assert.match(text(byClass(row, "press-said")[0]), /One per character$/);
+    assert.match(text(byClass(row, "press-outcome")[0]), /One per character$/);
     await pickChip(root, WOOD);
     await saved(row);
-    assert.doesNotMatch(text(byClass(row, "press-said")[0]), /One per character/, "the next pick clears it");
+    assert.doesNotMatch(text(byClass(row, "press-outcome")[0]), /One per character/, "the next pick clears it");
     // Its own slot has it, and another character may.
     await openSlot(root, 0, 1);
     await openPick(root);

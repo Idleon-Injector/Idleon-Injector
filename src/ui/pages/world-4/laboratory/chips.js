@@ -356,10 +356,10 @@ const ChipsTab = () => {
                 pick.panel,
                 div(
                     {
-                        class: () => `press-said ${saveStateClass(state.write.status.val, state.write.undo)}`,
+                        class: () => `press-outcome ${saveStateClass(state.write.status.val, state.write.undo)}`,
                         hidden: pick.isOpen,
                     },
-                    SaveState(state.write),
+                    SaveState({ ...state.write, className: "save-state--inline" }),
                     span({ role: "status" }, () => (state.refused.val ? "One per character" : ""))
                 )
             )

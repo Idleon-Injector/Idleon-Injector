@@ -245,7 +245,12 @@ const HatRackTab = () => {
         if (rawRack === null || rawRack === undefined || rawSlab === null || rawSlab === undefined) {
             throw new Error("Couldn't read the rack. Refresh.");
         }
-        return { rack: normalizeRackIds(rawRack), slab: normalizeRackIds(rawSlab), slabRead: rawSlab };
+        return {
+            rack: normalizeRackIds(rawRack),
+            rackRead: rawRack,
+            slab: normalizeRackIds(rawSlab),
+            slabRead: rawSlab,
+        };
     };
 
     // After any outcome the page shows what the game holds.
@@ -270,13 +275,6 @@ const HatRackTab = () => {
                 await showGame();
             }
         });
-
-    const appendToRack = async (baseRack, items) => {
-        for (let i = 0; i < items.length; i++) {
-            await writeVerified(`${RACK_PATH}[${baseRack.length + i}]`, items[i]);
-        }
-        await writeVerified(`${RACK_PATH}.length`, baseRack.length + items.length);
-    };
 
     // The game refuses the Slab write ("changed since") if it added to the Slab after the read, so nothing it added
     // is written over; the page reads the game again and the next flip starts from that.
@@ -307,8 +305,10 @@ const HatRackTab = () => {
         change(async (lists) => {
             const toAdd = itemIds.filter((id) => !lists.rack.includes(id));
             if (!toAdd.length) return { cancelled: true };
-            await appendToRack(lists.rack, toAdd);
-            await addToSlab(lists, [...lists.rack, ...toAdd]);
+            // The whole rack in one write: Undo all puts the old one back (a new place alone has no old value).
+            const rack = [...lists.rack, ...toAdd];
+            await writeManyVerified([{ path: RACK_PATH, value: rack, expect: lists.rackRead }]);
+            await addToSlab(lists, rack);
             return { ok: true };
         });
 

@@ -468,6 +468,8 @@ const WorldMobView = ({ press, mob, total, getKillState, currentPlayer, steps, s
         const thisTry = ++tries;
         failure.val = "";
         const result = await saving.run(() => setTotal([{ mob, names: playerNames, target, asked }]));
+        // The skull set every character's kills: why one of them failed before is over.
+        if (result.ok) for (const name of playerNames) failureOf(name).val = "";
         // A newer pick says how it went; an older one's failure would stay under its ✓.
         if (thisTry !== tries) return result;
         // As a sentence, as the tray says its tools' failures ("Game kept old value.").

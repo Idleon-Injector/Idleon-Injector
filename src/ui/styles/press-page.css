@@ -1110,8 +1110,11 @@ html:not([data-keyboard]) .viewport .press-items .pick-in-place__search:focus {
 .viewport .press-page:not([data-press-sheet]) .press-room > .press-items .pick-in-place__options {
     height: 230px;
 }
-.press-said {
-    min-height: 20px;
+/* How the last save of it went, with its Undo: a line whose room is kept. */
+.press-outcome {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
     margin-top: 8px;
     font-size: 0.875rem;
     color: var(--c-text-muted);
