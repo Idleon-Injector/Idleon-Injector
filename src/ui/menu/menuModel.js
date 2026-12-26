@@ -174,7 +174,6 @@ export const WORLDS = [
             "Sushi Station",
             "Clickers",
             "Masterclasses",
-            "Outposts",
             "Shops",
             "Gem shop",
             "Upgrade Vault",

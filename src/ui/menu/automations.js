@@ -14,6 +14,11 @@ const BUYS = "Buys the upgrades you picked";
  * - `does`: its line until it has done something.
  */
 export const AUTOMATIONS = {
+    "automation outposts": {
+        place: "Outposts",
+        page: "overview",
+        does: "Collects nodes and spends points",
+    },
     "automation pets": {
         place: "Pets",
         size: 46, // his picture is small: this draws it as large as the others
@@ -82,11 +87,6 @@ export const AUTOMATIONS = {
         page: "masterclasses",
         tab: "armory",
         does: "Buys upgrades and rolls statues",
-    },
-    "automation outposts": {
-        place: "Outposts",
-        page: "outposts",
-        does: "Collects nodes and spends points",
     },
     "automation shops": { place: "Shops", page: "shops", does: "Buys the shop items you picked" },
     "automation gemshop": { place: "Gem shop", page: "gemshop", does: "Buys the items you picked" },
