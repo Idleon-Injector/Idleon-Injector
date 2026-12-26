@@ -9,14 +9,14 @@
  *
  * Two parts, each in the game's order. A record the injector can change is pressed, and its field on the right writes
  * to where the game keeps the value (TOME_EDITORS); the others show their value as plain text, since the Tome only
- * counts them. The game has no pictures for records, so they are names and values alone; the right
- * side has the Tome's own.
+ * counts them. The game has no pictures for records, so each has one of the thing it counts (PICTURES).
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readGgaMany } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
+import { PagePicture } from "../../../components/PagePicture.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
@@ -28,7 +28,6 @@ import {
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import {
-    BigPicture,
     BoxGrid,
     PressAllLine,
     PressFrame,
@@ -166,6 +165,52 @@ const readEditableValues = async () => {
     );
 };
 
+/*
+ * What each record counts, ten to a line by its number in cList.Tome: the thing's own picture in the game ("kind:name"),
+ * or the sign its page has in this menu (services/pagePictures.js). Never something that means another thing.
+ */
+const PICTURES = [
+    ["Stamps", "Statues", "Cards", "Library", "page:Qindicator1"],
+    ["Player", "Task Board", "task:AchA1", "page:Coins5", "item:Grasslands1"],
+    // 10: trophies, skills, Spiketrap, AFK hours, Shimmer Island, star talents, crystals, dungeon, drop rate, stars
+    ["item:Trophy1", "Player", "town:SpikeTrap", "page:Afkz5", "island-sign:4"],
+    ["item:TalentPoint6", "mob:Crystal0", "item:DungCredits1", "page:LootDrop_x1", "Star Signs"],
+    // 20: the weekly battle's gravestone, obols, alchemy, the arcade, the post office, Killroy
+    ["town:Grave", "item:ObolBronzeDamage", "bubble:O1", "vial:6", "sigil:0"],
+    ["Arcade Shop", "post-box:0", "Killroy", "Killroy", "Killroy"],
+    // 30: Chaotic Efaunt, the printer's samples, worship, the Death Note, Equinox's clouds
+    ["page:Boss2B", "item:OakTree", "item:Copper", "item:Grasslands1", "item:Fish1"],
+    ["item:Bug1", "Worship", "Worship", "Death Note", "dream:Cloud"],
+    // 40: World 3's pages, tottoises, greenstacks, the Rift, power, the arena, kitchens, shiny mobs
+    ["Refinery", "Atom Collider", "Construction", "item:Critter11A", "Storage"],
+    ["Rift", "Breeding", "Breeding", "Cooking", "gene:5"],
+    // 50: meals, breeders, chips, the Colosseum, giants (their prayer), onyx statues, Tremor Wurms, boats, gods, plants
+    ["meal:0", "gene:4", "chip:3", "town:Colosseum", "prayer:5"],
+    ["statue:O1", "mob:w5c2", "boat:0", "god:0", "plant:a3"],
+    // 60: artifacts, gold bars, captains, the snail, the nugget, the Slab, bits, crops
+    ["artifact:0", "treasure:0", "captain:0", "import:7", "gaming:Nugget"],
+    ["Slab", "gaming:Bits", "Farming", "crop:0", "Beanstalk"],
+    // 70: summoning, sneaking, familiars, jade, minigames, prayers, land rank, the magic bean, the arcade's balls
+    ["summon-upgrade:0", "Summoning", "Sneaking", "page:SumFam0", "jade-upgrade:2"],
+    ["page:HoopB", "Prayers", "land-rank:0", "crop:Bean", "arcade-ball:normal"],
+    // 80: gold balls, the vault, the Gambit, the Hole, Orion, Poppy, the monuments
+    ["arcade-ball:gold", "Upgrade Vault", "hole:Gambit0", "Hole", "Hole"],
+    ["Orion", "Poppy", "hole:POI3", "hole:POI9", "hole:POI12"],
+    // 90: Wraith Mode, the Dawg Den, the Motherlode's layers, opals, Pure Memory (Wisdom's), the Emperor, boss stones
+    ["Grimoire", "hole:POI2", "hole:POI1", "page:Opal", "hole:POI12"],
+    ["Emperor", "page:SummSt0", "Coral Reef", "Spelunking", "ninja-upgrade:0"],
+    // 100: Tempest and Arcanist Mode, spelunking, Lava's streams, nametags, Bubba, hats
+    ["Compass", "Tesseract", "cave:Amber0", "cave:ShopUpg3", "cave:Rocka3"],
+    ["Spelunking", "page:Lavaflame2", "item:EquipmentNametag1", "Bubba", "Hat Rack"],
+    // 110: Minehead, crowns, stickers, tournaments, World 7's pages
+    ["Minehead", "gaming:Crown", "sticker:0", "page:TournyRank2", "Research"],
+    ["Glimbo", "Sushi Station", "The Button", "royal-statue:0", "Outposts"],
+    ["royal:0", "Jelly Operator", "Menagerie", "menagerie:IconP3"],
+].flat();
+// A record the game adds later wears the Tome until it has its own.
+const pictureOf = (index) => PICTURES[index] ?? "Tome";
+const RecordPicture = ({ index }, size) => PagePicture(pictureOf(index), size, "Tome");
+
 const orderedTomeIndexes = (rawTomeRows, rawOrder) => {
     const namedIndexes = toIndexedArray(rawTomeRows ?? [])
         .map((rawRow, index) => {
@@ -229,8 +274,11 @@ const writeEditableValue = async ({ name, editor }, nextValue) => {
     return typeof editor.normalize === "function" ? editor.normalize(nextValue) : nextValue;
 };
 
-// Four to a line beside the right side. The records have no pictures, so no room is kept for one.
-const GRID = { box: [0, 0], per: 4, small: true, atLeast: 200, longWords: true };
+// Four to a line beside the right side, each picture in the same box before its record's name.
+const ART = 40;
+const GRID = { box: [ART, ART], per: 4, small: true, atLeast: 200, longWords: true };
+/** The pressed record's picture, by how big the right side draws its things (PressPage.js). */
+const bigSize = (press) => ({ 5: 132, 4: 116, 3: 100 })[press.sizes.val.big] ?? 84;
 const BOOK = "town:Tome";
 const recordWord = (n) => (n === 1 ? "record" : "records");
 
@@ -238,6 +286,7 @@ const recordWord = (n) => (n === 1 ? "record" : "records");
 const CountedRecord = ({ entry, valueState }) =>
     div(
         { class: "press-tile press-tile--small tome-counted", "data-search": entry.name },
+        span({ class: "press-tile__art", "aria-hidden": "true" }, RecordPicture(entry, ART)),
         span({ class: "press-tile__name" }, entry.name),
         span({ class: "press-tile__note" }, () => largeFormatter(valueState.val ?? 0))
     );
@@ -262,6 +311,7 @@ const TomeTab = () => {
             id: entry.key,
             name: entry.name,
             small: true,
+            drawn: RecordPicture(entry, ART),
             note: () => largeFormatter(stateOf(entry).val ?? 0),
             failed: () => failures.on(entry.key),
         });
@@ -282,7 +332,7 @@ const TomeTab = () => {
             cap: editor.cap ?? null,
         });
         row.setAttribute("data-change-label", name);
-        return div({ class: "press-lines" }, PressHead({ art: BigPicture(press, BOOK), name }), row);
+        return div({ class: "press-lines" }, PressHead({ art: () => RecordPicture(entry, bigSize(press)), name }), row);
     };
 
     const load = () =>

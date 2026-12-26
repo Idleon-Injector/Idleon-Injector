@@ -1,17 +1,32 @@
-/* Tome: names and values without a picture, under the headings' own line, so they read down the columns. */
+/* Tome: each record's picture in one column, then its name with its value under it, read down the columns. */
 .viewport .tome-page .press-tile--small {
-    grid-template-columns: minmax(0, auto);
+    grid-template-columns: 40px minmax(0, 1fr);
     align-content: start;
-    justify-content: start;
+    justify-content: stretch;
+    column-gap: 12px;
     min-height: 60px;
     padding: 9px 14px;
 }
-.tome-page .press-tile__art {
-    display: none;
+.viewport .tome-page .press-tile__art {
+    align-self: start;
+    width: 40px;
+    height: 40px;
+}
+.viewport .tome-page .press-tile__name {
+    -webkit-line-clamp: none; /* the end of a name says what it counts ("in Seconds") */
+}
+.tome-page .page-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
 }
 
 @media (max-width: 600px) {
     .viewport .tome-page .press-tile--small {
+        column-gap: 9px;
+        padding-right: 7px;
         padding-left: 7px;
     }
 }

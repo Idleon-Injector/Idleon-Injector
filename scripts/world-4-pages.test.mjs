@@ -1,6 +1,8 @@
 // World 4 pages on the fake game, driven the way the player drives them.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
+import { tomePictures } from "./game-assumptions.mjs";
 import { importRepo, kitchenRow, loadUi, pressField, pressOne, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 import { fakeGameData } from "./page-shots/fake-game-data.mjs";
@@ -438,6 +440,24 @@ test("a Tome record with no field shows its value as plain text", async () => {
         "button",
         "one with a field is pressed"
     );
+});
+
+test("Tome: every record has a picture the menu may ask the game for, and it stands before the record's name", async () => {
+    const source = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    const { hasPicture } = await importRepo("src/ui/services/pagePictures.js");
+    const kinds = source("src/modules/server/routes/game.js").match(/PICTURE_KINDS = \[([^\]]*)\]/)[1];
+    const files = source("src/cheats/helpers/gamePictures.js");
+    const pictures = tomePictures(source);
+    assert.equal(pictures.length, 124);
+    for (const picture of pictures) {
+        assert.ok(hasPicture(picture), picture);
+        const [kind, name] = picture.split(":");
+        if (name) assert.ok(kinds.includes(`"${kind}"`), picture);
+        if (kind === "page" || kind === "town") assert.match(files, new RegExp(`[" ]${name}[" ]`), picture);
+    }
+    const root = await openPage("src/ui/pages/world-4/tome/tome.js");
+    for (const name of ["Statue Total LV", "Average kills for a Crystal Spawn"])
+        assert.equal(tileNamed(root, name).childNodes[0].childNodes[0].attributes.class, "page-picture", name);
 });
 
 test("Tome: Set all with a number a record can't hold writes no record, and the tray says which (#241)", async () => {
