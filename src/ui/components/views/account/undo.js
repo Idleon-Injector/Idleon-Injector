@@ -100,6 +100,7 @@ const RUNS_ON = new Set([
     "Bubba[0][10]", // Bubba: Nickels
     "Bubba[0][11]", // Bubba: Quarters
     "Bubba[0][12]", // Bubba: Dollars
+    ...Array.from({ length: 12 }, (_, floor) => `Spelunk[15][${floor}]`), // Sneaking: Funeral Flowers on a floor
     "CauldronInfo[6][0]", // Cauldrons: Water Droplets
     "CauldronInfo[6][1]", // Cauldrons: Liquid Nitrogen
     "CauldronInfo[6][2]", // Cauldrons: Trench Seawater
