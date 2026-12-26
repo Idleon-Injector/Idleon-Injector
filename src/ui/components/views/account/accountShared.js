@@ -543,14 +543,14 @@ const idOf = (entry) => {
     const withId = all.find((each) => (each?.id ?? "") !== ""); // a row's node has the id ""
     return withId?.id ?? entry?.key ?? all.find((each) => each?.index !== undefined)?.index;
 };
-// One of a thing's several fields ("Power · Speed"), a field alone, or a row that says its own name.
+// One of a thing's several fields ("Power · Speed"), a field alone, a row that says its own name, or the entry's own.
 const fieldNameOf = (entry) => {
-    const { thing, label, row } = entry?.line ?? entry ?? {};
+    const { thing, label, row, name: own } = entry?.line ?? entry ?? {};
     const name =
         typeof label === "string"
             ? [thing?.name, label].filter(Boolean).join(" · ")
-            : row?.getAttribute?.("data-change-label");
-    return name ? { says: { name } } : null;
+            : (row?.getAttribute?.("data-change-label") ?? own);
+    return typeof name === "string" && name ? { says: { name } } : null;
 };
 
 /**
