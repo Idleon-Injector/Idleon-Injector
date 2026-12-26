@@ -148,7 +148,9 @@ export async function automationTabKit() {
     // switch, stop-at, "Save for it" and picks). A name that is an automation or a line of the page's settings ("Cooking",
     // "Saving %") gives that row.
     const tile = (root, name) =>
-        byClass(root, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
+        byClass(root, "press-tile").find(
+            (node) => text(byClass(node, "press-tile__name")[0]).replace(/\u00a0/g, " ") === name
+        );
     const note = (root, name) => text(byClass(tile(root, name), "press-tile__note")[0]);
     const isHidden = (node) => Boolean(node.hidden ?? node.attributes.hidden);
     const pressed = (root) =>
