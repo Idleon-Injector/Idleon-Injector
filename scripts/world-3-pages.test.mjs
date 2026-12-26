@@ -382,7 +382,7 @@ test("Hat Rack: a hat's name leads its picture and its big one, and what it adds
     const words = (tile) =>
         ["press-tile__name", "press-tile__note"].map((name) => spaced(text(byClass(tile, name)[0])).trim());
     const topper = "3rd Anniversary Ice Cream Topper";
-    assert.deepEqual(words(hatTile(root, hat(11))), [topper, "XP From Monsters % · Drop Rate %"]);
+    assert.deepEqual(words(hatTile(root, hat(11))), [topper, "XP From Monsters · Drop Rate"]);
     assert.deepEqual(words(hatTile(root, "InGameHat")), ["InGameHat", "Not a premium hat"]);
     assert.deepEqual(
         [hat(11), hat(1)].map((itemId) => onRack(root, itemId)),
