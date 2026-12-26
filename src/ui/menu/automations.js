@@ -14,6 +14,11 @@ const BUYS = "Buys the upgrades you picked";
  * - `does`: its line until it has done something.
  */
 export const AUTOMATIONS = {
+    "automation outposts": {
+        place: "Outposts",
+        page: "overview",
+        does: "Collects nodes and spends points",
+    },
     "automation pets": {
         place: "Pets",
         size: 46, // his picture is small: this draws it as large as the others

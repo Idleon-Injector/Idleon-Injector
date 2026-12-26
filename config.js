@@ -76,6 +76,7 @@ exports.cheatConfig = {
         statues: [], // Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.
         vault: [], // Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.
         trapsMinReady: 1, // Automation: Critter Traps claims once at least this many traps, across all characters, are done.
+        outposts: [{ id: "collect", on: true }], // Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, save true is "Save for it".
     },
     godlike: {
         respawn: (t) => Math.min(t, 1), // Mob respawn time (lower is faster)

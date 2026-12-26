@@ -30,6 +30,7 @@ const AUTOMATION_PAGES = {
     statues: ["automation.masterclasses", "Masterclasses"],
     vault: ["automation.vault", "Upgrade Vault"],
     traps: ["automation.traps", "Critter Traps"],
+    outposts: ["automation.overview", "Overview"],
 };
 /** `[page id, name]` for an automation setting ("gamingSaving"), or undefined. */
 export const automationPageOf = (name) =>

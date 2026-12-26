@@ -654,6 +654,8 @@ const SYSTEM_ICONS = {
     Compass: [[12, 12, 8.5], "M16 8 13.4 13.4 8 16l2.6-5.4z"],
     // The Tesseract: a cube in a cube, the corners joined.
     Tesseract: ["M4.5 4.5h15v15h-15z", "M9 9h6v6H9z", "M4.5 4.5 9 9M19.5 4.5 15 9M4.5 19.5 9 15M19.5 19.5 15 15"],
+    // Outposts: a small fort with its gate.
+    Outposts: ["M5 20.5V7h3.5v2.5h2V7h3v2.5h2V7H19v13.5z", "M10 20.5v-4a2 2 0 0 1 4 0v4"],
     // The Royal Armory: a knight's helm with its visor and crest.
     "Royal Armory": ["M6 20.5v-7.5a6 6 0 0 1 12 0v7.5z", "M6 13.5h12", "M9.5 16.5h5", "M12 7V3.5"],
     // Automation's own pages (3.0).

@@ -41,6 +41,7 @@ import { getAutomationSummoning } from "../helpers/automation/summoning.js";
 import { getAutomationVault } from "../helpers/automation/vault.js";
 import { getAutomationResfund } from "../helpers/automation/resfund.js";
 import { getAutomationTraps } from "../helpers/automation/traps.js";
+import { getAutomationOutposts } from "../helpers/automation/outposts.js";
 import {
     captureWardrobe,
     wardrobeCompare,
@@ -119,6 +120,7 @@ const AUTOMATION_TABS = {
     vault: getAutomationVault,
     resfund: getAutomationResfund,
     traps: getAutomationTraps,
+    outposts: getAutomationOutposts,
 };
 
 const COMPUTED_SOURCES = {
