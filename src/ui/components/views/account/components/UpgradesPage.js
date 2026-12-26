@@ -244,8 +244,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   `remove`: { label: "Remove", question, yes, write() } for one that can be taken away: a button that asks in its place.
  *     `write` runs in turn with the page's saves and throws an Error with the reason where it can't; the page reads the
  *     game again after it either way.
- * A Field is { key?, label?, about?, path, value, min?, max?, limit?, running?, steps?, write?(next) }: `min` 0 when not
- * given, `max` null for none, `limit` the most the save can take where the game has no max (it only refuses more), `about` a
+ * A Field is { key?, label?, about?, path, value, min?, max?, limit?, running?, locked?, steps?, write?(next) }: `min` 0 when
+ * not given, `locked` the number that says it's locked: a tool for all leaves those out and gives none that number, `max` null for none, `limit` the most the save can take where the game has no max (it only refuses more), `about` a
  * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
  * runs in turn with the page's other saves, and resolves to the value). A `max` or `min` that depends on what the page holds
@@ -523,7 +523,15 @@ export const UpgradesPage = ({
     const picked = new Map(); // tab -> the picked job's id
     const pickedNow = () => getOrCreateState(picked, activeTab.val, null);
     // The things a job is for: with the top bar's search, only what it shows.
-    const shownOf = (job) => job.things.filter((thing) => !isIn(job.group, thing) && shownBySearch(tileNode(thing)));
+    // Locked ones aren't in it either: one is unlocked where it is pressed.
+    const isLockedFor = ({ set }, thing) =>
+        Boolean(set) &&
+        has(thing) &&
+        fieldsOf(thing, set).every((field) => field.locked !== undefined && valueOf(thing, field).val === field.locked);
+    const shownOf = (job) =>
+        job.things.filter(
+            (thing) => !isIn(job.group, thing) && !isLockedFor(job, thing) && shownBySearch(tileNode(thing))
+        );
     const job = () => {
         const all = jobs();
         const own = all.find(({ id }) => id === pickedNow().val) ?? all[0] ?? null;
@@ -559,7 +567,7 @@ export const UpgradesPage = ({
                     row: tileNode(thing),
                     valueState: valueOf(thing, field),
                     max: maxNow(thing, field),
-                    min: minOf(field),
+                    min: field.locked === undefined ? minOf(field) : field.locked + 1,
                     refuse: refuseOf(field),
                     path: field.write ? null : field.path,
                     ...(field.write && { write: (value) => inTurn(() => field.write(value)) }),
