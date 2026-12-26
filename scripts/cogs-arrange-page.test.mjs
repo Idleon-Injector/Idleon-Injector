@@ -210,12 +210,12 @@ test("each rate arranges once on one press and says the old and new rate, and Un
     }
 });
 
-test("a board that is at its best says so, and keeps the Undo of the arrangement before it", async () => {
+test("no better layout says so, and keeps the Undo of the arrangement before it", async () => {
     const page = await openCogs();
     await press(page.arrange("Build rate"));
     const arranged = [...gga.CogOrder];
     await press(page.arrange("Build rate"));
-    assert.match(page.said(), /^Build rate is at its best: \S+ per hour\.$/);
+    assert.match(page.said(), /^Build rate: \S+ per hour, no better layout found\.$/);
     assert.deepEqual(gga.CogOrder, arranged);
     assert.ok(page.hasUndo());
 });
@@ -261,7 +261,7 @@ test("Undo isn't lost when the read after an arrangement fails: the next read th
     // Another press meanwhile doesn't lose it either.
     failReads = 1;
     await quietly(() => press(page.arrange("Build rate")));
-    assert.match(page.said(), /is at its best/);
+    assert.match(page.said(), /no better layout found/);
     await press(page.refresh);
     assert.deepEqual(page.errors(), []);
     assert.ok(page.hasUndo());
