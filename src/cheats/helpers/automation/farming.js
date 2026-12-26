@@ -11,7 +11,7 @@
  * SeedInfo[seed][2] + step. Each time it is grown its step goes up by one at the evolution chance (NextCropChance)
  * unless it is locked, so a seed's crops come one after another. The chance shrinks with each step (× SeedInfo[seed][6]
  * per step), and a Medal plot takes 7 hours to grow whatever speeds it, so:
- * - Medal crops grow on one column of plots only (the farm is 9 plots wide; the one with the most plots it uses, the rightmost on a tie), and
+ * - Medal crops grow on one column of plots only (the farm is 9 plots wide; medalColumn says which), and
  *   only up to the first Medal crop whose evolution chance is at most 0.1% (MEDAL_STOP), or the last one. Those are
  *   its targets, the ones not found yet too. With cheatConfig.automation.farmingInstagrow on, it spends an Instagrow
  *   (FarmUpg[19]) on the column each second while it climbs: as the Instagrow tool's click does, one waters the whole
@@ -164,13 +164,17 @@ const working = (wanted, i) => {
     return isTarget(wanted, seed, crop) || ahead(wanted, seed, crop);
 };
 
-/** The Medal column: the plots it uses in the column with the most of them, the rightmost on a tie. */
+/**
+ * The Medal column: the plots it uses in the column where the most already grow Medal crops, so leaving a plot out
+ * doesn't move a climb, then with the most plots, the rightmost on a tie.
+ */
 const medalColumn = () => {
     const used = usedPlots();
+    const worth = (plots) => plots.filter((i) => Number(gga.FarmPlot[i][0]) === MEDAL).length * WIDTH + plots.length;
     let best = [];
     for (let column = 0; column < WIDTH; column++) {
         const here = used.filter((i) => i % WIDTH === column);
-        if (here.length >= best.length) best = here;
+        if (worth(here) >= worth(best)) best = here;
     }
     return best;
 };
