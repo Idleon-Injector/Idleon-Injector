@@ -65,10 +65,12 @@ export async function saveNow() {
     }
     if (!gga.CloudSaveCD || cheatState.cloudz || otherAccount()) return false;
     gga.CloudSaveCD[0] = SAVE_EVERY_S + 1;
+    let late;
     const through = await new Promise((done) => {
         asked = { sent: false, done };
-        setTimeout(done, SAVE_NOW_MS, false);
+        late = setTimeout(done, SAVE_NOW_MS, false);
     });
+    clearTimeout(late);
     asked = null;
     return through;
 }

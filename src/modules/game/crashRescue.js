@@ -136,6 +136,10 @@ function watchForCrash(client, injectorConfig, keepSaveCopy) {
             void bringBack("crashed");
         }, WAIT_MS);
     });
+    // A new page is on its way (the player reloaded): what was decided about the old one is off before it has loaded.
+    Page.frameNavigated(({ frame }) => {
+        if (!frame.parentId) page++;
+    });
     Inspector.targetReloadedAfterCrash(pageIsNew);
     Page.loadEventFired(pageIsNew);
     client.on("disconnect", () => {

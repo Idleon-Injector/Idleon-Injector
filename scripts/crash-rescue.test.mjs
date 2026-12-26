@@ -21,7 +21,11 @@ function watch(t, config = { crashRescue: true }, keepCopy = async () => {}) {
             targetCrashed: on("crashed"),
             targetReloadedAfterCrash: on("reloaded after crash"),
         },
-        Page: { loadEventFired: on("load"), reload: async (options) => void reloads.push(options) },
+        Page: {
+            loadEventFired: on("load"),
+            frameNavigated: on("navigated"),
+            reload: async (options) => void reloads.push(options),
+        },
         Runtime: {
             evaluate: async ({ expression }) => {
                 if (expression.includes("saveNow")) {
@@ -268,21 +272,26 @@ test("a game that lost its pictures, couldn't save and then freezes is loaded ag
     assert.match(said().at(-1), /froze/);
 });
 
-for (const [what, happens] of [
+for (const [what, happens, reloaded = 0] of [
+    ["left in peace", () => {}, 1],
+    ["with a new frame inside it", ({ client }) => client.emit("navigated", { frame: { parentId: "1" } }), 1],
     ["closed", ({ client }) => client.emit("disconnect")],
     ["reloaded by the player", ({ client }) => client.emit("load")],
+    ["on its way to a new page", ({ client }) => client.emit("navigated", { frame: {} })],
     ["left alone because the rescue is switched off", ({ config }) => (config.crashRescue = false)],
 ]) {
-    test(`a game ${what} while it saves isn't loaded again on top`, async (t) => {
+    test(`a game ${what} while it saves: ${reloaded} reloads once the save got through`, async (t) => {
         const watched = watch(t);
         const { answers, reloads, wait } = watched;
-        answers.save = () => new Promise(() => {});
+        let through;
+        answers.save = () => new Promise((resolve) => (through = resolve));
         answers.stopped = async () => "pictures";
         await wait(25_000);
         answers.stopped = async () => false;
         happens(watched);
+        through(true);
         await wait(MINUTE);
-        assert.equal(reloads.length, 0);
+        assert.equal(reloads.length, reloaded);
     });
 }
 
