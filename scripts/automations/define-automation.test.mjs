@@ -206,6 +206,7 @@ test("the toggle cheat starts and stops its automation, which ticks only while o
         getAutomations().map(({ id, on }) => [id, on]),
         [
             ["w7.sushi", false],
+            ["w7.automation.advicefish", false],
             ["classes.automation.armory", false],
             ["wide.autoboss", false],
             ["w7.automation.bubba", false],
@@ -397,6 +398,7 @@ test("every automation's cheat is a command, and the folder holds the real ones"
             .filter((id) => !id.startsWith("fixture")),
         [
             "w7.sushi",
+            "w7.automation.advicefish",
             "classes.automation.armory",
             "wide.autoboss",
             "w7.automation.bubba",

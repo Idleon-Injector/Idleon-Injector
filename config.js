@@ -74,6 +74,8 @@ exports.cheatConfig = {
         armory: [], // Automation: Royal Armory upgrades to buy with royal resources, { id: upgrade, on, stopAt, save }; stopAt is a level, save true is "Save for it".
         armorySaving: 10, // Automation: while a royal resource saves for an upgrade, the other upgrades are bought first while each costs at most this % of the goal's price, then everything saves for it.
         statues: [], // Automation: unlocked Royal Statues to roll with Parchments of Enchantment, { id: statue, on, stopAt }; the lowest level rolls first, up to stopAt.
+        advicefish: [], // Automation: Advice Fish upgrades to buy with the character's coins, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".
+        advicefishSaving: 10, // Automation: while Advice Fish saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.
         vault: [], // Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.
         trapsMinReady: 1, // Automation: Critter Traps claims once at least this many traps, across all characters, are done.
     },
