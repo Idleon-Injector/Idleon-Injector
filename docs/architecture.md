@@ -29,24 +29,24 @@ runs them itself, after an Undo too, so they don't depend on the Web UI's connec
 
 ## Find the relevant area
 
-| Task area                         | Source                                                                                                                                                                   |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Platform attachment and injection | [game modules](../src/modules/game/)                                                                                                                                     |
-| Crash rescue                      | [crashRescue.js](../src/modules/game/crashRescue.js), [core/frameWatch.js](../src/cheats/core/frameWatch.js), [core/pictureWatch.js](../src/cheats/core/pictureWatch.js) |
-| Configuration loading             | [configManager.js](../src/modules/config/configManager.js)                                                                                                               |
-| HTTP and WebSocket contracts      | [apiRoutes.js](../src/modules/server/apiRoutes.js), [wsServer.js](../src/modules/server/wsServer.js)                                                                     |
-| Server Monitor lifecycle          | [monitor.js](../src/modules/server/monitor.js)                                                                                                                           |
-| Quick start                       | [core/quickStart.js](../src/cheats/core/quickStart.js)                                                                                                                   |
-| Save copies                       | [saveCopies.js](../src/modules/saveCopies.js), [core/saveCopy.js](../src/cheats/core/saveCopy.js)                                                                        |
-| Small save                        | [core/smallSave.js](../src/cheats/core/smallSave.js)                                                                                                                     |
-| Config history                    | [configCopies.js](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configHistory.js)                                                               |
-| Change log and Undo               | [changeLog.js](../src/ui/services/changeLog.js), [undo.js](../src/ui/components/views/account/undo.js), [routes](../src/modules/server/routes/changes.js)                |
-| Console interaction               | [cliInterface.js](../src/modules/cli/cliInterface.js), [board.js](../src/modules/cli/board.js) (the status board at the top of the window)                               |
-| Command registration and state    | [cheats/core](../src/cheats/core/)                                                                                                                                       |
-| Commands and game hooks           | [cheats/cheats](../src/cheats/cheats/), [hooks](../src/cheats/hooks/)                                                                                                    |
-| UI views and shared components    | [views](../src/ui/components/views/), [components](../src/ui/components/)                                                                                                |
-| UI state and communication        | [state](../src/ui/state/), [services](../src/ui/services/)                                                                                                               |
-| Styles                            | [style.css](../src/ui/entry/style.css), [styles](../src/ui/styles/)                                                                                                      |
-| Bundling and packaging            | [rollup.config.mjs](../rollup.config.mjs), [package.json](../package.json)                                                                                               |
+| Task area                         | Source                                                                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform attachment and injection | [game modules](../src/modules/game/)                                                                                                                      |
+| Crash rescue                      | [crashRescue.js](../src/modules/game/crashRescue.js), [core/frameWatch.js](../src/cheats/core/frameWatch.js)                                              |
+| Configuration loading             | [configManager.js](../src/modules/config/configManager.js)                                                                                                |
+| HTTP and WebSocket contracts      | [apiRoutes.js](../src/modules/server/apiRoutes.js), [wsServer.js](../src/modules/server/wsServer.js)                                                      |
+| Server Monitor lifecycle          | [monitor.js](../src/modules/server/monitor.js)                                                                                                            |
+| Quick start                       | [core/quickStart.js](../src/cheats/core/quickStart.js)                                                                                                    |
+| Save copies                       | [saveCopies.js](../src/modules/saveCopies.js), [core/saveCopy.js](../src/cheats/core/saveCopy.js)                                                         |
+| Small save                        | [core/smallSave.js](../src/cheats/core/smallSave.js)                                                                                                      |
+| Config history                    | [configCopies.js](../src/modules/configCopies.js), [routes](../src/modules/server/routes/configHistory.js)                                                |
+| Change log and Undo               | [changeLog.js](../src/ui/services/changeLog.js), [undo.js](../src/ui/components/views/account/undo.js), [routes](../src/modules/server/routes/changes.js) |
+| Console interaction               | [cliInterface.js](../src/modules/cli/cliInterface.js), [board.js](../src/modules/cli/board.js) (the status board at the top of the window)                |
+| Command registration and state    | [cheats/core](../src/cheats/core/)                                                                                                                        |
+| Commands and game hooks           | [cheats/cheats](../src/cheats/cheats/), [hooks](../src/cheats/hooks/)                                                                                     |
+| UI views and shared components    | [views](../src/ui/components/views/), [components](../src/ui/components/)                                                                                 |
+| UI state and communication        | [state](../src/ui/state/), [services](../src/ui/services/)                                                                                                |
+| Styles                            | [style.css](../src/ui/entry/style.css), [styles](../src/ui/styles/)                                                                                       |
+| Bundling and packaging            | [rollup.config.mjs](../rollup.config.mjs), [package.json](../package.json)                                                                                |
 
 See the [cheats guide](cheats.md) for that area.

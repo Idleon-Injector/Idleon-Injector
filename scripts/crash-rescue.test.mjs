@@ -1,5 +1,5 @@
-// The crash rescue: a game whose page died, whose picture loop ended for good or whose pictures are gone is loaded again,
-// at most twice in a row; one that is closed, reloaded by the player, slow, hidden or still loading is left alone.
+// The crash rescue: a game whose page died, or whose picture loop ended for good, is loaded again, at most twice in a
+// row; one that is closed, reloaded by the player, slow, hidden or still loading is left alone.
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { test } from "node:test";
@@ -8,11 +8,11 @@ import { captureLogger, importRepo, loadCommonJs, loadGame } from "./known-bugs/
 const MINUTE = 60_000;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-/** A watched fake game. `answers.stopped` is what the page says about its pictures. */
+/** A watched fake game. `answers.stopped` is what the page says about its picture loop. */
 function watch(t, config = { crashRescue: true }, keepCopy = async () => {}) {
     t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1e12 });
     const client = new EventEmitter();
-    const answers = { stopped: async () => false, asked: 0, save: async () => true, saves: 0 };
+    const answers = { stopped: async () => false, asked: 0 };
     const reloads = [];
     const on = (name) => (listener) => client.on(name, listener);
     Object.assign(client, {
@@ -21,17 +21,9 @@ function watch(t, config = { crashRescue: true }, keepCopy = async () => {}) {
             targetCrashed: on("crashed"),
             targetReloadedAfterCrash: on("reloaded after crash"),
         },
-        Page: {
-            loadEventFired: on("load"),
-            frameNavigated: on("navigated"),
-            reload: async (options) => void reloads.push(options),
-        },
+        Page: { loadEventFired: on("load"), reload: async (options) => void reloads.push(options) },
         Runtime: {
-            evaluate: async ({ expression }) => {
-                if (expression.includes("saveNow")) {
-                    answers.saves++;
-                    return { result: { value: await answers.save() } };
-                }
+            evaluate: async () => {
                 answers.asked++;
                 return { result: { value: await answers.stopped() } };
             },
@@ -213,87 +205,6 @@ test("a game closed while its save copy is kept isn't opened again", async (t) =
     await wait(MINUTE);
     assert.equal(reloads.length, 0);
 });
-
-test("a game that lost its pictures saves once, then is loaded again; two checks have to say so", async (t) => {
-    const order = [];
-    const { client, answers, reloads, errors, wait, said } = watch(t, undefined, async () => void order.push("copy"));
-    answers.save = async () => !!order.push(`save, ${reloads.length} reloads`);
-    answers.stopped = async () => "pictures";
-    await wait(10_000);
-    assert.deepEqual([answers.saves, reloads.length], [0, 0], "one check isn't enough");
-    await wait(10_000);
-    assert.deepEqual([order, reloads.length], [["save, 0 reloads", "copy"], 1]);
-    assert.deepEqual(said(), ["warn: The game lost its pictures. Loading it again."]);
-    assert.deepEqual(errors, ["The game lost its pictures: its canvases came back empty"]);
-    for (let i = 0; i < 4; i++) {
-        client.emit("load");
-        await wait(MINUTE);
-    }
-    assert.deepEqual([answers.saves, reloads.length], [2, 2], "the second reload is the last, and so is its save");
-    assert.match(said().at(-1), /lost its pictures again\. Close it/);
-});
-
-test("lost pictures in one check and an ended loop in the next are two first signs, not a second one", async (t) => {
-    const { answers, reloads, wait } = watch(t);
-    let checks = 0;
-    answers.stopped = async () => (++checks % 2 ? "pictures" : true);
-    await wait(5 * MINUTE);
-    assert.equal(reloads.length, 0);
-});
-
-for (const [what, save] of [
-    ["is refused", async () => false],
-    ["never ends", () => new Promise(() => {})],
-    ["can't be asked for", async () => Promise.reject(new Error("no game"))],
-]) {
-    test(`while a save ${what} the game isn't loaded again; it is once one got through`, async (t) => {
-        const { answers, errors, reloads, wait, said } = watch(t);
-        answers.save = save;
-        answers.stopped = async () => "pictures";
-        await wait(10 * MINUTE);
-        assert.deepEqual([reloads.length, answers.saves, errors.length], [0, 10, 1]);
-        assert.equal(said().length, 1);
-        assert.match(said()[0], /can't save right now/);
-        answers.save = async () => true;
-        await wait(MINUTE);
-        assert.equal(reloads.length, 1);
-        assert.match(said().at(-1), /Loading it again/);
-    });
-}
-
-test("a game that lost its pictures, couldn't save and then freezes is loaded again all the same", async (t) => {
-    const { answers, reloads, wait, said } = watch(t);
-    answers.save = async () => false;
-    answers.stopped = async () => "pictures";
-    await wait(MINUTE);
-    answers.stopped = async () => true;
-    await wait(20_000);
-    assert.equal(reloads.length, 1);
-    assert.match(said().at(-1), /froze/);
-});
-
-for (const [what, happens, reloaded = 0] of [
-    ["left in peace", () => {}, 1],
-    ["with a new frame inside it", ({ client }) => client.emit("navigated", { frame: { parentId: "1" } }), 1],
-    ["closed", ({ client }) => client.emit("disconnect")],
-    ["reloaded by the player", ({ client }) => client.emit("load")],
-    ["on its way to a new page", ({ client }) => client.emit("navigated", { frame: {} })],
-    ["left alone because the rescue is switched off", ({ config }) => (config.crashRescue = false)],
-]) {
-    test(`a game ${what} while it saves: ${reloaded} reloads once the save got through`, async (t) => {
-        const watched = watch(t);
-        const { answers, reloads, wait } = watched;
-        let through;
-        answers.save = () => new Promise((resolve) => (through = resolve));
-        answers.stopped = async () => "pictures";
-        await wait(25_000);
-        answers.stopped = async () => false;
-        happens(watched);
-        through(true);
-        await wait(MINUTE);
-        assert.equal(reloads.length, reloaded);
-    });
-}
 
 // The page's own answer (core/frameWatch.js).
 test("the loop has ended only when the screen refreshes and the game doesn't", async (t) => {

@@ -176,23 +176,18 @@ Source: [Server Monitors](../src/modules/server/monitor.js).
 
 ## Bring a crashed game back, never a slow one
 
-Decision: the injector loads the game page again when its process died, when its picture loop has ended, or when its
-pictures are gone (the last two: two checks, 10 seconds apart). After two reloads less than 10 minutes apart it stops
-and says so.
+Decision: the injector loads the game page again when its process died, or when its picture loop has ended (two checks,
+10 seconds apart). After two reloads less than 10 minutes apart it stops and says so.
 
-Why: none of these heals by itself. In the first two nothing saves, so a reload loses nothing more; in the third the
-game still runs, so it saves first, and only a save that got through lets it be loaded again. Until then (offline, in a
-dungeon) it plays on unseen and the save is tried again every minute. Nothing is judged by time or by how the screen looks: the loop is
-asked, and lost pictures are told by a canvas of our own and a sample of the game's, painted before and empty now. So a
-slow, loading or saving game is never taken for a dead one.
+Why: neither state heals by itself, and nothing saves in it, so a reload loses nothing more. The loop is asked, not
+timed, so a slow, loading or saving game is never taken for a dead one.
 
-Alternative: heal the pictures in place. The cut frames could be cut again, but text, map layers and pictures the game
-painted itself exist nowhere else.
+Alternative: reload after a time without an answer, or when the picture stays white.
 
-Trade-off: a player who stays offline keeps the black screen until they load the game again themselves; the log says so. `injectorConfig.crashRescue` turns it off.
+Trade-off: a white picture whose loop still runs looks the same as loading, so it is left to the player.
+`injectorConfig.crashRescue` turns it off.
 
-Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js),
-[picture watch](../src/cheats/core/pictureWatch.js).
+Source: [Crash rescue](../src/modules/game/crashRescue.js), [frame watch](../src/cheats/core/frameWatch.js).
 
 ## Share Royal Guard behavior outside views
 

@@ -47,10 +47,9 @@ import { getHookFailures, installEarlyHooks } from "./core/hooks.js";
 // Every hook file in src/cheats/hooks/, found by the build (rollup.config.mjs)
 import "virtual:hooks";
 import { getAutomations } from "./core/automations.js";
-import { cloudSaveTrouble, saveNow } from "./core/cloudSave.js";
+import { cloudSaveTrouble } from "./core/cloudSave.js";
 import { checkSave, readSave, takeSaveCopy } from "./core/saveCopy.js";
 import { gameStopped } from "./core/frameWatch.js";
-import { picturesLost } from "./core/pictureWatch.js";
 // Every automation file in src/cheats/automations/, found by the build (rollup.config.mjs)
 import "virtual:automations";
 
@@ -124,10 +123,8 @@ window.checkSave = checkSave;
 // Cloud saves that no longer get through, for the game page's own bar
 window.cloudSaveTrouble = cloudSaveTrouble;
 
-// For the crash rescue: whether the game's picture loop has ended or its pictures are gone, and a save before a reload
+// Whether the game's picture loop has ended, for the crash rescue
 window.gameStopped = gameStopped;
-window.picturesLost = picturesLost;
-window.saveNow = saveNow;
 
 // Monitor API
 window.monitorWrap = (id, path) => monitor.wrap(id, path);

@@ -10,7 +10,7 @@
  * (src/modules/game/crashRescue.js) loads it again.
  */
 import { cheatConfig } from "./state.js";
-import { bEngine, events, gameContext, gga } from "./globals.js";
+import { events, gameContext, gga } from "./globals.js";
 import { defineHook } from "./hooks.js";
 
 const TELL_AGAIN_MS = 5000;
@@ -40,10 +40,8 @@ defineHook(
  * character would be saved over the real one. The game stops there, as without the guard.
  * The game clears PixelHelperActor at character select and while it writes the local save; a map fills it.
  */
-export const inPlay = () =>
+const inPlay = () =>
     !savingToCloud && !!gga.PixelHelperActor?.[0] && gga.FamilyValuesMap?.h.SwapPlayerStatus === "Login";
-
-export const atSelect = () => bEngine.scene?.name === "PlayerSelect";
 
 /**
  * Throw the error again outside the frame: it shows in the game's console, the injector's log and the help report as

@@ -48,7 +48,6 @@ function play(t, { crashRescue = true, freezeGuard = true } = {}) {
         Inspector: { enable: async () => {}, targetCrashed() {}, targetReloadedAfterCrash() {} },
         Page: {
             loadEventFired: on("load"),
-            frameNavigated: on("navigated"),
             reload: async () => {
                 game.reloads++;
                 load();
