@@ -77,13 +77,41 @@ export const restoreCopy = async (copy, select) => {
     return { ...answer, warning: cleared ? null : "Restored. Totals may be off. Refresh." };
 };
 
+// An item is its code, its amount and its stats, each in a list of its own: one line, put back together. An item without its
+// amount breaks the game's item bar, and one with another's stats keeps those.
+const ONE_LINE = {
+    ItemQuantity: "InventoryOrder",
+    ItemMap: "InventoryOrder",
+    LockedSlots: "InventoryOrder",
+    ChestQuantity: "ChestOrder",
+    ChestMap: "ChestOrder",
+    InvStorageUsed: "ChestOrder",
+    EquipmentQuantity: "EquipmentOrder",
+    EquipmentMap: "EquipmentOrder",
+    ObolEquippedMap: "ObolEquippedOrder",
+    ObolInventoryOrder: "ObolEquippedOrder",
+    ObolInventoryMap: "ObolEquippedOrder",
+    CogMap: "CogOrder",
+};
+const ITEM_LINES = new Set(Object.values(ONE_LINE));
+const inLines = (groups) => {
+    const lines = new Map();
+    for (const { key, changes } of groups) {
+        const line = ONE_LINE[key] ?? key;
+        lines.set(line, [...(lines.get(line) ?? []), ...changes]);
+    }
+    return [...lines].map(([key, changes]) => ({ key, changes }));
+};
+
 /** The compare's lines: the player's own changes by key, and the values the game moved by itself by key. */
 const sortGroups = (groups) => {
     const own = [];
     const itself = [];
-    for (const { key, changes } of groups) {
-        const mine = changes.filter((change) => !change.onItsOwn);
-        const moved = changes.filter((change) => change.onItsOwn);
+    for (const { key, changes } of inLines(groups)) {
+        let mine = changes.filter((change) => !change.onItsOwn);
+        let moved = changes.filter((change) => change.onItsOwn);
+        // Items whose amounts moved by themselves (loot): the amounts go back with the items.
+        if (mine.length && ITEM_LINES.has(key)) [mine, moved] = [changes, []];
         if (mine.length) own.push({ key, changes: mine });
         if (moved.length) itself.push({ key, changes: moved });
     }
