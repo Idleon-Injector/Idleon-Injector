@@ -216,7 +216,8 @@ const schematicsOf = (data) => {
             const bonus = bonusText(def[5])
                 .replace(/^\/hr\s+/, "")
                 .replace(/^X(\s+|$)/, "");
-            return name ? { index, name, bonus } : null;
+            // The list ends on a row the game hasn't written yet ("NameNameName").
+            return name && !/^(Name)+$/.test(name) ? { index, name, bonus } : null;
         })
         .filter(Boolean)
         .sort((a, b) => (order.get(a.index) ?? a.index + 1e4) - (order.get(b.index) ?? b.index + 1e4));

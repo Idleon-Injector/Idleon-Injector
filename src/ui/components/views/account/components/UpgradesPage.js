@@ -38,6 +38,7 @@ import {
     toInt,
     toNodes,
     useWriteStatus,
+    writeManyVerified,
     writeVerified,
 } from "../accountShared.js";
 import { EditableNumberRow } from "../EditableNumberRow.js";
@@ -78,7 +79,10 @@ import {
 const { div, h2, h3, img, input, label: labelTag, span } = van.tags;
 
 /** A number under a picture: in full below 100,000, shortened above it (3.48T), as on Cards. */
-export const amountText = (n) => (n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n));
+export const amountText = (n) => {
+    if (n < 0) return `-${amountText(-n)}`;
+    return n < 1e5 ? (Math.round(100 * n) / 100).toLocaleString("en-US") : largeFormatter(n);
+};
 /** A tile's quiet lines where one number doesn't say it. */
 export const noteLines = (...lines) => span({ class: "press-note" }, ...lines.map((line) => span(line)));
 // A field without a max shows its number in full, up to one too long to read, and − and + move it by one.
@@ -174,7 +178,7 @@ const SLICE = 40;
 /** The pick that changes every group of a tab. */
 const ALL = "all";
 /** A group's picture on the right, where the group to change is picked: as many stand on one line, up to five. */
-const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66, 66] : [56, 66]);
+const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66, 66] : n < 9 ? [56, 66] : [50, 66]);
 
 /**
  * @param {object} opts
@@ -258,7 +262,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * the ones `under` a word stand two to a line with that word over them, at the end; `says(value)` is what its box shows
  * where the bare number means nothing (-1, "Empty"). `min` 0 when
  * not given, `locked` the number that says it's locked: a tool for all leaves those out and gives none that number, `max` null for none, `limit` the most the save can take where the game has no max (it only refuses more), `about` a
- * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `steps`
+ * line over it for what it gives, `running` for an amount in the millions (− and + move it by what its tile shows), `missing`
+ * what it counts as while the game has no place for it yet (a crop never held: 0), so Undo can put it back, `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
  * runs in turn with the page's other saves, and resolves to the value). A `max` or `min` that depends on what the page holds
  * is a function.
@@ -719,7 +724,12 @@ export const UpgradesPage = ({
     // In turn with the page's other saves: the game ends on the last one, and a tool for all starts from what this one left.
     const save = async (thing, field, next) => {
         const saved = await inTurn(async () => {
-            const value = await (field.write ? field.write(next) : writeVerified(field.path, next));
+            const write = async () => {
+                if (field.missing === undefined) return writeVerified(field.path, next);
+                await writeManyVerified([{ path: field.path, value: next, missing: field.missing }]);
+                return next;
+            };
+            const value = await (field.write ? field.write(next) : write());
             if (!value?.cancelled) valueOf(thing, field).val = value;
             return value;
         });
@@ -919,7 +929,11 @@ export const UpgradesPage = ({
             entries: plan.filter(({ line }) => line.path),
             getTargetValue: ({ value }) => value,
             getValueState: ({ line }) => line.valueState,
-            getPath: ({ line }) => line.path,
+            // `missing`: what a value the game has no place for yet counts as, so Undo knows what to put back.
+            getWrites: ({ entry: { line }, currentValue, targetValue }) =>
+                Number(currentValue) === targetValue
+                    ? []
+                    : { path: line.path, value: targetValue, missing: line.field.missing },
         });
         let failed = null;
         for (const { line, value } of plan.filter(({ line }) => !line.path)) {
@@ -1113,7 +1127,7 @@ export const UpgradesPage = ({
         const many = all.length === 3 ? "is-three" : all.length > 3 && "is-many";
         return PressChoices({
             name: "Change all of",
-            className: joinClasses("press-jobs", words ? "is-words" : many),
+            className: joinClasses("press-jobs", words ? "is-words" : many, !words && all.length > 8 && "is-crowd"),
             options: all.map(({ id, label }, i) => ({
                 id,
                 art: words ? null : img({ alt: "", src: () => wholeIn(signs[i], box) }),

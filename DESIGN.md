@@ -931,7 +931,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **Characters are pictures of what they wear** (What you press shows on the right), as big as all of them fit. An outfit
   is picked as its picture; with no one pressed the same place is Give everyone, which asks before it replaces.
 - **The Wardrobe is a grid of goals** (What you press shows on the right): each ready-made set is a picture of what it is
-  for (a skill's sign or tool, the monster), or a line icon of what it raises where the game has none, with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
+  for (a skill's sign or tool, the monster, what stands for money or damage), with how much it raises the one stat it is for ("+180%"). The pictures stand at once and the numbers fill in after
   them, in places kept for them. Under the goals come "What <character> wears now" (Make it perfect, Save as a set) and
   Your sets.
 - **What a goal costs shows beside what it brings:** Also better in green, Gets worse in the soft red, the four biggest of
@@ -1067,7 +1067,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
   shows.
 - **Backups is for when something broke:** the picked one has Go back to this on top, then what is different now, what
   can be put back first. Going back replaces the whole save, so it asks in the note's place (`ToolsTray`), and nothing
-  under it moves. _test (save-copies-page)_
+  under it moves. _test (save-copies-page)_ "Your settings before 3.0" asks the same way, on its line.
+  _test (config-history-page)_
 - **A line's values are drawn once it is picked,** so a full log (300 actions, thousands of values) opens at once.
 - **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list,
   at its top; the line says "Not undone". A question it asks is gone once another line is picked.

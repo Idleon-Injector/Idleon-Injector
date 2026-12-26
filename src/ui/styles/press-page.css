@@ -169,7 +169,7 @@
     letter-spacing: 0;
 }
 /* BoxGrid: two names beside each other never read as one ("Heart Stamp Mana Stamp"). */
-[data-narrow-tiles] .press-grid--box .press-tile__name {
+[data-narrow-tiles] .press-grid--box .press-tile:not(.press-tile--small) .press-tile__name {
     padding: 0 2px;
 }
 /* One size for the whole grid. */
@@ -980,7 +980,11 @@
 .press-values__line {
     grid-row: 4;
     grid-column: 1 / -1;
-    height: 32px;
+    height: 32px; /* Max all can stand on this line too; the empty part must not take its clicks. */
+    pointer-events: none;
+}
+.press-values__line > * {
+    pointer-events: auto;
 }
 
 /* ---- The cheats under it ---- */
