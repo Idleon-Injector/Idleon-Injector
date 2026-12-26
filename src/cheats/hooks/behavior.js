@@ -3,14 +3,16 @@
  *
  * - randomFloatBetween, randomInt, randomFloat: RNG manipulation, the max VIP book, and better nuggets
  * - runLater: instant divine intervention
- * - runPeriodically: instant bubo poison
- * - createRecycledActor: no damage text; the "+n" popup of a bubble raised by automation bubbles
+ * - runPeriodically: instant bubo poison; statues turned into Zenith Clusters more often
+ * - createRecycledActor: no damage text; the "+n" popup of a bubble raised by automation bubbles; no sparks and
+ *   EXP popups for the balloons wide fastballoons uses on top
  */
 
 import { cheatConfig, cheatState } from "../core/state.js";
 import { behavior, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
 import { buyingBubble } from "../helpers/automation/bubbles.js";
+import { usingExtra } from "../helpers/fastBalloons.js";
 
 // Around: a forced roll replaces the game's random number, so the game's roll must not run.
 defineHook(
@@ -92,6 +94,24 @@ defineHook(
     }
 );
 
+// w7 fastclusters: every 5 s ActorEvents_713 turns each bag stack's statues into Zenith Clusters, 1M for one. A stack
+// holds 1B at most, so statues that drop faster than that wait on the ground. The timer runs 20 times as often and the
+// game's turn is every 20th; with the cheat on, every turn is.
+const CLUSTER_TURNS = 20;
+// Around: the timer's interval and callback are arguments, so they must change before the game schedules it.
+defineHook(
+    { id: "w7.fastclusters", target: () => behavior, method: "runPeriodically", around: true },
+    (callOriginal, interval, callback, actor) => {
+        if (interval !== 5e3 || actor?.behaviors?.behaviors?.[0]?.name !== "ActorEvents_713") return callOriginal();
+        let turn = 0;
+        const convert = function (...args) {
+            turn = (turn + 1) % CLUSTER_TURNS;
+            if (turn === 0 || cheatState.w7.fastclusters) callback.apply(this, args);
+        };
+        return callOriginal([interval / CLUSTER_TURNS, convert, actor]);
+    }
+);
+
 // Around: a damage number the game created would show, so it must never be created.
 defineHook(
     { id: "wide.nodmg", target: () => behavior, method: "createRecycledActor", around: true },
@@ -108,4 +128,11 @@ defineHook(
 defineHook(
     { id: "automation.bubbles", target: () => behavior, method: "createRecycledActor", around: true },
     (callOriginal) => (buyingBubble() ? null : callOriginal())
+);
+
+// Around: the sparks (38) and EXP popups (34) of the extra balloons wide fastballoons uses must never be created:
+// hundreds at once would slow the game. The first balloon of each turn keeps its own.
+defineHook(
+    { id: "wide.fastballoons", target: () => behavior, method: "createRecycledActor", around: true },
+    (callOriginal, type) => (usingExtra() && (type?.ID === 38 || type?.ID === 34) ? null : callOriginal())
 );
