@@ -273,7 +273,7 @@
 /* Undo keeps one place at the line's end; what the last undo said sits before it. */
 .change-group .account-row__controls {
     justify-content: flex-end;
-    min-width: 6.5rem;
+    min-width: 108px;
 }
 .change-group__reason {
     max-width: 16rem;
@@ -303,7 +303,7 @@
 }
 .change-group__button {
     justify-content: center;
-    min-width: 102px; /* Undo as wide as Undo all, so both stand in one column */
+    min-width: 108px; /* Undo and Undo all as wide as Put back, so all three stand in one column */
     gap: 6px;
 }
 .change-group.is-undone {
