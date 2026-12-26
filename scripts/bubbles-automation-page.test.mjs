@@ -58,6 +58,7 @@ test("Alchemy's tabs are Bubbles, Cauldrons, Vials and Sigils; its automation is
             ["Sneaking", "automation.sneaking"],
             ["Summoning", "automation.summoning"],
             ["Sushi Station", "automation.sushi"],
+            ["Advice Fish", "automation.advicefish"],
             ["Clickers", "automation.clickers"],
             ["Masterclasses", "automation.masterclasses"],
             ["Shops", "automation.shops"],

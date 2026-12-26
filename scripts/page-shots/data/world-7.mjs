@@ -28,6 +28,13 @@ const computed = {
         SushiDoublersOwned: 2,
     },
     _customBlock_Thingies: { LegendTalent_MaxLV: (i) => Number(GAME.LEGENDS[i][1]) },
+    // The Advice Fish as the game counts them, the last one still locked.
+    _customBlock_Spelunk: {
+        BigFishCost: (i) => 1.15 ** level(i, 20) * 10.01 ** Number(String(GAME.BIG_FISH[i]).split(",")[3] - 20),
+        BigFishBonuses: (i) => (Number(String(GAME.BIG_FISH[i]).split(",")[2]) * level(i, 20)) / (100 + level(i, 20)),
+        isBigFishUpgUnlocked: (i) => (i < 6 ? 1 : 0),
+        BigFishUpgLVREQ: (i) => 4000 + (300 + 50 * Math.max(0, i - 2)) * i,
+    },
 };
 
 export default () => ({

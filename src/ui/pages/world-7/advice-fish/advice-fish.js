@@ -8,23 +8,10 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { fishName, fishPicture } from "../../../components/views/account/adviceFish.js";
 import { bonusText, cleanName, toInt } from "../../../components/views/account/accountShared.js";
 
-// The fish all look the same, so each shows the thing its advice is about; one a game update brings shows the fish.
-const PICTURES = [
-    "skull:0", // mobs come back faster
-    "cave:ShopUpg4", // Stamina in Spelunking
-    "cave:ShopUpg12", // Spelunking by itself
-    "skull:4", // kills per kill
-    "page:ClassSwap", // Class EXP
-    "item:PeanutG", // golden food
-    "royal:0", // Royal Guardian
-];
-const FISH = "page:W7_fish";
-
 const fishOf = (raw) => (Array.isArray(raw) ? raw : String(raw ?? "").split(","));
-/** "Advice on Sleeping": what it is about is enough under a picture. */
-const shortName = (name) => cleanName(name).replace(/^Advice on /, "");
 /** What a level gives, as the game works it out: it nears the fish's own most as the level goes up. */
 const given = (most) => (level) => Math.round((100 * Number(most) * level) / (100 + level)) / 100;
 
@@ -35,9 +22,9 @@ const read = async () => {
         .map(fishOf)
         .map(([name, text, most], index) => ({
             id: String(index),
-            name: shortName(name),
+            name: fishName(name),
             full: cleanName(name),
-            picture: PICTURES[index] ?? FISH,
+            picture: fishPicture(index),
             words: upgradeWords(text, given(most)),
             fields: [{ path: `Spelunk[11][${index}]`, value: toInt(levels[index], { min: 0 }) }],
         }))
@@ -68,6 +55,7 @@ export default definePage({
     component: () =>
         UpgradesPage({
             title: "Advice Fish",
+            automation: { page: "automation.advicefish" },
             description: "The Big Fish and the level of what each one's advice gives.",
             what: "Big Fish",
             word: () => "Big Fish",
