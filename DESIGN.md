@@ -439,7 +439,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   all, Max all, Reset all, All to, the tray's tools) or a one-click wipe (Reset, Clear, Relock, × remove). Not after a
   switch or a row toggle (Omni Jade, 2×), the − / + beside a field, a step pick or a dropdown pick: using it again
   undoes it. A row with a switch and fields (Research's observations) follows the control that saved it. History >
-  Changes keeps every change with its own Undo (Lumi, #81).
+  Game keeps every change with its own Undo (Lumi, #81).
 - **Undo and the ✓ never cover a row's name.** In a row with a small line under the name they stand level with that line,
   at its right end.
 - **Undo all** comes up at the free right end of the tray's line, never over a control (`data-undo-at-end`). When the
@@ -1054,11 +1054,20 @@ and Wardrobe and the three Clickers stay sidebar entries.
 
 ### History (decided 2026-12-24)
 
-- **Three lists, one shape:** Changes, Save copies and Config history. From 1280 px the picked line's detail stands
+- **Three lists, one shape:** Game (what the pages saved), Backups (earlier saves) and Settings (the menu's own). Each
+  stands under its days. History opens Game right away. From 1280 px the picked line's detail stands
   beside the list, where Raw settings has its picked setting (`detailSide.js`), and stays in view while the page
   scrolls. Nothing in the list moves. In a smaller window it opens under its line.
 - **The newest change shows there** until another is picked; what the player touches there stays when a newer one comes.
-  Save copies says to pick one: a compare reads the whole save.
+  Backups says to pick one: a compare reads the whole save.
+- **A change is a picture and words:** what it is, then what it was and is ("4_Fiona · Chip slot 2", "Empty → Poker
+  Chip"). A shared page says its thing's name and picture (`tellPath`), a slot that holds a code is read in
+  `changeWords.js`. A value nobody has words for says "Changed". Never a path, a code or -1.
+- **What nobody did isn't listed** (the golden food the Wardrobe notes by itself), and Undo all sends only what its line
+  shows.
+- **Backups is for when something broke:** the picked one has Go back to this on top, then what is different now, what
+  can be put back first. Going back replaces the whole save, so it asks in the note's place (`ToolsTray`), and nothing
+  under it moves. _test (save-copies-page)_
 - **A line's values are drawn once it is picked,** so a full log (300 actions, thousands of values) opens at once.
 - **Undo and Undo all are as wide,** so they stand in one column. What a refused Undo says stands beside the list,
   at its top; the line says "Not undone". A question it asks is gone once another line is picked.

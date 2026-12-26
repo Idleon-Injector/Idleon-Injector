@@ -12,6 +12,7 @@
  * Set all in Max all's place (`setAll`), and a thing with more than its level brings its own right side (`detail`).
  */
 import van from "../../../../vendor/van-1.6.0.js";
+import { tellPath } from "../../../../services/changeWords.js";
 import { art, artReady, loadArt } from "../../../../services/gamePictures.js";
 import { tabRequest } from "../../../../menu/pageRegistry.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
@@ -412,6 +413,11 @@ export const usePressLevels = ({
         await loadPictures(all.map(pictureNow));
         pictures.val = all.some((thing) => art.get(pictureNow(thing)));
         for (const { index, level } of all) levels(index).val = level;
+        // What History calls a level saved here.
+        for (const thing of all) {
+            const at = path?.(thing);
+            if (at) tellPath(at, { name: thing.name, picture: pictureNow(thing) });
+        }
         for (const { id, things: own } of parts) for (const { index } of own) partOf.set(index, id);
         const made = tiles({
             key: parts.map(({ id, title, things }) => [id, title, things.map(({ level: _, ...own }) => own)]),
