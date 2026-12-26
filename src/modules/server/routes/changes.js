@@ -110,6 +110,9 @@ function createChangeLog() {
                 ...(entry.together === true && { together: true }),
                 // Runs on by itself (a plant's growth): Undo puts it back though it moved.
                 ...(entry.runs === true && { runs: true }),
+                // What the page knew of it, for History to say: its thing's name and picture, a value's word ({ name,
+                // picture, words: [[value, word]] }).
+                ...(entry.says && typeof entry.says === "object" && { says: entry.says }),
                 // The game hasn't answered yet.
                 waiting: true,
             };

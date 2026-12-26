@@ -649,6 +649,24 @@ test("an Undo's check for newer saves looks at each value a few times, however m
     }
 });
 
+test("the log keeps what the page knew of a value, and nothing that isn't an object", async () => {
+    const log = createChangeLog();
+    const says = { name: "Kitchen 1", picture: "town:Kitchen", words: [[1, "On"]] };
+    const writes = [A, B].map((path) => ({ path, value: 1 }));
+    const entries = [says, "Kitchen 1"].map((known, i) => ({
+        path: writes[i].path,
+        before: 0,
+        hasBefore: true,
+        character: null,
+        says: known,
+    }));
+    const send = async () => ({ status: 200, body: {}, landed: [true, true] });
+    await log.run({ change: { action: { id: "a" }, entries } }, writes, send);
+    const [first, second] = log.actions[0].entries;
+    assert.deepEqual(first.says, says);
+    assert.equal("says" in second, false);
+});
+
 // The steps that belong to a change (its stat update, then the food stacks worked out from it) go along with the write:
 // the injector does them once the values landed, so they are done with the page's connection gone too.
 const STATS = "wide wardrobestats";
