@@ -145,6 +145,39 @@ test("no two answers read the same", () => {
     }
 });
 
+test("everything is found by its own name, a page and its tabs among the first", () => {
+    const named = new Map();
+    for (const entry of menu) {
+        if (entry.target.fill || entry.kind === "Option") continue;
+        for (const name of new Set([entry.name ?? entry.label, entry.command].filter(Boolean)))
+            named.set(name, [...(named.get(name) ?? []), entry]);
+    }
+    const own = ({ command, target }) => command || JSON.stringify(target);
+    const lost = [];
+    for (const [name, entries] of named) {
+        const found = search(name).map(own);
+        for (const entry of entries) {
+            const at = found.indexOf(own(entry));
+            if (at < 0 || (at > 6 && !entry.kind && !entry.target.part)) lost.push(`${name}: ${own(entry)} at ${at}`);
+        }
+    }
+    assert.deepEqual(lost, []);
+});
+
+test("lines of one name on two tabs say which, and a name of one letter and a number is found", () => {
+    const tabs = [
+        { id: "well", label: "The Well" },
+        { id: "den", label: "The Den" },
+    ];
+    const page = { ...pageOf("Coral Reef"), tabs };
+    const lines = linesOf([["Fill Rate", "", "well"], ["Fill Rate", "", "den"], ["A-1", "", "den"], ["B-1"]], page);
+    assert.deepEqual(search("fill rate", lines).map(read), [
+        "Fill Rate / World 7 › Coral Reef › The Well",
+        "Fill Rate / World 7 › Coral Reef › The Den",
+    ]);
+    assert.deepEqual(search("a-1", lines).map(read), ["A-1 / World 7 › Coral Reef"]);
+});
+
 test("a mistyped word finds what the right one finds", () => {
     for (const [typed, right] of [
         ["menagerine", "menagerie"],

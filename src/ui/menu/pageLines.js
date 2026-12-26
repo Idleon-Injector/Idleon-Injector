@@ -28,14 +28,21 @@ export const placeEntries = van.derive(() => {
 /** What a line gives, when that is a name ("Drop Rate %") and not a sentence, or nothing much ("LV"). */
 const isName = (bonus) => bonus.length <= 34 && !bonus.includes(",") && /[a-z]{3}/i.test(bonus);
 
-/** A page's lines ([name, bonus, tab, pick]) as search entries: no blanks, and the same line only once. */
+/**
+ * A page's lines ([name, bonus, tab, pick]) as search entries: no blanks, and the same line only once. Two of one name on
+ * different tabs ("Bucket Fill Rate" of the Hole's Caverns) end with their tab, so they never read the same.
+ */
 export const linesToEntries = (lines, { world, system, page }) => {
     const where = placeOfPage(world, system, page);
     const entries = new Map();
-    for (const [name, bonus = "", tab, pick] of lines.filter((line) => line?.[0]))
+    const named = lines.filter((line) => line?.[0]);
+    const tabsOf = new Map();
+    for (const [name, , tab] of named) tabsOf.set(name, (tabsOf.get(name) ?? new Set()).add(tab));
+    const tabName = (id) => page.tabs?.find((tab) => tab.id === id)?.label;
+    for (const [name, bonus = "", tab, pick] of named)
         entries.set([name, bonus, tab, pick].join("|"), {
             label: name,
-            where,
+            where: tabsOf.get(name).size > 1 && tabName(tab) ? `${where} › ${tabName(tab)}` : where,
             ...(isName(bonus) ? { gives: bonus } : { description: bonus }),
             target: { world: world.id, page: page.id, tab, pick, part: name, bonus },
         });

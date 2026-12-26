@@ -118,6 +118,7 @@
         { "type": "squirrel", "want": ["World 5 › Gaming › Imports"] },
         { "type": "medallions", "want": ["Classes › Compass › Medallions"] },
         { "type": "wind walker", "want": ["Classes › Compass"] },
+        { "type": "items", "want": ["Account › Storage"] },
         { "type": "death bringer", "want": ["Classes › Grimoire"] },
         { "type": "bones", "want": ["Classes › Grimoire", "cheatConfig.w6.grimoire.GrimoireBoneQTYbase"] },
         { "type": "tachyons", "want": ["Classes › Tesseract", "cheatConfig.w6.arcane.ArcaneTachyonQTYbase"] },

@@ -462,6 +462,9 @@ const findAll = (index, entries, { needed, typed, all }, only) => {
     const out = new Map();
     const actions = typed.filter((word) => !needed.includes(word)).map((word) => findWord(index, word).hits);
     const oneLetter = needed.join("").length < 2;
+    // "bags on", the star sign "A-1": the small word is part of the name.
+    const hasSmall = all.length > typed.length;
+    const isWhole = (at) => hasSmall && index.own[at].names.some(({ joined }) => joined === all.join(" "));
     // "drop" is its command, not each of the thousands of things it drops.
     const has = (word, others) => others.some((other) => closeness(word, other));
     const isOnlyVerb = (verbs, cheat, { names: [fill, says] }, words) => {
@@ -487,7 +490,7 @@ const findAll = (index, entries, { needed, typed, all }, only) => {
             // One letter starts thousands of names of items and lines: it finds the pages and cheats it starts.
             if (
                 (only && !only(entry)) ||
-                (oneLetter && (entry.target.fill || isLine(entry) || entry.kind === "Setting"))
+                (oneLetter && (entry.target.fill || isLine(entry) || entry.kind === "Setting") && !isWhole(at))
             )
                 continue;
             const own = index.own[at];
@@ -508,9 +511,7 @@ const findAll = (index, entries, { needed, typed, all }, only) => {
                 bonus = Math.max(bonus, nameBonus(own, withActions) * 1.4);
                 for (const hits of actions) helped += 12 * (hits.get(at) ?? 0);
             }
-            // "bags on": the small word is part of the name.
-            if (all.length > typed.length && own.names.some(({ joined }) => joined === all.join(" ")))
-                [tier, bonus] = [TIERS.EXACT, 200];
+            if (isWhole(at)) [tier, bonus] = [TIERS.EXACT, 200];
             const isNamed = tier < TIERS.MENTION;
             // Codes: Raw settings by their description, Account Options by their slot.
             if (entry.kind === "Option" || entry.target.view === "RAW") tier = Math.max(tier, TIERS.RAW);
@@ -621,8 +622,11 @@ export const searchMenu = (entries, query, only = null, most = MAX_RESULTS) => {
             if (entry.kind && entry.kind !== "Setting") return hit;
             const onPage = (isPart(entry) || entry.kind === "Setting") && step >= TIERS.PLACED && step <= TIERS.PLACE;
             if (onPage && count(parts, entry.target.page ?? entry.target.cheat) > MAX_PARTS) return late(TIERS.PLACE);
+            // Pages and tabs of one name ("Upgrades") are each the thing itself, lines and settings are many.
+            if (!entry.kind && !isPart(entry)) return hit;
             const name = (given ? entry.gives : (entry.name ?? entry.label)).toLowerCase();
-            return step < TIERS.INSIDE && count(names, name) > MAX_SAME ? late(TIERS.INSIDE) : hit;
+            if (step >= TIERS.INSIDE || count(names, name) <= MAX_SAME) return hit;
+            return late(step === TIERS.EXACT ? TIERS.STARTS : TIERS.INSIDE);
         })
         .sort(byTier);
     return withOptions(index, entries, ranked, { query, only, most }).map(shown);
