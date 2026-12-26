@@ -878,7 +878,7 @@ const CogsTab = () => {
     const boardPane = div(
         { class: "cogs-scroll" },
         div(
-            { class: "cogs-board" },
+            { class: "cogs-board", "data-board": "" },
             div(
                 { class: "cogs-grid", role: "group", "aria-label": "Cog board" },
                 ...Array.from({ length: MAIN_SLOT_COUNT }, (_, i) => renderSlot(i))

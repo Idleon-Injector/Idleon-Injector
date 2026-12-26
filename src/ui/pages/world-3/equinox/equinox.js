@@ -18,8 +18,8 @@
  *   readComputed("dream", "UpgUnlocked", [0])  - number of unlocked upgrades
  *   readComputed("dream", "UpgMaxLV", [i])     - max level for upgrade i
  *
- * The bar, the penguins and the clouds showing now are a line of tiles, the upgrades two lines under them, seven to a line
- * as on the game's own screen. A pressed one shows on the right with its number and Fill bar or Complete; with none
+ * The bar and the penguins are a line of tiles, then the clouds showing now, each named by what it asks for, then the
+ * upgrades, seven to a line as on the game's own screen. A pressed one shows on the right with its number and Fill bar or Complete; with none
  * pressed the same place sets or maxes the upgrades (components/PressLevels.js).
  */
 
@@ -33,7 +33,6 @@ import { LevelNote, PressRun, usePressLevels } from "../../../components/views/a
 import { PressHead } from "../../../components/views/account/components/PressPage.js";
 import { PressAmount, BigPicture, SetAllLevels } from "../../../components/views/account/components/PressParts.js";
 import {
-    bonusText,
     cleanName,
     getOrCreateState,
     toInt,
@@ -48,6 +47,9 @@ const { div } = van.tags;
 const ACROSS = [7, 6, 5, 4, 3];
 // The game shows five clouds at most, one for each level of the first upgrade.
 const CLOUDS = 5;
+const CLOUDS_ACROSS = [5, 3, 2];
+// How big the game's cloud is.
+const CLOUD = [205, 125];
 // The clouds from this one on are drawn in their second colour.
 const SECOND_CLOUD = 36;
 const fmtInt = (value) => toInt(value, { mode: "floor" }).toLocaleString("en-US");
@@ -56,7 +58,7 @@ const upgradeWord = (n) => `upgrade${n === 1 ? "" : "s"}`;
 // An upgrade's description up to its first full stop: what it does, in the game's words, with the game's own numbers
 // ("Defeating a Random Event boss lowers Meal upgrade cost by -20%"); the rest is detail and jokes.
 const firstSentence = (raw) =>
-    cleanName(String(raw ?? "").split(/(?<=[.!?])_/)[0])
+    cleanName(String(raw ?? "").split(/(?<=[.!?])(?<!_Mr\.)_/)[0])
         .replace(/\s*@.*$/, "")
         // The game's mark before a number ("{5% Drop Rate").
         .replace(/\{/g, "")
@@ -243,8 +245,8 @@ const EquinoxTab = () => {
                 : div(
                       { class: "press-lines" },
                       PressHead({
-                          art: BigPicture(equinox.press, thing.picture),
-                          name: thing.name,
+                          art: BigPicture(equinox.press, thing.picture, thing.kind === "cloud" ? 0.5 : null),
+                          name: thing.number ?? thing.name,
                           lines:
                               thing.kind === "bar" ? [() => `Fills ${fmtInt(barRate.val)} an hour`] : linesFor(thing),
                       }),
@@ -294,15 +296,19 @@ const EquinoxTab = () => {
             });
             const clouds = nextClouds(meta.dreamChallengeArr, weeklyBoss).map((cloud, slot) => {
                 const row = toIndexedArray(meta.dreamChallengeArr[cloud] ?? []);
+                const task = firstSentence(row[0]);
+                // The game's own number for it: past the dreams it counts its Nightmares from 1.
+                const number = cloud < SECOND_CLOUD ? `Dream #${cloud + 1}` : `Nightmare ${cloud - SECOND_CLOUD + 1}`;
                 return {
                     index: `cloud:${cloud}`,
                     kind: "cloud",
                     cloud,
                     slot,
-                    // The game's own name for it: past the dreams it counts its Nightmares from 1.
-                    name: cloud < SECOND_CLOUD ? `Dream #${cloud + 1}` : `Nightmare ${cloud - SECOND_CLOUD + 1}`,
-                    // Its challenge first (the first sentence; the rest is the game's jokes), then its reward.
-                    lines: [bonusText(row[0]), cleanName(row[2])].filter(Boolean),
+                    // What it asks for, as the game writes it on the cloud; where it's counted is said on the right.
+                    name: task.replace(/,? as shown in .*$/, "") || number,
+                    number,
+                    lines: [task, cleanName(row[2])].filter(Boolean),
+                    search: `${number} ${task}`,
                     picture: `dream:${cloud < SECOND_CLOUD ? "Cloud" : "Cloud2"}`,
                     required: toInt(row[1], { mode: "floor" }),
                     level: 0,
@@ -334,8 +340,8 @@ const EquinoxTab = () => {
             const own = { level: 0, max: null };
             await equinox.show([
                 {
-                    title: "Bar and clouds",
-                    note: () => (cloudCount.val > 0 ? "" : "No clouds showing. Equinox Dreams opens more."),
+                    title: "Bar",
+                    note: () => "",
                     things: [
                         // The mirror the bar belongs to, as it stands in the game's town.
                         { ...own, index: "bar", kind: "bar", name: "Dream bar", picture: "town:Mirror" },
@@ -347,8 +353,14 @@ const EquinoxTab = () => {
                             lines: ["The bar fills 10% faster with each"],
                             picture: "mob:penguin",
                         },
-                        ...clouds,
                     ],
+                },
+                {
+                    title: "Clouds",
+                    note: () => (cloudCount.val > 0 ? "" : "None showing. Equinox Dreams opens more."),
+                    across: CLOUDS_ACROSS,
+                    whole: CLOUD,
+                    things: clouds,
                 },
                 { title: "Upgrades", things: upgradeThings },
             ]);
