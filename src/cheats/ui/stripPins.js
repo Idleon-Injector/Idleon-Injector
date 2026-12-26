@@ -81,7 +81,7 @@ export const PINS = {
     "automation orion": ["Buy switched-on Orion upgrades with feathers", "town:Owl", "Clickers", ""],
     "automation outposts": [
         "Collect every resource node with your depots and spend outpost points on switched-on upgrades",
-        "page:RGmapB1",
+        "page:RAupg42",
         "Outposts",
         "",
     ],
