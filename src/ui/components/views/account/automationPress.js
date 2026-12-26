@@ -199,7 +199,8 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     const page = { press, pictures, side: null };
     /** Every thing on the page now. */
     page.all = () => (void made.val, [...things.values()]);
-    page.detail = (tile) => things.get(tile).detail(page);
+    // A thing that is a switch itself (onPress) has nothing to open.
+    page.detail = (tile) => things.get(tile).detail?.(page) ?? div();
 
     // A thing whose picture follows a setting (a sushi of the tier typed) shows others than its tile was made with.
     const loadFollowing = () => {
@@ -225,8 +226,8 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
 
     /**
      * A grid of things: { id, name, picture ("kind:name", or a function), note, bare, trouble, search, detail(page),
-     * onTile(node), scale (its own step), whole (never cut) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
-     * there is room; `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
+     * onTile(node), scale (its own step), whole (never cut), draw(box) (its picture's URL, where it is several), onPress (it is a switch itself: PressTile's) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
+     * there is room; `field`: nine to a line at any width, as a farm's plots; `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
      * Fire), and a thing's own picture stands on the right. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
      */
     page.group = (
@@ -235,17 +236,20 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
             small = false,
             three = false,
             nine = false,
+            field = false,
             words = false,
             box: most = small ? SMALL : box,
             scale: step = scale,
         } = {}
     ) => {
-        const tileWide = (width) => tileWidth(width, { three, most: nine ? 9 : 8 });
+        const tileWide = (width) => (field ? (width - 8 * GAP) / 9 : tileWidth(width, { three, most: nine ? 9 : 8 }));
         const ids = van.state([]);
         const pictureOf = (thing) => resolveValue(thing.picture) || null;
         const own = van.derive(() => {
             const { width } = press.room.val;
-            return small || !width ? most : [Math.min(most[0], Math.floor(tileWide(width)) - 6), most[1]];
+            if (small || !width) return most;
+            const wide = Math.min(most[0], Math.floor(tileWide(width)) - 6);
+            return [wide, field ? Math.round((most[1] * wide) / most[0]) : most[1]];
         });
         // One step for the whole grid, so its pictures are as big as in the game beside each other: the biggest one at
         // which nearly all of them fit. One that is bigger still takes its own.
@@ -272,7 +276,7 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
         const node = BoxGrid({
             box: () => own.val,
             className: joinClasses(
-                small ? "auto-small" : three ? "auto-three" : nine && "auto-nine",
+                small ? "auto-small" : three ? "auto-three" : field ? "auto-plots" : nine && "auto-nine",
                 words && "auto-words"
             ),
         });
@@ -284,11 +288,12 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
                 name: thing.name,
                 note: () => thing.note?.(tileWide(press.room.val.width)) ?? span(),
                 picture: pictureOf(thing) ?? "",
-                art: () => paint(thing),
+                art: () => (thing.draw ? thing.draw(own.val) : paint(thing)),
                 search: thing.search ?? "",
                 failed: () => thing.trouble?.says() ?? "",
                 bare: () => thing.bare?.() ?? false,
                 small,
+                onPress: thing.onPress ?? null,
             });
             // A word too long for a narrow tile takes a smaller size instead of breaking.
             if (LONG_WORD.test(thing.name)) tile.setAttribute("data-long-word", "");

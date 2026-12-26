@@ -169,6 +169,7 @@ export const WORLDS = [
             "Cooking",
             "Gaming",
             "Fountain",
+            "Farming",
             "Sneaking",
             "Summoning",
             "Sushi Station",

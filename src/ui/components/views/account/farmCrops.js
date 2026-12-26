@@ -39,7 +39,7 @@ export const CROP_NAMES = [
     // Medal: numbers on the wiki too.
 ];
 
-/** The game's seeds (cList.SeedInfo): [{ name, first, last }], the ids of the first and last crop each one grows. */
+/** The game's seeds (cList.SeedInfo): [{ name, first, last, level }], the ids of the first and last crop each one grows. */
 export const readSeeds = async () =>
     toIndexedArray((await readCList("SeedInfo")) ?? []).map((raw) => {
         const seed = toIndexedArray(raw ?? []);
@@ -47,6 +47,7 @@ export const readSeeds = async () =>
             name: normalCase(seed[0] ?? "Seed"),
             first: toInt(seed[2], { min: 0 }),
             last: toInt(seed[3], { min: 0 }),
+            level: toInt(seed[4], { min: 0 }), // the Farming level it asks for
         };
     });
 

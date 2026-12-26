@@ -260,6 +260,7 @@ const FarmingPage = () => {
     const isField = (tab) => tab === "plots";
     return UpgradesPage({
         title: "Farming",
+        automation: { page: "automation.farming" },
         description: "The field, Land Rank, crops, the markets and stickers.",
         page: "w6.farming",
         rootClass: "farming-tab",

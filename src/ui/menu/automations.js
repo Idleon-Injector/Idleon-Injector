@@ -14,7 +14,6 @@ const BUYS = "Buys the upgrades you picked";
  * - `does`: its line until it has done something.
  */
 export const AUTOMATIONS = {
-    "automation farming": { place: "Farming", page: "overview", does: "Grows your crops and harvests them" },
     "automation pets": {
         place: "Pets",
         size: 46, // his picture is small: this draws it as large as the others
@@ -63,6 +62,7 @@ export const AUTOMATIONS = {
         does: "Harvests and digs while the garden is open",
     },
     "automation fountain": { place: "Fountain", page: "fountain", does: BUYS },
+    "automation farming": { place: "Farming", page: "farming", does: "Grows your crops and harvests them" },
     "automation sneaking": { place: "Sneaking", page: "sneaking", does: BUYS },
     "automation summoning": { place: "Summoning", page: "summoning", does: BUYS },
     "automation summonplay": {

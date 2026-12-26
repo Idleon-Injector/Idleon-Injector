@@ -359,6 +359,8 @@ const breakable = (name) =>
  *   with the name and the number beside it
  * @param {string} [opts.warning] what is risky about changing it: a small mark at rest, the words once it is pressed
  * @param {() => boolean} [opts.hidden] while the game doesn't show it either (a dream cloud not reached yet)
+ * @param {() => void} [opts.onPress] for a tile that is a switch itself, off while it is `bare` (a farm's plot, in or out): a
+ *   press does this and opens nothing
  */
 export const PressTile = ({
     press,
@@ -374,6 +376,7 @@ export const PressTile = ({
     small = false,
     warning = "",
     hidden = null,
+    onPress = null,
 }) => {
     const near = van.state(false);
     const called = () => (typeof name === "function" ? name() : name);
@@ -394,10 +397,12 @@ export const PressTile = ({
                         failed() && "is-failed",
                         bare() && "is-bare"
                     ),
-                "aria-pressed": () => String(press.open.val === id),
+                "aria-pressed": () => String(onPress ? !bare() : press.open.val === id),
                 "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
+                ...(onPress && { onkeydown: ignoreHeldKey }),
                 onclick: (e) => {
+                    if (onPress) return onPress();
                     press.toggle(id);
                     // From the keyboard (a click no pointer made) the keys go on in what it opened.
                     if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
@@ -424,7 +429,7 @@ export const PressTile = ({
     press.tiles.set(id, tile);
     press.watch(node, tile);
     // The menu's search opens what it found.
-    node.addEventListener("searchfound", () => press.open.rawVal === id || press.toggle(id));
+    if (!onPress) node.addEventListener("searchfound", () => press.open.rawVal === id || press.toggle(id));
     return node;
 };
 
