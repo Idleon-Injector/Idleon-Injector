@@ -35,10 +35,13 @@ const SHORT_UNDER = 640;
 const AT_ONCE = 2;
 /** The pressed things whose right side is kept, the last ones pressed: all of a page's would add up to thousands of nodes. */
 const KEPT = 12;
-/** The cheats stand no lower than this part of the right side; a thing with more than that scrolls over them. */
+/** The cheats stand no lower than this part of the right side, or at its end where a page's things need more over them. */
 const LOWEST = 0.62;
-/** The most things measured ahead for how tall the right side gets. */
-const MEASURED = 24;
+/** px under the cheats (.press-side's own padding). */
+const FOOT = 24;
+/** The most things measured ahead for how tall the right side gets, and how many a frame (about 1 ms each). */
+const MEASURED = 96;
+const MEASURED_AT_ONCE = 12;
 
 // The pictures asked for while `pictureOf` runs.
 let asked = null;
@@ -780,6 +783,9 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     let scroller = null;
     let measured = "";
     let headRoom = 0; // px, the tallest words over the fields among those measured (keepRoom)
+    let need = 0; // px, the tallest of those measured
+    let shown = 0; // px, the tallest it showed
+    let cheatsTall = 0; // px, from the stage's end to the cheats' end
     const measure = () => {
         const box = page();
         if (!box?.clientWidth) {
@@ -816,7 +822,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             // Which numbers take the room of their − and + (press-page.css).
             box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
-            headRoom = 0;
+            headRoom = need = shown = cheatsTall = 0;
             stage.classList.remove("has-head-room");
             press.sheet.val = sheet;
             press.sizes.val = sizes;
@@ -845,20 +851,42 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     requestAnimationFrame(start);
 
     // The cheats under it, and a sheet's top, keep their place: the stage stays as tall as the tallest it showed. One that
-    // would push the cheats out of sight scrolls in the room there is.
-    const lowest = () => (press.sheet.rawVal ? Infinity : Math.round(side.clientHeight * LOWEST));
-    const grow = (height) => {
+    // would push the cheats out of sight scrolls in the room there is: LOWEST of the side's height, or, on a page whose
+    // things need more, all the cheats leave free. That is settled from the things measured, before the cheats come up,
+    // never by the one pressed, or the cheats would move under it.
+    const lowest = () => {
+        if (press.sheet.rawVal) return Infinity;
+        const part = Math.round(side.clientHeight * LOWEST);
+        return need > part ? Math.min(need, Math.max(part, side.clientHeight - cheatsTall - FOOT)) : part;
+    };
+    // Whole pixels up: half a one over what is kept would move the cheats by it.
+    const tallestIn = (box) =>
+        Math.max(0, ...[...box.children].map((node) => Math.ceil(node.getBoundingClientRect().height)));
+    const grow = () => {
+        const height = tallestIn(stage);
+        if (cheats.offsetHeight)
+            cheatsTall = Math.max(
+                cheatsTall,
+                cheats.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom
+            );
+        shown = Math.max(shown, height);
         const most = lowest();
-        const tall = Math.min(height, most);
-        if (tall > (parseFloat(stage.style.minHeight) || 0)) stage.style.minHeight = `${tall}px`;
-        const scrolls = height > most + 1 && cheats.childElementCount > 0;
+        const tall = Math.min(Math.max(need, shown), most);
+        stage.style.minHeight = tall > 0 ? `${tall}px` : "";
+        const scrolls = height > most && cheats.childElementCount > 0;
         stage.classList.toggle("is-long", scrolls);
         stage.style.maxHeight = scrolls ? `${most}px` : "";
     };
-    const grew = new ResizeObserver(() => grow(Math.max(...[...stage.children].map((node) => node.offsetHeight))));
-    // And as tall as the page's things will need, from the start: of each of its grids the first one, the last one and the
-    // six with the most words, built unseen.
-    // ponytail: a taller one between them still moves the cheats, once; measure every thing if a page shows it.
+    let wasTall = 0;
+    const grew = new ResizeObserver(() => {
+        grow();
+        // A page whose tiles were there before its read shows only now: until then there was nothing to measure.
+        if (side.clientHeight && !wasTall) keepRoom();
+        wasTall = side.clientHeight;
+    });
+    // And as tall as the page's things will need, from the start: built unseen, of each of its grids in turn the first one,
+    // the last one and those with the most words.
+    // ponytail: on a page of more than MEASURED things a taller one with few words still moves the cheats, once.
     const usual = () => {
         const grids = new Map();
         for (const [id, { node }] of press.tiles) {
@@ -866,15 +894,32 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             if (node.isConnected)
                 grids.set(grid, [...(grids.get(grid) ?? []), { id, words: node.getAttribute("data-search") ?? "" }]);
         }
-        const picks = [...grids.values()].flatMap((own) => [
-            own[0].id,
-            own[own.length - 1].id,
-            ...[...own]
-                .sort((a, b) => b.words.length - a.words.length)
-                .slice(0, 6)
-                .map(({ id }) => id),
+        const lists = [...grids.values()].map((own) => [
+            own[0],
+            own[own.length - 1],
+            ...[...own].sort((a, b) => b.words.length - a.words.length),
         ]);
-        return [...new Set(picks)].slice(0, MEASURED);
+        const picks = new Set();
+        for (let i = 0; picks.size < MEASURED && lists.some((own) => i < own.length); i++)
+            for (const own of lists) if (own[i]) picks.add(own[i].id);
+        return [...picks].slice(0, MEASURED);
+    };
+    const measureThings = (ids) => {
+        const [trial] = buildNodes(() =>
+            div(
+                { class: "press-side__trial", "aria-hidden": "true" },
+                ...ids.map((id) => div({ class: "press-side__one" }, detail(id)))
+            )
+        );
+        stage.append(trial);
+        // First the words over the fields: with the same room for all, the fields stand in one place.
+        headRoom = Math.max(headRoom, ...[...trial.querySelectorAll(".press-head")].map((node) => node.offsetHeight));
+        stage.style.setProperty("--head-room", `${headRoom}px`);
+        stage.classList.toggle("has-head-room", headRoom > 0);
+        need = Math.max(need, tallestIn(trial));
+        trial.remove();
+        need = Math.max(need, tallestIn(stage));
+        grow();
     };
     let asked = 0;
     const keepRoom = () => {
@@ -882,27 +927,15 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         requestAnimationFrame(() => {
             if (mine !== asked) return;
             const ids = visible(side) && !press.sheet.rawVal ? usual() : [];
-            if (ids.length) {
-                const [trial] = buildNodes(() =>
-                    div(
-                        { class: "press-side__trial", "aria-hidden": "true" },
-                        ...ids.map((id) => div({ class: "press-side__one" }, detail(id)))
-                    )
-                );
-                stage.append(trial);
-                // First the words over the fields: with the same room for all, the fields stand in one place.
-                headRoom = Math.max(
-                    headRoom,
-                    ...[...trial.querySelectorAll(".press-head")].map((node) => node.offsetHeight)
-                );
-                stage.style.setProperty("--head-room", `${headRoom}px`);
-                stage.classList.toggle("has-head-room", headRoom > 0);
-                const tallest = Math.max(...[...trial.children].map((node) => node.offsetHeight));
-                trial.remove();
-                const most = Math.min(tallest, lowest());
-                if (most > (parseFloat(stage.style.minHeight) || 0)) stage.style.minHeight = `${most}px`;
-            }
-            if (ids.length || press.sheet.rawVal) roomKept.val = true;
+            if (!ids.length && !press.sheet.rawVal) return;
+            const next = () => {
+                if (mine !== asked) return;
+                if (ids.length) measureThings(ids.splice(0, MEASURED_AT_ONCE));
+                // Once they need all the room there is, no other can need more of it.
+                if (ids.length && need < side.clientHeight - cheatsTall - FOOT) requestAnimationFrame(next);
+                else roomKept.val = true;
+            };
+            next();
         });
     };
     van.derive(() => {
@@ -912,7 +945,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     });
     // A page whose things never come doesn't keep its cheats.
     setTimeout(() => (roomKept.val = true), 4000);
-    grew.observe(stage);
+    [stage, side, cheats].forEach((node) => grew.observe(node));
 
     // ---- Tab reaches one tile: the open one, or the one the keys were on last. ----
     // The tiles as they stand on the page: one part's, made again, are the last in press.tiles.

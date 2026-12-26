@@ -640,7 +640,8 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   switch's (`PressRun`): its word, what it stands at under it, the button at the line's end. Why it failed stands over
   that line. _test (press-levels)_
 - **The page's cheats keep one place,** whatever is pressed: the right side measures the page's things ahead and keeps the
-  room of the tallest, up to a little over half the window; a taller one scrolls in that room. _test (press-side)_
+  room of the tallest: a little over half the window, or, where they need more, all the cheats leave free. A taller one
+  scrolls in that room. _test (press-side)_
 - **A cheat's row beside a page** has its name, its command and its switch on the column's lines; the ground of the one
   pointed at reaches 14 px past them on both sides. Autostart and the pin share the command's line, before the switch.
 - **A cheat opened there keeps those lines** (2026-12-26): the arrow back, the names, the fields and the switch, which
