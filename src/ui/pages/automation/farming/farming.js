@@ -26,7 +26,7 @@ import {
 } from "../../../components/views/account/automationPress.js";
 import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
 import { PickInPlace } from "../../../components/views/account/components/PickInPlace.js";
-import { notSaved } from "../../../components/views/account/components/PressPage.js";
+import { layersIn, notSaved } from "../../../components/views/account/components/PressPage.js";
 import { RIPE } from "../../../components/views/account/farmBeds.js";
 import { cropsOf, readSeeds } from "../../../components/views/account/farmCrops.js";
 
@@ -34,6 +34,12 @@ const { div, p, span } = van.tags;
 
 const CHEAT = "automation farming";
 const WIDTH = 9; // plots to a line of the farm
+const PLANT = [86, 78]; // a plant's picture, px of the game
+const HANGING = [
+    [14, 26],
+    [46, 22],
+    [30, 10],
+]; // where a ripe one's crops hang on it, 20 px each
 const MEDAL = 6; // the Medal seed: not by Farming level
 const NONE = "-1"; // no crop picked: the plots stay as they are
 
@@ -44,7 +50,7 @@ const FarmingAutomationTab = () => {
     const plots = new Map(); // plot number -> state of { seed, crop, grown }
     const cropPictures = van.state(false);
     const page = useAutomationPress();
-    const grid = page.group("plots", { field: true });
+    const grid = page.group("plots", { field: true, box: [116, 105] });
     const body = div(grid.node);
 
     // ---- The plots: in, or left out ----
@@ -78,12 +84,19 @@ const FarmingAutomationTab = () => {
             if (crop === null) return "Empty";
             return grown >= 1 ? "Ripe" : `${Math.floor(grown * 100)}%`;
         };
+        const plant = () => {
+            const { seed, grown } = now.val;
+            return `farm-plant:${seed < 0 ? 0 : 6 * seed + 1 + Math.floor(grown * RIPE)}`;
+        };
         return {
             id: number,
             name: `Plot ${number}`,
-            picture: () => {
-                const { seed, grown } = now.val;
-                return `farm-plant:${seed < 0 ? 0 : 6 * seed + 1 + Math.floor(grown * RIPE)}`;
+            picture: plant,
+            draw: ([width, height]) => {
+                const { crop, grown } = now.val;
+                const crops = grown >= 1 ? HANGING.map(([x, y]) => [`crop:${crop}`, x, y]) : [];
+                const fit = Math.min(width / PLANT[0], height / PLANT[1]);
+                return layersIn([[plant(), 0, 0], ...crops], PLANT, [width, height], fit < 1 ? fit : null);
             },
             note: (width) => span(isOut(number) ? (width < 60 ? "Out" : "Left out") : growth()),
             search: () => cropName(now.val.crop),
@@ -123,11 +136,21 @@ const FarmingAutomationTab = () => {
             const things = numbers.sort((a, b) => line(b) - line(a) || a - b).map(plotThing);
             await page.ready([...new Set(things.map(({ picture }) => picture()))]);
             grid.show(things);
-            // After the first read: the pick's crops, a strip at a time.
+            // After the first read, a strip at a time: the plots' own crops and the picked one, then the pick's.
             if (read)
                 void loadPictures(
                     "crop",
-                    [String(automation.farmingFinalCrop), ...crops.val.map(({ id }) => String(id))],
+                    [
+                        ...new Set(
+                            [
+                                ...rows.map(({ crop }) => crop),
+                                automation.farmingFinalCrop,
+                                ...crops.val.map(({ id }) => id),
+                            ]
+                                .filter((id) => id >= 0 && id !== null)
+                                .map(String)
+                        ),
+                    ],
                     cropPictures
                 );
         },
@@ -178,7 +201,12 @@ const FarmingAutomationTab = () => {
                     span(nameNow())
                 ),
             options: () => [
-                { id: NONE, label: "Nothing", note: "Leaves the plots as they are" },
+                {
+                    id: NONE,
+                    label: "Nothing",
+                    note: "Leaves the plots as they are",
+                    art: () => cropArt(NONE, 28, 24), // keeps its room
+                },
                 ...crops.val.map((crop) => ({
                     id: String(crop.id),
                     label: crop.name,
@@ -199,11 +227,11 @@ const FarmingAutomationTab = () => {
         const row = div(
             { class: "auto-crop" },
             div({ class: "press-pick-line" }, span({ class: "press-field__word" }, "Then grow"), pick.opener),
+            pick.panel,
             p(
                 { class: () => joinClasses("press-switch__note", reason.val && "is-failed"), role: "status" },
-                () => reason.val || "On every plot, once all your crops have the goal"
-            ),
-            pick.panel
+                () => reason.val || "On every plot, once every crop has the goal"
+            )
         );
         row.setAttribute("data-change-label", "Farming · Then grow");
         return row;
@@ -214,7 +242,8 @@ const FarmingAutomationTab = () => {
     return AutomationPress({
         page,
         title: "Farming",
-        description: "Grows every crop you have to your best GMO upgrade's goal, then the crop you pick.",
+        description:
+            "Grows every crop you have to your best GMO upgrade's goal, then the crop you pick. Press a plot to leave it out.",
         total: AutomationStats(() => (stats.val ? [[heldText(stats.val.instagrows), "Instagrows"]] : [])),
         what: "the farm",
         name: "Plot",
@@ -223,10 +252,7 @@ const FarmingAutomationTab = () => {
                 tab,
                 bulk,
                 word: (n) => (n === 1 ? "plot" : "plots"),
-                where: () => {
-                    const out = grid.things().filter((plot) => plot.bare()).length;
-                    return out ? `${out} left out` : "Press one to leave it out";
-                },
+                where: () => `${grid.things().filter((plot) => !plot.bare()).length} in use`,
                 things: grid.things,
                 settings: [
                     CropLine(),
@@ -238,9 +264,9 @@ const FarmingAutomationTab = () => {
                     }),
                     SettingSwitch({
                         setting: beans,
-                        word: "Harvest it for beans",
+                        word: "Harvest the picked crop",
                         thing: "Farming",
-                        note: "Off, the picked crop keeps overgrowing",
+                        note: "For magic beans, when it gives the most",
                     }),
                 ],
                 resave: skip.resave,

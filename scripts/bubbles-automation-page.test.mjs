@@ -55,6 +55,7 @@ test("Alchemy's tabs are Bubbles, Cauldrons, Vials and Sigils; its automation is
             ["Cooking", "automation.cooking"],
             ["Gaming", "automation.gaming"],
             ["Fountain", "automation.fountain"],
+            ["Farming", "automation.farming"],
             ["Sneaking", "automation.sneaking"],
             ["Summoning", "automation.summoning"],
             ["Sushi Station", "automation.sushi"],
