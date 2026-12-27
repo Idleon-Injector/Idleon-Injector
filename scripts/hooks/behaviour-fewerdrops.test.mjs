@@ -150,6 +150,20 @@ test("in a long fight an item once seen stays in sight, every pile shows, and fe
     }
 });
 
+test("an actor reused for a new drop before the next frame counts as a new item", () => {
+    floor = items(200);
+    frame();
+    for (let time = 1; time < 100; time++) {
+        const actor = floor.find((one) => one.visible);
+        actor.drop._CollectedStatus = 2; // on its way to the player
+        frame();
+        actor.drop._CollectedStatus = 0;
+        actor.createTime = time;
+        frame();
+        assert.equal(seen(), 60);
+    }
+});
+
 test("free room goes to the pile with the fewest in sight", () => {
     floor = items(200, "Copper");
     frame();

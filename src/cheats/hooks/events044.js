@@ -20,7 +20,7 @@ defineHook({ id: "wide.autoloot", target: () => events(44).prototype, method: "i
 
 // A normal floor stays below this. Each item drawn costs about 15 µs a frame, so 250 of them take a fifth of the frames.
 const DRAWN_ITEMS = 60;
-const onFloor = new Set(); // the items lying there, oldest first
+const onFloor = new Map(); // the items lying there, oldest first, each with the time it fell
 const drawn = new Set(); // those of them the player has seen
 const hidden = new Set();
 let failing = false;
@@ -42,15 +42,20 @@ function hideCrowd() {
     // The game's list decides: a map change empties it without marking the old map's items as gone.
     const items = behavior.getActorsOfType(behavior.getActorType(44));
     const lying = new Set(items.filter((item) => item && !item.dead && !item.recycled));
-    for (const known of [onFloor, drawn]) for (const item of known) if (!lying.has(item)) known.delete(item);
-    for (const item of lying) onFloor.add(item);
+    for (const [item, time] of onFloor) {
+        // Another time: picked up since the last frame, and its actor reused for a new drop.
+        if (lying.has(item) && item.createTime === time) continue;
+        onFloor.delete(item);
+        drawn.delete(item);
+    }
+    for (const item of lying) if (!onFloor.has(item)) onFloor.set(item, item.createTime);
     const crowd = new Set();
     if (!cheatConfig.fewerDrops) drawn.clear();
-    else if (onFloor.size <= DRAWN_ITEMS) for (const item of onFloor) drawn.add(item);
+    else if (onFloor.size <= DRAWN_ITEMS) for (const item of lying) drawn.add(item);
     else {
         const piles = new Map();
         let room = DRAWN_ITEMS;
-        for (const item of onFloor) {
+        for (const item of onFloor.keys()) {
             const drop = item.behaviors.getBehavior("ActorEvents_44");
             // Always drawn: dungeon items (part of the room), one being picked up (it flies to the player), and what the
             // player dropped by hand (it would look lost).
