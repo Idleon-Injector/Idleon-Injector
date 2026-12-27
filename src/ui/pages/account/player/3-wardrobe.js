@@ -1080,9 +1080,13 @@ const WardrobePage = () => {
     const places = new Map();
     const doingHere = (id) => {
         const here = div({ class: "wardrobe-doing" });
-        places.set(id, here);
-        // Made while it is open: the side is new since the goals are others.
-        if (id === press.open.rawVal) here.append(doing);
+        // A side is also built unseen, to measure it or to drop the one before (PressSide): the buttons stay off that one.
+        queueMicrotask(() => {
+            if (!side.contains(here)) return;
+            places.set(id, here);
+            // Made while it is open: the side is new since the goals are others.
+            if (id === press.open.rawVal && doing.parentNode !== here) here.append(doing);
+        });
         return here;
     };
 
