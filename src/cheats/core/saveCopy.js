@@ -75,6 +75,9 @@ const NO_ITEM = new Set(["Blank", "LockedInvSpace"]);
 // version 144), and the game reads them as 0.
 // ponytail: grown from what real saves show; add a key here when its gaps turn out to be the game's own.
 const GAPS_BY_DESIGN = new Set(["Holes"]);
+// Lists longer than what the game keeps in them: CauldronInfo[6] holds the 4 liquids, and nothing after them counts (the
+// game stops at 4 and reads an empty place as 0). By path, the length that counts.
+const USED_LENGTH = new Map([["CauldronInfo[6]", 4]]);
 // A check lists this many problems; the rest are only counted.
 const PROBLEMS_SHOWN = 60;
 // The scenes the game treats as having no player (helpers/wardrobe/perfect.js has the same two).
@@ -239,7 +242,8 @@ export function checkSave() {
                 const shape =
                     Array.isArray(filled[0]) && JSON.stringify(filled[0], (k, v) => (typeof v === "number" ? 0 : v));
                 const like = shape && /^[[\]0,]+$/.test(shape) && shape.length <= 80 ? `A filled one: ${shape}` : "";
-                for (let i = 0; i < node.length; i++)
+                const used = USED_LENGTH.get(buildPath(keys)) ?? node.length;
+                for (let i = 0; i < used; i++)
                     if (node[i] === null || node[i] === undefined)
                         add(buildPath([...keys, String(i)]), "is empty", like);
             }
