@@ -100,8 +100,8 @@ export async function fetchCheatsData() {
 export const petPictureUrl = (id) => `${API_BASE}/game/pet-picture?id=${id}`;
 
 /**
- * A pet's idle frames from the running game: `{ png, width, height, durations }`, the frames side by side; null with no
- * game, no picture, or a canvas the game won't hand over.
+ * A pet's idle frames from the running game: `{ png, width, height, durations }`, the frames side by side; `{ again }` when
+ * they can still come; null with no game, no picture, or a canvas the game won't hand over.
  */
 export async function fetchPetFrames(id) {
     return _request(`/game/pet-frames?id=${id}`);
@@ -120,7 +120,7 @@ export async function fetchMobFrames(key) {
  * "royal": 3; "skull": 0 to 7, the Death Note's, and 8, the Celestial Skull; "dot": the world map's, open; "page" and "town": the pages' own
  * pictures, ClassIcons49, Doggy; "background": a
  * world's or its map, one at a time, 6bg, UImap1) from the running game's files, side by side: `{ png, pictures }`, each name's
- * `{ x, width, height }` in the strip or null; null with no game or no picture.
+ * `{ x, width, height }` in the strip or null, with `again` when some can still come; null with no game or no picture.
  */
 export async function fetchGamePictures(kind, names) {
     return _request(`/game/pictures?kind=${encodeURIComponent(kind)}&names=${encodeURIComponent(names.join(","))}`);

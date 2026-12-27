@@ -6,7 +6,8 @@ import TinyRouter from "../src/modules/server/tinyRouter.js";
 import { importRepo, loadUi } from "./known-bugs/index.mjs";
 
 await loadUi(new TinyRouter());
-const { art, loadArt, watchPictures } = await importRepo("src/ui/services/gamePictures.js");
+const { art, artReady, loadArt, watchPictures } = await importRepo("src/ui/services/gamePictures.js");
+const { setClosedInGame } = await importRepo("src/ui/state/onScreen.js");
 const { reloadPlace, startChangeLog } = await importRepo("src/ui/services/changeLog.js");
 const { running } = await importRepo("src/ui/services/api.js");
 const { useAccountLoad } = await importRepo("src/ui/components/views/account/accountLoadPolicy.js");
@@ -26,21 +27,34 @@ const useClock = (t) => {
         }
     };
 };
-/** The game's strips: `failing` names the pictures the card doesn't hand over now; `asked` each strip asked for. */
+/**
+ * The game's strips: `failing` names the pictures the card doesn't hand over now, `late` the monsters not loaded yet, `none`
+ * what the game has no picture of; `asked` each strip asked for. After a failure the server rests for a second.
+ */
 const useStrips = (t) => {
     const [realFetch, realImage] = [globalThis.fetch, globalThis.Image];
     t.after(() => ([globalThis.fetch, globalThis.Image] = [realFetch, realImage]));
     globalThis.Image = class {
         decode = async () => {};
     };
-    const game = { failing: new Set(), asked: [], hold: null };
+    const game = { failing: new Set(), late: new Set(), none: new Set(), asked: [], hold: null };
     globalThis.fetch = async (url) => {
         const names = new URL(url, "http://menu").searchParams.get("names").split(",");
         game.asked.push(names.join());
+        if (game.rests) return Response.json({ again: "rest" });
         const again = names.some((name) => game.failing.has(name));
+        if (again) {
+            game.rests = true;
+            setTimeout(() => (game.rests = false), 1000);
+        }
         await game.hold;
-        const pictures = names.map(() => ({ x: 0, width: 1, height: 1 }));
-        return Response.json(again ? { again } : { png: "data:,", pictures });
+        if (again) return Response.json({ again });
+        const pictures = names.map((name) =>
+            game.late.has(name) || game.none.has(name) ? null : { x: 0, width: 1, height: 1 }
+        );
+        const late = names.some((name) => game.late.has(name)) && { again: "monsters" };
+        if (!pictures.some(Boolean)) return Response.json(late || null);
+        return Response.json({ png: "data:,", pictures, ...late });
     };
     return game;
 };
@@ -152,7 +166,7 @@ test("the page read again is each one that stood without the picture, wherever t
     read();
     await run;
     game.failing.clear();
-    await wait(3);
+    await wait(5); // to the end: both its pages are read again
     assert.ok(seen.includes("slow"), String(seen));
 });
 
@@ -254,11 +268,11 @@ const usePets = (t) => {
     };
     watchPictures();
     const asked = [];
-    const pets = { asked, answer: async () => 503 };
+    const pets = { asked, answer: async () => 503, again: true };
     globalThis.fetch = async (url) => {
         asked.push(url);
         const status = await pets.answer(url);
-        return { ok: status === 200, status };
+        return { ok: status === 200, status, json: async () => ({ again: pets.again }) };
     };
     const urlOf = (id) => `http://menu/api/game/pet-picture?id=${id}`;
     pets.fail = (target) => {
@@ -273,6 +287,8 @@ const usePets = (t) => {
             isConnected: true,
             heard: 0,
             shown: [],
+            style: {},
+            addEventListener: (type, listener) => type === "load" && (node.onLoad = () => listener({ target: node })),
             get src() {
                 return src;
             },
@@ -343,6 +359,22 @@ test("pictures no page shows any more aren't asked for; a shown one is, once how
     assert.equal(visits[0][0].heard, 1, "its row, shown again, has its name and a Refresh that asks");
 });
 
+test("a page left as its picture's ask gets no answer stops none of the asks after it", async (t) => {
+    const wait = useClock(t);
+    const pets = usePets(t);
+    const [left, shown] = [pets.img(1), pets.img(2)];
+    pets.fail(left);
+    pets.fail(shown);
+    await turns();
+    pets.answer = async (url) => {
+        if (url === shown.src) return 200;
+        left.isConnected = false;
+        throw new TypeError("Failed to fetch");
+    };
+    await wait(10);
+    assert.deepEqual([left.heard, shown.shown.length], [1, 1]);
+});
+
 test("a picture that comes but doesn't show is none: its page hears it, and it isn't asked for without end", async (t) => {
     const wait = useClock(t);
     const pets = usePets(t);
@@ -353,4 +385,112 @@ test("a picture that comes but doesn't show is none: its page hears it, and it i
     pets.fail(pet); // what it was given doesn't decode
     await wait(30);
     assert.deepEqual([pets.asked.length, pet.heard], [1, 1]);
+});
+
+test("monsters the game hasn't loaded are asked for at one pace; no other picture waits for them, nor they for one", async (t) => {
+    const wait = useClock(t);
+    const game = useStrips(t);
+    const seen = useReadAgain(t);
+    menu.activeTab = "battles";
+    game.late.add("LateMob").add("NoMob");
+    game.none.add("NoMob").add("Nobody");
+    await loadArt("mob", ["LateMob", "NoMob"]);
+    await loadArt("mob", ["Nobody"]);
+    for (let i = 0; i < 90; i++) game.late.add(`More${i}`);
+    await loadArt("mob", [...game.late].slice(2));
+    const asks = (kind) => game.asked.filter((names) => names.startsWith("Card") === (kind === "card")).length;
+    game.asked.length = 0;
+    const ticks = artReady.rawVal;
+    await wait(60);
+    assert.equal(asks("mob"), 20, "one ask every 3 seconds stands for them all");
+    assert.equal(artReady.rawVal, ticks, "no row is drawn anew for nothing");
+    assert.ok(!game.asked.includes("Nobody"), "none is none");
+
+    game.failing.add("Card");
+    await loadArt("item", ["Card"]);
+    await wait(1);
+    game.failing.clear();
+    await wait(3);
+    assert.ok(art.get("item:Card"), "the card's pictures come meanwhile");
+    assert.ok(seen.splice(0).includes("battles"));
+
+    game.failing.add("Card2");
+    await loadArt("item", ["Card2"]);
+    await loadArt("mob", ["Card3"]); // first asked for while the server rests
+    await wait(10);
+    game.asked.length = 0;
+    await wait(60);
+    assert.ok(asks("mob") <= 24, `one that never comes makes no more asks for the others: ${asks("mob")}`);
+    assert.ok(asks("card") <= 8, `nor they for it: ${asks("card")}`);
+    game.late.clear(); // a character entered
+    await wait(6);
+    assert.ok(art.get("mob:LateMob") && art.get("mob:More89"));
+    assert.equal(art.get("mob:NoMob"), null);
+    assert.ok(seen.includes("battles"), "its page is read again");
+    game.failing.clear();
+    await wait(12);
+    assert.ok(art.get("item:Card2"));
+    game.asked.length = 0;
+    await wait(30);
+    assert.deepEqual(game.asked, []);
+});
+
+test("nothing is asked for again behind a closed menu; it goes on once the menu is open", async (t) => {
+    const wait = useClock(t);
+    const game = useStrips(t);
+    t.after(() => setClosedInGame(false));
+    game.late.add("Closed");
+    await loadArt("mob", ["Closed"]);
+    setClosedInGame(true);
+    game.asked.length = 0;
+    await wait(30);
+    assert.deepEqual(game.asked, []);
+    game.late.clear();
+    setClosedInGame(false);
+    await wait(4);
+    assert.ok(art.get("mob:Closed"));
+});
+
+test("a strip that came in part keeps what came, and only the rest is asked for", async (t) => {
+    const wait = useClock(t);
+    const game = useStrips(t);
+    game.late.add("Rest");
+    await loadArt("mob", ["Here", "Rest"]);
+    const here = art.get("mob:Here");
+    assert.ok(here);
+    game.asked.length = 0;
+    // Once loaded, the card can still fail: it is the card's to wait for from then on.
+    game.late.clear();
+    game.failing.add("Rest");
+    await wait(4);
+    game.failing.clear();
+    await wait(4);
+    assert.ok(art.get("mob:Rest"));
+    assert.equal(art.get("mob:Here"), here);
+    assert.deepEqual(game.asked, ["Rest", "Rest"]);
+});
+
+test("pets shown at character select stay blank, asked for one at a time, and come soon after a character enters", async (t) => {
+    const wait = useClock(t);
+    const pets = usePets(t);
+    pets.again = "monsters";
+    const shown = Array.from({ length: 30 }, (_, i) => pets.img(i));
+    shown.forEach(pets.fail);
+    await turns();
+    pets.asked.length = 0;
+    await wait(60);
+    assert.equal(pets.asked.length, 20);
+    assert.ok(shown.every((pet) => pet.heard === 0 && pet.shown.length === 0));
+    assert.ok(
+        shown.every((pet) => pet.style.visibility === "hidden"),
+        "no torn picture"
+    );
+    pets.answer = async (url) => (url.endsWith("id=3") ? 404 : 200);
+    await wait(4);
+    assert.deepEqual([shown[0].shown.length, shown[29].shown.length, shown[3].heard], [1, 1, 1]);
+    shown[0].onLoad();
+    assert.deepEqual([shown[0].style.visibility, shown[3].style.visibility], ["", ""]);
+    pets.asked.length = 0;
+    await wait(30);
+    assert.deepEqual(pets.asked, []);
 });

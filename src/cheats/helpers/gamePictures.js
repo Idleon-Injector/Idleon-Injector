@@ -4,7 +4,7 @@
  */
 
 import { cList, gameContext, itemDefs } from "../core/globals.js";
-import { getMonsterStill } from "./petPictures.js";
+import { getMonsterStill, isMonsterLate, MONSTERS_LATE } from "./petPictures.js";
 import { drawToPng, drawToRead, noPicture } from "./readCanvas.js";
 
 // The kinds of picture that are files, each a file name start in the game's assets/data. A name is the rest of the file
@@ -619,19 +619,21 @@ function stripOf(kind, names, { across, height, draw, pictures }) {
 }
 
 /**
- * The same as a PNG, for the menu's rows: `{ png, pictures }`. Fails only when the graphics card didn't hand the strip
- * over, which the server asks for once more.
+ * The same as a PNG, for the menu's rows: `{ png, pictures }`, with `again` "monsters" when some of them can come once the
+ * game has loaded its monsters, and only that when all can. Fails only when the graphics card didn't hand the strip over,
+ * which the server asks for once more.
  */
 export async function getGamePictures(kind, names) {
     try {
         const laid = layOut(kind, names);
-        if (!laid?.draw) return laid; // none, or a background, which is a file
+        const late = kind === "mob" && names.some(isMonsterLate) ? MONSTERS_LATE : null;
+        if (!laid?.draw) return laid ?? late; // none, or a background, which is a file
         const { across, height, draw, pictures } = laid;
         const png =
             kind in TOUCH_UPS
                 ? stripOf(kind, names, laid).toDataURL("image/png")
                 : await drawToPng(across, height, draw);
-        return { png, pictures };
+        return { png, pictures, ...late };
     } catch (error) {
         // A disposed image, a font not loaded the way it was, or a tainted canvas (Steam's file:// page, if it ever
         // taints one): no pictures.

@@ -300,6 +300,7 @@ test("a picture the game's graphics card didn't hand over is asked for once more
     answers.push({ value: { png } }, { value: png });
     const notNow = await read("/api/game/pet-picture");
     assert.equal(notNow.status, 503, "a 404 is a pet without a picture");
+    assert.equal(notNow.body.again, "rest", "another picture failed, this one wasn't asked for");
     assert.equal(answers.length, 2, "the game is left alone right after a failure");
     answers.unshift({ value: { png } });
     const map = await read("/api/game/pictures", "kind=background&names=UImap1");
@@ -307,6 +308,47 @@ test("a picture the game's graphics card didn't hand over is asked for once more
     t.mock.timers.setTime(1000);
     assert.deepEqual(await read("/api/game/pet-picture"), { status: 200, body: "picture" });
     assert.deepEqual(await read("/api/game/bundle-picture"), { status: 200, body: "picture" });
+});
+
+test("monsters the game hasn't loaded yet are for later, and no other picture rests for them", async () => {
+    const router = new TinyRouter();
+    const later = { again: "monsters" };
+    const calls = [];
+    setupGameRoutes(router, {
+        callHelper: async (name) => (calls.push(name), { value: name === "getBundlePicture" ? null : later }),
+    });
+    const read = async (path, query) => {
+        const seen = { status: 200 };
+        const res = { json: (value) => (seen.body = value), status: (code) => ((seen.status = code), res) };
+        await router.routes.GET.get(path)({ url: `${path}?${query}` }, res);
+        return seen;
+    };
+    for (const [path, query] of [
+        ["/api/game/pet-picture", "id=0"],
+        ["/api/game/mob-picture", "key=frogG"],
+    ])
+        assert.deepEqual(await read(path, query), { status: 503, body: { error: "Not now", ...later } });
+    for (const [path, query] of [
+        ["/api/game/pet-frames", "id=0"],
+        ["/api/game/mob-frames", "key=frogG"],
+        ["/api/game/pictures", "kind=mob&names=frogG"],
+    ])
+        assert.deepEqual(await read(path, query), { status: 200, body: later });
+    assert.equal((await read("/api/game/bundle-picture", "code=bun_a")).status, 404);
+    assert.equal(calls.length, 6, "each asked once, and the game not left alone after them");
+    // A starter pack's card without its pet is shown, and asked for anew when it's next shown.
+    const png = "data:image/png;base64,cG5n";
+    for (const [value, kept] of [
+        [{ png, ...later }, "no-store"],
+        [png, "private, max-age=3600"],
+    ]) {
+        const own = new TinyRouter();
+        setupGameRoutes(own, { callHelper: async () => ({ value }) });
+        const headers = {};
+        const res = { setHeader: (name, to) => (headers[name] = to), end: () => (headers.sent = true) };
+        await own.routes.GET.get("/api/game/bundle-picture")({ url: "/x?code=bon_w" }, res);
+        assert.deepEqual([res.statusCode, headers["Cache-Control"], headers.sent], [200, kept, true]);
+    }
 });
 
 test("mob pictures come by monster key as pets' do; a key that isn't a plain word never reaches the game", async () => {
