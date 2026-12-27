@@ -198,6 +198,9 @@ export function injectWebUI() {
     cuts[1].append(cuts[2]);
     cuts[0].append(cuts[1]);
     under.append(box("cheat-dim"), cuts[0]);
+    // Something the menu brings into view (a found row, the focus) moves these too, as they are taller than the window:
+    // the menu would stay 16 px up. Chromium 87 has no `overflow: clip`.
+    under.addEventListener("scroll", ({ target }) => target.scrollTo(0, 0), true);
 
     const closeBtn = button("cheat-ui-close", "", `${CROSS}Close`, () => setOpen(false));
     uiContainer.append(under, closeBtn);
