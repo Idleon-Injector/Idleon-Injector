@@ -115,6 +115,52 @@ test("more than 60 kinds: one of each shows", () => {
     assert.ok(floor.slice(0, 80).every((one) => one.visible));
 });
 
+test("a new pile on a full floor shows one item and hides no other", () => {
+    floor = [...items(100, "Copper"), ...items(100, "Oak")];
+    frame();
+    const shown = floor.filter((one) => one.visible);
+    const rare = item("Rare");
+    floor.push(rare);
+    frame();
+    assert.ok(rare.visible);
+    assert.ok(shown.every((one) => one.visible));
+    rare.recycled = true;
+    frame();
+    assert.equal(seen(), 60);
+});
+
+test("in a long fight an item once seen stays in sight, every pile shows, and few more than 60 are drawn", () => {
+    let last = 7;
+    const random = (n) => (last = (last * 48271) % 2147483647) % n; // the same fight every time
+    const everSeen = new Set();
+    for (let i = 0; i < 3000; i++) {
+        for (let n = random(3); n > 0; n--) floor.push(item(`Item${random(6) * random(3)}`, { _ItemNODE: random(3) }));
+        if (floor.length > 220) for (let n = 0; n < 12; n++) floor.splice(random(floor.length), 1);
+        frame();
+        for (const one of everSeen) assert.ok(one.visible);
+        const piles = new Map();
+        for (const one of floor) {
+            const name = `${one.drop._ItemNODE} ${one.drop._DropType}`;
+            piles.set(name, piles.get(name) || one.visible);
+            if (one.visible) everSeen.add(one);
+        }
+        assert.ok([...piles.values()].every((inSight) => inSight));
+        assert.ok(seen() <= 60 + piles.size);
+        assert.ok(seen() >= Math.min(60, floor.length));
+    }
+});
+
+test("free room goes to the pile with the fewest in sight", () => {
+    floor = items(200, "Copper");
+    frame();
+    floor.push(...items(30, "Oak"));
+    frame();
+    assert.equal(seen(floor.slice(200)), 1);
+    for (const one of floor.slice(0, 11)) one.recycled = true;
+    frame();
+    assert.equal(seen(floor.slice(200)), 11);
+});
+
 test("dungeon items and items on their way to the player always show", () => {
     floor = [
         ...items(100),
@@ -185,6 +231,9 @@ test("off: everything shows again at once", () => {
     cheatConfig.fewerDrops = false;
     frame();
     assert.equal(seen(), 100);
+    cheatConfig.fewerDrops = true;
+    frame();
+    assert.equal(seen(), 60, "and on again");
 });
 
 test("holes in the game's list and an actor without its item script are passed over", () => {
