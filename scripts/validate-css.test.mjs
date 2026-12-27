@@ -11,6 +11,7 @@ const valid = [
     ".panel { color: red; } .panel { background: black; }",
     ".panel { width: 100%; } @media (min-width: 600px) { .panel { width: 50%; } }",
     ".dot:hover { r: 5px; }",
+    ".name { -webkit-line-clamp: initial; }",
     ".progress { width: calc(100% - 2px); transition: width 0.2s ease; }",
     "@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }",
 ];
@@ -23,6 +24,8 @@ const invalid = [
     [".panel { width: red; }", "declaration-property-value-no-unknown"],
     [".panel { color: #fffff; }", "color-no-invalid-hex"],
     [".panel { width: 5ppx; }", "unit-no-unknown"],
+    // Chromium 87 (Steam) drops "none" and keeps the line limit; "initial" lifts it.
+    [".name { -webkit-line-clamp: none; }", "declaration-property-value-disallowed-list"],
     ["@medai (min-width: 600px) { .panel { color: red; } }", "at-rule-no-unknown"],
     [".panel {}", "block-no-empty"],
     [".dot:hover { r: 5; }", "declaration-property-value-no-unknown"],
