@@ -49,6 +49,7 @@ function gameClasses(change = () => {}) {
             else this._queue.push("play");
             return id ?? 7;
         }
+        stop() {}
     }
     class Future {
         static withValue(value) {
@@ -209,6 +210,125 @@ test("a song that couldn't load is loaded again the next time it's played", asyn
     assert.equal(song.plays, 1);
     assert.equal(made.sounds.length, 2);
     assert.deepEqual([song._webAudio, song._html5, song._sounds], [true, false, []], "as the first time");
+});
+
+// A sound with the game's queue: it keeps what it's asked until it's loaded, then does one thing at a time and goes on
+// when that one answers. A question to a play it doesn't have gets no answer.
+class QueuedSound {
+    constructor() {
+        Object.assign(this, { _state: "unloaded", _queue: [], _sounds: [], _webAudio: true, _html5: false, plays: 0 });
+    }
+    on(event, listener) {
+        if (event === "loaderror") this.failed = listener;
+    }
+    load() {
+        this._state = "loading";
+        this._sounds.push({ _ended: true, playing: false });
+    }
+    arrive() {
+        this._state = "loaded";
+        this.next();
+    }
+    next(answered) {
+        const [first] = this._queue;
+        if (!first) return;
+        if (first.event === answered) {
+            this._queue.shift();
+            this.next();
+        } else if (!answered) first.action();
+    }
+    ask(event, id, action) {
+        if (this._state !== "loaded") this._queue.push({ event, action: () => this.ask(event, id, action) });
+        else {
+            const one = this._sounds.find(({ _id }) => _id === id);
+            if (one) action(one);
+        }
+    }
+    play(id) {
+        const one = this._sounds.find((sound) => (id ? sound._id === id : sound._ended));
+        if (!id) one._id = ++this.plays;
+        one._ended = false;
+        this.ask("play", one._id, () => {
+            one.playing = true;
+            this.next("play");
+        });
+        return one._id;
+    }
+    seek(to, id) {
+        this.ask("seek", id, (one) => {
+            const { playing } = one;
+            one.playing = false;
+            this.next("seek");
+            one.playing = playing;
+        });
+    }
+    volume(volume, id) {
+        this.ask("volume", id, (one) => {
+            one.volume = volume;
+            this.next("volume");
+        });
+    }
+    stop(id) {
+        this.ask("stop", id, (one) => {
+            Object.assign(one, { playing: false, _ended: true });
+            this.next("stop");
+        });
+    }
+    get heard() {
+        return this._sounds.filter(({ playing }) => playing).map(({ volume }) => volume);
+    }
+}
+async function songOfAMap() {
+    const classes = await open((all) => {
+        all["lime.media.AudioBuffer"].fromFiles = () => ({ __srcHowl: new QueuedSound() });
+    });
+    const song = load(classes, "assets/music/sound-363.ogg");
+    let id;
+    // As the game does it: it reads where the song is, starts it, sets its place and its volume. Leaving fades it out.
+    const enter = () => {
+        if (song._sounds.length) song.seek(undefined, null);
+        id = song.play();
+        song.seek(0, id);
+        song.volume(1, id);
+    };
+    const leave = () => {
+        song.volume(0, id);
+        song.stop(id);
+    };
+    return { song, enter, leave };
+}
+
+test("a song whose load failed plays on the next visit, and only there", async () => {
+    const { song, enter, leave } = await songOfAMap();
+    enter();
+    song.failed();
+    leave();
+    for (let visit = 0; visit < 2; visit++) {
+        enter();
+        if (song._state === "loading") song.arrive();
+        assert.deepEqual(song.heard, [1]);
+        leave();
+        assert.deepEqual(song.heard, []);
+    }
+});
+
+test("a song that arrives after its map was left stays silent until the next visit", async () => {
+    const { song, enter, leave } = await songOfAMap();
+    enter();
+    leave();
+    song.arrive();
+    assert.deepEqual(song.heard, []);
+    enter();
+    assert.deepEqual(song.heard, [1]);
+});
+
+test("a map left and entered again before its song arrived plays it once", async () => {
+    const { song, enter, leave } = await songOfAMap();
+    enter();
+    leave();
+    enter();
+    song.arrive();
+    assert.deepEqual(song.heard, [1]);
 });
 
 test("pictures are read from their own bytes, big ones too", async () => {

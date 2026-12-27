@@ -20,7 +20,8 @@ defineHook({ id: "wide.autoloot", target: () => events(44).prototype, method: "i
 
 // A normal floor stays below this. Each item drawn costs about 15 µs a frame, so 250 of them take a fifth of the frames.
 const DRAWN_ITEMS = 60;
-const onFloor = new Set(); // the items lying there, oldest first
+const onFloor = new Map(); // the items lying there, oldest first, each with the time it fell
+const drawn = new Set(); // those of them the player has seen
 const hidden = new Set();
 let failing = false;
 
@@ -34,37 +35,50 @@ function show(items) {
 /**
  * Draw only DRAWN_ITEMS of a crowded floor's items. The rest are only invisible: they lie there, get picked up under the
  * mouse and count in every search, and show as others go. Each pile (one kind on one platform) keeps at least one in
- * sight and all piles share the room, so a rare drop isn't lost among the common ones. The oldest stay, so nothing
- * flickers as new ones fall.
+ * sight, even above DRAWN_ITEMS, and the piles with the fewest in sight get the free room first, so a rare drop isn't
+ * lost among the common ones. An item once in sight stays there until it's picked up, so nothing flickers.
  */
 function hideCrowd() {
     // The game's list decides: a map change empties it without marking the old map's items as gone.
     const items = behavior.getActorsOfType(behavior.getActorType(44));
     const lying = new Set(items.filter((item) => item && !item.dead && !item.recycled));
-    for (const item of onFloor) if (!lying.has(item)) onFloor.delete(item);
-    for (const item of lying) onFloor.add(item);
+    for (const [item, time] of onFloor) {
+        // Another time: picked up since the last frame, and its actor reused for a new drop.
+        if (lying.has(item) && item.createTime === time) continue;
+        onFloor.delete(item);
+        drawn.delete(item);
+    }
+    for (const item of lying) if (!onFloor.has(item)) onFloor.set(item, item.createTime);
     const crowd = new Set();
-    if (cheatConfig.fewerDrops && onFloor.size > DRAWN_ITEMS) {
+    if (!cheatConfig.fewerDrops) drawn.clear();
+    else if (onFloor.size <= DRAWN_ITEMS) for (const item of lying) drawn.add(item);
+    else {
         const piles = new Map();
-        for (const item of onFloor) {
+        let room = DRAWN_ITEMS;
+        for (const item of onFloor.keys()) {
             const drop = item.behaviors.getBehavior("ActorEvents_44");
             // Always drawn: dungeon items (part of the room), one being picked up (it flies to the player), and what the
             // player dropped by hand (it would look lost).
-            if (!drop || drop._DungItemStatus !== 0 || drop._CollectedStatus > 0 || drop._PlayerDroppedItem) continue;
+            if (!drop || drop._DungItemStatus !== 0 || drop._CollectedStatus > 0 || drop._PlayerDroppedItem) {
+                drawn.add(item);
+                continue;
+            }
             const name = `${drop._ItemNODE} ${drop._DropType}`;
+            if (!piles.has(name)) piles.set(name, { seen: 0, waiting: [] });
             const pile = piles.get(name);
-            if (pile) pile.push(item);
-            else piles.set(name, [item]);
+            if (drawn.has(item)) {
+                pile.seen++;
+                room--;
+            } else pile.waiting.push(item);
         }
-        let room = DRAWN_ITEMS;
-        const most = Math.max(0, ...[...piles.values()].map((pile) => pile.length));
-        for (let turn = 0; turn < most; turn++) {
-            for (const pile of piles.values()) {
-                if (turn >= pile.length) continue;
-                if (turn === 0 || room > 0) room--;
-                else crowd.add(pile[turn]);
+        for (let turn = 0; turn === 0 || (room > 0 && turn < DRAWN_ITEMS); turn++) {
+            for (const { seen, waiting } of piles.values()) {
+                if (seen > turn || !waiting.length || (turn > 0 && room <= 0)) continue;
+                drawn.add(waiting.shift());
+                room--;
             }
         }
+        for (const { waiting } of piles.values()) for (const item of waiting) crowd.add(item);
     }
     // The game reuses a picked-up item's actor for the next drop, and never makes it visible itself.
     show([...hidden].filter((item) => !crowd.has(item)));
@@ -87,6 +101,7 @@ defineHook(
             if (!failing) console.error("All floor items are drawn:", error);
             failing = true;
             show(hidden);
+            drawn.clear();
         }
         return base;
     }
