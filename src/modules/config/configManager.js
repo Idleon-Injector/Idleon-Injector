@@ -17,7 +17,7 @@ const {
 } = require("../utils/helpers");
 const { constants, existsSync, readFileSync, promises: fs } = require("fs");
 const { createRequire } = require("module");
-const { takeConfigCopy } = require("../configCopies");
+const { WRITTEN_BY_3, isFrom3, takeConfigCopy } = require("../configCopies");
 const { getRuntimePath } = require("../utils/runtimePaths");
 const os = require("os");
 const { isDeepStrictEqual } = require("util");
@@ -34,8 +34,7 @@ let startupCheats = null;
 let cheatConfig = null;
 // config.custom.js exists but couldn't be loaded; the next save keeps it under another name.
 let customConfigBroken = false;
-// A file an older injector wrote (without this line in its header) and with no copy yet: the first save keeps it.
-const WRITTEN_BY_3 = " * Written by Idleon Injector 3.";
+// A file an older injector wrote (isFrom3) and with no copy yet: the first save keeps it.
 let keepFileBefore = false;
 // cheatConfig as the config file gives it (over the defaults), as JSON: as loaded, then as each save wrote it.
 let savedCheatConfig = null;
@@ -329,7 +328,7 @@ function loadConfiguration({ readOnly = false } = {}) {
                 const text = readFileSync(customConfigPath, "utf8");
                 customConfig = require(customConfigPath);
                 log.info(`Settings from ${customConfigPath}`);
-                keepFileBefore = !text.includes(WRITTEN_BY_3) && !existsSync(getRuntimePath("config.custom.backup.js"));
+                keepFileBefore = !isFrom3(text) && !existsSync(getRuntimePath("config.custom.backup.js"));
             } catch (error) {
                 customConfigBroken = true;
                 const line = error.stack?.match(/config\.custom\.js:(\d+)/)?.[1];

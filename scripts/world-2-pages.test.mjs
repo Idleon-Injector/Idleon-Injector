@@ -652,7 +652,7 @@ test("post office: a character picked in the row shows and saves their own boxes
     const root = await openPostOffice();
     await pickCharacter(root, PLAYERS[1]);
     await until(() => noteOf(root, "Civil War Memory Box").startsWith("33 "), "the other character's boxes");
-    assert.ok(text(root).includes("Not in play."), "it says the change needs them in play");
+    assert.ok(text(root).includes("Not in play."), "it says they are not in play");
     const row = await pressed(root, "Civil War Memory Box");
     enter(row, 44);
     await until(() => stateOf(row) === "success", "the save");

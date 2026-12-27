@@ -24,6 +24,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { countWord } from "../../../services/changeWords.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
 import { useNinjaItems } from "../../../components/views/account/ninjaItems.js";
@@ -146,7 +147,9 @@ const SneakingPage = () => {
     const saveJade = async (letters, on) => {
         const now = String((await gga(JADE_PATH)) ?? "");
         const without = [...now].filter((letter) => !letters.includes(letter)).join("");
-        await writeVerified(JADE_PATH, on ? `${without}${letters.join("")}` : without);
+        // One letter for each upgrade bought, without commas: History counts them.
+        const word = (list) => countWord([...String(list ?? "")], "bought");
+        await writeVerified(JADE_PATH, on ? `${without}${letters.join("")}` : without, { says: { word } });
     };
     const jade = async () => {
         const [bought, info, order, letters] = await Promise.all([
