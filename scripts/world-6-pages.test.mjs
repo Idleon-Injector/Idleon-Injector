@@ -646,6 +646,12 @@ test("Win all and Buy all are one step each in History, and one Undo puts everyt
         await until(async () => (await steps()).length > 0, "its entry in History");
         const made = await steps();
         assert.equal(made.length, 1, `${label}: one step`);
+        if (label === "Buy all")
+            assert.deepEqual(
+                made[0].entries[0].says.words.map(([, words]) => words),
+                [before, holds()].map((letters) => `${letters.length} bought`),
+                "History counts the letters"
+            );
         gga.DNSM.h.SummWinBonus = [1, 2, 3];
         await undoAction(made[0].id);
         assert.deepEqual(holds(), before, `${label}: all back`);
