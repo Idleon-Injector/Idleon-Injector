@@ -673,7 +673,16 @@ const standInPictures = () => {
     globalThis.document.createElement = (name) => {
         const node = realCreate(name);
         if (name !== "canvas") return node;
-        node.drawn = [];
+        // Its width set, the next picture's too, empties a canvas.
+        let width = 0;
+        Object.defineProperty(node, "width", {
+            get: () => width,
+            set: (to) => {
+                width = to;
+                node.drawn = [];
+            },
+        });
+        node.width = 0;
         node.getContext = () => ({
             drawImage: (source, sx) =>
                 node.drawn.push(

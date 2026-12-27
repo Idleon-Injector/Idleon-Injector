@@ -28,7 +28,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList, readGgaEntries } from "../../../services/api.js";
 import { countWord } from "../../../services/changeWords.js";
 import { art } from "../../../services/gamePictures.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
 import {
     bonusText,
@@ -425,8 +425,7 @@ const paletteText = (raw) => String(raw ?? "").replace(/#/g, "{");
 /** A colour as the game shows it, a hexagon of it: drawn here, in the game's own pixels. */
 const hexOf = (index, colour) => {
     const [width, height] = [26, 30];
-    const image = document.createElement("canvas");
-    Object.assign(image, { width, height });
+    const image = readCanvas(width, height);
     const pen = image.getContext("2d");
     pen.fillStyle = `rgb(${colour.join(", ")})`;
     for (let row = 0; row < height; row++) {

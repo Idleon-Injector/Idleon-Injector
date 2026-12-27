@@ -13,7 +13,7 @@ import { WORLDS as MENU_WORLDS, definePage } from "../../../menu/menuModel.js";
 import { tabRequest } from "../../../menu/pageRegistry.js";
 import { gga, readCList } from "../../../services/api.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { PagePicture } from "../../../components/PagePicture.js";
 import { EmptyState } from "../../../components/EmptyState.js";
@@ -52,7 +52,7 @@ import {
 } from "../../../components/views/account/components/PressPage.js";
 import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
 
-const { canvas, div, img, span } = van.tags;
+const { div, img, span } = van.tags;
 
 const WORLDS = MENU_WORLDS.filter((world) => typeof world.id === "number").map((world, index) => ({
     id: String(index),
@@ -215,7 +215,7 @@ const achievementAt = ({ picture, frame }, scale) => {
     const [pic, border] = [art.get(`task:${picture}`), art.get(`task:${frame}`)];
     if (!pic || !border) return (void artReady.val, NOTHING);
     return paintAt(`achievement:${picture}`, FRAMED * scale, FRAMED * scale, () => {
-        const own = canvas({ width: FRAMED, height: FRAMED });
+        const own = readCanvas(FRAMED, FRAMED, "source");
         const pen = own.getContext("2d");
         const place = ({ image, x, width, height }, left, top) =>
             pen.drawImage(image, x, 0, width, height, left - FRAME_AT, top - FRAME_AT, width, height);

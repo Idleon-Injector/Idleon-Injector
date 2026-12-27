@@ -126,6 +126,10 @@ async function runAfter(gameBridge, { cheat, then }, { whole, character, add }) 
 // game for about 0.2 s) costs it a millisecond or two a frame instead.
 const PICTURE_GAP_MS = 16;
 let pictureTurn = Promise.resolve();
+// The game's graphics card gave none of a picture's reads back (helpers/readCanvas.js says it in these words): asked once
+// more a moment later, as a page may take one missing picture for a game that hands none over.
+const CARD_FAILED = "The graphics card didn't hand a picture back";
+const CARD_WAIT_MS = 500;
 
 /**
  * A picture from the running game, through one of its picture helpers, or null: no game, no picture.
@@ -134,7 +138,11 @@ let pictureTurn = Promise.resolve();
 function readGamePicture(gameBridge, helper, args) {
     const read = pictureTurn.then(async () => {
         try {
-            const result = await gameBridge.callHelper(helper, args);
+            let result = await gameBridge.callHelper(helper, args);
+            if (result.error?.text === CARD_FAILED) {
+                await new Promise((resolve) => setTimeout(resolve, CARD_WAIT_MS));
+                result = await gameBridge.callHelper(helper, args);
+            }
             return result.error ? null : (result.value ?? null);
         } catch {
             return null; // the game closed

@@ -12,7 +12,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { executeCheatAction, gga, readCList } from "../../../services/api.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import { RefreshButton } from "../../../components/views/account/components/AccountPageChrome.js";
@@ -31,7 +31,7 @@ import {
 import { ToolsTray } from "../../../components/views/account/tabShared.js";
 import { cleanName, oneAtATime, unwrapH, useWriteStatus } from "../../../components/views/account/accountShared.js";
 
-const { canvas, div, img, p, span } = van.tags;
+const { div, img, p, span } = van.tags;
 
 /*
  * What the codes give, by the game's words for it: how the page says it, and its picture in the game. Anything else keeps
@@ -71,7 +71,7 @@ const giftAt = ({ things }, scale) => {
     const keys = things.slice(0, 3).map(({ picture }) => (art.get(picture) ? picture : GIFT));
     if (!art.get(keys[0])) return (void artReady.val, NOTHING);
     return paintAt(`gift:${keys.join("+")}`, WIDTH * scale, HEIGHT * scale, () => {
-        const own = canvas({ width: WIDTH, height: HEIGHT });
+        const own = readCanvas(WIDTH, HEIGHT, "source");
         const pen = own.getContext("2d");
         pen.imageSmoothingEnabled = false;
         const put = (key, box, left, top) => {
