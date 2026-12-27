@@ -22,13 +22,6 @@ export const artReady = van.state(0);
 // The strip each picture on its way comes in, so a page that needs one another page asked for waits for it too.
 const onTheirWay = new Map();
 
-// What the game's graphics card didn't hand over (the server's `again`), or the menu heard no answer for, by strip or
-// <img> address: a function that asks for it once more and says whether that is settled. Asked one after another, and
-// less often while the card goes on failing.
-const missed = new Map();
-const WAITS_MS = [2000, 5000, 10000];
-let failures = 0;
-let asking = false;
 // The missed ones among the pictures of strips, by "kind:name", with the pages that asked for each (by view and page): a
 // page that got no picture at first stands without any until it is read again.
 const missedBy = new Map();
@@ -37,38 +30,56 @@ export const pagesReading = new Set();
 
 // The pages to read again once their pictures came.
 const late = new Map();
+let reading = false;
 const readLate = async () => {
-    const places = [...late.values()];
-    late.clear();
-    for (const place of places) {
+    if (reading) return; // for the other queue's pages: these come after them
+    reading = true;
+    for (const [id, place] of late) {
+        late.delete(id);
         reloadPlace.val = { ...place, unsure: true, pictures: true };
         await new Promise((resolve) => setTimeout(resolve)); // the pages hear of one place at a time
     }
+    reading = false;
 };
 
-const askMissed = async () => {
-    for (const [key, ask] of missed) {
-        const isSettled = await ask();
-        missed.delete(key);
-        if (!isSettled) {
-            missed.set(key, ask); // to the end: one that never comes keeps none of the others waiting
-            setTimeout(askMissed, WAITS_MS[Math.min(++failures, WAITS_MS.length - 1)]);
-            return void readLate(); // those that came don't wait for it either
+// Pictures to ask for once more, by strip or <img> address: `ask` says what it still waits for (the server's `again`),
+// if anything. Asked one after another, after each of `waits` in turn while the first of them still has to wait.
+const makeQueue = (waits) => {
+    const missed = new Map();
+    let failures = 0;
+    let asking = false;
+    const askMissed = async () => {
+        for (const [key, ask] of missed) {
+            const again = await ask();
+            missed.delete(key);
+            if (again && queueOf(again) === queue) {
+                missed.set(key, ask); // to the end: one that never comes keeps none of the others waiting
+                setTimeout(askMissed, waits[Math.min(++failures, waits.length - 1)]);
+                return void readLate(); // those that came don't wait for it either
+            }
+            if (again) askLater(again, key, ask);
+            failures = 0;
         }
-        failures = 0;
-    }
-    asking = false;
-    void readLate();
+        asking = false;
+        void readLate();
+    };
+    const queue = (key, ask) => {
+        missed.set(key, ask);
+        if (asking) return;
+        asking = true;
+        setTimeout(askMissed, waits[0]);
+    };
+    return queue;
 };
+// What the game's graphics card didn't hand over, or the menu heard no answer for: less often while it goes on failing.
+const cardQueue = makeQueue([2000, 5000, 10000]);
+// Monsters the game hasn't loaded yet, as at its character select. One ask stands for them all and reads no picture there,
+// so it goes on at one pace: nothing tells the menu when a character enters.
+const monsterQueue = makeQueue([3000]);
+const queueOf = (again) => (again === "monsters" ? monsterQueue : cardQueue);
+const askLater = (again, key, ask) => queueOf(again)(key, ask);
 
-const askLater = (key, ask) => {
-    missed.set(key, ask);
-    if (asking) return;
-    asking = true;
-    setTimeout(askMissed, WAITS_MS[0]);
-};
-
-/** Asks for one strip; false when the card didn't hand it over, or no answer came. */
+/** Asks for one strip; what it still waits for (see makeQueue) when it, or some of it, didn't come. */
 const takeStrip = async (kind, batch) => {
     const strip = await fetchGamePictures(kind, batch).catch((error) => ({ again: error.noAnswer }));
     let image = null;
@@ -82,35 +93,45 @@ const takeStrip = async (kind, batch) => {
         art.set(`${kind}:${name}`, place ? { image, ...place } : null);
     });
     artReady.val++;
-    return !strip?.again;
+    return strip?.again;
 };
 
 const loadStrip = async (kind, batch) => {
     const keys = batch.map((name) => `${kind}:${name}`);
-    if (!(await takeStrip(kind, batch))) {
+    const again = await takeStrip(kind, batch);
+    if (again) {
         for (const key of keys) missedBy.set(key, new Map());
-        askLater(keys.join(), async () => {
-            if (!(await takeStrip(kind, batch))) return false;
+        askLater(again, keys.join(), async () => {
+            // Not those that came: the game would read them again each time, and a failed read would take them away.
+            const stillAgain = await takeStrip(
+                kind,
+                batch.filter((name) => !art.get(`${kind}:${name}`))
+            );
+            if (stillAgain) return stillAgain;
             for (const key of keys) {
                 for (const [id, place] of missedBy.get(key)) late.set(id, place);
                 missedBy.delete(key);
             }
-            return true;
+            return null;
         });
     }
     for (const key of keys) onTheirWay.delete(key);
 };
 
-// The <img>s waiting for the card, by address, and the ones that got their answer, with the address it was for: its next
+// The <img>s waiting for their picture, by address, and the ones that got their answer, with the address it was for: its next
 // error is the page's to hear.
 const blank = new Map();
 const answered = new WeakMap();
+// One waiting is out of sight in its place: Chromium draws a frame and a torn picture for it. Whatever loads in it shows.
+const show = ({ target }) => (target.style.visibility = "");
 
+// Asks for one; what it still waits for (see makeQueue), or null once it is settled.
 const askImage = async (url) => {
     const waiting = () => [...blank.get(url)].filter((target) => target.src === url); // not on another picture by now
     const isOnPage = () => waiting().some((target) => target.isConnected);
     const answer = isOnPage() && (await fetch(url).catch(() => null));
-    if (isOnPage() && (!answer || answer.status === 503)) return false;
+    if (isOnPage() && !answer) return true;
+    if (isOnPage() && answer.status === 503) return (await answer.json().catch(() => null))?.again ?? true;
     // One that left the page meanwhile gets the same answer, or none: a row shown again later has its name and can retry.
     const targets = waiting();
     blank.delete(url);
@@ -119,15 +140,16 @@ const askImage = async (url) => {
         if (answer.ok) {
             target.src = url;
         } else {
+            show({ target });
             target.dispatchEvent(new Event("error"));
             answered.delete(target); // for one off the page, whose error the document doesn't hear
         }
     }
-    return true;
+    return null;
 };
 
 /**
- * Asks again for each <img> of a game picture (a pet, a mob, a pack) that the card didn't hand over; it stays blank until
+ * Asks again for each <img> of a game picture (a pet, a mob, a pack) that can still come (a 503); it stays blank until
  * then. For the menu's document, whose capture hears an error before the page's own `onerror`. An error that comes after
  * the answer is the page's: the game has no such picture, or handed over one that doesn't show.
  */
@@ -142,9 +164,11 @@ export const watchPictures = () =>
             answered.delete(target);
             if (isAnswered) return;
             event.stopPropagation();
+            target.style.visibility = "hidden";
+            target.addEventListener("load", show, { once: true });
             if (blank.has(url)) return void blank.get(url).add(target);
             blank.set(url, new Set([target]));
-            void askImage(url).then((isSettled) => isSettled || askLater(url, () => askImage(url)));
+            void askImage(url).then((again) => again && askLater(again, url, () => askImage(url)));
         },
         true
     );
@@ -152,7 +176,7 @@ export const watchPictures = () =>
 /**
  * Asks the game for the pictures it hasn't given yet, a strip at a time; each strip shows as soon as it's in. One it
  * didn't have is asked again, and stays null until the answer, so a row that hides its box for it doesn't flicker; one
- * the card didn't hand over is asked for again on its own time, and its page is read again then. Done once every picture
+ * that can still come (the card failed, the monsters aren't loaded) is asked for again on its own time, and its page is read again then. Done once every picture
  * in `names` is in, the ones on their way for another page too.
  */
 export const loadArt = async (kind, names) => {

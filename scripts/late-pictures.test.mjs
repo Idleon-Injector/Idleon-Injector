@@ -26,21 +26,29 @@ const useClock = (t) => {
         }
     };
 };
-/** The game's strips: `failing` names the pictures the card doesn't hand over now; `asked` each strip asked for. */
+/**
+ * The game's strips: `failing` names the pictures the card doesn't hand over now, `late` the monsters not loaded yet, `none`
+ * what the game has no picture of; `asked` each strip asked for.
+ */
 const useStrips = (t) => {
     const [realFetch, realImage] = [globalThis.fetch, globalThis.Image];
     t.after(() => ([globalThis.fetch, globalThis.Image] = [realFetch, realImage]));
     globalThis.Image = class {
         decode = async () => {};
     };
-    const game = { failing: new Set(), asked: [], hold: null };
+    const game = { failing: new Set(), late: new Set(), none: new Set(), asked: [], hold: null };
     globalThis.fetch = async (url) => {
         const names = new URL(url, "http://menu").searchParams.get("names").split(",");
         game.asked.push(names.join());
         const again = names.some((name) => game.failing.has(name));
         await game.hold;
-        const pictures = names.map(() => ({ x: 0, width: 1, height: 1 }));
-        return Response.json(again ? { again } : { png: "data:,", pictures });
+        if (again) return Response.json({ again });
+        const pictures = names.map((name) =>
+            game.late.has(name) || game.none.has(name) ? null : { x: 0, width: 1, height: 1 }
+        );
+        const late = names.some((name) => game.late.has(name)) && { again: "monsters" };
+        if (!pictures.some(Boolean)) return Response.json(late || null);
+        return Response.json({ png: "data:,", pictures, ...late });
     };
     return game;
 };
@@ -152,7 +160,7 @@ test("the page read again is each one that stood without the picture, wherever t
     read();
     await run;
     game.failing.clear();
-    await wait(3);
+    await wait(5); // to the end: both its pages are read again
     assert.ok(seen.includes("slow"), String(seen));
 });
 
@@ -254,11 +262,11 @@ const usePets = (t) => {
     };
     watchPictures();
     const asked = [];
-    const pets = { asked, answer: async () => 503 };
+    const pets = { asked, answer: async () => 503, again: true };
     globalThis.fetch = async (url) => {
         asked.push(url);
         const status = await pets.answer(url);
-        return { ok: status === 200, status };
+        return { ok: status === 200, status, json: async () => ({ again: pets.again }) };
     };
     const urlOf = (id) => `http://menu/api/game/pet-picture?id=${id}`;
     pets.fail = (target) => {
@@ -273,6 +281,8 @@ const usePets = (t) => {
             isConnected: true,
             heard: 0,
             shown: [],
+            style: {},
+            addEventListener: (type, listener) => type === "load" && (node.onLoad = () => listener({ target: node })),
             get src() {
                 return src;
             },
@@ -353,4 +363,86 @@ test("a picture that comes but doesn't show is none: its page hears it, and it i
     pets.fail(pet); // what it was given doesn't decode
     await wait(30);
     assert.deepEqual([pets.asked.length, pet.heard], [1, 1]);
+});
+
+test("monsters the game hasn't loaded are asked for at one pace; no other picture waits for them, nor they for one", async (t) => {
+    const wait = useClock(t);
+    const game = useStrips(t);
+    const seen = useReadAgain(t);
+    menu.activeTab = "battles";
+    game.late.add("LateMob").add("NoMob");
+    game.none.add("NoMob").add("Nobody");
+    await loadArt("mob", ["LateMob", "NoMob"]);
+    await loadArt("mob", ["Nobody"]);
+    for (let i = 0; i < 9; i++) game.late.add(`More${i}`);
+    await loadArt("mob", [...game.late].slice(2));
+    game.asked.length = 0;
+    await wait(60);
+    assert.equal(game.asked.length, 20, "one ask every 3 seconds stands for them all");
+    assert.ok(!game.asked.includes("Nobody"), "none is none");
+
+    game.failing.add("Card");
+    await loadArt("item", ["Card"]);
+    game.failing.clear();
+    await wait(3);
+    assert.ok(art.get("item:Card"), "the card's pictures come meanwhile");
+    assert.ok(seen.splice(0).includes("battles"));
+
+    game.failing.add("Card2");
+    await loadArt("item", ["Card2"]);
+    await wait(20);
+    game.late.clear(); // a character entered
+    await wait(4);
+    assert.ok(art.get("mob:LateMob") && art.get("mob:More8"));
+    assert.equal(art.get("mob:NoMob"), null);
+    assert.ok(seen.includes("battles"), "its page is read again");
+    game.failing.clear();
+    await wait(11);
+    game.asked.length = 0;
+    await wait(30);
+    assert.deepEqual(game.asked, []);
+});
+
+test("a strip that came in part keeps what came, and only the rest is asked for", async (t) => {
+    const wait = useClock(t);
+    const game = useStrips(t);
+    game.late.add("Rest");
+    await loadArt("mob", ["Here", "Rest"]);
+    const here = art.get("mob:Here");
+    assert.ok(here);
+    game.asked.length = 0;
+    // Once loaded, the card can still fail: it is the card's to wait for from then on.
+    game.late.clear();
+    game.failing.add("Rest");
+    await wait(4);
+    game.failing.clear();
+    await wait(4);
+    assert.ok(art.get("mob:Rest"));
+    assert.equal(art.get("mob:Here"), here);
+    assert.deepEqual(game.asked, ["Rest", "Rest"]);
+});
+
+test("pets shown at character select stay blank, asked for one at a time, and come soon after a character enters", async (t) => {
+    const wait = useClock(t);
+    const pets = usePets(t);
+    pets.again = "monsters";
+    const shown = Array.from({ length: 30 }, (_, i) => pets.img(i));
+    shown.forEach(pets.fail);
+    await turns();
+    pets.asked.length = 0;
+    await wait(60);
+    assert.equal(pets.asked.length, 20);
+    assert.ok(shown.every((pet) => pet.heard === 0 && pet.shown.length === 0));
+    assert.ok(
+        shown.every((pet) => pet.style.visibility === "hidden"),
+        "no torn picture"
+    );
+    pets.answer = async (url) => (url.endsWith("id=3") ? 404 : 200);
+    await wait(4);
+    assert.deepEqual([shown[0].shown.length, shown[29].shown.length, shown[3].heard], [1, 1, 1]);
+    shown[0].onLoad();
+    assert.deepEqual([shown[0].style.visibility, shown[3].style.visibility], ["", ""]);
+    pets.asked.length = 0;
+    await wait(30);
+    assert.deepEqual(pets.asked, []);
 });

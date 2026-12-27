@@ -138,7 +138,8 @@ let failedAt = -Infinity;
 
 /**
  * A picture from the running game, through one of its picture helpers, or null: no game, no picture. AGAIN when the
- * graphics card didn't hand it over.
+ * graphics card didn't hand it over; the helper itself says `again: "monsters"` while the game hasn't loaded its monsters
+ * (petPictures.js), which is no failure and rests nothing.
  * Pictures only ever come from the game on the player's PC; nothing is written to disk.
  */
 function readGamePicture(gameBridge, helper, args) {
@@ -273,9 +274,9 @@ function readMonsterPicture(gameBridge, req, idle) {
     return readGamePicture(gameBridge, "getMonsterPicture", [key, idle]);
 }
 
-/** A PNG data URL as an image for <img>; 404 without one, and the menu shows the name instead; 503 for AGAIN. */
+/** A PNG data URL as an image for <img>; 404 without one, and the menu shows the name instead; 503 for one to ask again. */
 function sendPicture(res, picture) {
-    if (picture === AGAIN) return res.status(503).json({ error: "Not now" });
+    if (picture?.again) return res.status(503).json({ error: "Not now", again: picture.again });
     const dataUrl = picture?.png ?? picture;
     if (!dataUrl) return res.status(404).json({ error: "No picture" });
     res.statusCode = 200;
@@ -314,8 +315,8 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
         res.json(fits ? await readGamePicture(gameBridge, "getGamePictures", [kind, names]) : null);
     });
 
-    // The idle frames in one strip, for the hover animation; null without a game or picture. The menu also asks it
-    // whether pictures work at all, which a 404 would log as an error in the browser.
+    // The idle frames in one strip, for the hover animation; null without a game or picture, `again` when they can still
+    // come. The menu also asks it whether pictures work at all, which a 404 would log as an error in the browser.
     app.get("/api/game/pet-frames", async (req, res) => {
         res.json(await readPetPicture(gameBridge, req, true));
     });

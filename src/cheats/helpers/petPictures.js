@@ -9,18 +9,26 @@ import { drawToPng, noPicture, readDrawn } from "./readCanvas.js";
 // Each monster's idle frames and the part of them it fills, by monster key, worked out once per game session.
 const idleOf = new Map();
 
+// ponytail: resource 2 is the game's "Monster" sprite, which holds every monster's animation (checked 2026-11-23).
+const MONSTER_SPRITE = 2;
+// The game loads the sprite with the first monster it shows. Loading it here instead stalls the game for about a second
+// (character select), so until then there are no pictures and the menu asks again.
+const areMonstersLoaded = () => MONSTER_SPRITE in gameContext["com.stencyl.Data"].get().resources.map.h;
+const isMonster = (key) => Object.prototype.hasOwnProperty.call(monsterDefs, key);
+
+/** What the menu gets for a monster whose picture can come once the game has loaded its monsters (see isMonsterLate). */
+export const MONSTERS_LATE = { again: "monsters" };
+/** Whether the game may have a picture of this monster and hasn't loaded its monsters yet. Reads no canvas. */
+export const isMonsterLate = (key) => isMonster(key) && !idleOf.has(key) && !areMonstersLoaded();
+
 /**
  * A pet's idle frames (the ones the game's pet menu loops: it jumps back to frame 0 at the monster's MovingFrame) and
  * the box the pet fills across them. A frame also holds room for the death animation, which the picture leaves out.
  * Null for a pet with no picture; undefined while the game hasn't loaded its monsters yet (asked again later).
  */
 function readIdle(key) {
-    // ponytail: resource 2 is the game's "Monster" sprite, which holds every monster's animation (checked 2026-11-23).
-    const resources = gameContext["com.stencyl.Data"].get().resources;
-    // The game loads the sprite with the first monster it shows. Loading it here instead stalls the game for about
-    // a second (character select), so until then there are no pictures and the rows show names.
-    if (!(2 in resources.map.h)) return undefined;
-    const sprite = resources.get(2);
+    if (!areMonstersLoaded()) return undefined;
+    const sprite = gameContext["com.stencyl.Data"].get().resources.get(MONSTER_SPRITE);
     const anim = Object.values(sprite.animations.h).find((entry) => entry.animName === key);
     if (!anim?.frames[0]?.readable) return null;
     const def = monsterDefs[key].h;
@@ -54,12 +62,14 @@ function readIdle(key) {
  * @param {number} id - the pet's index in CompanionDB
  */
 export function getPetSprite(id) {
-    return monsterSprite(String(cList.CompanionDB[id]?.[0]));
+    return monsterSprite(petKey(id));
 }
+
+const petKey = (id) => String(cList.CompanionDB[id]?.[0]);
 
 // A monster's idle frames by its key; null for a key the game has no monster for.
 function monsterSprite(key) {
-    if (!Object.prototype.hasOwnProperty.call(monsterDefs, key)) return null;
+    if (!isMonster(key)) return null;
     let pet = idleOf.get(key);
     if (pet === undefined) {
         pet = readIdle(key);
@@ -73,15 +83,16 @@ function monsterSprite(key) {
  *
  * `idle` false: frame 0, the pet standing still. `idle` true: its idle frames side by side in one strip, with how long
  * each one shows. Both are cut the same way, so frame 0 of the strip is the still.
- * Null when the game has no picture (pets 93 and 97) or won't hand the canvas over (disposed or unreadable images).
+ * Null when the game has no picture (pets 93 and 97) or won't hand the canvas over (disposed or unreadable images);
+ * MONSTERS_LATE while the game hasn't loaded its monsters.
  * About 1 ms a pet the first time; the menu asks for a few at a time, since all 177 in one go stalls the game a frame.
  *
  * @param {number} id - the pet's index in CompanionDB
  * @param {boolean} [idle]
- * @returns {Promise<{ png: string, width: number, height: number, durations: number[] } | null>}
+ * @returns {Promise<{ png: string, width: number, height: number, durations: number[] } | { again: "monsters" } | null>}
  */
 export function getPetPicture(id, idle = false) {
-    return monsterPicture(() => getPetSprite(id), idle);
+    return monsterPicture(() => petKey(id), idle);
 }
 
 /**
@@ -89,10 +100,10 @@ export function getPetPicture(id, idle = false) {
  *
  * @param {string} key - a key of MonsterDefinitionsGET
  * @param {boolean} [idle]
- * @returns {Promise<{ png: string, width: number, height: number, durations: number[] } | null>}
+ * @returns {Promise<{ png: string, width: number, height: number, durations: number[] } | { again: "monsters" } | null>}
  */
 export function getMonsterPicture(key, idle = false) {
-    return monsterPicture(() => monsterSprite(String(key)), idle);
+    return monsterPicture(() => String(key), idle);
 }
 
 /**
@@ -109,9 +120,11 @@ export function getMonsterStill(key) {
     return { source: sprite.canvases[0], x: left, y: top, width: right - left, height: bottom - top };
 }
 
-async function monsterPicture(spriteOf, idle) {
+async function monsterPicture(keyOf, idle) {
     try {
-        const pet = spriteOf();
+        const key = keyOf();
+        if (isMonsterLate(key)) return MONSTERS_LATE;
+        const pet = monsterSprite(key);
         if (!pet) return null;
         const { left, top, right, bottom } = pet.bounds;
         const width = right - left;

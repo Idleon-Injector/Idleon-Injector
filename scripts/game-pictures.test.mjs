@@ -7,6 +7,7 @@ import { importRepo } from "./known-bugs/index.mjs";
 
 const globals = await importRepo("src/cheats/core/globals.js");
 const { drawGamePictures, getGamePictures } = await importRepo("src/cheats/helpers/gamePictures.js");
+const { getMonsterPicture } = await importRepo("src/cheats/helpers/petPictures.js");
 
 // A stand-in picture as the game keeps one: lime's image, its browser image in buffer.__srcImage.
 const picture = (label, width, height) => ({ width, height, buffer: { __srcImage: { label } } });
@@ -852,12 +853,16 @@ test("what the Rift unlocks, each as its sign stands there: never the lock, no f
     });
 });
 
-test("mobs stand still in one strip, cut to the mob; none before the game has loaded its monsters", async () => {
-    assert.equal(
-        await getGamePictures("mob", ["frogG"]),
-        null,
-        "asked too early, and loading them here would stall the game"
-    );
+test("mobs stand still in one strip, cut to the mob; asked for again until the game has loaded its monsters", async () => {
+    const later = { again: "monsters" };
+    const readsLeft = reads.length;
+    reads.push(() => assert.fail("nothing is drawn or read before that"));
+    assert.deepEqual(await getGamePictures("mob", ["frogG", "none"]), later, "loading them here would stall the game");
+    assert.deepEqual(await getMonsterPicture("frogG"), later);
+    assert.deepEqual(await getMonsterPicture("frogG", true), later, "the idle frames too");
+    assert.equal(await getGamePictures("mob", ["none"]), null, "no monster at all");
+    assert.equal(await getMonsterPicture("none"), null);
+    reads.length = readsLeft;
     loadedFonts[2] = {};
     try {
         // Brave changes the colour of see-through pixels too: neither a lost read nor the mob's box goes by them.

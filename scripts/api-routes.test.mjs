@@ -309,6 +309,34 @@ test("a picture the game's graphics card didn't hand over is asked for once more
     assert.deepEqual(await read("/api/game/bundle-picture"), { status: 200, body: "picture" });
 });
 
+test("monsters the game hasn't loaded yet are for later, and no other picture rests for them", async () => {
+    const router = new TinyRouter();
+    const later = { again: "monsters" };
+    const calls = [];
+    setupGameRoutes(router, {
+        callHelper: async (name) => (calls.push(name), { value: name === "getBundlePicture" ? null : later }),
+    });
+    const read = async (path, query) => {
+        const seen = { status: 200 };
+        const res = { json: (value) => (seen.body = value), status: (code) => ((seen.status = code), res) };
+        await router.routes.GET.get(path)({ url: `${path}?${query}` }, res);
+        return seen;
+    };
+    for (const [path, query] of [
+        ["/api/game/pet-picture", "id=0"],
+        ["/api/game/mob-picture", "key=frogG"],
+    ])
+        assert.deepEqual(await read(path, query), { status: 503, body: { error: "Not now", ...later } });
+    for (const [path, query] of [
+        ["/api/game/pet-frames", "id=0"],
+        ["/api/game/mob-frames", "key=frogG"],
+        ["/api/game/pictures", "kind=mob&names=frogG"],
+    ])
+        assert.deepEqual(await read(path, query), { status: 200, body: later });
+    assert.equal((await read("/api/game/bundle-picture", "code=bun_a")).status, 404);
+    assert.equal(calls.length, 6, "each asked once, and the game not left alone after them");
+});
+
 test("mob pictures come by monster key as pets' do; a key that isn't a plain word never reaches the game", async () => {
     const router = new TinyRouter();
     const calls = [];
