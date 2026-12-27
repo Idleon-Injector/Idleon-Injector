@@ -122,7 +122,8 @@ test("a page that couldn't be read tries again while it is shown, and when it is
             await new Promise((resolve) => setImmediate(resolve));
         }
     };
-    const { run, loading, error } = useAccountLoad({ label: "Test" });
+    let writing = false;
+    const { run, loading, error } = useAccountLoad({ label: "Test", busy: () => writing });
     let ready = false;
     let reads = 0;
     await run(async () => {
@@ -139,17 +140,26 @@ test("a page that couldn't be read tries again while it is shown, and when it is
     assert.equal(error.rawVal, "The game isn't ready.");
     assert.equal(logged.mock.callCount(), 1, "logged once");
 
+    writing = true;
+    t.mock.timers.tick(5000);
+    await settle();
+    assert.equal(reads, 4, "not while the page writes");
+    writing = false;
+    t.mock.timers.tick(5000);
+    await settle();
+    assert.equal(reads, 5, "the round after the write");
+
     store.app.activeTab = VIEWS.HISTORY.id;
     await settle();
     t.mock.timers.tick(20000);
     await settle();
-    assert.equal(reads, 4, "not while another page is shown");
+    assert.equal(reads, 5, "not while another page is shown");
     ready = true;
     store.app.activeTab = VIEWS.PAGES.id;
     await settle();
-    assert.equal(reads, 5, "shown again");
+    assert.equal(reads, 6, "shown again");
     assert.equal(error.rawVal, null);
     t.mock.timers.tick(20000);
     await settle();
-    assert.equal(reads, 5, "read: no more tries");
+    assert.equal(reads, 6, "read: no more tries");
 });
