@@ -110,3 +110,56 @@ test("a reread that fails on showing says so, and the next showing reads again",
     await until(() => tierOf(pet) === "Normal", "the next showing to read again");
     assert.doesNotMatch(text(page), /disk gone/);
 });
+
+// Opened before anyone is logged in, or on the character screen: the page's reason goes by itself once it can read.
+test("a page that couldn't be read tries again while it is shown, and when it is shown again", async (t) => {
+    const { useAccountLoad } = await importRepo("src/ui/components/views/account/accountLoadPolicy.js");
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const logged = t.mock.method(console, "error", () => {});
+    const settle = async () => {
+        for (let i = 0; i < 20; i++) {
+            t.mock.timers.tick(0); // VanJS's own timer
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+    };
+    let writing = false;
+    const { run, loading, error } = useAccountLoad({ label: "Test", busy: () => writing });
+    let ready = false;
+    let reads = 0;
+    await run(async () => {
+        reads++;
+        if (!ready) throw new Error("The game isn't ready.");
+    });
+    await settle();
+    for (let i = 0; i < 3; i++) {
+        t.mock.timers.tick(5000);
+        assert.equal(loading.rawVal, false, "the reason stands while it tries");
+        await settle();
+    }
+    assert.equal(reads, 4);
+    assert.equal(error.rawVal, "The game isn't ready.");
+    assert.equal(logged.mock.callCount(), 1, "logged once");
+
+    writing = true;
+    t.mock.timers.tick(5000);
+    await settle();
+    assert.equal(reads, 4, "not while the page writes");
+    writing = false;
+    t.mock.timers.tick(5000);
+    await settle();
+    assert.equal(reads, 5, "the round after the write");
+
+    store.app.activeTab = VIEWS.HISTORY.id;
+    await settle();
+    t.mock.timers.tick(20000);
+    await settle();
+    assert.equal(reads, 5, "not while another page is shown");
+    ready = true;
+    store.app.activeTab = VIEWS.PAGES.id;
+    await settle();
+    assert.equal(reads, 6, "shown again");
+    assert.equal(error.rawVal, null);
+    t.mock.timers.tick(20000);
+    await settle();
+    assert.equal(reads, 6, "read: no more tries");
+});

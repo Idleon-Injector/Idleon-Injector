@@ -97,7 +97,11 @@ function createMonitor({ gameBridge, sendState, clock = { setTimeout, clearTimeo
         if (!errorText) return false;
 
         const text = String(errorText);
-        return text.includes("Target object is null or undefined") || text.includes("Cannot resolve path segment");
+        return (
+            text.includes("The game isn't ready") ||
+            text.includes("Target object is null or undefined") ||
+            text.includes("Cannot resolve path segment")
+        );
     }
 
     function scheduleMonitorSubscribeRetry(client, path, id, retryAttempt) {

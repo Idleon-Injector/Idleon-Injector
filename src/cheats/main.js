@@ -33,6 +33,7 @@ import {
     readEntries,
     readComputed,
     readComputedMany,
+    onceReady,
     deletePath,
     writePath,
     writePaths,
@@ -109,11 +110,11 @@ window.searchGga = searchGga;
 window.getGgaKeys = getGgaKeys;
 
 // Game Data API
-window.readGamePath = readPath;
-window.readGamePaths = readPaths;
-window.readGameEntries = readEntries;
-window.readComputedValue = readComputed;
-window.readComputedValues = readComputedMany;
+window.readGamePath = onceReady(readPath);
+window.readGamePaths = onceReady(readPaths);
+window.readGameEntries = onceReady(readEntries);
+window.readComputedValue = onceReady(readComputed);
+window.readComputedValues = onceReady(readComputedMany);
 window.deleteGamePath = deletePath;
 window.writeGamePath = writePath;
 window.writeGamePaths = writePaths;
