@@ -81,6 +81,9 @@ router.routes.POST.set("/api/toggle", async (req, res) => {
     }
     res.json(result);
 });
+// Turned on with nothing on in it, Shops switches its items on too (tested above and in automation-turn-on.test.mjs). For
+// the tests of its switch and of single items the game counts one on, so the items stay as each test leaves them.
+let countsOneShopItem = false;
 const readComputedRoute = router.routes.POST.get("/api/game/computed/read");
 router.routes.POST.set("/api/game/computed/read", async (req, res) => {
     const { name } = await req.json();
@@ -101,6 +104,10 @@ router.routes.POST.set("/api/game/computed/read", async (req, res) => {
         json: (data) => (read = data),
     });
     if (hold) await hold;
+    if (countsOneShopItem)
+        read.value = read.value.map((entry) =>
+            entry.cheat === "automation shops" ? { ...entry, picks: [{ what: "item", on: 1, total: 45 }] } : entry
+        );
     if (shopsTickError)
         read = {
             ...read,
@@ -368,7 +375,6 @@ test("Enable all runs on one click; Disable all asks in the tray and writes noth
     assert.deepEqual(startup(), []);
 });
 
-await nothingOn();
 const shops = (await importRepo("src/ui/pages/automation/shops/shops.js")).default.component();
 const tileOf = (name) =>
     byClass(shops, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);
@@ -427,7 +433,13 @@ async function typeStopAt(name, value) {
     await handled();
 }
 
-test("the Shops tab shows the shop automation's switch, the shops by world, and today's stock", () => {
+test("the Shops tab shows the shop automation's switch, the shops by world, and today's stock", async () => {
+    // The overview's Enable all above switched every item on; the tests from here start as a new player does.
+    await nothingOn();
+    countsOneShopItem = true;
+    await button(shops, "Refresh").listeners.click({ preventDefault() {} });
+    await queueIdle();
+    assert.equal(classes(tileOf("Lucky Whisker")).includes("is-bare"), true, "an item switched off is dim");
     assert.ok(row(shops, "Shops"), "the same switch as the overview");
     assert.deepEqual(
         byClass(shops, "tabbed-list__tab").map((node) => text(node).trim()),
@@ -1410,7 +1422,7 @@ test("round 5: an On the game answers after the deadline can't undo an Off click
     }
     await Promise.all([on, off]);
     const sequence = order.slice(from).map(([kind, , value]) => (kind === "toggle" ? `toggle ${value}` : kind));
-    assert.deepEqual(sequence, ["toggle true", "save", "toggle false", "save"], "the On ended before the Off began");
+    assert.deepEqual(sequence, ["toggle true", "save", "list", "toggle false", "save"], "the On ended before the Off began");
     assert.equal(shopsOn(), false);
     assert.ok(!fileStartup.includes("automation shops"), "the On's late startup change came before the Off, not after");
 });
@@ -1766,14 +1778,15 @@ const laterClickKeepsNotice = async (page) => {
     const box = checkbox(row(page, "Shops"));
     let releaseRead;
     let releaseOff;
-    holdNextListRead = new Promise((resolve) => (releaseRead = resolve)); // the On's read-back
+    holdNextListRead = new Promise((resolve) => (releaseRead = resolve)); // the On's own look at what is on in it
     try {
         await lateBy(100, async () => {
             const asked = listAsked;
             void box.listeners.change({ target: { checked: true } });
-            await until(() => listAsked > asked, "the On to end and its read-back to be held");
+            await until(() => listAsked > asked, "the On to run and its read to be held");
             void box.listeners.change({ target: { checked: false } });
-            await until(() => /still waiting/.test(text(row(page, "Shops"))), "the Off's notice");
+            await until(() => /still waiting/.test(text(row(page, "Shops"))), "the notice");
+            await settle(ui.steps.timeoutMs); // the Off's own deadline too, not only the On's
         });
         holdNextOff = new Promise((resolve) => (releaseOff = resolve));
         const toggled = commands.length;
