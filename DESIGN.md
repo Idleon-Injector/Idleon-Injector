@@ -1009,6 +1009,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
   a faint one alone a slot that isn't theirs yet.
 - **What a slot held before stays one press away**: "Was Copper Bar" or "Copper Bar removed" with Undo, for that slot
   only, whatever was changed after it. Taken meanwhile, the item goes in the first free slot and the page follows it there.
+  Every change here also stands in History ("Chest slot 5", "Empty → 250 Copper Ore"), a switch with its slots and Use all as
+  one line each; undone there, the slot offers it no more.
 - **A number belongs to the thing it was typed for.** An amount is saved only while the slot still holds that item, for
   that character; typed and not saved, it goes away with Change item or Remove instead of saving on what comes next.
 - **The 3D Printer shows every character at once, as the game's printer does** (Lumi picked the layout "All

@@ -160,11 +160,14 @@ function createChangeLog() {
         const stored = actions.find((action) => action.id === id);
         const byIndex = new Map(stored?.entries.map((entry) => [entry.index, entry]));
         const found = entries.map((indexes) => (indexes ?? []).map((index) => byIndex.get(index)));
-        const all = found.flat();
+        // Put back in another place (an item whose slot was taken): no write goes over a newer save of the values.
+        const elsewhere = !found.some((list) => list.length);
+        const all = elsewhere ? back.map((index) => byIndex.get(index)) : found.flat();
         if (all.some((entry) => !entry)) return { refused: "no longer in History" };
         if (all.some((entry) => entry.undone)) return { refused: "already undone" };
         if (all.some((entry) => entry.waiting)) return { refused: "still saving" };
         if (all.some((entry) => entry.undo?.waiting)) return { refused: "still undoing" };
+        if (elsewhere) return { stored, found, back: all, elsewhere };
         const mine = new Set([...all.map((entry) => entry.index), ...back]);
         // The same value is the same slot of the same character; in doubt whose it is, the same path.
         const slots = new Map();
@@ -188,7 +191,8 @@ function createChangeLog() {
         return { stored, found, back: back.map((index) => byIndex.get(index)).filter(Boolean) };
     };
 
-    const settleUndo = ({ stored, found, back }, landed) => {
+    const settleUndo = ({ stored, found, back, elsewhere }, landed) => {
+        if (elsewhere) for (const entry of back) delete entry.undo;
         found.forEach((list, i) => {
             for (const entry of list) {
                 delete entry.undo.waiting;
@@ -197,7 +201,7 @@ function createChangeLog() {
                 if (landed[i]) entry.undone = true;
             }
         });
-        if (!landed?.some((ok, i) => ok && found[i].length)) return;
+        if (!(elsewhere ? landed?.every(Boolean) : landed?.some((ok, i) => ok && found[i].length))) return;
         for (const entry of back) entry.undone = true;
         stored.undoneAt = Date.now();
     };
@@ -236,7 +240,8 @@ function createChangeLog() {
 
         /**
          * Whether `undo` ({ id, entries, back }) names the entries, by their numbers, that each write puts back, and
-         * those whose old value the game has already.
+         * those whose old value the game has already. Where no write names one, the writes together put `back` in
+         * another place.
          */
         undoFits: (undo, writes) =>
             typeof undo?.id === "string" &&
@@ -276,8 +281,17 @@ function createChangeLog() {
                     taken.found.forEach((list, i) =>
                         list.forEach((entry) => (entry.undo = { value: writes[i].value, waiting: true }))
                     );
+                    let settleNote = () => {};
+                    if (taken.elsewhere) {
+                        for (const entry of taken.back) entry.undo = { value: entry.before, waiting: true };
+                        // Not in the log by itself: no older Undo of the place it went to may take it away.
+                        settleNote = noteUnlogged(writes);
+                    }
                     stored = taken.stored;
-                    settle = (landed) => settleUndo(taken, landed);
+                    settle = (landed) => {
+                        settleUndo(taken, landed);
+                        settleNote(landed);
+                    };
                 }
             } else if (change) {
                 const entries = put(change, writes);
