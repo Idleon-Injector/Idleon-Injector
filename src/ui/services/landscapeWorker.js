@@ -102,13 +102,35 @@ const paint = (pixels, width, { sky, deep = 1 }, power) => {
     }
 };
 
+/**
+ * What is drawn on `pen`, or null when the graphics card doesn't hand it over. In the Steam game's Chromium 87 such a
+ * read says nothing and gives whatever was in that memory, and a worker's canvas can't be kept off the card (readCanvas
+ * in utils/index.js does it for the page's). So the first and last pixel are marked, and get their neighbour's colour back.
+ */
+const readBack = (pen, width) => {
+    const mark = [1, 2, 3].map(() => Math.floor(Math.random() * 256));
+    pen.fillStyle = `rgb(${mark})`;
+    pen.fillRect(0, 0, 1, 1);
+    pen.fillRect(width - 1, HEIGHT - 1, 1, 1);
+    const image = pen.getImageData(0, 0, width, HEIGHT);
+    const { data } = image;
+    const last = data.length - 4;
+    if (![0, last].every((at) => mark.every((part, i) => data[at + i] === part))) return null;
+    data.copyWithin(0, 4, 8);
+    data.copyWithin(last, last - 4, last);
+    return image;
+};
+
 self.onmessage = async ({ data: { file, world, wide } }) => {
     try {
         const picture = await createImageBitmap(await (await fetch(file)).blob());
         const width = wide ? 2308 : 1668;
         const land = LANDS[world];
-        const { canvas, pen } = enlarge(picture, land.top[Number(wide)], width);
-        const image = pen.getImageData(0, 0, width, HEIGHT);
+        let [canvas, pen, image] = [];
+        for (let tries = 0; !image && tries < 5; tries++) {
+            ({ canvas, pen } = enlarge(picture, land.top[Number(wide)], width));
+            image = readBack(pen, width);
+        }
         paint(image.data, width, land, land.power[Number(wide)]);
         pen.putImageData(image, 0, 0);
         const bitmap = canvas.transferToImageBitmap();

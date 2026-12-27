@@ -61,8 +61,9 @@ import { TabbedList, ToolsTray } from "../../../components/views/account/tabShar
 import { offerUndo } from "../../../components/views/account/UndoAllOffer.js";
 import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
 import { PersistentAccountListPage } from "../../../components/views/account/components/PersistentAccountListPage.js";
+import { readCanvas } from "../../../utils/index.js";
 
-const { canvas, div, img, span } = van.tags;
+const { div, img, span } = van.tags;
 
 // The attire slot, relative to a character's live copy (the top-level keys) or its PlayerDATABASE entry.
 const ORDER_PATH = "EquipmentOrder[0][15]";
@@ -98,7 +99,7 @@ const statLines = ({ stats }) => {
 const GAME_PIXELS = 36;
 const FIGURE = "ClassIcons1";
 const cellOf = (pic) => {
-    const cell = canvas({ width: pic.width, height: pic.height });
+    const cell = readCanvas(pic.width, pic.height, "cell");
     cell.getContext("2d").drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
     return cell;
 };
@@ -115,7 +116,7 @@ const figure = (pic) => {
     const [width, height] = [Math.max(...xs) - left + 1, Math.max(...ys) - top + 1];
     // The icon is drawn several screen pixels to a game pixel.
     const step = Math.max(1, Math.round(Math.max(width, height) / 34));
-    const out = canvas({ width: GAME_PIXELS * step, height: GAME_PIXELS * step });
+    const out = readCanvas(GAME_PIXELS * step, GAME_PIXELS * step, "source");
     const at = [Math.round((out.width - width) / 2), Math.round((out.height - height) / 2)];
     out.getContext("2d").drawImage(cell, left, top, width, height, ...at, width, height);
     return out;

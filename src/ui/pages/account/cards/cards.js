@@ -12,7 +12,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputedMany, readGgaEntries } from "../../../services/api.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { noCommas } from "../../../utils/numberFormat.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
@@ -51,7 +51,7 @@ import {
 } from "../../../components/views/account/components/PressPage.js";
 import { ToolsTray } from "../../../components/views/account/tabShared.js";
 
-const { canvas, div, h2, img, span } = van.tags;
+const { div, h2, img, span } = van.tags;
 
 const CARD_PATH = "Cards[0].h";
 const TIER_MULTIPLIERS = [1, 3, 5, 16, 459, 14645];
@@ -114,8 +114,8 @@ const paintCard = (cardKey, frameKey, scale) => {
         return NOTHING;
     }
     return paintAt(`${cardKey}|${frameKey}`, CARD_WIDTH * scale, CARD_HEIGHT * scale, () => {
-        const base = canvas({ width: CARD_WIDTH, height: CARD_HEIGHT });
-        const pen = base.getContext("2d", { willReadFrequently: true });
+        const base = readCanvas(CARD_WIDTH, CARD_HEIGHT, "source");
+        const pen = base.getContext("2d");
         pen.drawImage(card.image, card.x, 0, card.width, card.height, 0, 0, card.width, card.height);
         // The blank card is see-through black, drawn for the game's light card screen: on that light it's a grey card,
         // which stays plain on the menu's dark page.

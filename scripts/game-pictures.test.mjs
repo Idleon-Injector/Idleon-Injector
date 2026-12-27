@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
 
 const globals = await importRepo("src/cheats/core/globals.js");
-const { getGamePictures } = await importRepo("src/cheats/helpers/gamePictures.js");
+const { drawGamePictures, getGamePictures } = await importRepo("src/cheats/helpers/gamePictures.js");
 
 // A stand-in picture as the game keeps one: lime's image, its browser image in buffer.__srcImage.
 const picture = (label, width, height) => ({ width, height, buffer: { __srcImage: { label } } });
@@ -254,28 +254,58 @@ globals.registerCommonVariables({
     },
 });
 
-// A canvas that writes down what's drawn where; its "PNG" is that list.
+// A canvas that writes down what's drawn where; its "PNG" is that list. A read of the whole of it has the marks drawToRead
+// puts on its first and last pixel, unless the card fails (`reads`: what the next ones hand over instead).
 let taint = false;
+const reads = [];
+let asked = 0; // how many reads there were
+const readWhole = (width, height, marks, drawn) => {
+    // A mob's frame (30x20) isn't full to its edges: it stands in the middle.
+    const isMob = (i) => i % width >= 5 && i % width < 25 && i >= 9 * width && i < 19 * width;
+    const inked = drawn.some((one) => !one.startsWith("-"));
+    const data = new Uint8ClampedArray(width * height * 4);
+    if (inked) data.forEach((_, i) => (data[i] = width !== 30 || height !== 22 || isMob(i >> 2) ? 255 : 0));
+    for (const [x, y, colour] of marks) data.set([...Buffer.from(colour.slice(1), "hex"), 255], (y * width + x) * 4);
+    return { data, drawn: drawn.filter((one) => !one.startsWith("-")) };
+};
 // The pixels a picture with a painted-in tile has; what's put back is written down as how solid each one is.
 let tiled = null;
+globalThis.createImageBitmap = async ({ drawn }) => ({ drawn: [...drawn] });
 globalThis.document = {
     createElement: () => {
-        const drawn = [];
-        return {
-            width: 0,
-            height: 0,
-            getContext: () => ({
-                drawImage: (image, sx, sy, width, height, x, y) =>
-                    drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
-                getImageData: (x, y, width, height) =>
+        let drawn = [];
+        const marks = [];
+        const pen = {
+            fillStyle: "",
+            save() {},
+            restore() {},
+            translate() {},
+            drawImage: (image, sx, sy, width, height, x, y) =>
+                drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
+            fillRect: (x, y) => marks.push([x, y, pen.fillStyle]),
+            getImageData: (x, y, width, height) => {
+                asked++;
+                if (marks.length)
+                    return reads.shift()?.(width, height, marks) ?? readWhole(width, height, marks, drawn);
+                return (
                     tiled ?? {
                         data: Uint32Array.from({ length: width * height }, (_, i) =>
                             i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
                         ),
-                    },
-                clearRect: (x, y, width, height) => drawn.push(`-${width}x${height}@${x},${y}`),
-                putImageData: (pixels, x, y) => drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`),
-            }),
+                    }
+                );
+            },
+            clearRect: (x, y, width, height) => drawn.push(`-${width}x${height}@${x},${y}`),
+            putImageData: (pixels, x, y) => {
+                if (pixels.drawn) drawn = [...pixels.drawn];
+                else drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`);
+            },
+        };
+        return {
+            width: 0,
+            height: 0,
+            getContext: (kind) =>
+                kind === "bitmaprenderer" ? { transferFromImageBitmap: (bitmap) => (drawn = bitmap.drawn) } : pen,
             toDataURL(type) {
                 if (taint) throw new Error("SecurityError: tainted canvas");
                 return `data:${type};${this.width}x${this.height};${drawn.join(" ")}`;
@@ -284,8 +314,8 @@ globalThis.document = {
     },
 };
 
-test("cards side by side in one strip, each name's place in it, null for one the game has no picture of", () => {
-    assert.deepEqual(getGamePictures("card", ["A0", "ZZ9", "Blank", "C9", "B3"]), {
+test("cards side by side in one strip, each name's place in it, null for one the game has no picture of", async () => {
+    assert.deepEqual(await getGamePictures("card", ["A0", "ZZ9", "Blank", "C9", "B3"]), {
         png: "data:image/png;84x36;A0@0,0 Blank@28,0 B3@56,0",
         pictures: [
             { x: 0, width: 28, height: 36 },
@@ -295,19 +325,19 @@ test("cards side by side in one strip, each name's place in it, null for one the
             { x: 56, width: 28, height: 36 },
         ],
     });
-    assert.deepEqual(getGamePictures("card-frame", ["2"]), {
+    assert.deepEqual(await getGamePictures("card-frame", ["2"]), {
         png: "data:image/png;31x43;Border2@0,0",
         pictures: [{ x: 0, width: 31, height: 43 }],
     });
     // A card region by its own picture, the one file whose name goes on differently (CardSet, not CardsSet).
-    assert.deepEqual(getGamePictures("card-set", ["0", "99"]), {
+    assert.deepEqual(await getGamePictures("card-set", ["0", "99"]), {
         png: "data:image/png;28x36;Set0@0,0",
         pictures: [{ x: 0, width: 28, height: 36 }, null],
     });
 });
 
-test("Death Note skulls are letters 0 to 8 of the game's font, cut from its sheet; only those letters", () => {
-    assert.deepEqual(getGamePictures("skull", ["0", "3", "7"]), {
+test("Death Note skulls are letters 0 to 8 of the game's font, cut from its sheet; only those letters", async () => {
+    assert.deepEqual(await getGamePictures("skull", ["0", "3", "7"]), {
         png: "data:image/png;46x23;font474[40,5]@0,0 font474[90,5]@22,0",
         pictures: [
             { x: 0, width: 22, height: 23 },
@@ -315,18 +345,18 @@ test("Death Note skulls are letters 0 to 8 of the game's font, cut from its shee
             { x: 22, width: 24, height: 20 },
         ],
     });
-    assert.deepEqual(getGamePictures("skull", ["8"]).pictures, [{ x: 0, width: 26, height: 21 }]);
-    assert.equal(getGamePictures("skull", ["9", "A0", "_"]), null);
+    assert.deepEqual((await getGamePictures("skull", ["8"])).pictures, [{ x: 0, width: 26, height: 21 }]);
+    assert.equal(await getGamePictures("skull", ["9", "A0", "_"]), null);
     delete fonts[474];
     try {
-        assert.equal(getGamePictures("skull", ["0"]), null, "a font the game hasn't loaded");
+        assert.equal(await getGamePictures("skull", ["0"]), null, "a font the game hasn't loaded");
     } finally {
         fonts[474] = { font: { _glyphs: { h: {} }, _tileset: { __bitmapData: { image: fontSheet }, __data: {} } } };
     }
 });
 
-test("Equinox's upgrades are letters a to m of the game's font, and a dream's cloud one of its two files", () => {
-    assert.deepEqual(getGamePictures("dream", ["Upg0", "Upg12", "Upg13", "Cloud", "Cloud2", "toString"]), {
+test("Equinox's upgrades are letters a to m of the game's font, and a dream's cloud one of its two files", async () => {
+    assert.deepEqual(await getGamePictures("dream", ["Upg0", "Upg12", "Upg13", "Cloud", "Cloud2", "toString"]), {
         png: "data:image/png;222x48;font221[4,6]@0,0 font221[60,6]@50,0 Dream_Cloud@102,0 Dream_Cloud2@162,0",
         pictures: [
             { x: 0, width: 50, height: 48 },
@@ -339,8 +369,8 @@ test("Equinox's upgrades are letters a to m of the game's font, and a dream's cl
     });
 });
 
-test("the world map's place dots are letters of a font the game has loaded; asking never loads it", () => {
-    assert.deepEqual(getGamePictures("dot", ["open", "locked", "townopen", "toString", "["]), {
+test("the world map's place dots are letters of a font the game has loaded; asking never loads it", async () => {
+    assert.deepEqual(await getGamePictures("dot", ["open", "locked", "townopen", "toString", "["]), {
         png: "data:image/png;52x24;font106[3,94]@0,0 font106[185,4]@23,0",
         pictures: [
             { x: 0, width: 23, height: 18 },
@@ -353,13 +383,13 @@ test("the world map's place dots are letters of a font the game has loaded; aski
     const font = loadedFonts[106];
     delete loadedFonts[106];
     try {
-        assert.equal(getGamePictures("dot", ["open"]), null, "a font the game hasn't loaded");
+        assert.equal(await getGamePictures("dot", ["open"]), null, "a font the game hasn't loaded");
     } finally {
         loadedFonts[106] = font;
     }
 });
 
-test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgrade, a chip and a jewel", () => {
+test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgrade, a chip and a jewel", async () => {
     for (const [kind, name, label, width, height] of [
         ["meal", "73", "Meal73", 82, 56],
         ["spice", "0", "Spice0", 36, 36],
@@ -368,15 +398,15 @@ test("World 4's pictures: a meal, a spice, an egg by its rarity, a breeding upgr
         ["chip", "21", "Chip21", 42, 42],
         ["jewel", "20", "Jewel20", 66, 66],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "99"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "99"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
-    assert.equal(getGamePictures("egg", ["0"]), null, "an empty egg slot");
+    assert.equal(await getGamePictures("egg", ["0"]), null, "an empty egg slot");
 });
 
-test("the Account's and the Classes' pictures, each kind's own files", () => {
+test("the Account's and the Classes' pictures, each kind's own files", async () => {
     for (const [kind, name, label, width, height] of [
         ["vault", "89", "VaultUpg89", 51, 56],
         ["event-shop", "72", "EventShopBuy72", 40, 40],
@@ -394,14 +424,14 @@ test("the Account's and the Classes' pictures, each kind's own files", () => {
         ["tachyon", "5_x1", "Tach5_x1", 36, 36],
         ["armory", "82", "RAupg82", 48, 48],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "999"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
 });
 
-test("World 3's and 6's pictures, each by the number its own screen draws it with", () => {
+test("World 3's and 6's pictures, each by the number its own screen draws it with", async () => {
     for (const [kind, name, label, width, height] of [
         ["atom", "16", "Atom16", 100, 81],
         ["prayer", "24", "Prayer24", 78, 78],
@@ -418,14 +448,14 @@ test("World 3's and 6's pictures, each by the number its own screen draws it wit
         ["summon-upgrade", "81", "Summon81", 42, 42],
         ["essence", "8", "Stone8", 25, 26],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "999"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
 });
 
-test("World 1's: a bribe's letter, the forge, and the page's own files", () => {
+test("World 1's: a bribe's letter, the forge, and the page's own files", async () => {
     for (const [kind, name, label, width, height] of [
         ["bribe", "Oafk", "BribeOafk", 315, 80],
         ["page", "ForgeB", "ForgeB", 114, 100],
@@ -433,14 +463,14 @@ test("World 1's: a bribe's letter, the forge, and the page's own files", () => {
         ["page", "SignStar2a", "SignStar2a", 30, 30],
         ["page", "Coins5", "Coins5", 21, 21],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "Nothing"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "Nothing"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
 });
 
-test("World 2's: a vial and what stands before its item, a cauldron, an island's sign, and the page's own files", () => {
+test("World 2's: a vial and what stands before its item, a cauldron, an island's sign, and the page's own files", async () => {
     for (const [kind, name, label, width, height] of [
         ["vial", "6", "Vial6", 104, 120],
         ["vial", "Overlay6", "VialOverlay6", 104, 104],
@@ -450,21 +480,21 @@ test("World 2's: a vial and what stands before its item, a cauldron, an island's
         ["page", "aSigLOCK", "SigilLock", 37, 37],
         ["page", "KillsSkullB", "KillsSkullB", 24, 26],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "Nothing"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "Nothing"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
 });
 
-test("a main bar's skin is a wide piece of the bar", () => {
-    assert.deepEqual(getGamePictures("skin", ["a", "z"]), {
+test("a main bar's skin is a wide piece of the bar", async () => {
+    assert.deepEqual(await getGamePictures("skin", ["a", "z"]), {
         png: "data:image/png;262x58;BarA[550,4]@0,0",
         pictures: [{ x: 0, width: 262, height: 58 }, null],
     });
 });
 
-test("the trophy comes without the shop's ground around it: up to the first black pixel from both sides", () => {
+test("the trophy comes without the shop's ground around it: up to the first black pixel from both sides", async () => {
     // Two rows of six pixels: ground, ground, black, gold, black, ground; then nothing but ground.
     const ground = [0x30, 0x1e, 0x0e, 255];
     const black = [0, 0, 0, 255];
@@ -473,7 +503,7 @@ test("the trophy comes without the shop's ground around it: up to the first blac
     tiled = { data: [...row(ground, ground, black, gold, black, ground), ...row(...Array(6).fill(ground))].flat() };
     for (let i = 2; i < 20; i++) tiled.data.push(...row(...Array(6).fill(ground)).flat());
     try {
-        const { png, pictures } = getGamePictures("trophy", ["cup"]);
+        const { png, pictures } = await getGamePictures("trophy", ["cup"]);
         assert.deepEqual(pictures, [{ x: 0, width: 26, height: 20 }]);
         const solid = png
             .match(/;WeekShop\[13,10\]@0,0 ([\d,]+)@/)[1]
@@ -486,34 +516,34 @@ test("the trophy comes without the shop's ground around it: up to the first blac
     }
 });
 
-test("what stands for a cheat on Home: a cog, a unit of the summoning battle, and Scripticus as he stands in town", () => {
+test("what stands for a cheat on Home: a cog, a unit of the summoning battle, and Scripticus as he stands in town", async () => {
     for (const [kind, name, label, width, height] of [
         ["cog", "1B2", "Cog1B2", 36, 36],
         ["summon-unit", "7", "SummMob7", 70, 66],
         ["town", "Scripticus", "Scripticus", 69, 52],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "999"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "999"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
 });
 
-test("a Royal Statue is its own frame of the statues' sheet", () => {
-    assert.deepEqual(getGamePictures("royal-statue", ["0", "4", "9", "10", "x"]), {
+test("a Royal Statue is its own frame of the statues' sheet", async () => {
+    assert.deepEqual(await getGamePictures("royal-statue", ["0", "4", "9", "10", "x"]), {
         png: "data:image/png;260x170;Statues@0,0 Statues[130,170]@130,0",
         pictures: [{ x: 0, width: 130, height: 170 }, { x: 130, width: 130, height: 170 }, null, null, null],
     });
 });
 
-test("a Ninja Knowledge upgrade painted on the game's tile comes without the tile; the others stay as they are", () => {
+test("a Ninja Knowledge upgrade painted on the game's tile comes without the tile; the others stay as they are", async () => {
     // Two rows of four greys: the tile's edge and fill, then the picture, then a fill off by a few. The second row's
     // picture has the first row's tile colour, and starts see-through.
     const greys = [60, 120, 200, 63, 0, 30, 60, 27];
     tiled = { data: Uint8ClampedArray.from(greys.flatMap((grey) => [grey, grey, grey, grey && 255])) };
     try {
         assert.equal(
-            getGamePictures("ninja-upgrade", ["16", "17"]).png,
+            (await getGamePictures("ninja-upgrade", ["16", "17"])).png,
             "data:image/png;8x2;Ninja16@0,0 Ninja17@4,0 0,0,255,0,0,0,255,0@4,0"
         );
     } finally {
@@ -521,7 +551,7 @@ test("a Ninja Knowledge upgrade painted on the game's tile comes without the til
     }
 });
 
-test("a plot's rank star comes without the bar it stands on, and keeps what it closes in", () => {
+test("a plot's rank star comes without the bar it stands on, and keeps what it closes in", async () => {
     // The bar fills the star's square in a shade per row, but for the star in columns 2 to 14; at 10,10 the star closes in
     // a pixel of the bar's colour, and at 18,5 there's one a little off it.
     const pixels = Array.from({ length: 22 * 22 }, (_, i) => {
@@ -534,7 +564,7 @@ test("a plot's rank star comes without the bar it stands on, and keeps what it c
     const data = Uint8ClampedArray.from(pixels.flat());
     tiled = { data };
     try {
-        assert.deepEqual(getGamePictures("rank-star", ["6", "7", "x"]).pictures, [
+        assert.deepEqual((await getGamePictures("rank-star", ["6", "7", "x"])).pictures, [
             { x: 0, width: 22, height: 22 },
             null,
             null,
@@ -548,12 +578,12 @@ test("a plot's rank star comes without the bar it stands on, and keeps what it c
             assert.equal(seen[row * 22 + column], column <= 14, `${column},${row}`);
 });
 
-test("what Gaming's garden levels comes without the ground it's painted on", () => {
+test("what Gaming's garden levels comes without the ground it's painted on", async () => {
     // White, the grey shade under it, and dark ground.
     const data = Uint8ClampedArray.from([255, 255, 255, 255, 127, 120, 90, 255, 40, 80, 30, 255]);
     tiled = { data };
     try {
-        assert.deepEqual(getGamePictures("garden", ["0", "mutation", "3", "toString"]).pictures, [
+        assert.deepEqual((await getGamePictures("garden", ["0", "mutation", "3", "toString"])).pictures, [
             { x: 0, width: 105, height: 66 },
             { x: 105, width: 27, height: 26 },
             null,
@@ -565,21 +595,24 @@ test("what Gaming's garden levels comes without the ground it's painted on", () 
     assert.deepEqual([data[3], data[7], data[11]], [255, 0, 0]);
 });
 
-test("the pictures only one page shows: a kitchen's upgrades and a gem shop item without one of its own", () => {
-    assert.deepEqual(getGamePictures("page", ["Cooking_x1", "CookingF1", "CookingNew", "GemP43", "GemP44", "GemP53"]), {
-        png: "data:image/png;249x70;Ladle@0,0 Flame@36,0 New@49,0 GemP43@109,0 GemP53@179,0",
-        pictures: [
-            { x: 0, width: 36, height: 36 },
-            { x: 36, width: 13, height: 16 },
-            { x: 49, width: 60, height: 30 },
-            { x: 109, width: 70, height: 70 },
-            null,
-            { x: 179, width: 70, height: 70 },
-        ],
-    });
+test("the pictures only one page shows: a kitchen's upgrades and a gem shop item without one of its own", async () => {
+    assert.deepEqual(
+        await getGamePictures("page", ["Cooking_x1", "CookingF1", "CookingNew", "GemP43", "GemP44", "GemP53"]),
+        {
+            png: "data:image/png;249x70;Ladle@0,0 Flame@36,0 New@49,0 GemP43@109,0 GemP53@179,0",
+            pictures: [
+                { x: 0, width: 36, height: 36 },
+                { x: 36, width: 13, height: 16 },
+                { x: 49, width: 60, height: 30 },
+                { x: 109, width: 70, height: 70 },
+                null,
+                { x: 179, width: 70, height: 70 },
+            ],
+        }
+    );
 });
 
-test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", () => {
+test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a box and an arcade upgrade", async () => {
     for (const [kind, name, label, width, height] of [
         ["statue", "G4", "Statue4Gold", 41, 50],
         ["bubble", "O12", "BubbleO12", 70, 70],
@@ -589,15 +622,15 @@ test("World 1's and 2's: a statue in its tier, a bubble, a liquid, a sigil, a bo
         ["arcade", "39", "Arcade39", 62, 62],
         ["island", "0_x1", "Garbage", 36, 36],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "99"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "99"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
 });
 
-test("arcade balls and main bars are a square of a bigger file; only the named ones", () => {
-    assert.deepEqual(getGamePictures("arcade-ball", ["normal", "gold", "toString", "3", "omega"]), {
+test("arcade balls and main bars are a square of a bigger file; only the named ones", async () => {
+    assert.deepEqual(await getGamePictures("arcade-ball", ["normal", "gold", "toString", "3", "omega"]), {
         png: "data:image/png;58x22;Ball@0,0 ArcadeShop[80,60]@22,0 ArcadeShop[12,58]@38,0",
         pictures: [
             { x: 0, width: 22, height: 22 },
@@ -607,13 +640,13 @@ test("arcade balls and main bars are a square of a bigger file; only the named o
             { x: 38, width: 20, height: 20 },
         ],
     });
-    assert.deepEqual(getGamePictures("main-bar", ["a", "c", "z"]), {
+    assert.deepEqual(await getGamePictures("main-bar", ["a", "c", "z"]), {
         png: "data:image/png;116x58;BarA[600,4]@0,0 BarC[600,4]@58,0",
         pictures: [{ x: 0, width: 58, height: 58 }, { x: 58, width: 58, height: 58 }, null],
     });
 });
 
-test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object and a boost", () => {
+test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object and a boost", async () => {
     for (const [kind, name, label, width, height] of [
         ["god", "0", "God0", 78, 78],
         ["plant", "a0", "Planta0", 40, 44],
@@ -621,28 +654,28 @@ test("World 5's and 7's pictures: a god, a plant, a schematic, a cave's object a
         ["cave", "Rock_0", "Rock_0", 28, 14],
         ["menagerie", "IconP0", "Boost0", 42, 55],
     ]) {
-        assert.deepEqual(getGamePictures(kind, [name, "z99"]), {
+        assert.deepEqual(await getGamePictures(kind, [name, "z99"]), {
             png: `data:image/png;${width}x${height};${label}@0,0`,
             pictures: [{ x: 0, width, height }, null],
         });
     }
 });
 
-test("Bubba's happy face comes without the word above it", () => {
-    assert.deepEqual(getGamePictures("bubba", ["HappyIcon2"]), {
+test("Bubba's happy face comes without the word above it", async () => {
+    assert.deepEqual(await getGamePictures("bubba", ["HappyIcon2"]), {
         png: "data:image/png;88x46;Happy2[0,12]@0,0",
         pictures: [{ x: 0, width: 88, height: 46 }],
     });
 });
 
-test("a villager comes without its name, and a Menagerie unlock without its page's", () => {
-    assert.deepEqual(getGamePictures("hole", ["UIvillager0"]).pictures, [{ x: 0, width: 56, height: 64 }]);
-    assert.deepEqual(getGamePictures("menagerie", ["IconO0"]).pictures, [{ x: 0, width: 44, height: 46 }]);
+test("a villager comes without its name, and a Menagerie unlock without its page's", async () => {
+    assert.deepEqual((await getGamePictures("hole", ["UIvillager0"])).pictures, [{ x: 0, width: 56, height: 64 }]);
+    assert.deepEqual((await getGamePictures("menagerie", ["IconO0"])).pictures, [{ x: 0, width: 44, height: 46 }]);
 });
 
-test("the Sushi Station's fires by their colour and its signs, beside its own files", () => {
+test("the Sushi Station's fires by their colour and its signs, beside its own files", async () => {
     assert.deepEqual(
-        getGamePictures("sushi", ["12", "Fire0", "Fire4", "Fire5", "Bucks", "Fuel", "Perfect", "toString"]),
+        await getGamePictures("sushi", ["12", "Fire0", "Fire4", "Fire5", "Bucks", "Fuel", "Perfect", "toString"]),
         {
             // Frame 3 stands on the sheet's first line, frame 43 on its sixth.
             png: "data:image/png;206x47;Sushi12@0,0 Fires[141,0]@40,0 Fires[141,235]@87,0 font472[0,2]@134,0 font223[0,2]@158,0 font650[0,2]@182,0",
@@ -661,13 +694,13 @@ test("the Sushi Station's fires by their colour and its signs, beside its own fi
     const font = fonts[223];
     delete fonts[223];
     try {
-        assert.equal(getGamePictures("sushi", ["Fuel"]), null, "a font the game doesn't have");
+        assert.equal(await getGamePictures("sushi", ["Fuel"]), null, "a font the game doesn't have");
     } finally {
         fonts[223] = font;
     }
 });
 
-test("a clicker's upgrades are letters without their tile's shade; what it makes is a letter or a square", () => {
+test("a clicker's upgrades are letters without their tile's shade; what it makes is a letter or a square", async () => {
     // Orion's first two, the Tar Pit's last, Bubba's first and his button's sign.
     for (const [id, letters] of [
         [652, [0xe7, 0xea, 0x3061, 0x60]],
@@ -693,7 +726,7 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
     tiled = { data: Uint8ClampedArray.from([shade, bronze, nothing].flat()) };
     try {
         assert.deepEqual(
-            getGamePictures("clicker", ["Orion1", "Orion9", "Bubba0", "ResetPoints", "Nobody3", "toString"]),
+            await getGamePictures("clicker", ["Orion1", "Orion9", "Bubba0", "ResetPoints", "Nobody3", "toString"]),
             {
                 png: "data:image/png;68x2;font652[10,0]@0,0 font739@24,0 font652[30,0]@48,0 0,255,0@0,0",
                 pictures: [
@@ -707,30 +740,30 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
             }
         );
         tiled = null;
-        assert.equal(getGamePictures("clicker", ["TarPit7", "Feathers"]).pictures.length, 2);
-        assert.equal(getGamePictures("clicker", ["ShinyFeathers"]), null, "a file the game hasn't loaded");
+        assert.equal((await getGamePictures("clicker", ["TarPit7", "Feathers"])).pictures.length, 2);
+        assert.equal(await getGamePictures("clicker", ["ShinyFeathers"]), null, "a file the game hasn't loaded");
 
         // Bubba's meat and the hand that pats him.
         assert.equal(
-            getGamePictures("clicker", ["MeatSlices", "Pats"]).png,
+            (await getGamePictures("clicker", ["MeatSlices", "Pats"])).png,
             "data:image/png;48x2;font336[10,0]@0,0 font726@24,0"
         );
 
         // The red line down the end of Bubba's 21st stays out.
         fonts[739].font._tileset.__data[1].width = 58;
-        assert.equal(getGamePictures("clicker", ["Bubba20"]).pictures[0].width, 57);
+        assert.equal((await getGamePictures("clicker", ["Bubba20"])).pictures[0].width, 57);
 
         // Only the bar goes from the shiny fish, not what has a colour of it; only the ground from the feathers.
         files["assets/data/RooBars2.png"] = { width: 79, height: 21, buffer: { __srcImage: { label: "bars" } } };
         assert.equal(
-            getGamePictures("clicker", ["ShinyBar"]).png,
+            (await getGamePictures("clicker", ["ShinyBar"])).png,
             "data:image/png;21x21;bars[58,0]@0,0 -1x1@0,7 -1x1@0,8 -2x1@0,9 -2x1@0,10 -3x1@0,11 -4x1@0,12 -5x1@0,13"
         );
         files["assets/data/OwlBG.png"] = { width: 613, height: 465, buffer: { __srcImage: { label: "owl" } } };
         // Its outline, black, beside the ground's colour (off by a few).
         tiled = { data: Uint8ClampedArray.from([0, 0, 0, 255, 53, 31, 28, 255]) };
         assert.equal(
-            getGamePictures("clicker", ["ShinyFeathers"]).png,
+            (await getGamePictures("clicker", ["ShinyFeathers"])).png,
             "data:image/png;20x20;owl[463,429]@0,0 255,0@0,0"
         );
     } finally {
@@ -741,7 +774,7 @@ test("a clicker's upgrades are letters without their tile's shade; what it makes
     }
 });
 
-test("Gaming's signs are letters, its drawings come clean, and the Hole's letters too", () => {
+test("Gaming's signs are letters, its drawings come clean, and the Hole's letters too", async () => {
     for (const [id, letters] of [
         [585, [0x3a, 0xa5]],
         [675, [0x6d, 0x72]],
@@ -763,19 +796,22 @@ test("Gaming's signs are letters, its drawings come clean, and the Hole's letter
     // White, the screen's grey, its shadow.
     tiled = { data: Uint8ClampedArray.from([255, 255, 255, 255, 80, 80, 80, 255, 36, 36, 36, 255]) };
     try {
-        assert.deepEqual(getGamePictures("gaming", ["DNA", "RatKing", "Crown", "Bits", "GamingFert", "toString"]), {
-            png: "data:image/png;74x22;font585@0,0 font585[10,0]@24,0 Crown@48,0",
-            pictures: [
-                { x: 0, width: 24, height: 2 },
-                { x: 24, width: 24, height: 2 },
-                { x: 48, width: 26, height: 22 },
-                null, // a font the game doesn't have
-                null,
-                null,
-            ],
-        });
+        assert.deepEqual(
+            await getGamePictures("gaming", ["DNA", "RatKing", "Crown", "Bits", "GamingFert", "toString"]),
+            {
+                png: "data:image/png;74x22;font585@0,0 font585[10,0]@24,0 Crown@48,0",
+                pictures: [
+                    { x: 0, width: 24, height: 2 },
+                    { x: 24, width: 24, height: 2 },
+                    { x: 48, width: 26, height: 22 },
+                    null, // a font the game doesn't have
+                    null,
+                    null,
+                ],
+            }
+        );
         // A garden drawing goes without its ground, and the evolution's without the end of a word in its corner.
-        assert.deepEqual(getGamePictures("garden", ["evolve", "palette"]), {
+        assert.deepEqual(await getGamePictures("garden", ["evolve", "palette"]), {
             png: "data:image/png;148x77;Mutations[508,121]@0,0 Screen[729,367]@94,0 255,0,0@0,0 -3x11@0,0 255,0,0@94,0",
             pictures: [
                 { x: 0, width: 94, height: 77 },
@@ -784,7 +820,8 @@ test("Gaming's signs are letters, its drawings come clean, and the Hole's letter
         });
         // Six harp strings, C to A; the measurements by the game's own row of signs. A file of the Hole stays itself.
         assert.deepEqual(
-            getGamePictures("hole", ["String0", "String5", "String6", "Measure0", "Measure1", "UIbuildUpg3"]).png,
+            (await getGamePictures("hole", ["String0", "String5", "String6", "Measure0", "Measure1", "UIbuildUpg3"]))
+                .png,
             "data:image/png;132x60;font675@0,0 font675[10,0]@24,0 font324@48,0 Schematic3@72,0"
         );
     } finally {
@@ -797,33 +834,35 @@ test("Gaming's signs are letters, its drawings come clean, and the Hole's letter
     }
 });
 
-test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", () => {
-    assert.deepEqual(getGamePictures("captain", ["0", "2", "8", "-1", "x"]), {
+test("a captain by rarity and a boat by the frame its levels give it; no frame past the sheet", async () => {
+    assert.deepEqual(await getGamePictures("captain", ["0", "2", "8", "-1", "x"]), {
         png: "data:image/png;54x35;Captains@0,0 Captains[0,105]@27,0",
         pictures: [{ x: 0, width: 27, height: 35 }, { x: 27, width: 27, height: 35 }, null, null, null],
     });
-    assert.deepEqual(getGamePictures("boat", ["5", "9"]), {
+    assert.deepEqual(await getGamePictures("boat", ["5", "9"]), {
         png: "data:image/png;45x40;Boats[90,40]@0,0",
         pictures: [{ x: 0, width: 45, height: 40 }, null],
     });
 });
 
-test("what the Rift unlocks, each as its sign stands there: never the lock, no frame past the sheet", () => {
-    assert.deepEqual(getGamePictures("rift-bonus", ["0", "13", "15", "-1", "x"]), {
+test("what the Rift unlocks, each as its sign stands there: never the lock, no frame past the sheet", async () => {
+    assert.deepEqual(await getGamePictures("rift-bonus", ["0", "13", "15", "-1", "x"]), {
         png: "data:image/png;80x39;RiftBonuses[40,0]@0,0 RiftBonuses[80,117]@40,0",
         pictures: [{ x: 0, width: 40, height: 39 }, { x: 40, width: 40, height: 39 }, null, null, null],
     });
 });
 
-test("mobs stand still in one strip, cut to the mob; none before the game has loaded its monsters", () => {
+test("mobs stand still in one strip, cut to the mob; none before the game has loaded its monsters", async () => {
     assert.equal(
-        getGamePictures("mob", ["frogG"]),
+        await getGamePictures("mob", ["frogG"]),
         null,
         "asked too early, and loading them here would stall the game"
     );
     loadedFonts[2] = {};
     try {
-        assert.deepEqual(getGamePictures("mob", ["frogG", "mushG", "none", "frogG"]), {
+        reads.push(...Array(5).fill((width, height, marks) => readWhole(width, height, marks, [])));
+        assert.equal(await getGamePictures("mob", ["frogG"]), null, "lost for now, and not remembered as having none");
+        assert.deepEqual(await getGamePictures("mob", ["frogG", "mushG", "none", "frogG"]), {
             png: "data:image/png;40x10;frogG[5,8]@0,0 frogG[5,8]@20,0",
             pictures: [
                 { x: 0, width: 20, height: 10 },
@@ -837,42 +876,42 @@ test("mobs stand still in one strip, cut to the mob; none before the game has lo
     }
 });
 
-test("an item's own icon, by the item's id: any item, not only hats", () => {
-    assert.deepEqual(getGamePictures("item", ["EquipmentHats38", "EquipmentHats1", "StampA1"]), {
+test("an item's own icon, by the item's id: any item, not only hats", async () => {
+    assert.deepEqual(await getGamePictures("item", ["EquipmentHats38", "EquipmentHats1", "StampA1"]), {
         png: "data:image/png;66x36;Hats38@0,0 StampA1@36,0",
         pictures: [{ x: 0, width: 36, height: 36 }, null, { x: 36, width: 30, height: 30 }],
     });
 });
 
-test("a talent's icon and a Royal Armory resource by number; each kind finds only its own files", () => {
-    assert.deepEqual(getGamePictures("talent", ["10", "9999"]), {
+test("a talent's icon and a Royal Armory resource by number; each kind finds only its own files", async () => {
+    assert.deepEqual(await getGamePictures("talent", ["10", "9999"]), {
         png: "data:image/png;40x40;Talent10@0,0",
         pictures: [{ x: 0, width: 40, height: 40 }, null],
     });
-    assert.deepEqual(getGamePictures("royal", ["3"]), {
+    assert.deepEqual(await getGamePictures("royal", ["3"]), {
         png: "data:image/png;26x24;Royal3@0,0",
         pictures: [{ x: 0, width: 26, height: 24 }],
     });
     // Each kind only finds its own files.
-    assert.equal(getGamePictures("talent", ["3", "RGres3", "CardsA0"]), null);
-    assert.equal(getGamePictures("royal", ["10", "../RGres3"]), null);
+    assert.equal(await getGamePictures("talent", ["3", "RGres3", "CardsA0"]), null);
+    assert.equal(await getGamePictures("royal", ["10", "../RGres3"]), null);
 });
 
-test("the longest item id (25 letters) is a name too; nothing past 32 is", () => {
-    assert.deepEqual(getGamePictures("item", ["EquipmentNametagReplica10"]).pictures, [
+test("the longest item id (25 letters) is a name too; nothing past 32 is", async () => {
+    assert.deepEqual((await getGamePictures("item", ["EquipmentNametagReplica10"])).pictures, [
         { x: 0, width: 40, height: 20 },
     ]);
-    assert.equal(getGamePictures("card", ["A".repeat(33)]), null);
+    assert.equal(await getGamePictures("card", ["A".repeat(33)]), null);
 });
 
-test("an item is only an id the game's item list has: no other file in assets/data", () => {
+test("an item is only an id the game's item list has: no other file in assets/data", async () => {
     // A card's file, a picture that is no item's icon, and names every object has.
     for (const name of ["CardsA0", "Secret", "toString", "constructor", "__proto__", "hasOwnProperty"])
-        assert.equal(getGamePictures("item", [name]), null, name);
+        assert.equal(await getGamePictures("item", [name]), null, name);
 });
 
-test("a page's own picture by file name, underscores too; only the listed ones, each null on its own", () => {
-    assert.deepEqual(getGamePictures("page", ["ClassIcons49", "BribeW", "DG_Gift0"]), {
+test("a page's own picture by file name, underscores too; only the listed ones, each null on its own", async () => {
+    assert.deepEqual(await getGamePictures("page", ["ClassIcons49", "BribeW", "DG_Gift0"]), {
         png: "data:image/png;115x72;Saw@0,0 Gift@38,0",
         pictures: [
             { x: 0, width: 38, height: 36 },
@@ -881,11 +920,11 @@ test("a page's own picture by file name, underscores too; only the listed ones, 
         ],
     });
     // Files the game has that aren't on the list, and a path.
-    assert.equal(getGamePictures("page", ["Secret", "StampA1", "6bg", "../data/DG_Gift0"]), null);
+    assert.equal(await getGamePictures("page", ["Secret", "StampA1", "6bg", "../data/DG_Gift0"]), null);
 });
 
-test("a town's picture is the first frame of its sheet, found by its name in the game's sprites", () => {
-    assert.deepEqual(getGamePictures("town", ["Postboy_Pablob", "Raft"]), {
+test("a town's picture is the first frame of its sheet, found by its name in the game's sprites", async () => {
+    assert.deepEqual(await getGamePictures("town", ["Postboy_Pablob", "Raft"]), {
         png: "data:image/png;100x64;Pablob@0,0 Raft@30,0",
         pictures: [
             { x: 0, width: 30, height: 20 },
@@ -894,16 +933,16 @@ test("a town's picture is the first frame of its sheet, found by its name in the
     });
 });
 
-test("the spike trap shows with its spikes up, seven frames after its first", () => {
-    assert.deepEqual(getGamePictures("town", ["SpikeTrap"]), {
+test("the spike trap shows with its spikes up, seven frames after its first", async () => {
+    assert.deepEqual(await getGamePictures("town", ["SpikeTrap"]), {
         png: "data:image/png;28x35;Spikes[84,35]@0,0",
         pictures: [{ x: 0, width: 28, height: 35 }],
     });
 });
 
-test("a town picture that's gone, renamed, not loaded or not the menu's is null, and the others still come", () => {
+test("a town picture that's gone, renamed, not loaded or not the menu's is null, and the others still come", async () => {
     // Owl: in the sprite, its sheet not loaded. Seal: no such animation. green: no such sprite. Secret: not on the list.
-    const { pictures } = getGamePictures("town", [
+    const { pictures } = await getGamePictures("town", [
         "Owl",
         "Seal",
         "green",
@@ -913,52 +952,52 @@ test("a town picture that's gone, renamed, not loaded or not the menu's is null,
         "Anvil Furnace",
     ]);
     assert.deepEqual(pictures, [null, null, null, null, { x: 0, width: 70, height: 64 }, null, null]);
-    assert.equal(getGamePictures("town", ["Owl"]), null);
+    assert.equal(await getGamePictures("town", ["Owl"]), null);
 });
 
-test("a world's background is the game's own file, one at a time, never drawn", () => {
-    assert.deepEqual(getGamePictures("background", ["6bg"]), {
+test("a world's background is the game's own file, one at a time, never drawn", async () => {
+    assert.deepEqual(await getGamePictures("background", ["6bg"]), {
         png: "data:image/png;base64,iVBORw==",
         pictures: [{ x: 0, width: 1200, height: 674 }],
     });
-    assert.equal(getGamePictures("background", ["6bg", "6bg"]), null, "one at a time");
-    assert.equal(getGamePictures("background", []), null);
-    assert.equal(getGamePictures("background", ["14bg"]), null, "a background this game doesn't have");
-    assert.equal(getGamePictures("background", ["1bg"]), null, "not one of the menu's");
-    assert.equal(getGamePictures("background", ["ClassIcons49"]), null, "another file");
+    assert.equal(await getGamePictures("background", ["6bg", "6bg"]), null, "one at a time");
+    assert.equal(await getGamePictures("background", []), null);
+    assert.equal(await getGamePictures("background", ["14bg"]), null, "a background this game doesn't have");
+    assert.equal(await getGamePictures("background", ["1bg"]), null, "not one of the menu's");
+    assert.equal(await getGamePictures("background", ["ClassIcons49"]), null, "another file");
     const had = bytesOf;
     try {
         bytesOf = () => null;
-        assert.equal(getGamePictures("background", ["6bg"]), null, "a game that keeps no file bytes");
+        assert.equal(await getGamePictures("background", ["6bg"]), null, "a game that keeps no file bytes");
         bytesOf = () => {
             throw new Error("gone");
         };
-        assert.equal(getGamePictures("background", ["6bg"]), null, "a game that can't read them");
+        assert.equal(await getGamePictures("background", ["6bg"]), null, "a game that can't read them");
     } finally {
         bytesOf = had;
     }
 });
 
-test("only a known kind and plain names: never a path, never more than 40", () => {
+test("only a known kind and plain names: never a path, never more than 40", async () => {
     for (const kind of ["pet", "Cards", "toString", "constructor", "__proto__", "", undefined])
-        assert.equal(getGamePictures(kind, ["A0"]), null, `kind ${kind}`);
+        assert.equal(await getGamePictures(kind, ["A0"]), null, `kind ${kind}`);
     // A name is only ever the rest of a file name in assets/data: these find nothing, so nothing is drawn.
-    assert.equal(getGamePictures("card", ["../CardsA0", "A0.png", "A0/", "", 5, null]), null);
-    assert.equal(getGamePictures("card", "A0"), null);
-    assert.equal(getGamePictures("card", Array(41).fill("A0")), null);
-    assert.equal(getGamePictures("card", Array(40).fill("A0")).pictures.length, 40);
+    assert.equal(await getGamePictures("card", ["../CardsA0", "A0.png", "A0/", "", 5, null]), null);
+    assert.equal(await getGamePictures("card", "A0"), null);
+    assert.equal(await getGamePictures("card", Array(41).fill("A0")), null);
+    assert.equal((await getGamePictures("card", Array(40).fill("A0"))).pictures.length, 40);
 });
 
-test("an image the browser won't read back gives no strip, so the rows show no pictures", () => {
+test("an image the browser won't read back gives no strip, so the rows show no pictures", async () => {
     taint = true;
     try {
-        assert.equal(getGamePictures("card", ["A0"]), null);
+        assert.equal(await getGamePictures("card", ["A0"]), null);
     } finally {
         taint = false;
     }
 });
 
-test("the server lets the menu ask for every kind of picture there is", () => {
+test("the server lets the menu ask for every kind of picture there is", async () => {
     const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     const between = (text, from, to) => text.split(from)[1].split(to)[0];
     const made = read("cheats/helpers/gamePictures.js");
@@ -981,4 +1020,35 @@ test("the server lets the menu ask for every kind of picture there is", () => {
     );
     const pages = names(between(made, "const PAGE_FILES = (", ").split"));
     assert.equal(new Set(pages).size, pages.length, "a page's file stands in the list once");
+});
+
+test("a picture the graphics card doesn't hand over is read again, and is none when it never comes", async () => {
+    asked = 0;
+    const right = await getGamePictures("card", ["A0"]);
+    assert.equal(asked, 1, "each read can cost the game a frame");
+    // What Chromium 87 gives then: whatever was in that memory, even an older read of the same picture, moved a little.
+    const noise = (width, height) => ({
+        data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => i * 7),
+    });
+    const leftover = (width, height) => {
+        const old = readWhole(
+            width,
+            height,
+            [
+                [1, 0, "#000001"],
+                [width - 1, height - 1, "#000001"],
+            ],
+            ["Old@0,0"]
+        );
+        return old;
+    };
+    const empty = (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) });
+    reads.push(noise, leftover, empty);
+    assert.deepEqual(await getGamePictures("card", ["A0"]), right);
+    assert.equal(reads.length, 0, "each bad read seen");
+    reads.push(...Array(5).fill(noise));
+    await assert.rejects(getGamePictures("card", ["A0"]), /The graphics card didn't hand a picture back/);
+    reads.push(...Array(5).fill(noise));
+    assert.equal(drawGamePictures("card", ["A0"]), null, "a pin keeps its line icon and is drawn again later");
+    assert.deepEqual(await getGamePictures("card", ["A0"]), right, "asked again it's there");
 });
