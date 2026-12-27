@@ -132,10 +132,11 @@ const inUse = (node) => node.matches(":hover") || node.contains(document.activeE
 
 /**
  * @param {HTMLElement} container - The overlay's element; the strip's parts go in it
- * @param {{ toggleMenu: () => void, openAt: (command: string) => void }} menu
- * @returns {{ button: HTMLElement, place: (room: object) => { left: number, width: number }, closeTray: () => void }}
+ * @param {{ toggleMenu: () => void, openAt: (command: string) => void, tellSwitched: (command: string, on: boolean) => void }} menu
+ * @returns {{ button: HTMLElement, place: (room: object) => { left: number, width: number }, closeTray: () => void,
+ *   sayFailed: (command: string, why: string) => void }}
  */
-export function createStrip(container, { toggleMenu, openAt }) {
+export function createStrip(container, { toggleMenu, openAt, tellSwitched }) {
     const strip = element("div", "cheat-strip");
     const open = element("button", "cheat-open", `<span>Cheats</span>${WARNING}`);
     const row = element("div", "cheat-pins");
@@ -214,7 +215,7 @@ export function createStrip(container, { toggleMenu, openAt }) {
     let named = null;
     const hideName = () => {
         named = null;
-        said.classList.remove("is-shown");
+        said.classList.remove("is-shown", "is-late");
     };
     const say = (at, text, state = "", kind = "") => {
         named = at;
@@ -256,10 +257,20 @@ export function createStrip(container, { toggleMenu, openAt }) {
         // The injector hears the game's console (src/modules/game/cheatInjection.js) and tells every open menu.
         console.log("[Cheats] pressed", command, next);
         if (!ok) return say(pin, message, "", "is-failed");
+        if (command.startsWith("automation ")) tellSwitched(command, next);
         if (!toggle) pin.classList.add("is-done"); // until its tick has faded
         const answer = toggle ? "" : answerOf(message);
         if (answer) say(pin, answer, "", "is-answer");
         else showName(pin);
+    };
+
+    /** What went wrong after a press, at its pin (the "+N" for one in a closed tray); it fades unless pointed at. */
+    const sayFailed = (command, why) => {
+        const pin = [...pins()].find(({ dataset }) => dataset.cheat === command);
+        const at = shelf.contains(pin) && !container.matches(".has-tray") ? more : (pin ?? open);
+        hideName();
+        void said.offsetWidth; // or its 12 s would go on from an earlier failure's
+        say(at, why, "", `is-failed${pin && inUse(pin) ? "" : " is-late"}`);
     };
 
     /* ---------- the tray ---------- */
@@ -431,11 +442,13 @@ export function createStrip(container, { toggleMenu, openAt }) {
     }
     const point = ({ target }) => {
         if (waiting.length) drawWaiting();
+        if (named?.contains(target) && said.matches(".is-late")) return said.classList.remove("is-late"); // it stays now
         const pin = target.closest(".cheat-pin");
         if (pin) return void (named !== pin && showName(pin));
         if (!room.inBar && open.dataset.trouble && open.contains(target)) return say(open, open.dataset.trouble);
         hideName();
     };
+    said.addEventListener("animationend", hideName);
     strip.addEventListener("pointerover", point);
     strip.addEventListener("focusin", point);
     strip.addEventListener("pointerleave", hideName);
@@ -445,7 +458,7 @@ export function createStrip(container, { toggleMenu, openAt }) {
         if (room) place();
     });
 
-    return { button: open, place, closeTray };
+    return { button: open, place, closeTray, sayFailed };
 }
 
 /** The bar's two colours for the player's pick; `style` is the game's own number for its colour. */
