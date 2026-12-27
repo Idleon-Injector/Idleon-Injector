@@ -131,3 +131,11 @@ test("a list wider than its place counts only where it can be scrolled sideways"
     };
     assert.deepEqual(sidewaysLists(doc), ["the list scrolls sideways (14px)"]);
 });
+
+test("a tile's switch in the room the tile keeps for it is fine, over the tile's words it is a break", () => {
+    const tile = box("control", "Bigger Damage", 0, 88, { rows: [0, 180] });
+    const flip = box("control", "toggle-switch", 17, 71, { rows: [146, 180], in: [tile.id] });
+    const words = (rows) => box("text", "10 / 10", 10, 78, { rows, in: [tile.id] });
+    assert.deepEqual(boxBreaks([tile, flip, words([120, 138])]), []);
+    assert.equal(boxBreaks([tile, flip, words([140, 160])]).length, 1);
+});

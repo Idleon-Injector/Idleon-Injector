@@ -84,7 +84,10 @@ export function collectBoxes(doc) {
     const add = (el, kind, r, more = {}) => {
         const box = clip(el, r, kind === "text");
         if (box.right - box.left < 2 || box.bottom - box.top < 2) return;
-        const inside = [];
+        // A tile's switch stands in the room the tile keeps for it (press-page.css): it counts as in the tile, though it is
+        // beside it in the page. The tile's words under it are still a break.
+        const tile = el.closest(".tile-switch")?.previousElementSibling;
+        const inside = tile ? [idOf(tile)] : [];
         let layer = 0;
         let ground = null;
         // A button with no fill of its own shows only its words, which are measured themselves.
