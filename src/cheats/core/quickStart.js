@@ -166,18 +166,30 @@ defineHook(
     (callOriginal, paths) => {
         const buffer = ready() && LONG_SOUND.test(paths?.[0]) ? all.AudioBuffer.fromFiles(paths) : null;
         const sound = buffer?.__srcHowl;
-        if (sound?._state !== "unloaded" || !sound.load || !sound.play || !sound.on) return callOriginal();
+        if (sound?._state !== "unloaded" || !sound.load || !sound.play || !sound.stop || !sound.on)
+            return callOriginal();
         // A failed load leaves a sound "loading" for good, tried as a plain audio element at the end. Put back as it was
         // made, it loads again the next time it's played.
         const { _webAudio, _html5 } = sound;
         sound.on("loaderror", () => {
             Object.assign(sound, { _state: "unloaded", _queue: [], _sounds: [], _webAudio, _html5 });
         });
-        const play = sound.play;
-        // The sound keeps a play that comes before it's loaded, and starts then.
+        const { play, stop } = sound;
+        // Until a sound is loaded, it keeps all it's asked in a queue and starts then. It works through the queue one
+        // answer at a time, so a question to a play that's gone (its load failed) blocks it for good. A new play starts
+        // the queue afresh: the game always stops a song before it plays it again.
         sound.play = function (...args) {
+            if (this._state !== "loaded") this._queue = [];
             if (this._state === "unloaded") this.load();
             return play.apply(this, args);
+        };
+        // Stopped before it's loaded, it never starts. From the queue it would: its start time, asked before the stop,
+        // pauses it, runs the rest of the queue and then plays on.
+        sound.stop = function (...args) {
+            if (this._state === "loaded") return stop.apply(this, args);
+            this._queue = [];
+            for (const one of this._sounds) one._ended = true;
+            return this;
         };
         return all.Future.withValue(buffer);
     }
