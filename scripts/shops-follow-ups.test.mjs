@@ -9,15 +9,12 @@ const kit = await automationTabKit();
 const { fake, updates, until, settle } = kit;
 const shops = (await importRepo("src/ui/pages/automation/shops/shops.js")).default.component();
 await until(() => kit.tile(shops, "Lucky Whisker"), "the Shops page to load");
-const shopsOn = () => kit.running("automation shops");
 const press = (label) => kit.button(shops, label).listeners.click({ preventDefault() {} });
 
-test("Shops: Enable all goes grey once every item and Shops are on, now and at start", async () => {
-    assert.equal(shopsOn(), false);
-    assert.deepEqual(fake.startup, [], "Shops isn't in the startup cheats when the page reads them");
+test("Shops: Enable all goes grey once every item is on, also while Shops is off", async () => {
     await press("Enable all");
-    await until(() => shopsOn() && fake.startup.includes("automation shops"), "Shops to go on, now and at start");
     await until(() => !kit.button(shops, "Enable all"), "Enable all to have nothing left to do");
+    assert.deepEqual([kit.running("automation shops"), fake.startup], [false, []]);
 
     await press("Disable all");
     await kit.byClass(shops, "tabbed-list__yes")[0].listeners.click({}); // it asks in the tray first
