@@ -45,6 +45,7 @@ const values = (n) => `${n} ${n === 1 ? "value" : "values"}`;
 
 /** What changed since the backup before, as a line says it: "Cards, Stamps and 3 more". */
 const sinceText = (since) => {
+    if (since === null) return "Can't be read";
     if (!since) return "";
     if (since.first) return "Oldest backup";
     if (since.keys.length) return keysText(since.keys.map(({ key }) => key));

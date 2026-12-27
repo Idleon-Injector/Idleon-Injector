@@ -532,6 +532,19 @@ test("a copy from another game version: what the player collected goes back, wha
     assert.deepEqual(res.body.stayed.map(({ key }) => key).sort(), ["Spelunk"]);
 });
 
+test("what changed since the copy before passes over one that can't be read", async () => {
+    const app = server();
+    const first = await cloudSave(app);
+    gga.Money += 1;
+    const broken = await cloudSave(app);
+    const last = await cloudSave(app);
+    fs.writeFileSync(path.join(app.dir, `${broken}.json.gz`), "half a file");
+    const { body } = await request(app.router, "POST", "/api/save-copies/since", { ids: [last, broken, first] });
+    assert.deepEqual(body.since[last].keys, [{ key: "Money", n: 1 }]);
+    assert.equal(body.since[broken], null);
+    assert.equal(body.since[first].first, true);
+});
+
 test("a character made since the copy is never taken away, and is named", async (t) => {
     const app = server();
     const id = await cloudSave(app);

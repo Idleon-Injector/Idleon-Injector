@@ -137,8 +137,17 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
     const sinceBefore = async (copies, id) => {
         const at = copies.findIndex((c) => c.id === id);
         if (at < 0) return null;
-        const older = copies.slice(at + 1).find((c) => c.character === copies[at].character);
-        const key = `${id} ${older?.id ?? ""}`;
+        const keyOf = (older) => `${id} ${older?.id ?? ""}`;
+        let older = null;
+        for (const c of copies.slice(at + 1)) {
+            if (c.character !== copies[at].character) continue;
+            if (sinceCache.has(keyOf(c))) return sinceCache.get(keyOf(c));
+            // One that can't be read is passed over: it says so itself.
+            if (!(await readParsed(c.id).catch(() => null))) continue;
+            older = c;
+            break;
+        }
+        const key = keyOf(older);
         if (sinceCache.has(key)) return sinceCache.get(key);
         let since;
         if (!older) since = { keys: [], itself: 0, first: true };

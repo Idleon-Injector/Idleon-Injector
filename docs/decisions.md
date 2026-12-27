@@ -466,6 +466,12 @@ copy; a restore's own copies stay their 30 days. Gems and bundles received from 
 the cloud save counter are never restored, and neither are the gems owned or bought once gems came from the server
 after the copy (a gem that comes in between the plan and the write refuses the restore).
 
+A list or map whose length changed goes back whole when the copy is from the same game version (the game ran with it),
+and from any version when it is one the player's play makes longer (`GROWS`: the hat rack, the Slab, jars). The other
+lists are tables the game reads by place and an update makes longer: from another version, the places both have go back
+and the ones the update added stay. A restore says "Restored everything." only when the game read every value back as
+written; else it names what is still different. A character is never added or taken away.
+
 Why: game-side code makes no network calls, and the server already talks to the game through `Runtime.evaluate`, so
 a pull needs no new channel. Writing into the game's own maps and arrays keeps the injector's proxies and the game's
 classes, and the values the game reconciles with its server on load would otherwise be granted twice (or, for gems
