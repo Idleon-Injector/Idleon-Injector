@@ -127,21 +127,31 @@ async function runAfter(gameBridge, { cheat, then }, { whole, character, add }) 
 const PICTURE_GAP_MS = 16;
 let pictureTurn = Promise.resolve();
 // The game's graphics card gave none of a picture's reads back (helpers/readCanvas.js says it in these words): asked once
-// more a moment later, as a page may take one missing picture for a game that hands none over.
+// more a moment later. When that fails too, the menu hears that there is a picture to ask for again (AGAIN, a 503 for an
+// <img>), and the game is left alone with pictures for a moment: each failed one holds it up for a few reads.
 const CARD_FAILED = "The graphics card didn't hand a picture back";
 const CARD_WAIT_MS = 500;
+const CARD_REST_MS = 1000;
+const AGAIN = { again: true };
+let failedAt = -Infinity;
 
 /**
- * A picture from the running game, through one of its picture helpers, or null: no game, no picture.
+ * A picture from the running game, through one of its picture helpers, or null: no game, no picture. AGAIN when the
+ * graphics card didn't hand it over.
  * Pictures only ever come from the game on the player's PC; nothing is written to disk.
  */
 function readGamePicture(gameBridge, helper, args) {
     const read = pictureTurn.then(async () => {
+        if (Date.now() - failedAt < CARD_REST_MS) return AGAIN;
         try {
             let result = await gameBridge.callHelper(helper, args);
             if (result.error?.text === CARD_FAILED) {
                 await new Promise((resolve) => setTimeout(resolve, CARD_WAIT_MS));
                 result = await gameBridge.callHelper(helper, args);
+            }
+            if (result.error?.text === CARD_FAILED) {
+                failedAt = Date.now();
+                return AGAIN;
             }
             return result.error ? null : (result.value ?? null);
         } catch {
@@ -262,8 +272,10 @@ function readMonsterPicture(gameBridge, req, idle) {
     return readGamePicture(gameBridge, "getMonsterPicture", [key, idle]);
 }
 
-/** A PNG data URL as an image for <img>; 404 without one, and the menu shows the name instead. */
-function sendPicture(res, dataUrl) {
+/** A PNG data URL as an image for <img>; 404 without one, and the menu shows the name instead; 503 for AGAIN. */
+function sendPicture(res, picture) {
+    if (picture === AGAIN) return res.status(503).json({ error: "Not now" });
+    const dataUrl = picture?.png ?? picture;
     if (!dataUrl) return res.status(404).json({ error: "No picture" });
     res.statusCode = 200;
     res.setHeader("Content-Type", "image/png");
@@ -275,12 +287,12 @@ function sendPicture(res, dataUrl) {
 function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
     // Frame 0 as a PNG for <img>. The menu falls back to the pet's name on a 404.
     app.get("/api/game/pet-picture", async (req, res) => {
-        sendPicture(res, (await readPetPicture(gameBridge, req, false))?.png);
+        sendPicture(res, await readPetPicture(gameBridge, req, false));
     });
 
     // A monster's picture by its key, as the pet's: frame 0 for <img>, its idle frames for the hover (Death Note).
     app.get("/api/game/mob-picture", async (req, res) => {
-        sendPicture(res, (await readMonsterPicture(gameBridge, req, false))?.png);
+        sendPicture(res, await readMonsterPicture(gameBridge, req, false));
     });
     app.get("/api/game/mob-frames", async (req, res) => {
         res.json(await readMonsterPicture(gameBridge, req, true));

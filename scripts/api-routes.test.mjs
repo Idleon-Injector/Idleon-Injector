@@ -276,20 +276,34 @@ test("pet pictures come from the game as PNG bytes, one at a time, and are 404 w
     assert.equal(overlap, false);
 });
 
-test("a picture the game's graphics card didn't hand over is asked for once more, then there is none", async () => {
+test("a picture the game's graphics card didn't hand over is asked for once more, then the menu hears to ask again", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"] });
     const router = new TinyRouter();
     const failed = { value: undefined, error: { text: "The graphics card didn't hand a picture back" } };
-    const answers = [failed, { value: { png: "right" } }, failed, failed];
+    const png = "data:image/png;base64,cG5n";
+    const answers = [failed, { value: { png } }, failed, failed];
     setupGameRoutes(router, { callHelper: async () => answers.shift() });
-    const read = async () => {
-        let body;
-        const url = "/api/game/pet-frames?id=0";
-        await router.routes.GET.get("/api/game/pet-frames")({ url }, { json: (value) => (body = value) });
-        return body;
+    const read = async (path) => {
+        const seen = { status: 200 };
+        const res = {
+            json: (value) => (seen.body = value),
+            status: (code) => ((seen.status = code), res),
+            setHeader() {},
+            end: () => (seen.body = "picture"),
+        };
+        await router.routes.GET.get(path)({ url: `${path}?id=0&code=bun_a` }, res);
+        return seen;
     };
-    assert.deepEqual(await read(), { png: "right" });
-    assert.equal(await read(), null);
+    assert.deepEqual((await read("/api/game/pet-frames")).body, { png });
+    assert.deepEqual((await read("/api/game/pet-frames")).body, { again: true }, "not null: that is no picture");
     assert.equal(answers.length, 0);
+    answers.push({ value: { png } }, { value: png });
+    const notNow = await read("/api/game/pet-picture");
+    assert.equal(notNow.status, 503, "a 404 is a pet without a picture");
+    assert.equal(answers.length, 2, "the game is left alone right after a failure");
+    t.mock.timers.setTime(1000);
+    assert.deepEqual(await read("/api/game/pet-picture"), { status: 200, body: "picture" });
+    assert.deepEqual(await read("/api/game/bundle-picture"), { status: 200, body: "picture" });
 });
 
 test("mob pictures come by monster key as pets' do; a key that isn't a plain word never reaches the game", async () => {

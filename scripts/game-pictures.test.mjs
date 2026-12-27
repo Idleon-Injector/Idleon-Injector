@@ -265,7 +265,7 @@ const readWhole = (width, height, marks, drawn) => {
     const inked = drawn.some((one) => !one.startsWith("-"));
     const data = new Uint8ClampedArray(width * height * 4);
     if (inked) data.forEach((_, i) => (data[i] = width !== 30 || height !== 22 || isMob(i >> 2) ? 255 : 0));
-    for (const [x, y, colour] of marks) data.set([...Buffer.from(colour.slice(1), "hex"), 255], (y * width + x) * 4);
+    for (const [x, y, colour] of marks) data.set([...colour.match(/\d+/g), 255], (y * width + x) * 4);
     return { data, drawn: drawn.filter((one) => !one.startsWith("-")) };
 };
 // The pixels a picture with a painted-in tile has; what's put back is written down as how solid each one is.
@@ -1022,6 +1022,21 @@ test("the server lets the menu ask for every kind of picture there is", async ()
     assert.equal(new Set(pages).size, pages.length, "a page's file stands in the list once");
 });
 
+test("a browser that changes each read a little against fingerprinting gets its pictures, each read once", async () => {
+    const right = await getGamePictures("card", ["A0", "B3"]);
+    const nudged = (by) => (width, height, marks) => {
+        const read = readWhole(width, height, marks, ["A0@0,0", "B3@28,0"]);
+        read.data.forEach((level, i) => (read.data[i] = i % 4 === 3 ? level : level + ((i % 3) - 1) * by));
+        return read;
+    };
+    asked = 0;
+    for (const by of [1, 2, 4, -4]) {
+        reads.push(nudged(by));
+        assert.deepEqual(await getGamePictures("card", ["A0", "B3"]), right);
+    }
+    assert.equal(asked, 4);
+});
+
 test("a picture the graphics card doesn't hand over is read again, and is none when it never comes", async () => {
     asked = 0;
     const right = await getGamePictures("card", ["A0"]);
@@ -1035,19 +1050,29 @@ test("a picture the graphics card doesn't hand over is read again, and is none w
             width,
             height,
             [
-                [1, 0, "#000001"],
-                [width - 1, height - 1, "#000001"],
+                [1, 0, "rgb(8,8,8)"],
+                [width - 1, height - 1, "rgb(8,8,8)"],
             ],
             ["Old@0,0"]
         );
         return old;
     };
     const empty = (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) });
+    // The mark of the try before, in its place: that try's picture still lies there.
+    let last;
+    const stale = (width, height, marks) => readWhole(width, height, last ?? marks, last ? ["Old@0,0"] : []);
+    reads.push(
+        (width, height, marks) => (stale(width, height, marks), (last = [...marks]), noise(width, height)),
+        stale
+    );
+    assert.deepEqual(await getGamePictures("card", ["A0"]), right, "not the picture of the try before");
     reads.push(noise, leftover, empty);
     assert.deepEqual(await getGamePictures("card", ["A0"]), right);
     assert.equal(reads.length, 0, "each bad read seen");
     reads.push(...Array(5).fill(noise));
-    await assert.rejects(getGamePictures("card", ["A0"]), /The graphics card didn't hand a picture back/);
+    // As Chrome tells it to the server, which goes by the text alone: the class's name, then the message.
+    const told = await getGamePictures("card", ["A0"]).catch((error) => `${error.constructor.name}: ${error.message}`);
+    assert.equal(told, "Error: The graphics card didn't hand a picture back");
     reads.push(...Array(5).fill(noise));
     assert.equal(drawGamePictures("card", ["A0"]), null, "a pin keeps its line icon and is drawn again later");
     assert.deepEqual(await getGamePictures("card", ["A0"]), right, "asked again it's there");

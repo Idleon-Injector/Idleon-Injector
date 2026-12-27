@@ -32,7 +32,7 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
-import { deleteGga, fetchGamePictures, gga, readGgaEntries, readGgaMany } from "../../../services/api.js";
+import { deleteGga, gga, readGgaEntries, readGgaMany } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { paintFrame, readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { announce } from "../../../components/inPlace.js";
@@ -199,26 +199,16 @@ const trimSkull = (glyph) => {
 };
 
 const loadSkullArt = async () => {
-    const strip = await fetchGamePictures(
-        "skull",
-        SKULL_NAMES.map((_, n) => String(n))
-    ).catch(() => null);
-    if (!strip?.png) return null;
-    const image = new Image();
-    image.src = strip.png;
-    if (
-        !(await image.decode().then(
-            () => true,
-            () => false
-        ))
-    )
-        return null;
+    const names = SKULL_NAMES.map((_, n) => String(n));
+    await loadArt("skull", names);
+    const places = names.map((name) => art.get(`skull:${name}`));
+    if (!places.some(Boolean)) return null;
     const ratio = window.devicePixelRatio || 1;
-    return strip.pictures.map((place) => {
+    return places.map((place) => {
         if (!place) return null;
         // The Eclipse letter's glow runs on for 86 px, behind the mob's name in the game; no skull is wider than this.
         const glyph = readCanvas(Math.min(place.width, SKULL_WIDTH), place.height, "cell");
-        glyph.getContext("2d").drawImage(image, -place.x, 0);
+        glyph.getContext("2d").drawImage(place.image, -place.x, 0);
         const box = trimSkull(glyph);
         if (!box) return null;
         const width = box.right - box.left + 1;

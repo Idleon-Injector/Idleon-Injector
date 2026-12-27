@@ -22,7 +22,7 @@ const strips = new Map();
 export const loadMonsterFrames = (key, fetchFrames) => {
     if (!strips.has(key)) {
         const frames = fetchFrames().then(async (strip) => {
-            if (!strip) throw new Error("No picture");
+            if (!strip?.png) throw new Error("No picture");
             const image = new Image();
             image.src = strip.png;
             await image.decode();
