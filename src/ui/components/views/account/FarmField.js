@@ -10,7 +10,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { searchHits, shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { formatNumber, parseNumber } from "../../../utils/numberFormat.js";
 import { withTooltip } from "../../Tooltip.js";
 import { setAllLines } from "./BulkActionBar.js";
@@ -85,10 +85,8 @@ const pictureUrl = (kind, name) => {
         return NOTHING;
     }
     if (!drawn.has(key)) {
-        const canvas = document.createElement("canvas");
-        canvas.width = pic.width * 3;
-        canvas.height = pic.height * 3;
-        const pen = canvas.getContext("2d", { willReadFrequently: true });
+        const canvas = readCanvas(pic.width * 3, pic.height * 3, "out");
+        const pen = canvas.getContext("2d");
         pen.imageSmoothingEnabled = false;
         pen.drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, canvas.width, canvas.height);
         drawn.set(key, canvas.toDataURL("image/png"));

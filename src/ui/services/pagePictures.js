@@ -6,6 +6,7 @@
  */
 
 import van from "../vendor/van-1.6.0.js";
+import { readCanvas } from "../utils/index.js";
 import { art, loadArt } from "./gamePictures.js";
 
 // Pictures of systems that belong together, or that go by another name in the Automation section.
@@ -202,15 +203,8 @@ export const gamePictureOf = (name) => {
     return { picture: keyOf(own), ...(box && { box }), ...((whole || oval) && { whole: true }) };
 };
 
-const makeCanvas = (width, height) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width));
-    canvas.height = Math.max(1, Math.round(height));
-    return canvas;
-};
-
-// For a canvas whose pixels are read: kept off the graphics card, where each read takes 3 to 5 ms (measured 2026-12-23).
-const READ = { willReadFrequently: true };
+const makeCanvas = (width, height, job) =>
+    readCanvas(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), job);
 
 /** Whether a picture has every pixel four times, as the game keeps most of its items. */
 const isDoubled = ({ data, width, height }) => {
@@ -294,7 +288,7 @@ const trimmed = (canvas) => {
 const doubled = (name) => {
     if (name in PICTURES) return false;
     const { image, x, width, height } = artOf(name);
-    const pen = makeCanvas(width, height).getContext("2d");
+    const pen = makeCanvas(width, height, "look").getContext("2d");
     pen.drawImage(image, -x, 0);
     return isDoubled(pen.getImageData(0, 0, width, height));
 };
@@ -308,8 +302,12 @@ const cutOut = (name) => {
     const room = rim ? 1 : 0;
     const [left, top, right, bottom] = box ?? [0, 0, width, height];
     const scale = half ? 0.5 : 1;
-    const canvas = makeCanvas((right - left) * scale + room * 2, (bottom - top) * scale + room * 2);
-    const pen = canvas.getContext("2d", READ);
+    const free = oval && cutPortal();
+    if (oval && !free) return null;
+    const canvas = free
+        ? makeCanvas(free.width, free.height, "cut")
+        : makeCanvas((right - left) * scale + room * 2, (bottom - top) * scale + room * 2, "cut");
+    const pen = canvas.getContext("2d");
     pen.imageSmoothingEnabled = false;
     if (outline) {
         pen.beginPath();
@@ -317,14 +315,10 @@ const cutOut = (name) => {
         pen.clip();
     }
     if (draw) {
-        const own = makeCanvas(width, height);
+        const own = makeCanvas(width, height, "source");
         own.getContext("2d").drawImage(image, -from, 0);
         draw(pen, own);
     } else if (oval) {
-        const free = cutPortal();
-        if (!free) return null;
-        canvas.width = free.width;
-        canvas.height = free.height;
         pen.drawImage(image, from + oval[0], oval[1], free.width, free.height, 0, 0, free.width, free.height);
         pen.globalCompositeOperation = "destination-in";
         pen.drawImage(free, 0, 0);
@@ -351,8 +345,8 @@ let stencil = null;
 const cutPortal = () => {
     const seventh = artOf("World 7");
     if (stencil || !seventh) return stencil;
-    const canvas = makeCanvas(seventh.width, seventh.height);
-    const pen = canvas.getContext("2d", READ);
+    const canvas = makeCanvas(seventh.width, seventh.height, "portal");
+    const pen = canvas.getContext("2d");
     pen.drawImage(seventh.image, -seventh.x, 0);
     const pixels = pen.getImageData(0, 0, canvas.width, canvas.height);
     largestPart(pixels);
@@ -380,7 +374,7 @@ const scaleTo = (name, pixels) => {
     if (scale >= 1 && scale < 1.35) scale = 1;
     let source = canvas;
     if (scale > 1) {
-        source = makeCanvas(canvas.width * 4, canvas.height * 4);
+        source = makeCanvas(canvas.width * 4, canvas.height * 4, "grown");
         const big = source.getContext("2d");
         big.imageSmoothingEnabled = false;
         big.drawImage(canvas, 0, 0, source.width, source.height);
@@ -394,15 +388,21 @@ const scaleTo = (name, pixels) => {
 };
 
 /**
- * A place's picture for a box `size` points wide, as a canvas of its own; null while the game hasn't given it, or for a
- * place without one.
+ * A place's picture for a box `size` points wide, to draw from (the one canvas all its copies come from); null while the
+ * game hasn't given it, or for a place without one.
  */
-export const pagePicture = (name, size) => {
+export const pageDrawing = (name, size) => {
     const own = placeOf(name);
-    if (!own || !artOf(own)) return null;
-    const picture = scaleTo(own, pixelsOf(size));
+    return own && artOf(own) ? scaleTo(own, pixelsOf(size)) : null;
+};
+
+/** The same as a canvas of its own, to stand on the page. */
+export const pagePicture = (name, size) => {
+    const picture = pageDrawing(name, size);
     if (!picture) return null;
-    const canvas = makeCanvas(picture.width, picture.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = picture.width;
+    canvas.height = picture.height;
     canvas.style.width = `${picture.width / Math.min(3, window.devicePixelRatio || 1)}px`;
     canvas.getContext("2d").drawImage(picture, 0, 0);
     return canvas;
