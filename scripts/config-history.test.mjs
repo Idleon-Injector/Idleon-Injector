@@ -145,6 +145,12 @@ test("a first start's own file, kept by mistake up to 3.0.7, isn't listed as the
     // 2.x's first start had the same heading without that line.
     writeFileSync(file, `${setup}exports.injectorConfig = {\n    "target": "steam"\n};\n`);
     assert.deepEqual(await ids(), ["before-3.0"]);
+    // An older file with that line somewhere else, copied by hand.
+    writeFileSync(
+        file,
+        "exports.startupCheats = [];\n// Written like the WebUI writes it (a comma after every line)\n"
+    );
+    assert.deepEqual(await ids(), ["before-3.0"]);
 });
 
 /** An install folder with the real config.js (and `custom` as config.custom.js), as the working directory. */
