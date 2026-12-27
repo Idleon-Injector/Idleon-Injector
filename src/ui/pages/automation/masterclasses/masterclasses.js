@@ -160,6 +160,14 @@ const useMasterclass = ({ spec, page, tab, entry, body }) => {
     const top = page.group(`${spec.id}-currencies`, { small: true });
     const grids = new Map(); // currency ("" for all of them) -> its upgrades' grid
     const upgradesNode = div();
+    const { choosing } = page.press;
+    let resources = []; // the currencies' tiles as the last read made them
+    // The Armory has 27 resources: only the ones it buys with stand there. While the player chooses they stay as they
+    // are, over the upgrades: one more would push those away under the pointer.
+    const showTop = () => {
+        if (!choosing.rawVal) top.show(spec.grouped ? resources : resources.filter(({ id }) => onWith(id)));
+    };
+    van.derive(() => choosing.val || void Promise.resolve().then(showTop));
     const bought = () => [...grids.values()].flatMap((grid) => grid.things());
     const tabOfIts = { ...tab, entries: [entry], switches: div() };
 
@@ -284,9 +292,8 @@ const useMasterclass = ({ spec, page, tab, entry, body }) => {
             for (const currency of spec.grouped ? data.currencies.map(({ name }) => name) : [""])
                 gridOf(currency).show(of(currency).map(upgradeThing));
             statues?.show(data);
-            // The Armory has 27 resources: only the ones it buys with stand there.
-            const tiles = currencyThings(data.currencies);
-            top.show(spec.grouped ? tiles : tiles.filter(({ id }) => onWith(id)));
+            resources = currencyThings(data.currencies);
+            showTop();
         },
     };
 };
@@ -303,6 +310,7 @@ const useStatues = ({ page, tab, entry }) => {
         item: "a statue",
     });
     const things = pickThings({ picks, tab, verb: "Roll it" });
+    const rolls = page.held(() => grid.things().some(({ bare }) => !bare()));
 
     const statueThing = ({ id, line }) => {
         const now = () => statues.get(String(id)).val;
@@ -325,7 +333,7 @@ const useStatues = ({ page, tab, entry }) => {
         picks: things.picks,
         clear: things.clear,
         grid,
-        stats: () => (grid.things().some(({ bare }) => !bare()) ? [[heldText(parchments.val), "parchments"]] : []),
+        stats: () => (rolls() ? [[heldText(parchments.val), "parchments"]] : []),
         node: GroupPart({ title: "Royal Statues", hidden: () => !grid.ids.val.length }, grid.node),
         show: (data) => {
             parchments.val = data.parchments;

@@ -521,3 +521,29 @@ test("the cloud save line comes and goes only as Home opens, never under the poi
     router.routes.POST.set("/api/game/computed/read", real);
     store.app.heartbeat = connected;
 });
+
+test("the pin takes presses in 36 px or more each way, over the command that fades out before it", async () => {
+    const css = async (file) => readFile(new URL(`../src/ui/styles/${file}`, import.meta.url), "utf8");
+    const [home, rows] = [await css("home.css"), await css("system-cheats.css")];
+    const blockOf = (text, selector) => {
+        const at = text.indexOf(`\n${selector} {`) + 1 || text.indexOf(`    ${selector} {`) + 1;
+        assert.ok(at, selector);
+        return text.slice(at, text.indexOf("}", at));
+    };
+    // Its button is 28 px, 24 high beside a page and 24 each way on Home; `inset` is how far its room goes past that.
+    for (const [text, selector, width, height] of [
+        [rows, ".cheat-pin::before", 28, 28],
+        [rows, ".is-side .cheat-pin::before", 28, 24],
+        [home, ".home-pinned .my-cheat .cheat-pin::before", 24, 24],
+        [home, ".home-pinned .my-cheat.is-said .cheat-pin::before", 24, 24],
+    ]) {
+        const inset = /inset: ([^;]+);/
+            .exec(blockOf(text, selector))[1]
+            .split(" ")
+            .map((side) => -parseFloat(side));
+        const [top, right, bottom = top, left = right] = inset;
+        assert.ok(width + left + right >= 36, `${selector}: ${width + left + right} px wide`);
+        assert.ok(height + top + bottom >= 36, `${selector}: ${height + top + bottom} px high`);
+    }
+    assert.match(blockOf(rows, ".cheat-pin"), /position: relative/);
+});

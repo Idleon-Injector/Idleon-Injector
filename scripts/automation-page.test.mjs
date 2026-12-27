@@ -210,8 +210,13 @@ const testKit = async () => {
     });
 };
 const startup = () => fileStartup;
+// Turned on with nothing on in it, Shops switches all its items on too (tested in "a switch turns the automation on..." and
+// automation-turn-on.test.mjs). The tests of its switch and of single items have one item in World 7 on all along, as a
+// player who picked something has; the lists they compare leave it out.
+const STAYS_ON = "6:item4";
+const others = (list) => list?.filter(({ id }) => id !== STAYS_ON);
 // The shop list the last config file save that carried one wrote.
-const fileShops = () => saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops;
+const fileShops = () => others(saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops);
 const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation shops").on;
 
 // Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
@@ -277,6 +282,14 @@ const ALL_CHEATS = [
     "automation traps",
     "automation vault",
 ];
+// Nothing switched on in any automation, as a new player has it: turning one on switches its things on too.
+const nothingOn = async () => {
+    const { updateSessionConfig } = await importRepo("src/ui/services/api.js");
+    const { cheatConfig } = await importRepo("src/cheats/core/state.js");
+    const lists = Object.entries(cheatConfig.automation).filter(([, held]) => held?.[0]?.id !== undefined);
+    await updateSessionConfig({ cheatConfig: { automation: Object.fromEntries(lists.map(([key]) => [key, []])) } });
+    updates.length = saves.length = 0;
+};
 // A tray tool that asks: its first answer ("Disable them").
 const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click({});
 const overview = (await importRepo("src/ui/pages/automation/overview/overview.js")).default.component();
@@ -309,26 +322,35 @@ test("the overview lists the automations with a label, each with its status", ()
 test("a switch turns the automation on now and at every start, and off again", async () => {
     const box = checkbox(row(overview, "Shops"));
     await box.listeners.change({ target: { checked: true } });
-    await until(() => saves.length === 1, "the config file to save");
+    await until(() => saves.length === 2, "the start and the items to save");
     assert.deepEqual(commands.at(-1), ["automation shops", true]);
     assert.equal(shopsOn(), true);
     assert.deepEqual(startup(), ["automation shops"]);
+    assert.equal(fileShops().length, 45, "with nothing on yet every item goes on with it");
     await until(
-        () => text(byClass(row(overview, "Shops"), "automation-row__status")[0]) === "No shop item is switched on",
+        () =>
+            text(byClass(row(overview, "Shops"), "automation-row__status")[0]) ===
+            "On, with all 45 switched on. Waiting for a character to be in game",
         () =>
             `the status to show the game line, not ${text(byClass(row(overview, "Shops"), "automation-row__status")[0])}`
     );
 
     await box.listeners.change({ target: { checked: false } });
-    await until(() => saves.length === 2, "the config file to save");
+    await until(() => saves.length === 3, "the config file to save");
     assert.equal(shopsOn(), false);
     assert.deepEqual(startup(), []);
+    await nothingOn();
 });
 
 test("Enable all runs on one click; Disable all asks in the tray and writes nothing until it is answered", async () => {
     await until(() => button(overview, "Enable all"), "Enable all");
     await button(overview, "Enable all").listeners.click({ preventDefault() {} });
     await until(() => shopsOn() && button(overview, "Disable all"), "every automation to run");
+    // Gem shop, Outposts and Pets spend what doesn't come back: they run, and the player picks.
+    const { automation } = (await importRepo("src/cheats/core/state.js")).cheatConfig;
+    for (const key of ["gemshop", "outposts", "pets"]) assert.ok(!automation[key].some(({ on }) => on), key);
+    for (const key of ["shops", "vault", "kitchens", "meals", "poppyTarpit", "statues", "dailygifts"])
+        assert.ok(automation[key].length && automation[key].every(({ on }) => on), key);
     assert.deepEqual(startup(), ALL_CHEATS);
 
     const since = commands.length;
@@ -377,7 +399,7 @@ for (const name of [
 const itemsOf = (i) => byClass(byClass(shops, "account-page-pane")[i], "press-tile").length;
 const w1Items = () => itemsOf(0);
 // Shops' Disable all asks in its tray; this answers the question.
-const saved = () => updates.at(-1)?.cheatConfig.automation.shops ?? [];
+const saved = () => others(updates.at(-1)?.cheatConfig.automation.shops) ?? [];
 const field = (name) =>
     elements(pickRow(name)).find((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
 const metric = (name) => byClass(pickRow(name), "press-field")[0];
@@ -409,7 +431,16 @@ async function typeStopAt(name, value) {
     await handled();
 }
 
-test("the Shops tab shows the shop automation's switch, the shops by world, and today's stock", () => {
+test("the Shops tab shows the shop automation's switch, the shops by world, and today's stock", async () => {
+    // The overview's Enable all above switched every item on; the tests from here start as a new player does.
+    await nothingOn();
+    await update(
+        { json: async () => ({ cheatConfig: { automation: { shops: [{ id: STAYS_ON, on: true }] } } }) },
+        { json() {} }
+    );
+    await button(shops, "Refresh").listeners.click({ preventDefault() {} });
+    await queueIdle();
+    assert.equal(classes(tileOf("Lucky Whisker")).includes("is-bare"), true, "an item switched off is dim");
     assert.ok(row(shops, "Shops"), "the same switch as the overview");
     assert.deepEqual(
         byClass(shops, "tabbed-list__tab").map((node) => text(node).trim()),
@@ -568,11 +599,12 @@ test("Shops: Enable all and Disable all act on the open world only, as the tray'
 // CodeRabbit's review of #105.
 const ui = await importRepo("src/ui/components/views/account/automation.js");
 const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js");
-const gameShops = async () => (await fetchConfig()).cheatConfig.automation.shops;
+const heldShops = async () => (await fetchConfig()).cheatConfig.automation.shops;
+const gameShops = async () => others(await heldShops());
 const statusOf = (root) => text(byClass(row(root, "Shops"), "automation-row__status")[0]);
 const freshPicks = async () => {
     const picks = ui.createAutomationPicks("shops");
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     return picks;
 };
 
@@ -968,7 +1000,7 @@ test("reader: a refused save elsewhere leaves text typed (not yet entered) in an
 test("reader: an item switched on starts Shops, now and at start, even when the game refuses the item", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     refuseNextUpdates = 1;
     await assert.rejects(picks.set("0:item2", { on: true }), /busy/);
     assert.ok(!(await gameShops()).some(({ id, on }) => id === "0:item2" && on), "the game runs no item");
@@ -1265,7 +1297,7 @@ test("reader 2: a newer stop-at the game refuses on a row whose switch started S
 test("reader 2: with `cheat`, a switch that fails keeps the item off, and the same click again does both", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     const sent = updates.length;
     failNextToggle = true;
     await assert.rejects(picks.set("0:item5", { on: true }), /cheat broke/);
@@ -1286,7 +1318,7 @@ test("reader 2: with `cheat`, a switch that fails keeps the item off, and the sa
 test("reader 2: on, then off before the save runs, saves each in turn and leaves the item off", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     let release;
     const hold = new Promise((resolve) => (release = resolve));
     const ahead = ui.inTurn(() => hold); // a step ahead of the saves
@@ -1432,7 +1464,7 @@ test("round 5: a refused item whose read-back fails isn't sent with a later save
 test("round 5: an edit made while a Refresh reads keeps what the Refresh read", async () => {
     // Another client switches Sleepy Fang on behind the page's back.
     await updateSessionConfig({
-        cheatConfig: { automation: { shops: [...(await gameShops()), { id: "1:item4", on: true }] } },
+        cheatConfig: { automation: { shops: [...(await heldShops()), { id: "1:item4", on: true }] } },
     });
     let release;
     holdNextConfigRead = new Promise((resolve) => (release = resolve));

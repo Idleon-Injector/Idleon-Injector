@@ -48,8 +48,9 @@ import {
     PressTile,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
+import { readCanvas } from "../../../utils/index.js";
 
-const { b, button, canvas, div, h2, h3, img, input, p, span } = van.tags;
+const { b, button, div, h2, h3, img, input, p, span } = van.tags;
 
 const STATS_CHEAT = "wide wardrobestats";
 const MAX_SAVED = 100;
@@ -205,7 +206,7 @@ const squareOf = (key, room, most, at = room) => {
     const scale = Math.min(most, fits || room / Math.max(width, height));
     const side = Math.round(room / scale);
     return paintAt(`${key}|square${room}`, at, at, () => {
-        const out = canvas({ width: side, height: side });
+        const out = readCanvas(side, side, "source");
         const to = out.getContext("2d");
         to.imageSmoothingEnabled = false;
         const [x, y] = [Math.floor((side - width) / 2), Math.floor((side - height) / 2)];

@@ -264,8 +264,8 @@ const CauldronsTab = () => {
     // The cauldrons' pixels are two of the screen's each: in a narrow window, one each.
     const zoom = () => (press.narrow.val ? 0.5 : 1);
     const box = () => BOX.map((side) => side * zoom());
-    // The small ones (Player's) stand as big as a liquid cauldron.
-    const step = ({ size }) => stepFor(size, 148, 120) * zoom();
+    // The small ones (Player's) stand as big as a liquid cauldron; the brewing ones are bigger than it.
+    const step = ({ size }) => Math.max(1, stepFor(size, 148, 120)) * zoom();
     const tile = (thing) =>
         PressTile({
             press,

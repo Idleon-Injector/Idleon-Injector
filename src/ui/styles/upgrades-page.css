@@ -20,7 +20,7 @@
 }
 /* A long name takes as many lines as it needs, never a cut; set as tight as in wide tiles, the longest word is whole. */
 .upgrades-page .press-tile__name.press-tile__name {
-    -webkit-line-clamp: none;
+    -webkit-line-clamp: initial;
     letter-spacing: -0.01em;
 }
 /* What the page has besides: small tiles, each over one and a half of the grid's. */
@@ -49,6 +49,13 @@
     grid-template-columns: repeat(var(--columns), minmax(0, 60px));
     gap: 4px;
     justify-content: center;
+}
+/* In a small, low window all its lines show without scrolling. */
+@media (min-width: 900px) and (max-width: 1023px) {
+    .upgrades-page .press-grid.press-grid--board {
+        --square: calc((100vh - 122px) / var(--rows) - 4px);
+        grid-template-columns: repeat(var(--columns), minmax(0, max(34px, min(60px, var(--square)))));
+    }
 }
 /* Square by its padding (Chromium 87 has no aspect-ratio), the level lies over it. */
 .viewport .press-grid--board .press-tile {

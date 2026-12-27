@@ -111,7 +111,6 @@ const GamingAutomationTab = () => {
             name,
             picture: pictureOf(id),
             scale: id === "mutation" ? 3 : null, // a small file, drawn as big as the others
-            whole: !isImport({ id }), // the garden's wide signs
             state: upgrades.get(id),
             price: (cost) => `${costText(cost)} bits`,
         });

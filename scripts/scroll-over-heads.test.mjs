@@ -11,7 +11,10 @@ const listeners = {};
 globalThis.document.addEventListener = (type, listener) => (listeners[type] ??= new Set()).add(listener);
 globalThis.document.removeEventListener = (type, listener) => listeners[type].delete(listener);
 // A narrow window; without motion a glide is one step.
-globalThis.window.matchMedia = (query) => ({ matches: query.includes("reduced-motion") });
+globalThis.window.matchMedia = (query) => ({
+    matches: query.includes("reduced-motion"),
+    addEventListener() {},
+});
 globalThis.getComputedStyle = ({ overflowY = "visible" }) => ({ overflowY });
 const { scrollFromAnywhere } = await importRepo("src/ui/components/PageFrame.js");
 scrollFromAnywhere();

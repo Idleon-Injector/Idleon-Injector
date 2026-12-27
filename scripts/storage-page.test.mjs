@@ -66,7 +66,7 @@ const escape = async () => {
     await settle();
 };
 globalThis.requestAnimationFrame = (frame) => setTimeout(frame);
-globalThis.window.matchMedia ??= () => ({ matches: false, addListener() {} });
+globalThis.window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 globalThis.getComputedStyle ??= () => ({ gridTemplateColumns: "1px 1px 1px 1px" });
 
 const { gameContext } = await importRepo("src/cheats/core/globals.js");
@@ -74,7 +74,9 @@ gameContext["haxe.ds.StringMap"] = function StringMap() {
     this.h = {};
 };
 const page = (await importRepo("src/ui/pages/account/storage/storage.js")).default;
-const { executeCheatAction } = await importRepo("src/ui/services/api.js");
+const { fetchChanges } = await importRepo("src/ui/services/api.js");
+const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+const { lineOf } = await importRepo("src/ui/services/changeWords.js");
 
 const RING = { STR: 12, Upgrade_Slots_Left: 1, UQ1txt: "+%_COINS", UQ1val: 4 };
 const CHEST = [["Copper", 7], ["EquipmentRings13", 1, RING], null, ["OakTree", 12500], null]; // prettier-ignore
@@ -241,6 +243,81 @@ test("Undo with its slot taken meanwhile puts the item in the first free one, an
     assert.match(chest.words(), /Silver Stopwatch.*Back in slot 3\. Slot 2 was taken\./s);
 });
 
+test("an item back in another slot is the Remove undone, with no Undo of its own to lose it by", async () => {
+    const { chest } = await open();
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    const { id } = await newest();
+    [gga.ChestOrder[1], gga.ChestQuantity[1]] = ["OakTree", 3];
+    await click(chest.button("Undo"));
+    const { actions } = await fetchChanges();
+    assert.equal(actions[0].id, id, "no new line in History");
+    assert.ok(actions[0].entries.every(({ undone, undo }) => undone && !undo));
+    await assert.rejects(undoAction(id), /already undone/);
+    assert.deepEqual(chestIs(3), ["EquipmentRings13", 1, RING]);
+    // What was said goes with the item.
+    [gga.ChestOrder[2], gga.ChestMap[2]] = ["Blank", map()];
+    await click(chest.slot(4));
+    await typeAmount(chest, 12000);
+    await click(chest.slot(3));
+    assert.doesNotMatch(chest.words(), /Back in slot/);
+});
+
+test("Undo pressed twice at once, or after its answer failed, never makes a second item", async (t) => {
+    const count = () => gga.ChestOrder.filter((item) => item === "EquipmentRings13").length;
+    const { chest } = await open();
+    const other = await open();
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    await click(other.chest.slot(1));
+    await typeAmount(other.chest, 8); // the second window reads the slots again
+    await click(other.chest.slot(2));
+    [gga.ChestOrder[1], gga.ChestQuantity[1]] = ["OakTree", 3];
+    const realFetch = globalThis.fetch;
+    t.after(() => (globalThis.fetch = realFetch));
+    globalThis.fetch = (url, options) =>
+        String(url).includes("/changes/undone") ? Promise.reject(new Error("gone")) : realFetch(url, options);
+    await Promise.all([click(chest.button("Undo")), click(other.chest.button("Undo"))]);
+    await until(() => count() === 1, "the item back");
+    await settle();
+    if (chest.button("Undo")) await click(chest.button("Undo"));
+    if (other.chest.button("Undo")) await click(other.chest.button("Undo"));
+    assert.equal(count(), 1);
+});
+
+test("Undo brings the item back also when the slot was used and emptied again in between", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    await click(chest.button("Remove"));
+    await click(await optionOf(chest, "OakTree"));
+    typeOnly(chest, 4);
+    await click(chest.button("Add"));
+    assert.deepEqual(chestIs(1), ["OakTree", 4, {}]);
+    // The player drags it to another slot in the game.
+    [gga.ChestOrder[0], gga.ChestQuantity[0]] = ["Blank", 0];
+    [gga.ChestOrder[6], gga.ChestQuantity[6]] = ["OakTree", 4];
+    await click(chest.slot(4));
+    await click(chest.slot(1));
+    await click(chest.button("Undo"));
+    assert.deepEqual(chestIs(1), ["Copper", 7, {}]);
+    assert.doesNotMatch(chest.words(), /changed since/i);
+});
+
+test("Undo beside a slot never puts the item in an account signed into since", async () => {
+    const { chest } = await open();
+    await click(chest.slot(2));
+    await click(chest.button("Remove"));
+    const names = [...gga.GetPlayersUsernames];
+    gga.GetPlayersUsernames.reverse();
+    try {
+        await click(chest.button("Undo"));
+        assert.equal(gga.ChestOrder.includes("EquipmentRings13"), false);
+        assert.match(chest.words(), /It changed in the game\. Look again\./);
+    } finally {
+        Object.assign(gga.GetPlayersUsernames, names);
+    }
+});
+
 test("another item in the slot since the page read it: Remove changes nothing, says so and shows it", async () => {
     const { chest } = await open();
     await click(chest.slot(1));
@@ -395,7 +472,7 @@ test("a Remove whose answer is lost but that landed isn't called a failure", asy
     t.after(() => (globalThis.fetch = realFetch));
     globalThis.fetch = async (url, options) => {
         const answer = await realFetch(url, options);
-        if (String(url).includes("/toggle")) throw new Error("network");
+        if (String(url).includes("/write-many")) throw new Error("network");
         return answer;
     };
     await click(chest.button("Remove"));
@@ -408,9 +485,12 @@ test("a change that can't be read back says so on the right", async (t) => {
     await click(chest.slot(1));
     const realFetch = globalThis.fetch;
     t.after(() => (globalThis.fetch = realFetch));
+    let isWritten = false;
     globalThis.fetch = async (url, options) => {
-        if (!String(url).includes("/toggle")) throw new Error("network");
-        return realFetch(url, options);
+        if (isWritten) throw new Error("network");
+        const answer = await realFetch(url, options);
+        isWritten = String(url).includes("/write-many");
+        return answer;
     };
     await click(chest.button("Remove"));
     assert.match(chest.words(), /Couldn't read it back\. Refresh\./);
@@ -559,13 +639,123 @@ test("an Undo for what the game no longer has says so and offers nothing more", 
     const { chest } = await open();
     await click(chest.slot(4));
     await click(chest.button("Remove"));
-    // Put back elsewhere (the typed command), then moved out of the chest by the player.
-    await executeCheatAction("chests undo");
+    // Put back elsewhere (History in another window).
+    await undoAction((await newest()).id);
     assert.equal(gga.ChestOrder[3], "OakTree");
-    gga.ChestOrder[3] = "Blank";
+    const was = JSON.stringify(gga.ChestOrder);
     await click(chest.button("Undo"));
-    assert.match(chest.words(), /Empty slot.*Slot 4.*Nothing to put back\./s);
+    assert.match(chest.words(), /Oak Logs.*Slot 4.*Already undone\./s);
     assert.equal(Boolean(chest.button("Undo")), false);
+    assert.equal(JSON.stringify(gga.ChestOrder), was, "no copy in a free slot");
+});
+
+const newest = async () => (await fetchChanges()).actions[0];
+const lineOfNewest = async () => lineOf(await newest(), { cheats: [] });
+
+test("Add, Change item and Remove each stand in History as what the slot held and holds", async () => {
+    const { chest, bags } = await open();
+    await addTo(chest, 3, "Copper", 250);
+    const added = await lineOfNewest();
+    assert.deepEqual(
+        [added.title, added.change, added.values.length],
+        ["Chest slot 3", { before: "Empty", after: "250 Copper Ore" }, 1]
+    );
+    await click(chest.slot(2));
+    await click(chest.button("Change item"));
+    await click(await optionOf(chest, "OakTree"));
+    typeOnly(chest, 9);
+    await click(chest.button("Change"));
+    assert.deepEqual((await lineOfNewest()).change, { before: "Silver Stopwatch", after: "9 Oak Logs" });
+    await click(bags.slot(1));
+    await click(bags.button("Remove"));
+    const removed = await lineOfNewest();
+    assert.deepEqual([removed.title, removed.change], ["Inventory slot 1", { before: "5 Copper Ore", after: "Empty" }]);
+    assert.equal(removed.values[0].who, ME);
+});
+
+test("History's Undo puts an item back with its amount and stats, and the slot offers none any more", async () => {
+    // A slot no test before this one changed: the log keeps theirs.
+    [gga.ChestOrder[5], gga.ChestQuantity[5], gga.ChestMap[5]] = ["EquipmentRings13", 1, map(RING)];
+    const { chest } = await open();
+    await click(chest.slot(6));
+    await click(chest.button("Remove"));
+    await undoAction((await newest()).id);
+    assert.deepEqual(chestIs(6), ["EquipmentRings13", 1, RING]);
+    assert.equal(
+        (await newest()).entries.every(({ undone }) => undone),
+        true
+    );
+    const again = await open();
+    await click(again.chest.slot(6));
+    assert.doesNotMatch(again.chest.words(), /removed|Was/);
+});
+
+test("the game numbers its maps as it plays: Undo still knows them, and puts back a map of the game's own kind", async () => {
+    const StringMap = gameContext["haxe.ds.StringMap"];
+    const numbered = Object.assign(new StringMap(), { h: { ...RING }, __id__: 18519 });
+    [gga.ChestOrder[6], gga.ChestQuantity[6], gga.ChestMap[6]] = ["EquipmentRings13", 1, numbered];
+    const { chest } = await open();
+    await click(chest.slot(7));
+    await click(chest.button("Remove"));
+    assert.ok(gga.ChestMap[6] instanceof StringMap);
+    gga.ChestMap[6].__id__ = 20001;
+    await undoAction((await newest()).id);
+    assert.deepEqual(chestIs(7), ["EquipmentRings13", 1, RING]);
+    assert.ok(gga.ChestMap[6] instanceof StringMap);
+});
+
+test("a slot changed twice goes back step by step, never the older change over the newer one", async () => {
+    const { chest } = await open();
+    const swapTo = async (item, amount) => {
+        await click(chest.button("Change item"));
+        await click(await optionOf(chest, item));
+        typeOnly(chest, amount);
+        await click(chest.button("Change"));
+        return (await newest()).id;
+    };
+    await click(chest.slot(2));
+    const first = await swapTo("Copper", 30);
+    const second = await swapTo("OakTree", 40);
+    await assert.rejects(undoAction(first), /changed since/);
+    assert.deepEqual(chestIs(2), ["OakTree", 40, {}], "a refused Undo changes nothing");
+    await undoAction(second);
+    assert.deepEqual(chestIs(2), ["Copper", 30, {}]);
+    await undoAction(first);
+    assert.deepEqual(chestIs(2), ["EquipmentRings13", 1, RING]);
+});
+
+test("History's Undo refuses, and says so, once the slot holds something else", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    await click(chest.button("Remove"));
+    const { id } = await newest();
+    [gga.ChestOrder[0], gga.ChestQuantity[0]] = ["OakTree", 3];
+    await assert.rejects(undoAction(id), /changed since/);
+    assert.deepEqual(chestIs(1), ["OakTree", 3, {}]);
+    assert.equal(
+        (await newest()).entries.some(({ undone }) => undone),
+        false,
+        "still not undone"
+    );
+});
+
+test("another account never gets what was removed on the one before it", async () => {
+    const { chest } = await open();
+    await click(chest.slot(1));
+    await click(chest.button("Remove"));
+    const { id } = await newest();
+    const names = [...gga.GetPlayersUsernames];
+    // An account is told by its first character.
+    gga.GetPlayersUsernames.reverse();
+    try {
+        await assert.rejects(undoAction(id), /changed since/);
+        const theirs = await open();
+        await click(theirs.chest.slot(1));
+        assert.doesNotMatch(theirs.chest.words(), /removed/);
+    } finally {
+        Object.assign(gga.GetPlayersUsernames, names);
+    }
+    assert.equal(gga.ChestOrder[0], "Blank");
 });
 
 test("an amount to add takes 1.5k as 1,500, and Enter twice adds once", async () => {

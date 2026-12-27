@@ -67,6 +67,7 @@ const PetsAutomationTab = () => {
         description: DESCRIPTION,
         what: "Pets",
         name: "Free pet",
+        single: true,
         views: [{ tab, title: "Daily free pet", things: grid.things, resave: picks.resave }],
         body,
         state: { loading: tab.loading, error: tab.error },

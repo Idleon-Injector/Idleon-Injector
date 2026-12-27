@@ -44,6 +44,18 @@
 .home-lists .account-section__meta {
     margin-left: 0;
 }
+/* What it says beside the name keeps to that line, or the lists would move as it changes. */
+.home-automations .account-section__header {
+    flex-wrap: nowrap;
+}
+.home-automations .account-section__title {
+    flex: none;
+}
+.home-automations .account-section__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .home-list .tabbed-list__body {
     padding: 0;
 }
@@ -326,6 +338,25 @@
     }
     .home-pinned .my-cheat {
         --row-tools: 114px;
+    }
+    /* The pin takes presses from Autostart's last letter to the switch, and up beside the name. Autostart's own room ends
+       there, its hover fill where it always did. */
+    .home-pinned .my-cheat .auto-start {
+        margin-right: 27px;
+        padding-right: 3px;
+    }
+    .home-pinned .my-cheat .auto-start:hover:not(:disabled) {
+        box-shadow: 5px 0 0 var(--c-panel-dim);
+    }
+    .home-pinned .my-cheat .cheat-pin::before {
+        inset: -14px -6px 0;
+    }
+    .home-pinned .my-cheat.is-said .cheat-pin::before {
+        inset: -1px -6px -13px;
+    }
+    /* A field under the words keeps its whole height. */
+    .home-pinned .my-cheat .system-cheats__value {
+        position: relative;
     }
     /* The row's pin is how it's unpinned, so it shows like any other pin, only when asked for. */
     .home-pinned .my-cheat:not(:hover):not(:focus-within) .cheat-pin.is-pinned {

@@ -131,6 +131,10 @@ const Group = (data, picked, lists) => {
         asked = null;
         state.val = "idle";
     });
+    // Put back from its own page since (a Storage slot's Undo): why it couldn't be here isn't so any more.
+    van.derive(() => {
+        if (state.val === "refused" && !left().length) state.val = "idle";
+    });
 
     const undoButton = button(
         {

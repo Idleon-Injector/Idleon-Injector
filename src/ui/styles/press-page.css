@@ -20,7 +20,7 @@
     max-width: var(--list-end, none);
 }
 .press-page .press-side {
-    --side-top: 24px;
+    --side-top: var(--side-from, 24px);
     --side-air: 14px; /* a row's ground reaches this far past its words, on both sides */
     position: absolute;
     top: var(--side-top);
@@ -256,6 +256,72 @@
         inset 0 0 0 2px var(--c-accent),
         inset 0 0 0 4px var(--c-void),
         inset 0 0 0 5px var(--c-accent);
+}
+
+/* While the player chooses (usePress' `choosing`) a tick in the picture's upper right corner says what is on, at the same
+   place on every tile, and the whole tile flips it. The page's dark around it keeps it clear of a bright picture. */
+.press-tile__tick {
+    display: none;
+}
+[data-choosing] .press-tile__tick {
+    position: absolute;
+    top: 8px;
+    left: min(calc(50% + 20px), calc(100% - 20px));
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--c-void);
+    box-shadow:
+        inset 0 0 0 1.5px var(--c-text-muted),
+        0 0 0 3px var(--c-void);
+    color: transparent;
+}
+[data-choosing] .press-tile:not(.is-bare) .press-tile__tick {
+    background: var(--c-switch-on);
+    box-shadow: 0 0 0 3px var(--c-void);
+    color: var(--c-white);
+}
+.press-tile__tick svg {
+    width: 16px;
+    height: 16px;
+}
+.press-tile__tick path {
+    stroke-width: 3;
+}
+/* A name without a picture keeps its line: a smaller one stands in the air over it. */
+.no-pictures [data-choosing] .press-tile__tick,
+[data-choosing].no-pictures .press-tile__tick,
+[data-choosing] .auto-words .press-tile__tick {
+    top: -4px;
+    width: 16px;
+    height: 16px;
+}
+/* Nine plots to a line on a phone: the crop stays to be seen beside it. */
+@media (max-width: 480px) {
+    [data-choosing] .auto-plots .press-tile__tick {
+        top: 3px;
+        left: calc(100% - 15px);
+        width: 14px;
+        height: 14px;
+    }
+    .auto-plots .press-tile__tick svg {
+        width: 12px;
+        height: 12px;
+    }
+}
+/* Beside its name a small picture has it at its own corner. */
+[data-choosing] .press-tile--small .press-tile__tick {
+    top: -4px;
+    right: -5px;
+    left: auto;
+    grid-area: 1 / 1 / 3 / 2;
+}
+/* Nothing to turn on or off: it stands back from the presses. */
+.viewport [data-choosing] .press-tile[aria-disabled="true"] {
+    background: none;
+    cursor: default;
 }
 
 /* Few things (FewGrid, components/PressLevels.js): as many to a line as their names fit in, bigger where there is room. */
@@ -920,7 +986,7 @@
 }
 /* Too narrow for the number and both: on the line kept under them, whose end is Undo all's. */
 .viewport
-    :is([data-press-tight="long"], [data-press-tight="all"])
+    [data-press-tight]:not([data-press-tight=""])
     .press-values--all
     .tabbed-list__tools-row:not(.tabbed-list__answer)
     > .account-setall-row:not([hidden])
@@ -1489,8 +1555,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px 6px;
 }
-/* The Steam game's first window: twelve on two lines. */
-.viewport [data-press-short] .press-faces .press-choices {
+/* In a low sheet twelve stand on two lines. */
+.viewport [data-press-short][data-press-sheet] .press-faces .press-choices {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 6px 4px;
 }
@@ -1519,4 +1585,52 @@
 }
 .press-faces .press-choice:disabled {
     cursor: default;
+}
+
+/* ---- One thing alone (an automation of one thing): open from the start, its picture where the tiles would be, its
+   settings where they always are ---- */
+.press-page[data-press-alone] .tabbed-list {
+    visibility: hidden;
+}
+.press-page[data-press-alone] .press-side {
+    width: calc(100% + 2 * var(--side-air));
+}
+.press-page[data-press-alone] .press-side__one > .press-lines {
+    margin-left: calc(100% - var(--press-side));
+}
+.press-page[data-press-alone] .press-side .press-side__stage .press-lines > .press-head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    flex-direction: column;
+    gap: 14px;
+    width: calc(100% - var(--press-side) - var(--press-gap));
+    min-height: 0;
+    padding-top: 28px;
+    text-align: center;
+}
+/* Why it waits or failed has three lines, and what is under it stays where it is. */
+.press-page[data-press-alone] .auto-main {
+    min-height: 108px;
+}
+.press-page[data-press-alone] .press-head__words {
+    flex: none;
+    max-width: 100%;
+    padding: 0;
+}
+
+/* ---- A small window, such as the Steam game's first one (960 px): the tiles are narrow beside the right side ---- */
+@media (min-width: 900px) and (max-width: 1023px) {
+    /* All of every name: a line more, never a cut. */
+    .viewport .press-page [data-narrow-tiles] .press-tile__name {
+        -webkit-line-clamp: initial;
+    }
+    /* A pick over the list (Pets' Follower) ends where the list does. */
+    .viewport .press-page:not([data-press-sheet]) [data-strip] .account-page-toolbar > .character-picker {
+        max-width: calc(100% - var(--press-side, 0px) - var(--press-gap, 0px));
+    }
+    .press-page:not([data-press-sheet]) .character-picker__info {
+        flex: 1 1 0;
+        line-height: 1.125rem;
+    }
 }

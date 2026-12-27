@@ -16,20 +16,21 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
 import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { tellThings } from "../../../../services/changeWords.js";
-import { paintFrame } from "../../../../utils/index.js";
+import { paintFrame, readCanvas } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
+import { isFramed, isSmall } from "../../../windowSize.js";
 import { buildNodes, joinClasses, resolveValue } from "../accountShared.js";
 import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 
-const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
+const { aside, button, div, h2, img, p, span, wbr } = van.tags;
 
 /** How big the right side draws, from what the window gives it: the pressed thing and its choices, in steps of the game's pixels. */
 const SIZES = { tile: 2, big: 5, choice: 2 };
 /** The right side needs this much page beside the sidebar; under it, it is a sheet. */
 const SIDE_FROM = 760;
-/** Under this window height (px) a sheet draws smaller, so its fields stay over the edge. */
+/** Under this window height (px) the right side draws smaller, so its fields stay over the edge. */
 const SHORT_UNDER = 640;
 /** The pictures painted in one go: one takes up to 16 ms, and a step longer than 50 ms can be felt. */
 const AT_ONCE = 2;
@@ -57,17 +58,14 @@ const pictureOf = (art) => {
 const painted = new Map();
 /**
  * A picture as an image URL at `width` x `height` px, crisp at any screen scale (paintFrame); `source` gives the canvas
- * to draw, asked only the first time.
+ * to draw, asked only the first time: a readCanvas, so nothing on the graphics card is read.
  */
 export const paintAt = (key, width, height, source) => {
     const ratio = window.devicePixelRatio || 1;
     const name = `${key}|${width}x${height}|${ratio}`;
     if (painted.has(name)) return painted.get(name);
     const from = source();
-    const out = document.createElement("canvas");
-    out.width = Math.round(width * ratio);
-    out.height = Math.round(height * ratio);
-    out.getContext("2d", { willReadFrequently: true });
+    const out = readCanvas(Math.round(width * ratio), Math.round(height * ratio), "out");
     paintFrame(out, from, 0, from.width, from.height);
     const url = out.toDataURL("image/png");
     painted.set(name, url);
@@ -80,7 +78,7 @@ export const pictureAt = (key, width, height) => {
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
     return paintAt(key, width, height, () => {
-        const own = canvas({ width: pic.width, height: pic.height });
+        const own = readCanvas(pic.width, pic.height, "source");
         own.getContext("2d").drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
         return own;
     });
@@ -88,16 +86,16 @@ export const pictureAt = (key, width, height) => {
 
 // The game's pictures in whole steps of its pixels, and one and a half where two don't fit.
 const SCALES = [5, 4, 3, 2, 1.5, 1];
-/** The biggest step at which a picture of `[w, h]` fits the room; 1 where none does. */
+/** The biggest step at which a picture of `[w, h]` fits the room; where none does, as much smaller as shows it whole. */
 export const stepFor = ([w, h], width, height) =>
-    SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? 1;
+    SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? Math.min(width / w, height / h);
 
 // Where a picture's drawing lies in its frame: something dropped lies small at the bottom of an empty one.
 const drawn = new WeakMap(); // the picture -> { x, y, width, height }
 const drawnIn = (pic) => {
     if (drawn.has(pic)) return drawn.get(pic);
     const { width, height } = pic;
-    const pen = canvas({ width, height }).getContext("2d", { willReadFrequently: true });
+    const pen = readCanvas(width, height, "look").getContext("2d");
     pen.drawImage(pic.image, pic.x, 0, width, height, 0, 0, width, height);
     const { data } = pen.getImageData(0, 0, width, height);
     const seen = [...Array(width * height).keys()].filter((i) => data[4 * i + 3] > 0);
@@ -113,19 +111,23 @@ const drawnIn = (pic) => {
 /**
  * A picture in the middle of a box of `[width, height]` px, `scale` times the game's size (as big as the box allows when
  * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves. `trim` leaves
- * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike.
+ * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike. A frame
+ * bigger than the box loses its empty edge first, so its drawing gets no smaller than it has to.
  */
 export const pictureIn = (key, [width, height], scale = null, trim = false) => {
     asked?.push(key);
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
+    const tight = !trim && scale === null && (pic.width > width || pic.height > height);
+    const most = tight ? 1 : Number(trim) > 1 ? trim : 5;
+    trim ||= tight;
     const own = trim ? drawnIn(pic) : { x: 0, y: 0, width: pic.width, height: pic.height };
-    const step = scale ?? Math.min(Number(trim) > 1 ? trim : 5, stepFor([own.width, own.height], width, height));
+    const step = scale ?? Math.min(most, stepFor([own.width, own.height], width, height));
     return paintAt(`${key}|${step}${trim ? "|trim" : ""}`, width, height, () => {
-        const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
+        const box = readCanvas(Math.round(width / step), Math.round(height / step), "source");
         const left = Math.floor((box.width - own.width) / 2);
         const top = Math.floor((box.height - own.height) / 2);
-        box.getContext("2d", { willReadFrequently: true }).drawImage(
+        box.getContext("2d").drawImage(
             pic.image,
             pic.x + own.x,
             own.y,
@@ -152,8 +154,8 @@ export const layersIn = (layers, size, [width, height], scale = null) => {
     if (come[0] !== layers[0]) return NOTHING;
     const step = scale ?? stepFor(size, width, height);
     return paintAt(`${come.join("+")}|${step}`, width, height, () => {
-        const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
-        const pen = box.getContext("2d", { willReadFrequently: true });
+        const box = readCanvas(Math.round(width / step), Math.round(height / step), "source");
+        const pen = box.getContext("2d");
         const [x, y] = [Math.floor((box.width - size[0]) / 2), Math.floor((box.height - size[1]) / 2)];
         for (const [key, left, top] of come) {
             const pic = art.get(key);
@@ -228,6 +230,10 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const sizes = van.state(SIZES);
     /** The list's room in px, for a page that sizes its tiles to fit. */
     const room = van.state({ width: 0, height: 0 });
+    /** Whether the page has one thing only: beside the page (`alone`) it is open from the start, without its tile. */
+    const single = van.state(false);
+    /** While on, a press on a tile turns its thing on or off (PressTile's `flip`) and opens nothing. */
+    const choosing = van.state(false);
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
     const tiles = new Map(); // id -> { node, picture, near, inView }
@@ -269,6 +275,11 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         sheet,
         sizes,
         sideWidth,
+        single,
+        choosing,
+        /** Ends the choosing by the player's own press or key. */
+        doneChoosing: () => (choosing.val = false),
+        alone: () => single.val && !sheet.val,
         room,
         narrow,
         tiles,
@@ -279,6 +290,7 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         scroller: null,
         /** Press a thing: it opens, or closes when it was open. */
         toggle: (id) => {
+            if (choosing.rawVal) return;
             all.val = false;
             open.val = open.rawVal === id ? null : id;
         },
@@ -361,6 +373,8 @@ const breakable = (name) =>
  * @param {() => boolean} [opts.hidden] while the game doesn't show it either (a dream cloud not reached yet)
  * @param {() => void} [opts.onPress] for a tile that is a switch itself, off while it is `bare` (a farm's plot, in or out): a
  *   press does this and opens nothing
+ * @param {() => void} [opts.flip] turns it on or off while the player chooses (usePress' `choosing`): a tick in the
+ *   picture's corner says which. One without it only stands there meanwhile
  */
 export const PressTile = ({
     press,
@@ -377,7 +391,9 @@ export const PressTile = ({
     warning = "",
     hidden = null,
     onPress = null,
+    flip = null,
 }) => {
+    const canChoose = Boolean(onPress || flip);
     const near = van.state(false);
     const called = () => (typeof name === "function" ? name() : name);
     // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
@@ -397,12 +413,14 @@ export const PressTile = ({
                         failed() && "is-failed",
                         bare() && "is-bare"
                     ),
-                "aria-pressed": () => String(onPress ? !bare() : press.open.val === id),
+                "aria-pressed": () => String(onPress || (flip && press.choosing.val) ? !bare() : press.open.val === id),
+                "aria-disabled": () => String(!canChoose && press.choosing.val),
                 "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
-                ...(onPress && { onkeydown: ignoreHeldKey }),
+                ...(canChoose && { onkeydown: (e) => (onPress || press.choosing.rawVal) && ignoreHeldKey(e) }),
                 onclick: (e) => {
                     if (onPress) return onPress();
+                    if (press.choosing.rawVal) return flip?.();
                     press.toggle(id);
                     // From the keyboard (a click no pointer made) the keys go on in what it opened.
                     if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
@@ -412,6 +430,7 @@ export const PressTile = ({
                 { class: "press-tile__art", "aria-hidden": "true" },
                 drawn ?? img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
+            canChoose ? span({ class: "press-tile__tick" }, Icons.Check()) : null,
             span(
                 { class: "press-tile__name" },
                 () => breakable(called()),
@@ -677,7 +696,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             type: "button",
             class: "press-side__close",
             "aria-label": "Close",
-            hidden: () => press.open.val === null && !press.sheet.val,
+            hidden: () => press.alone() || (press.open.val === null && !press.sheet.val),
             onclick: () => leave(true),
         },
         Icons.Close()
@@ -794,21 +813,37 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     const measure = () => {
         const box = page();
         if (!box?.clientWidth) {
-            // Another page opened: a sheet doesn't wait over it.
+            // Another page opened: a sheet doesn't wait over it, and nothing is chosen any more.
+            press.choosing.val = false;
             if (press.sheet.rawVal) press.close();
             return;
         }
         const width = box.clientWidth;
         const tall = window.innerHeight;
-        const sheet = width < SIDE_FROM || !window.matchMedia("(min-width: 1024px)").matches;
+        // One thing alone has no tiles that need the room, and a small window's folded sidebar always leaves it: while it
+        // still folds the page is narrower, which is no reason for a sheet.
+        const folded = isSmall.rawVal && Boolean(document.querySelector(".sidebar-collapsed"));
+        const sheet = !isFramed() || (width < SIDE_FROM && !folded && !press.single.rawVal);
+        const small = isSmall.rawVal && !sheet;
         const gap = Math.round(Math.max(28, Math.min(50, width * 0.032)));
         const wide = press.sideWidth?.(width, gap) ?? Math.max(300, Math.min(418, width * 0.264));
         const own = Math.round(sheet ? Math.min(width, 520) : wide);
-        // The Steam game's first window is 572 px high: a sheet with big pictures there leaves its field under the edge.
-        const short = sheet && tall < SHORT_UNDER;
-        const big = short ? 2 : sheet ? 3 : own >= 400 && tall >= 880 ? 5 : tall >= 740 ? 4 : 3;
+        // The Steam game's first window is 572 px high: big pictures there leave a field under the edge.
+        const short = tall < SHORT_UNDER && (sheet || small);
+        const big =
+            press.single.rawVal && !sheet
+                ? 5
+                : short
+                  ? 2
+                  : sheet
+                    ? 3
+                    : own >= 400 && tall >= 880
+                      ? 5
+                      : tall >= 740
+                        ? 4
+                        : 3;
         const sizes = { tile: 2, big, choice: own >= 356 && !short ? 2 : 1.5 };
-        const at = JSON.stringify([sheet, own, sizes]);
+        const at = JSON.stringify([sheet, small, press.single.rawVal, own, sizes]);
         if (at !== measured) {
             measured = at;
             box.style.setProperty("--press-side", `${own}px`);
@@ -820,10 +855,11 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             box.style.setProperty("--press-stack-w", String(stackFor(big)[0]));
             box.style.setProperty("--press-stack-step", big >= 5 ? "30px" : big >= 3 ? "22px" : "14px");
             const roomy = own >= 400 && !sheet;
-            box.style.setProperty("--press-name", roomy ? "1.625rem" : "1.375rem");
-            box.style.setProperty("--press-head-gap", roomy ? "24px" : "18px");
+            box.style.setProperty("--press-name", roomy ? "1.625rem" : small ? "1.1875rem" : "1.375rem");
+            box.style.setProperty("--press-head-gap", roomy ? "24px" : small ? "14px" : "18px");
             box.toggleAttribute("data-press-sheet", sheet);
             box.toggleAttribute("data-press-short", short);
+            box.toggleAttribute("data-press-alone", press.single.rawVal && !sheet);
             // Which numbers take the room of their − and + (press-page.css).
             box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
@@ -833,6 +869,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             press.sizes.val = sizes;
             keepRoom();
         }
+        // A small window's description runs over the right side too: that starts under it.
+        const words = small && box.querySelector(".account-tab-header__desc");
+        const under = words ? words.getBoundingClientRect().bottom - box.getBoundingClientRect().top - 12 : 0;
+        box.style.setProperty("--side-from", `${Math.max(24, Math.round(under))}px`);
         // A sheet leaves the sidebar in reach.
         if (sheet) box.style.setProperty("--press-left", `${Math.round(box.getBoundingClientRect().left)}px`);
         const now = scrollerOf();
@@ -846,6 +886,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         list.toggleAttribute("data-narrow-tiles", press.narrow.rawVal);
     };
     const sized = new ResizeObserver(measure);
+    van.derive(() => {
+        void press.single.val;
+        requestAnimationFrame(measure);
+    });
     const start = () => {
         const box = page();
         if (!box) return void requestAnimationFrame(start);
@@ -860,7 +904,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     // things need more, all the cheats leave free. That is settled from the things measured, before the cheats come up,
     // never by the one pressed, or the cheats would move under it.
     const lowest = () => {
-        if (press.sheet.rawVal) return Infinity;
+        // In a small window all of the pressed thing shows, and the side scrolls to its cheats.
+        if (press.sheet.rawVal || isSmall.rawVal) return Infinity;
         const part = Math.round(side.clientHeight * LOWEST);
         return need > part ? Math.min(need, Math.max(part, side.clientHeight - cheatsTall - FOOT)) : part;
     };
@@ -931,8 +976,9 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const mine = ++asked;
         requestAnimationFrame(() => {
             if (mine !== asked) return;
-            const ids = visible(side) && !press.sheet.rawVal ? usual() : [];
-            if (!ids.length && !press.sheet.rawVal) return;
+            const alone = press.alone();
+            const ids = visible(side) && !press.sheet.rawVal && !alone ? usual() : [];
+            if (!ids.length && !press.sheet.rawVal && !alone) return;
             const next = () => {
                 if (mine !== asked) return;
                 if (ids.length) measureThings(ids.splice(0, MEASURED_AT_ONCE));
@@ -983,16 +1029,21 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     // And as Tab is pressed, before it moves: what shows may have changed since (another of the page's tabs).
     document.addEventListener("keydown", (e) => e.key === "Tab" && settle(), true);
 
-    // ---- Escape closes it, unless it only took back what was typed. ----
+    // ---- Escape closes it, or ends the choosing, unless it only took back what was typed. ----
     let typed = null;
     document.addEventListener("keydown", (e) => (typed = e.key === "Escape" ? e.target.value : null), true);
     document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || e.defaultPrevented || !visible(side)) return;
-        if (press.open.rawVal === null && !press.all.rawVal) return;
+        const opened = press.open.rawVal !== null || press.all.rawVal;
+        const choosing = press.choosing.rawVal && !opened;
+        if (e.key !== "Escape" || e.defaultPrevented || !visible(choosing ? list : side)) return;
+        if (!choosing && (press.alone() || !opened)) return;
         if (!side.contains(e.target) && !list.contains(e.target) && e.target !== document.body) return;
         if (typed !== undefined && e.target.value !== typed) return;
         e.preventDefault();
-        leave(true);
+        if (!choosing) return leave(true);
+        press.doneChoosing();
+        // One key after mouse clicks: the tile pressed last gets no ring for it.
+        if (!e.target.closest("[data-keyboard]")) e.target.blur();
     });
 
     // ---- The sheet: back closes it, a swipe down too, and the pressed thing stays in sight over it. ----

@@ -32,9 +32,9 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
-import { deleteGga, fetchGamePictures, gga, readGgaEntries, readGgaMany } from "../../../services/api.js";
+import { deleteGga, gga, readGgaEntries, readGgaMany } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
-import { paintFrame, toIndexedArray } from "../../../utils/index.js";
+import { paintFrame, readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { announce } from "../../../components/inPlace.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
 import { captureGesture, withAction } from "../../../services/changeLog.js";
@@ -199,39 +199,23 @@ const trimSkull = (glyph) => {
 };
 
 const loadSkullArt = async () => {
-    const strip = await fetchGamePictures(
-        "skull",
-        SKULL_NAMES.map((_, n) => String(n))
-    ).catch(() => null);
-    if (!strip?.png) return null;
-    const image = new Image();
-    image.src = strip.png;
-    if (
-        !(await image.decode().then(
-            () => true,
-            () => false
-        ))
-    )
-        return null;
+    const names = SKULL_NAMES.map((_, n) => String(n));
+    await loadArt("skull", names);
+    const places = names.map((name) => art.get(`skull:${name}`));
+    if (!places.some(Boolean)) return null;
     const ratio = window.devicePixelRatio || 1;
-    return strip.pictures.map((place) => {
+    return places.map((place) => {
         if (!place) return null;
         // The Eclipse letter's glow runs on for 86 px, behind the mob's name in the game; no skull is wider than this.
-        const glyph = document.createElement("canvas");
-        glyph.width = Math.min(place.width, SKULL_WIDTH);
-        glyph.height = place.height;
-        glyph.getContext("2d").drawImage(image, -place.x, 0);
+        const glyph = readCanvas(Math.min(place.width, SKULL_WIDTH), place.height, "cell");
+        glyph.getContext("2d").drawImage(place.image, -place.x, 0);
         const box = trimSkull(glyph);
         if (!box) return null;
         const width = box.right - box.left + 1;
         const height = box.bottom - box.top + 1;
-        const skull = document.createElement("canvas");
-        skull.width = width;
-        skull.height = height;
+        const skull = readCanvas(width, height, "source");
         skull.getContext("2d").drawImage(glyph, -box.left, -box.top);
-        const out = document.createElement("canvas");
-        out.width = Math.round(width * ratio);
-        out.height = Math.round(height * ratio);
+        const out = readCanvas(Math.round(width * ratio), Math.round(height * ratio), "out");
         paintFrame(out, skull, 0, width, height);
         return { url: out.toDataURL("image/png"), width, height };
     });
@@ -945,7 +929,10 @@ const DeathNoteTab = () => {
                 await Promise.all([loadArt("mob", first), loadArt("skull", ["8"])]);
                 pictures.val = first.some((mobId) => art.get(`mob:${mobId}`));
             };
-            const readSkullArt = async () => (skullArt.val ??= await loadSkullArt());
+            // Again while one is missing: the card may not have handed it over yet.
+            const readSkullArt = async () => {
+                if (!skullArt.rawVal?.every(Boolean)) skullArt.val = (await loadSkullArt()) ?? skullArt.rawVal;
+            };
             const [[currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls, rift]] =
                 await Promise.all([
                     Promise.all([

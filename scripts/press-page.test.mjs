@@ -7,9 +7,11 @@ import { createFakeApi } from "./page-shots/fake-api.mjs";
 const { router } = await createFakeApi();
 await loadUi(router);
 const van = (await importRepo("src/ui/vendor/van-1.6.0.js")).default;
-const { moveByKeys, PressSide, PressSwitch, usePress } = await importRepo(
+const { moveByKeys, pictureIn, PressSide, PressSwitch, stepFor, usePress } = await importRepo(
     "src/ui/components/views/account/components/PressPage.js"
 );
+const { art } = await importRepo("src/ui/services/gamePictures.js");
+const { useAutomationPress } = await importRepo("src/ui/components/views/account/automationPress.js");
 
 const NOTE = "Keeps going while you play another character, and after the game was closed";
 const text = (node) =>
@@ -118,4 +120,87 @@ test("the arrow keys go by the page, also after one part of it was made again", 
     assert.equal(from("b/1", "ArrowLeft"), "a/2");
     assert.equal(from("b/1", "Home"), "a/1");
     assert.equal(from("a/1", "End"), "b/1");
+});
+
+/**
+ * Canvases that say what is drawn on them. `add(name, frame, edges)` is one of the game's pictures: every pixel from the
+ * left to the right one of `edges` is drawn on, the rest of its frame is empty. `drawn`: the last drawing, by name.
+ */
+const watchDrawing = (t) => {
+    const edges = {};
+    const drawn = {};
+    const canvases = Object.getPrototypeOf(globalThis.document.createElement("canvas"));
+    const { getContext, toDataURL } = canvases;
+    const sides = Object.fromEntries(
+        ["width", "height"].map((side) => [
+            side,
+            {
+                configurable: true,
+                get() {
+                    return Number(this.attributes[side]);
+                },
+                set(px) {
+                    this.attributes[side] = px;
+                },
+            },
+        ])
+    );
+    Object.defineProperties(canvases, sides);
+    t.after(() => {
+        Object.assign(canvases, { getContext, toDataURL });
+        for (const side in sides) delete canvases[side];
+    });
+    canvases.toDataURL = () => "data:image/png;base64,";
+    canvases.getContext = () => {
+        let last = "";
+        return {
+            clearRect() {},
+            drawImage: (image, ...at) => image.name && at.length === 8 && (drawn[(last = image.name)] = at),
+            getImageData: (x, y, width, height) => ({
+                data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => {
+                    const across = Math.floor(i / 4) % width;
+                    return last && across >= edges[last][0] && across <= edges[last][1] ? 255 : 0;
+                }),
+            }),
+        };
+    };
+    const add = (name, frame, own = [0, frame[0] - 1]) => {
+        edges[name] = own;
+        art.set(name, { image: { name }, x: 0, width: frame[0], height: frame[1] });
+        t.after(() => art.delete(name));
+    };
+    return { add, drawn };
+};
+
+test("a picture bigger than its box is drawn smaller, never cut", (t) => {
+    assert.equal(stepFor([20, 20], 72, 104), 3);
+    assert.equal(stepFor([72, 104], 72, 104), 1);
+    assert.equal(stepFor([80, 60], 72, 104), 0.9);
+
+    const { add, drawn } = watchDrawing(t);
+    // The whole width, in a source as much wider than the box as the picture is.
+    add("test:wide", [80, 60]);
+    pictureIn("test:wide", [72, 104]);
+    assert.deepEqual(drawn["test:wide"], [0, 0, 80, 60, 0, 28, 80, 60]);
+    // Only its empty edge is too wide: the drawing keeps the game's size.
+    add("test:edge", [80, 60], [20, 59]);
+    pictureIn("test:edge", [72, 104]);
+    assert.deepEqual(drawn["test:edge"], [20, 0, 40, 60, 16, 22, 40, 60]);
+});
+
+test("on an automation page one too big for its tile makes no other smaller, nor itself for its empty edge", async (t) => {
+    const { add, drawn } = watchDrawing(t);
+    add("test:small", [36, 36]);
+    add("test:big", [90, 60]);
+    add("test:framed", [90, 60], [25, 64]);
+    const page = useAutomationPress({ box: [72, 72] });
+    page.side = { forget() {} }; // no right side here
+    const group = page.group("all", {});
+    group.show(["small", "big", "framed"].map((id) => ({ id, name: id, picture: `test:${id}` })));
+    for (const tile of page.press.tiles.values()) tile.near.val = true;
+    await until(() => Object.keys(drawn).length === 3, "all three drawn");
+    // In a source as big as the tile: at the game's size.
+    assert.deepEqual(drawn["test:small"], [0, 0, 36, 36, 18, 18, 36, 36]);
+    assert.deepEqual(drawn["test:framed"], [25, 0, 40, 60, 16, 6, 40, 60]);
+    assert.deepEqual(drawn["test:big"], [0, 0, 90, 60, 0, 15, 90, 60]);
 });

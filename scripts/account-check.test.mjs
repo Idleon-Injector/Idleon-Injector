@@ -491,6 +491,16 @@ test("a clean save says no problems; the shadowban alone is a quiet line and lea
     // The fake game's own two NaNs (Research), so nothing is left.
     const research = [gga.Research[8][29], gga.Research[17][37]];
     gga.Research[8][29] = gga.Research[17][37] = 0;
+    // The game keeps 4 liquids: empty places after them are no problem, an empty one among them is.
+    const liquids = gga.CauldronInfo[6];
+    const emptyLiquids = (list) => {
+        gga.CauldronInfo[6] = list;
+        return checkSave().problems.map(({ path, what }) => `${path} ${what}`);
+    };
+    assert.deepEqual(emptyLiquids([5, 6, null, 8, null, null, null]), ["CauldronInfo[6][2] is empty"]);
+    assert.deepEqual(emptyLiquids([5, 6, 7, null, null, null, null]), ["CauldronInfo[6][3] is empty"]);
+    assert.deepEqual(emptyLiquids([5, 6, 7, NaN, null]), ["CauldronInfo[6][3] is NaN"]);
+    assert.deepEqual(emptyLiquids([5, 6, 7, 8, null, undefined, null]), []);
     assert.equal(checkSave().total, 0, JSON.stringify(checkSave().problems));
     const page = await opened();
     assert.equal(title(page), "Your save: no problems");
@@ -512,6 +522,7 @@ test("a clean save says no problems; the shadowban alone is a quiet line and lea
         Object.assign(gga, { FarmPlot: saved.FarmPlot, ItemQuantity: saved.ItemQuantity });
         gga.PlayerDATABASE.h.Al_ice.h.ItemQuantity = [1, NaN];
         [gga.Research[8][29], gga.Research[17][37]] = research;
+        gga.CauldronInfo[6] = liquids;
     }
 });
 

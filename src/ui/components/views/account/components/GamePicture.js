@@ -1,6 +1,6 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
-import { paintUrls } from "../../../../utils/index.js";
+import { paintUrls, readCanvas } from "../../../../utils/index.js";
 import { resolveValue } from "../accountShared.js";
 import { CUTOUTS } from "./arcadeCutouts.js";
 
@@ -99,20 +99,20 @@ export const tabPictures = (activeId) => {
 
 /**
  * Pictures of one strip, each cut to the part it fills (alpha above 8), with the even size to draw it at (the area of a
- * `size`-px square, its longest side at most `most`), for paintUrls. Null for one whose file is blank. The strip's
- * pixels are read once: in the Steam game's Chromium each read waits for the graphics card (a read a picture held the
- * menu up for 0.16 s a strip, one for all 0.09 s, measured 2026-12-23).
+ * `size`-px square, its longest side at most `most`), for paintUrls. Null for one whose file is blank.
  */
 const cutAll = (kind, pics, size, most, ratio) => {
     const from = Math.min(...pics.map(({ x }) => x));
-    const strip = document.createElement("canvas");
-    strip.width = Math.max(...pics.map(({ x, width }) => x + width)) - from;
-    strip.height = Math.max(...pics.map(({ height }) => height));
-    const pen = strip.getContext("2d", { willReadFrequently: true });
+    const strip = readCanvas(
+        Math.max(...pics.map(({ x, width }) => x + width)) - from,
+        Math.max(...pics.map(({ height }) => height)),
+        "strip"
+    );
+    const pen = strip.getContext("2d");
     pen.drawImage(pics[0].image, -from, 0);
     const shot = pen.getImageData(0, 0, strip.width, strip.height);
     const pixels = shot.data;
-    return pics.map(({ x: at, width, height }) => {
+    const cuts = pics.map(({ x: at, width, height }) => {
         const x0 = at - from;
         if (CUTOUTS[kind]) {
             const own = new Uint8ClampedArray(width * height * 4);
@@ -132,19 +132,20 @@ const cutAll = (kind, pics, size, most, ratio) => {
             }
         }
         if (right < 0) return null;
-        const crop = document.createElement("canvas");
-        crop.width = right - left + 1;
-        crop.height = bottom - top + 1;
-        crop.getContext("2d", { willReadFrequently: true }).putImageData(shot, -x0 - left, -top);
-        const scale = Math.min(size / Math.sqrt(crop.width * crop.height), most / Math.max(crop.width, crop.height));
+        const [across, tall] = [right - left + 1, bottom - top + 1];
+        const scale = Math.min(size / Math.sqrt(across * tall), most / Math.max(across, tall));
         return {
-            source: crop,
-            width: crop.width,
-            height: crop.height,
-            outWidth: Math.max(1, Math.round(crop.width * scale * ratio)),
-            outHeight: Math.max(1, Math.round(crop.height * scale * ratio)),
+            source: strip,
+            x: x0 + left,
+            y: top,
+            width: across,
+            height: tall,
+            outWidth: Math.max(1, Math.round(across * scale * ratio)),
+            outHeight: Math.max(1, Math.round(tall * scale * ratio)),
         };
     });
+    if (CUTOUTS[kind]) pen.putImageData(shot, 0, 0);
+    return cuts;
 };
 
 const painted = new Map();

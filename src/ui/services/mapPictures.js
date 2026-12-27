@@ -5,6 +5,7 @@
 
 import { fetchGamePictures } from "./api.js";
 import { art, loadArt } from "./gamePictures.js";
+import { readCanvas } from "../utils/index.js";
 
 // The map's drawn frame, left off, and what is left of it, in the game's own pixels.
 export const FRAME = 6;
@@ -126,12 +127,12 @@ const DOT_ROOM = 3;
 
 const glyph = (key, room) => {
     const { image, x, width, height } = art.get(key);
-    const canvas = makeCanvas(width + room * 2, height + room * 2);
+    const canvas = readCanvas(width + room * 2, height + room * 2, "source");
     canvas.getContext("2d").drawImage(image, x, 0, width, height, room, room, width, height);
     return canvas;
 };
 const enlarged = (small, filter = "none") => {
-    const canvas = makeCanvas(small.width * SIZE, small.height * SIZE);
+    const canvas = readCanvas(small.width * SIZE, small.height * SIZE, "out");
     const pen = canvas.getContext("2d");
     pen.imageSmoothingEnabled = false;
     pen.filter = filter;

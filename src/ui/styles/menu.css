@@ -267,7 +267,8 @@
 .syslist-toggle__chev.is-open {
     transform: rotate(180deg);
 }
-.syslist-items {
+.syslist-items,
+.syslist-group {
     display: flex;
     flex-direction: column;
     gap: 2px;

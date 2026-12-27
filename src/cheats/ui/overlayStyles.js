@@ -78,6 +78,15 @@ const MENU = `
     font: 450 15px/1.35 ${MENU_FONT};
     text-align: center;
 }
+/* How long a loaded page may take to say it is the menu; overlay.js hears the end (menuMissing). */
+.is-loaded .cheat-wait {
+    animation: cheat-no-menu 5s;
+}
+@keyframes cheat-no-menu {
+    to {
+        opacity: 1;
+    }
+}
 .is-ready .cheat-wait {
     display: none;
 }
@@ -422,6 +431,19 @@ const BELOW = `
 }
 .cheat-said.is-failed {
     color: #ffd9a1;
+}
+/* It came after the player went on: nothing will point it away, so it goes by itself. */
+.cheat-said.is-late {
+    animation: cheat-late 12s forwards;
+}
+@keyframes cheat-late {
+    0%,
+    96% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
 }
 .cheat-said.is-beside {
     top: 0;

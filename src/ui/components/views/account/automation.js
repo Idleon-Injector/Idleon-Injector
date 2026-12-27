@@ -46,6 +46,7 @@ import {
     updateSessionConfig,
 } from "../../../services/api.js";
 import { saveFailureReason, useAutoSave } from "./autoSave.js";
+import { allOnOf, hasThings } from "./automationThings.js";
 import { AccountRow } from "./components/AccountRow.js";
 import { ActionButton } from "./components/ActionButton.js";
 import { joinClasses, useWriteStatus } from "./accountShared.js";
@@ -174,9 +175,10 @@ const changeStartup = (cheat, on) =>
     });
 
 // An automation's entry state -> what the game last said about it (`accepted`), the clicks on its switch whose step
-// hasn't ended (`clicks`), and, when an item's save switched it on, that item's words (`why`: "an upgrade") until the
-// player uses its own switch or a read finds it off; the entry shows the newest click over the accepted entry.
+// hasn't ended (`clicks`), and what came with its being on (`why`: "since an upgrade was switched on" by that item's save,
+// "with all 30 switched on" by its own switch) until the player uses its own switch or a read finds it off; the entry shows the newest click over the accepted entry.
 const switches = new WeakMap();
+const WITH_ALL = "with all";
 const switchesOf = (entry) => {
     if (!switches.has(entry)) switches.set(entry, { accepted: entry.val, clicks: [], why: null });
     return switches.get(entry);
@@ -190,7 +192,15 @@ const redraw = (entry) => {
 export const showAutomation = (entry, found) => {
     const known = switchesOf(entry);
     known.accepted = found;
-    if (!found?.on) known.why = null;
+    // How many of its things are on, against the first read after they were to go on with it (`marked`): another page may
+    // have switched some since, so what was said of that no longer holds.
+    const count = (found?.picks ?? []).reduce((n, { on }) => n + on, 0);
+    known.marked ??= count;
+    if (!found?.on || (count < known.marked && known.why?.startsWith(WITH_ALL))) known.why = null;
+    if (count > known.marked && known.onFilled) {
+        known.onFilled();
+        known.onFilled = null;
+    }
     redraw(entry);
 };
 
@@ -211,10 +221,85 @@ const toggle = async (cheat, on, entry) => {
 };
 
 // `startup` false (an automation that can't start at launch, its entry's `startup`): never in the startup cheats.
+// Every caller is a press of the player's that says on or off: turned on with none of its things on, they all go on too.
+// Resolves to whether they did.
 const switchNow = async (cheat, on, entry = null, startup = true) => {
     await toggle(cheat, on, entry);
     await changeStartup(cheat, on && startup);
+    return on && (await switchThingsOn(cheat, entry));
 };
+
+// The picks and settings of the pages that are open, by their key in cheatConfig.automation: each takes what
+// switchThingsOn saved in the same step, or the page's next save would send its list from before; or it forgets its own
+// while nobody knows what the game holds, so no save sends that until a read.
+const holders = new Map(); // key -> Set of their { sync, forget }
+const holdBy = (key, holder) => holders.set(key, (holders.get(key) ?? new Set()).add(holder));
+
+// All of an automation's things on, in one save, as Enable all does it (automationThings.js says which and which
+// automations not); nothing while at least one is on. It runs inside the step that turned the automation on.
+const switchThingsOn = async (cheat, entry = null) => {
+    if (!hasThings(cheat)) return false;
+    try {
+        const config = await readConfig();
+        if (!config.gameRead) throw new Error(GAME_NOT_READ);
+        const all = await allOnOf(cheat, config.cheatConfig.automation, (list, ids) =>
+            toConfig(
+                withEdits(
+                    heldList(list),
+                    ids.map((id) => [id, { on: true }])
+                )
+            )
+        );
+        if (!all) return false;
+        fileBehind.val = true; // as for the picks: from here on the game may hold what the file doesn't
+        const keys = Object.keys(all.settings);
+        const each = (act) => keys.forEach((key) => holders.get(key)?.forEach((holder) => act(holder, key)));
+        await sendToGame(["automation"], all.settings).catch(async (error) => {
+            if (!error.unknown) throw error;
+            // No answer, so the game may have taken it: what it holds now says.
+            const read = await readConfig().catch(() => null);
+            if (!read?.gameRead) {
+                each(({ forget }) => forget());
+                throw Object.assign(error, { message: `It's on. What is on in it isn't known: ${error.message}` });
+            }
+            const held = read.cheatConfig.automation;
+            each(({ sync }, key) => sync(held[key]));
+            if (await allOnOf(cheat, held, (list) => list)) throw Object.assign(error, { unknown: false });
+            fileBehind.val = true;
+        });
+        each(({ sync }, key) => sync(all.settings[key]));
+        if (entry) Object.assign(switchesOf(entry), { why: `${WITH_ALL} ${all.count} switched on`, marked: null });
+        announce(`All ${all.count} switched on`);
+        await sendToFile(["automation"], all.settings);
+        fileBehind.val = fileBehindSaid.val = false;
+        return true;
+    } catch (error) {
+        if (entry) switchesOf(entry).marked = null;
+        if (!error.fileOnly && !error.unknown) error.message = `It's on, but nothing in it is: ${error.message}`;
+        throw Object.assign(error, { isOn: true });
+    }
+};
+
+/**
+ * An automation the player switched elsewhere (a pinned cheat's row, a pin in the game's bar), which runs or stopped
+ * already: the rest of what its own switch does, whether it starts with the game and its things. Only while the game has
+ * it that way: a newer press does its own part, and any page can put the menu in a frame and say a pin was pressed.
+ */
+export const switchedOutside = (cheat, on) =>
+    inTurn(async () => {
+        const isSo = async () => (await findAutomation(cheat))?.on === on;
+        const notSaved = () => {
+            throw new Error(`It's ${on ? "on" : "off"} now, but couldn't be saved.`);
+        };
+        if (!(await isSo().catch(notSaved))) return false;
+        try {
+            await changeStartup(cheat, on).catch(notSaved);
+            return on && (await switchThingsOn(cheat));
+        } catch (error) {
+            if (await isSo().catch(() => true)) throw error;
+            return false;
+        }
+    });
 
 const findAutomation = async (cheat) =>
     (await readAutomations()).find((automation) => automation.cheat === cheat) ?? null;
@@ -225,7 +310,7 @@ const ensureNow = async (cheat, entry = null, why = null) => {
     const found = await findAutomation(cheat);
     if (entry && found) showAutomation(entry, found);
     if (!found?.on) {
-        if (entry) switchesOf(entry).why = why;
+        if (entry) switchesOf(entry).why = why && `since ${why} was switched on`;
         await toggle(cheat, true, entry);
     }
     await changeStartup(cheat, true);
@@ -237,6 +322,26 @@ const ensureNow = async (cheat, entry = null, why = null) => {
  */
 export const switchAutomation = (cheat, on, onLate = null, startup = true, entry = null) =>
     inTurn(() => switchNow(cheat, on, entry, startup), onLate);
+
+/**
+ * A press on an automation's own switch: what the player asked for shows in `entry` until its step ends, then what the
+ * game answered, or a newer press.
+ */
+export const pressAutomation = (entry, on, onLate = null) => {
+    const { cheat } = entry.val;
+    const known = switchesOf(entry);
+    known.why = null; // the player's own choice now
+    const click = { on };
+    known.clicks.push(click);
+    redraw(entry);
+    return inTurn(() => {
+        known.why = null; // an item's save queued before this click may have set it again
+        return switchNow(cheat, on, entry, entry.val.startup).finally(() => {
+            known.clicks.splice(known.clicks.indexOf(click), 1);
+            redraw(entry);
+        });
+    }, onLate);
+};
 
 /** Make sure an automation runs, now and at every start; one already running is only put in the startup cheats. */
 export const ensureOn = (cheat, onLate = null) => inTurn(() => ensureNow(cheat), onLate);
@@ -262,9 +367,9 @@ export const switchAll = (on, entryOf = () => null, onLate = null, only = null) 
 
 /**
  * One row per automation: its name, what it is doing, and its switch. `entry` is a state holding the game's
- * entry; `onSwitched` reads it back after a switch (queue it: it then reads what the switch did). `what` ends the
- * switch's name for screen readers ("Refinery automation", "Ballot & Meritocracy bonuses"). `art`: its picture, before
- * its name.
+ * entry; `onSwitched(withThings)` reads it back after a switch (queue it: it then reads what the switch did), with true
+ * when its things went on with it. `what` ends the switch's name for screen readers ("Refinery automation", "Ballot &
+ * Meritocracy bonuses"). `art`: its picture, before its name.
  */
 export const AutomationRow = ({ entry, onSwitched = null, what = "automation", art = null }) => {
     const { status, run } = useWriteStatus();
@@ -279,39 +384,31 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
         checked: () => entry.val.on,
         onchange: (e) => {
             const on = e.target.checked;
-            const cheat = entry.val.cheat;
             said.clear(); // a new try: the last failure goes
-            // What the player clicked shows until its step ends; then what the game answered, or a newer click.
-            const known = switchesOf(entry);
-            known.why = null; // the player's own choice now
-            const click = { on };
-            known.clicks.push(click);
-            redraw(entry);
             // Clicks finish in the order they were made, so the newest click's outcome is the one left showing.
             void run(
                 async () => {
                     let failed = false;
+                    let withThings = false;
                     try {
-                        await inTurn(() => {
-                            known.why = null; // an item's save queued before this click may have set it again
-                            return switchNow(cheat, on, entry, entry.val.startup).finally(() => {
-                                known.clicks.splice(known.clicks.indexOf(click), 1);
-                                redraw(entry);
-                            });
-                        }, late.onLate);
+                        withThings = await pressAutomation(entry, on, late.onLate);
                     } catch (error) {
                         failed = true;
                         throw error;
                     } finally {
                         // A failed read-back doesn't hide why the switch failed.
-                        await Promise.resolve(onSwitched?.()).catch((readError) => {
+                        await Promise.resolve(onSwitched?.(withThings)).catch((readError) => {
                             if (!failed) throw readError;
                         });
                     }
                 },
                 {
                     onSuccess: () => said.clear(),
-                    onError: (caught) => said.say("failed", caught.message),
+                    onError: (caught) => {
+                        said.say("failed", caught.message);
+                        // "Nothing in it is on" goes with the first thing the player then switches on.
+                        switchesOf(entry).onFilled = caught.isOn ? () => said.clear() : null;
+                    },
                 }
             ).then(() => (checkbox.checked = Boolean(entry.val.on)));
         },
@@ -319,9 +416,9 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
     const doing = () => {
         const { on, status: said, whenOff } = entry.val;
         if (!on) return whenOff ? `Off. ${whenOff}` : "Off";
-        // Switched on by an item's save, not its own switch: say so, so it isn't a surprise (#214).
+        // Switched on by an item's save (#214), or with all its things: say so, so it isn't a surprise.
         const { why } = switchesOf(entry);
-        if (why) return said ? `On, since ${why} was switched on. ${said}` : `On, since ${why} was switched on`;
+        if (why) return said ? `On, ${why}. ${said}` : `On, ${why}`;
         return said ?? "On";
     };
     // What it's doing, and what went wrong; red only while it fails now, waiting is as grey as the rest.
@@ -387,6 +484,25 @@ const readAfter = (afterSave) =>
         .then(() => afterSave?.())
         .catch(() => {});
 
+// A list of picks as the config has it -> id -> { on, stopAt, ... }; the same with `edits` ([id, patch]) on top; and back.
+const heldList = (held) =>
+    new Map(held.map(({ id, on, stopAt = null, ...fields }) => [String(id), { ...fields, on: Boolean(on), stopAt }]));
+const withEdits = (list, edits) => {
+    const next = new Map(list);
+    for (const [id, patch] of edits) next.set(id, { on: false, stopAt: null, ...next.get(id), ...patch });
+    return next;
+};
+// Switched-off items stay while they carry a setting (a stop-at, Save for it, ...), so it survives. A setting that is
+// null is the default, so it is left out.
+const toConfig = (list) =>
+    [...list]
+        .map(([id, { on, ...fields }]) => ({
+            id,
+            on,
+            ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null && value !== undefined)),
+        }))
+        .filter((item) => item.on || Object.keys(item).length > 2);
+
 /**
  * A system's saved picks, cheatConfig.automation[group]: one { id, on, stopAt? } per item, plus any other setting the
  * system keeps per item (save, payWith, ...; null or missing is its default). What the game accepted (the
@@ -434,12 +550,6 @@ export const createAutomationPicks = (
         return fields.get(name);
     };
 
-    const withEdits = (list, edits) => {
-        const next = new Map(list);
-        for (const [id, patch] of edits) next.set(id, { on: false, stopAt: null, ...next.get(id), ...patch });
-        return next;
-    };
-
     // Show the accepted list with the queued edits on top. A field showing other text than the value it replaces
     // holds the player's typing: it stays.
     const show = () => {
@@ -457,27 +567,10 @@ export const createAutomationPicks = (
     /** Take a read of the list (a step's, so it is newer than every step before it) as what the game holds. */
     const sync = (held) => {
         synced = true;
-        accepted = new Map(
-            fromConfig(held).map(({ id, on, stopAt = null, ...fields }) => [
-                String(id),
-                { ...fields, on: Boolean(on), stopAt },
-            ])
-        );
+        accepted = heldList(fromConfig(held));
         show();
     };
-
-    // Switched-off items stay while they carry a setting (a stop-at, Save for it, ...), so it survives. A setting
-    // that is null is the default, so it is left out.
-    const toConfig = (list) =>
-        [...list]
-            .map(([id, { on, ...fields }]) => ({
-                id,
-                on,
-                ...Object.fromEntries(
-                    Object.entries(fields).filter(([, value]) => value !== null && value !== undefined)
-                ),
-            }))
-            .filter((item) => item.on || Object.keys(item).length > 2);
+    if (path[0] === "automation") holdBy(path[1], { sync, forget: () => (synced = false) });
 
     // Show `patches` ([id, { on } or { stopAt }]) and queue the step that saves them onto the accepted list.
     const save = (patches, onLate) => {
@@ -504,6 +597,10 @@ export const createAutomationPicks = (
                 fileBehind.val = true;
                 await sendToGame(path, list);
                 accepted = next;
+                if (entry && switched.length) switchesOf(entry).onFilled?.();
+                // "With all 30 switched on" ends with the first one switched off.
+                if (entry && patches.some(([, { on }]) => on === false) && switchesOf(entry).why?.startsWith(WITH_ALL))
+                    switchesOf(entry).why = null;
                 await sendToFile(path, list);
                 fileBehind.val = false;
             } catch (error) {
@@ -533,7 +630,8 @@ export const createAutomationPicks = (
                 const found = await findAutomation(cheat).catch(() => undefined);
                 if (entry && found) showAutomation(entry, found); // not found: a toggle cheat (see ensureNow)
             }
-            await readAfter(afterSave);
+            // Several switched one after another: the last one's step reads the page for all of them.
+            if (!queued.length) await readAfter(afterSave);
             if (failure) throw failure;
         }, onLate);
     };
@@ -618,6 +716,7 @@ export const createAutomationSetting = (key, { afterSave = null } = {}) => {
         accepted = held ?? null;
         show();
     };
+    holdBy(key, { sync, forget: () => (synced = false) });
 
     const save = (edits, onLate) => {
         const mine = [...edits];
@@ -839,7 +938,7 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
  * names one and many items (["Orion upgrade", "Orion upgrades"], or a function giving them); `afterAll()`, when given,
  * is a queued read the page runs after every bulk save. `selects` are the rows' picks (automationPress.js' pickThings): each gets an All to
  * beside them ("All to Materials | Particles"). `retry` says what saves the config file again after its save failed, on a
- * page without values to press Enter on. Returns { tools(ask), label(), said, busy }: `tools` and `label` go to
+ * page without values to press Enter on. Returns { tools(ask, more), label(), said, busy }: `tools` (`more`: a button after the two) and `label` go to
  * the list's tray, `said` holds a bulk failure, for the page's top line.
  */
 export const usePicksBulk = ({
@@ -888,7 +987,7 @@ export const usePicksBulk = ({
     // The game may hold a list the config file doesn't (a file save failed): the buttons stay, to save it again.
     const behind = () => targets().some(([picks]) => picks.fileBehind());
     const label = () => (isSearching() ? `${total()} matching ${noun(total())}` : `All ${total()} ${noun(total())}`);
-    const tools = (ask) => {
+    const tools = (ask, more = null) => {
         const disableAll = ActionButton({
             label: "Disable all",
             variant: "danger",
@@ -935,7 +1034,7 @@ export const usePicksBulk = ({
             })
         );
         const switches = div(
-            { class: "tabbed-list__tool-group" },
+            { class: joinClasses("tabbed-list__tool-group", more && "is-three") },
             ActionButton({
                 label: "Enable all",
                 status: bulk.status,
@@ -945,7 +1044,8 @@ export const usePicksBulk = ({
                     void setAll(true);
                 },
             }),
-            disableAll
+            disableAll,
+            more
         );
         return allTos.length ? [switches, ...allTos] : switches;
     };
@@ -973,6 +1073,10 @@ export const AutomationStats = (parts) =>
             ])
         )
     );
+
+// Whether a cheat is on, as the game last told the menu. App.js hands it over: the pages load without the store.
+let isCheatOn = () => false;
+export const followCheats = (isOn) => (isCheatOn = isOn);
 
 /**
  * What every system's automation tab shares: the entries of its automations (`cheats`, one state each, in `entries`)
@@ -1008,7 +1112,7 @@ export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = f
             switches.append(
                 ...entries
                     .filter((_, i) => !apart.includes(cheats[i]))
-                    .map((entry) => AutomationRow({ entry, onSwitched: readSwitches }))
+                    .map((entry) => AutomationRow({ entry, onSwitched: switched }))
             );
         // Only a read of the game itself is taken. The server's copy may hold an edit the game refused (after a save,
         // its own read-back already kept that out), and taken as the first read it would let a later save overwrite
@@ -1024,9 +1128,15 @@ export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = f
         readTab(true).catch((caught) => {
             error.val = caught.message;
         });
+    // Turned on with all its things (`withThings`), the rest of the page follows at once.
+    const switched = async (withThings) => {
+        await readSwitches();
+        if (withThings) await inTurn(afterSave);
+    };
     readWhileRunning({
         nodes: [switches, ...shownIn],
-        running: () => always || entries.some((entry) => entry.val?.on),
+        // One a pin turned on (the game's own bar) is on in the cheat states before this page has read it.
+        running: () => always || entries.some((entry) => entry.val?.on) || cheats.some(isCheatOn),
         busy: () => loading.val,
         // Not afterSave's tolerant read: with no save to explain it, a game that didn't answer is said.
         read: () =>

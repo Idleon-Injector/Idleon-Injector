@@ -123,6 +123,21 @@ test("while Orion runs, the open page follows the feathers and the levels withou
     }
 });
 
+test("Orion turned on by a pin in the game's bar: the open page shows it on without Refresh", async () => {
+    await orionOff();
+    const orion = kit.getAutomations().find(({ cheat }) => cheat === "automation orion");
+    kit.switchAutomation(orion.id, true);
+    automation.followCheats((cheat) => cheat === "automation orion"); // as the game's news of it reaches the menu
+    try {
+        await until(
+            () => !orionLine().startsWith("Off"),
+            () => `the page to follow the pin, not "${orionLine()}"`
+        );
+    } finally {
+        automation.followCheats(() => false);
+    }
+});
+
 test("while Orion is off, the page doesn't read by itself", async () => {
     await orionOff();
     const feathers = ola[253];

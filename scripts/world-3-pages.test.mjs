@@ -338,27 +338,25 @@ const askGame = ({ pictures }) => {
         globalThis.document.createElement = (name) => {
             const node = realCreate(name);
             if (name !== "canvas") return node;
-            // A strip is read whole (`strip`: its hats, 100 px each) and cut up, then painted on one sheet and cut up again
-            // (`hats`: which stands where on it, by its left edge).
-            let strip = null;
-            const hats = {};
+            // A canvas holds a strip (`strip`: its hats, 100 px each) or one hat out of one.
             node.getContext = () => ({
                 drawImage: (source, x, ...rest) => {
-                    if (hatStrips.has(source.src)) strip = hatStrips.get(source.src).slice(-x / 100);
-                    node.hat = source.hat;
-                    hats[rest.length === 3 ? x : 0] = node.hat;
+                    const strip = hatStrips.get(source.src) ?? source.strip;
+                    const cutOut = rest.length > 3 && strip?.[Math.floor(x / 100)];
+                    node.strip = cutOut ? null : strip?.slice(-x / 100);
+                    node.hat = cutOut || source.hat;
                 },
-                putImageData: (pixels, x) => (node.hat = pixels.strip?.[Math.floor(-x / 100)] ?? pixels.hats[-x]),
+                putImageData: () => {},
                 // The tall hat fills its picture; the others fill the middle 10x6 of theirs.
                 getImageData: (x, y, w, h) => {
                     const data = new Uint8ClampedArray(w * h * 4);
                     for (let py = 0; py < h; py++)
                         for (let px = 0; px < w; px++) {
                             const at = px % 100;
-                            const full = strip?.[Math.floor(px / 100)] === hat(12) && at < 4;
+                            const full = node.strip?.[Math.floor(px / 100)] === hat(12) && at < 4;
                             if (full || (at >= 5 && at < 15 && py >= 2 && py < 8)) data[(py * w + px) * 4 + 3] = 255;
                         }
-                    return { data, strip, hats };
+                    return { data };
                 },
                 clearRect: () => {},
             });
@@ -3101,4 +3099,34 @@ test("Atom Collider: Max all and Reset all wait while the levels are read again,
     }
     click(buttonIn(root, "Refresh"));
     await until(() => enabled(maxAll) && enabled(resetAll), "a read that works to free them");
+});
+
+test("Death Note: a skull whose picture came late shows once the page is read again, the others all along", async (t) => {
+    const { art } = await importRepo("src/ui/services/gamePictures.js");
+    const realCreate = globalThis.document.createElement;
+    t.after(() => {
+        globalThis.document.createElement = realCreate;
+        for (let n = 0; n < 8; n++) art.delete(`skull:${n}`);
+    });
+    globalThis.document.createElement = (name) => {
+        const node = realCreate(name);
+        if (name !== "canvas") return node;
+        const solid = (x, y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) });
+        node.getContext = () =>
+            new Proxy({}, { get: (_, key) => (key === "getImageData" ? solid : () => {}), set: () => true });
+        node.toDataURL = () => "data:,skull";
+        return node;
+    };
+    const come = (n) => art.set(`skull:${n}`, { image: {}, x: 0, width: 20, height: 20 });
+    come(0);
+    const root = await openDeathNote();
+    await pressMob(root);
+    const pictures = () => byClass(root, "dn-skull__art").length;
+    const words = () => byClass(root, "dn-skull__word").map(text).filter(Boolean).length;
+    const [picturesFirst, wordsFirst] = [pictures(), words()];
+    assert.ok(picturesFirst + wordsFirst > 0);
+    for (let n = 1; n < 8; n++) come(n);
+    click(buttonIn(root, "Refresh"));
+    await until(() => pictures() > picturesFirst, "the late skulls to show");
+    assert.equal(words(), 0);
 });

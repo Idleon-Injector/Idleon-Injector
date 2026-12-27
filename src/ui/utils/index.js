@@ -136,16 +136,45 @@ export function copyToClipboard(text) {
     }
 }
 
-/** A frame of a picture grown, with no smoothing, by the smallest whole step that reaches `outWidth` x `outHeight`. */
-const grownFrame = (source, index, width, height, outWidth, outHeight) => {
+const kept = new Map(); // job -> its canvas, for the pictures painted in one go
+/**
+ * An empty canvas for a picture that is read back (getImageData, toDataURL) or drawn on one that is. Not to be resized.
+ *
+ * The Steam game's Chromium 87 keeps a canvas on the graphics card, whatever `willReadFrequently` says, until it is read
+ * the first time; from then on, at that size, it stays off it. A read from the card makes the menu wait, and when it
+ * fails the browser says nothing and hands over whatever was in that memory: a picture of noise (2026-12-27). So it is
+ * read once here, while there is nothing on it.
+ *
+ * @param {number} width
+ * @param {number} height
+ * @param {string} [job] - the same canvas for pictures of this job and size painted in one go, as the first read takes
+ *   more than half a millisecond: done with before the job's next one. Without it, a canvas of its own.
+ */
+export const readCanvas = (width, height, job) => {
+    let canvas = kept.get(job);
+    if (canvas?.width !== width || canvas.height !== height) {
+        canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 1, 1);
+        // Not kept for longer: once the graphics card starts anew, a canvas from before draws nothing anymore.
+        if (job && !kept.size) setTimeout(() => kept.clear());
+        if (job) kept.set(job, canvas);
+    }
+    canvas.width = width; // empties it
+    return canvas;
+};
+
+/**
+ * A part of a picture, from `x`, `y`, grown with no smoothing by the smallest whole step that reaches `outWidth` x
+ * `outHeight`.
+ */
+const grownPart = (source, x, y, width, height, outWidth, outHeight) => {
     const step = Math.max(1, Math.ceil(Math.max(outWidth / width, outHeight / height)));
-    const grown = document.createElement("canvas");
-    grown.width = width * step;
-    grown.height = height * step;
-    // Off the graphics card: most are read back at once as an image, which waits for it for 10 ms and more each.
-    const grow = grown.getContext("2d", { willReadFrequently: true });
+    const grown = readCanvas(width * step, height * step, "grown");
+    const grow = grown.getContext("2d");
     grow.imageSmoothingEnabled = false;
-    grow.drawImage(source, index * width, 0, width, height, 0, 0, grown.width, grown.height);
+    grow.drawImage(source, x, y, width, height, 0, 0, grown.width, grown.height);
     return grown;
 };
 
@@ -155,7 +184,7 @@ const grownFrame = (source, index, width, height, outWidth, outHeight) => {
  * crisp at any size. The pets and cards pages draw the game's pictures with it.
  */
 export const paintFrame = (canvas, source, index, width, height) => {
-    const grown = grownFrame(source, index, width, height, canvas.width, canvas.height);
+    const grown = grownPart(source, index * width, 0, width, height, canvas.width, canvas.height);
     const pen = canvas.getContext("2d");
     pen.imageSmoothingEnabled = true;
     pen.imageSmoothingQuality = "high";
@@ -172,34 +201,17 @@ export const setIfChanged = (state, next) => {
 };
 
 /**
- * Whole pictures drawn as paintFrame draws one, each as a PNG data URL. All go on one sheet, kept off the graphics
- * card and read once: where a browser keeps it there all the same (the Steam game's Chromium 87), a canvas each waits
- * for it once a picture (105 ms a strip of 40, this 85; measured 2026-12-23).
+ * Parts of pictures (from `x`, `y` of their source) drawn as paintFrame draws a frame, each as a PNG data URL.
  *
- * @param {Array<{ source: CanvasImageSource, width: number, height: number, outWidth: number, outHeight: number }>} pictures
+ * @param {Array<{ source: CanvasImageSource, x: number, y: number, width: number, height: number, outWidth: number, outHeight: number }>} pictures
  * @returns {string[]}
  */
-export const paintUrls = (pictures) => {
-    if (!pictures.length) return [];
-    const sheet = document.createElement("canvas");
-    sheet.width = pictures.reduce((sum, { outWidth }) => sum + outWidth, 0);
-    sheet.height = Math.max(...pictures.map(({ outHeight }) => outHeight));
-    const pen = sheet.getContext("2d", { willReadFrequently: true });
-    pen.imageSmoothingEnabled = true;
-    pen.imageSmoothingQuality = "high";
-    let at = 0;
-    const places = pictures.map(({ source, width, height, outWidth, outHeight }) => {
-        const grown = grownFrame(source, 0, width, height, outWidth, outHeight);
-        pen.drawImage(grown, at, 0, outWidth, outHeight);
-        at += outWidth;
-        return at - outWidth;
+export const paintUrls = (pictures) =>
+    pictures.map(({ source, x, y, width, height, outWidth, outHeight }) => {
+        const out = readCanvas(outWidth, outHeight, "out");
+        const pen = out.getContext("2d");
+        pen.imageSmoothingEnabled = true;
+        pen.imageSmoothingQuality = "high";
+        pen.drawImage(grownPart(source, x, y, width, height, outWidth, outHeight), 0, 0, outWidth, outHeight);
+        return out.toDataURL("image/png");
     });
-    const pixels = pen.getImageData(0, 0, sheet.width, sheet.height);
-    return pictures.map(({ outWidth, outHeight }, i) => {
-        const own = document.createElement("canvas");
-        own.width = outWidth;
-        own.height = outHeight;
-        own.getContext("2d", { willReadFrequently: true }).putImageData(pixels, -places[i], 0);
-        return own.toDataURL("image/png");
-    });
-};

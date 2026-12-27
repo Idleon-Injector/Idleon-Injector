@@ -121,3 +121,9 @@
         --size-title: 1.625rem;
     }
 }
+/* The Steam game's first window (960 px): the page's two halves need the room its edges have elsewhere. */
+@media (min-width: 761px) and (max-width: 1023px) {
+    :root {
+        --page-pad: 22px;
+    }
+}
