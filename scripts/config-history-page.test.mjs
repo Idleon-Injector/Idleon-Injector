@@ -21,6 +21,18 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { captureLogger, importRepo, loadCommonJs, loadUi, until } from "./known-bugs/index.mjs";
 
+// Noon today, so what a test did a minute ago is never yesterday (as in save-copies-page.test.mjs).
+const RealDate = Date;
+const offset = new RealDate().setHours(12, 0, 0, 0) - RealDate.now();
+globalThis.Date = class extends RealDate {
+    constructor(...args) {
+        super(...(args.length ? args : [RealDate.now() + offset]));
+    }
+    static now() {
+        return RealDate.now() + offset;
+    }
+};
+
 const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
 
