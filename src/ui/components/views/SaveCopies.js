@@ -45,6 +45,7 @@ const values = (n) => `${n} ${n === 1 ? "value" : "values"}`;
 
 /** What changed since the backup before, as a line says it: "Cards, Stamps and 3 more". */
 const sinceText = (since) => {
+    if (since === null) return "Can't be read";
     if (!since) return "";
     if (since.first) return "Oldest backup";
     if (since.keys.length) return keysText(since.keys.map(({ key }) => key));
@@ -77,13 +78,41 @@ export const restoreCopy = async (copy, select) => {
     return { ...answer, warning: cleared ? null : "Restored. Totals may be off. Refresh." };
 };
 
+// An item is its code, its amount and its stats, each in a list of its own: one line, put back together. An item without its
+// amount breaks the game's item bar, and one with another's stats keeps those.
+const ONE_LINE = {
+    ItemQuantity: "InventoryOrder",
+    ItemMap: "InventoryOrder",
+    LockedSlots: "InventoryOrder",
+    ChestQuantity: "ChestOrder",
+    ChestMap: "ChestOrder",
+    InvStorageUsed: "ChestOrder",
+    EquipmentQuantity: "EquipmentOrder",
+    EquipmentMap: "EquipmentOrder",
+    ObolEquippedMap: "ObolEquippedOrder",
+    ObolInventoryOrder: "ObolEquippedOrder",
+    ObolInventoryMap: "ObolEquippedOrder",
+    CogMap: "CogOrder",
+};
+const ITEM_LINES = new Set(Object.values(ONE_LINE));
+const inLines = (groups) => {
+    const lines = new Map();
+    for (const { key, changes } of groups) {
+        const line = ONE_LINE[key] ?? key;
+        lines.set(line, [...(lines.get(line) ?? []), ...changes]);
+    }
+    return [...lines].map(([key, changes]) => ({ key, changes }));
+};
+
 /** The compare's lines: the player's own changes by key, and the values the game moved by itself by key. */
 const sortGroups = (groups) => {
     const own = [];
     const itself = [];
-    for (const { key, changes } of groups) {
-        const mine = changes.filter((change) => !change.onItsOwn);
-        const moved = changes.filter((change) => change.onItsOwn);
+    for (const { key, changes } of inLines(groups)) {
+        let mine = changes.filter((change) => !change.onItsOwn);
+        let moved = changes.filter((change) => change.onItsOwn);
+        // Items whose amounts moved by themselves (loot): the amounts go back with the items.
+        if (mine.length && ITEM_LINES.has(key)) [mine, moved] = [changes, []];
         if (mine.length) own.push({ key, changes: mine });
         if (moved.length) itself.push({ key, changes: moved });
     }
@@ -95,6 +124,7 @@ const keptBecause = (changes) => {
     if (changes.some((change) => change.restorable)) return "";
     if (changes.some((change) => change.gemsBought)) return "Gems bought since";
     if (changes.every((change) => change.neverRestored)) return "The game keeps count";
+    if (changes.some((change) => change.newer)) return "From a game update";
     return "Can't be restored";
 };
 
@@ -111,6 +141,7 @@ const readLists = async (groups) => {
 
 /** One value: what it is, the backup's value (what Put back brings), and the value now, smaller. */
 const Value = (change, key, markKept) => {
+    const missing = change.now === undefined;
     const words = wordsOf(
         { path: change.path, hasBefore: true, before: change.copy, after: change.now },
         { ...lists, cheats: store.data.cheats ?? [] }
@@ -118,8 +149,11 @@ const Value = (change, key, markKept) => {
     return div(
         { class: `save-value ${change.restorable ? "" : "is-kept"}` },
         span({ class: "save-value__place" }, words.name || placeName(change.path)),
-        span({ class: "save-value__copy" }, words.before ?? (words.after === null ? "Different" : "")),
-        span({ class: "save-value__now" }, words.after === null ? "" : `now ${words.after}`),
+        span(
+            { class: "save-value__copy" },
+            change.gone ? "None" : (words.before ?? (words.after === null ? "Different" : ""))
+        ),
+        span({ class: "save-value__now" }, missing ? "now none" : words.after === null ? "" : `now ${words.after}`),
         span({ class: "save-value__kept" }, markKept && !change.restorable ? "kept" : "")
     );
 };
@@ -178,15 +212,17 @@ const OpenerRow = ({ name, note, open, controls = null, rowClass = "", body }) =
 const CopyBody = (copy, onRestored) => {
     const restore = async (select, name) => {
         const what = name === "all" ? "everything" : keyName(name);
-        const { ok, results, before, afterError, warning } = await restoreCopy(copy, select);
+        const { ok, results, stayed, before, afterError, cloudSaved, warning } = await restoreCopy(copy, select);
         const missed = results.filter((entry) => !entry.ok).length;
+        const still = stayed.length ? ` Still different: ${keysText(stayed.map(({ key }) => key))}.` : "";
+        const done = still && name === "all" ? "Restored." : `Restored ${what}.`;
         const text = !before
-            ? "Already the same."
+            ? still.trim() || "Already the same."
             : results.some((entry) => entry.error === "changed since")
               ? "Gems came in just now. Try again."
               : missed === results.length
                 ? "Couldn't restore. Try again."
-                : `${missed ? `${missed} of ${results.length} not restored. ` : ""}${warning ?? `Restored ${what}.`} “Before restore” on top undoes it.${afterError ? " Its copy after couldn't be saved." : ""}`;
+                : `${warning ?? done}${still} “Before restore” on top undoes it.${afterError ? " Its copy after couldn't be saved." : ""}${cloudSaved === false ? " Not saved yet: keep the game open." : ""}`;
         return { text, refused: !ok };
     };
 
@@ -211,9 +247,9 @@ const CopyBody = (copy, onRestored) => {
 
     return CompareBody({
         read: async () => {
-            const { groups } = await compareSaveCopy(copy.id);
+            const { groups, otherGame } = await compareSaveCopy(copy.id);
             await readLists(groups);
-            return { groups };
+            return { groups, otherGame };
         },
         failedText: (error) =>
             /taken while playing/.test(error?.message ?? "")
@@ -222,7 +258,7 @@ const CopyBody = (copy, onRestored) => {
         readingText: "Reading the save…",
         isSame: ({ groups }) => !groups.some((group) => group.changes.length),
         sameText: "Same as your save now.",
-        lines: ({ groups }, restoreButton, openState) => {
+        lines: ({ groups, otherGame }, restoreButton, openState) => {
             const { own: differs, itself } = sortGroups(groups);
             // What can be put back first, then what stays as it is.
             const stays = ({ changes }) => Boolean(keptBecause(changes));
@@ -230,6 +266,9 @@ const CopyBody = (copy, onRestored) => {
             const moved = itself.reduce((sum, group) => sum + group.changes.length, 0);
             return div(
                 { class: "save-copy__keys" },
+                otherGame
+                    ? p({ class: "save-copy__note" }, "From another game version. What the update added stays.")
+                    : null,
                 p({ class: "save-copy__heading" }, "Different now"),
                 ...(own.length
                     ? own.map((group) => keyRow(group, "", restoreButton, openState))

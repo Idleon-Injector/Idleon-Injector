@@ -213,7 +213,10 @@ test("Restore all writes everything, the game's own progress too, never the prot
     const yes = buttonNamed(root, "Go back");
     yes.listeners.click({});
     yes.listeners.click({});
-    await until(() => /Restored everything\./.test(status(root)), "Restore all to finish");
+    await until(
+        () => /^Restored\. Still different: Gems/.test(status(root)),
+        "Restore all to finish, naming what stayed"
+    );
     assert.equal(gga.Money, atCopy.money);
     assert.equal(gga.Cards[0].h.mob0, atCopy.mob0);
     assert.equal(gga.FarmPlot[0][6], atCopy.farm, "the game's own progress too");
@@ -323,4 +326,45 @@ test("beside the list, a copy whose compare failed is read again when it is pres
         beside.val = false;
         globalThis.fetch = realFetch;
     }
+});
+
+test("an item goes back with its amount and its stats, in one line", async () => {
+    const backup = JSON.parse(readSave());
+    const itemsId = await writeCopy(dir, Date.now() - 6e3, JSON.stringify(backup));
+    gga.ChestOrder[0] = "item7";
+    gga.ChestQuantity[0] = 1;
+    gga.ChestMap[0].h.STR = 9;
+    const root = await openPage();
+    await openById(root, itemsId);
+    assert.equal(keyHead(root, "Storage amounts"), undefined);
+    assert.equal(keyHead(root, "Stats of stored items"), undefined);
+    const line = keyHead(root, "Storage items");
+    assert.match(text(line), /3 values/);
+    await byClass(line, "save-key__restore")[0].listeners.click({});
+    await until(() => /Restored Storage items\./.test(status(root)), "the items to go back");
+    assert.deepEqual(
+        [gga.ChestOrder[0], gga.ChestQuantity[0], gga.ChestMap[0].h],
+        [backup.save.ChestOrder[0], backup.save.ChestQuantity[0], {}]
+    );
+});
+
+test("a backup from another game version says so, and a restore names what stays", async (t) => {
+    const backup = JSON.parse(readSave());
+    backup.save.OptionsListAccount[241] = 1;
+    backup.save.StampLevel[0].length = 1;
+    backup.save.Money = 5;
+    const olderId = await writeCopy(dir, Date.now() - 5e3, JSON.stringify(backup));
+    const version = gga.OptionsListAccount[241];
+    t.after(() => (gga.OptionsListAccount[241] = version));
+    gga.OptionsListAccount[241] = 146;
+    const root = await openPage();
+    await openById(root, olderId);
+    assert.match(text(root), /From another game version\. What the update added stays\./);
+    assert.match(text(keyHead(root, "Stamps")), /From a game update/);
+    const stamps = gga.StampLevel[0].length;
+    await askAll(root);
+    buttonNamed(root, "Go back").listeners.click({});
+    await until(() => /^Restored\. Still different: Stamps\./.test(status(root)), `naming the stamps: ${status(root)}`);
+    assert.equal(gga.Money, 5);
+    assert.equal(gga.StampLevel[0].length, stamps);
 });

@@ -1,7 +1,16 @@
 const { isDeepStrictEqual } = require("util");
 const { createLogger } = require("../../utils/logger");
 const { getRuntimePath } = require("../../utils/runtimePaths");
-const { diffSave, restoreWrites, writeCopy, listCopies, readCopy, pruneCopies } = require("../../saveCopies");
+const {
+    diffSave,
+    isOtherGame,
+    restoreWrites,
+    whatStayed,
+    writeCopy,
+    listCopies,
+    readCopy,
+    pruneCopies,
+} = require("../../saveCopies");
 const { normalizeReadValue, writeGamePaths } = require("./game");
 const { track } = require("../../shutdown");
 
@@ -9,6 +18,23 @@ const log = createLogger("Save copies");
 
 // The game keeps the newest copy until it's taken; a save comes every ~4 minutes, so a copy waits at most this long.
 const PULL_EVERY_MS = 30 * 1000;
+// A cloud save is through in 1 to 5 seconds; without internet the menu shouldn't stand still for it.
+const CLOUD_SAVE_MS = 10000;
+
+/** A list as the game gave it back, without what Haxe adds to its maps (saveCopy.js leaves it out of a copy too). */
+const withoutHaxe = (value) =>
+    JSON.parse(JSON.stringify(value ?? null, (k, v) => (k === "__id__" || k === "hx__closures__" ? undefined : v)));
+
+/** Whether what the game read back right after a write is what was written; null when it is, else what went wrong. */
+const missed = (write, wrote) => {
+    if (!wrote?.ok) return wrote?.error ?? "Write failed";
+    if (write.remove) return wrote.gone ? null : "Write mismatch";
+    const same =
+        write.value !== null && typeof write.value === "object"
+            ? isDeepStrictEqual(withoutHaxe(wrote.value), write.value)
+            : isDeepStrictEqual(normalizeReadValue(wrote.value), write.value);
+    return same ? null : "Write mismatch";
+};
 
 /**
  * Save copies (#32): pull each cloud save's copy from the game and store it, and the routes the History page uses.
@@ -59,6 +85,19 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         return result.value;
     };
 
+    /** Whether the game's cloud save got through, asked for now instead of up to 4 minutes from now (saveNow). */
+    const saveToCloud = async () => {
+        let late;
+        const tooLate = new Promise((done) => (late = setTimeout(done, CLOUD_SAVE_MS, false)));
+        const answer = Promise.resolve(gameBridge.callHelper("saveNow")).then(
+            (result) => !result.error && result.value === "saved",
+            () => false
+        );
+        const through = await Promise.race([answer, tooLate]);
+        clearTimeout(late);
+        return through;
+    };
+
     /** The copy and the save now, or null when an HTTP error was sent. */
     async function copyAndNow(id, res) {
         if (!id || typeof id !== "string") {
@@ -77,7 +116,9 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         // A character's values sit in the top-level keys only while it's in play, so they only line up then.
         if (copy.character !== now.character) {
             res.status(409).json({
-                error: `This copy was taken while playing ${copy.character}. Switch to ${copy.character} to compare or restore it.`,
+                error: now.players?.includes(copy.character)
+                    ? `This copy was taken while playing ${copy.character}. Switch to ${copy.character} to compare or restore it.`
+                    : `This backup is from another account: ${copy.character} isn't on this one.`,
             });
             return null;
         }
@@ -111,15 +152,25 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
     const sinceBefore = async (copies, id) => {
         const at = copies.findIndex((c) => c.id === id);
         if (at < 0) return null;
-        const older = copies.slice(at + 1).find((c) => c.character === copies[at].character);
-        const key = `${id} ${older?.id ?? ""}`;
+        const keyOf = (older) => `${id} ${older?.id ?? ""}`;
+        let older = null;
+        for (const c of copies.slice(at + 1)) {
+            if (c.character !== copies[at].character) continue;
+            if (sinceCache.has(keyOf(c))) return sinceCache.get(keyOf(c));
+            // One that can't be read is passed over: it says so itself.
+            if (!(await readParsed(c.id).catch(() => null))) continue;
+            older = c;
+            break;
+        }
+        const key = keyOf(older);
         if (sinceCache.has(key)) return sinceCache.get(key);
+        const copy = await readParsed(id); // the first one has to be readable too
         let since;
         if (!older) since = { keys: [], itself: 0, first: true };
         else {
             const counts = new Map();
             let itself = 0;
-            for (const { key, changes } of diffSave(await readParsed(older.id), await readParsed(id))) {
+            for (const { key, changes } of diffSave(await readParsed(older.id), copy)) {
                 const own = changes.filter((change) => !change.onItsOwn).length;
                 itself += changes.length - own;
                 if (own) counts.set(key, own);
@@ -148,13 +199,18 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         }
     });
 
-    /** { id } -> { id, character, groups: [{ key, changes: [{ path, copy, now, neverRestored, restorable }] }] } */
+    /** { id } -> { id, character, otherGame, groups: [{ key, changes: [{ path, copy, now, neverRestored, restorable }] }] } */
     app.post("/api/save-copies/compare", async (req, res) => {
         try {
             const { id } = await req.json();
             const both = await copyAndNow(id, res);
             if (!both) return;
-            res.json({ id, character: both.copy.character, groups: diffSave(both.copy, both.now) });
+            res.json({
+                id,
+                character: both.copy.character,
+                otherGame: isOtherGame(both.copy, both.now),
+                groups: diffSave(both.copy, both.now),
+            });
         } catch (error) {
             log.error("Error in /api/save-copies/compare:", error);
             res.status(500).json({ error: error.message });
@@ -174,9 +230,18 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         }
         const both = await copyAndNow(id, res);
         if (!both) return;
-        const writes = restoreWrites(diffSave(both.copy, both.now), select);
+        const groups = diffSave(both.copy, both.now);
+        const writes = restoreWrites(groups, select);
         if (writes.length === 0)
-            return res.json({ ok: true, results: [], before: null, after: null, afterError: null });
+            return res.json({
+                ok: true,
+                results: [],
+                stayed: whatStayed(groups, select),
+                before: null,
+                after: null,
+                afterError: null,
+                cloudSaved: null,
+            });
 
         const before = await track(writeCopy(dir, Date.now(), both.nowJson, { kind: "before" }));
         let written;
@@ -188,13 +253,10 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
             throw error;
         }
         const results = writes.map((write, i) => {
-            const wrote = written.results?.[i];
-            if (!wrote?.ok) return { path: write.path, ok: false, error: wrote?.error ?? "Write failed" };
-            if (!isDeepStrictEqual(normalizeReadValue(wrote.value), write.value)) {
-                return { path: write.path, ok: false, error: "Write mismatch" };
-            }
-            return { path: write.path, ok: true };
+            const error = missed(write, written.results?.[i]);
+            return { path: write.path, ok: !error, ...(error && { error }) };
         });
+        const failed = new Set(results.filter((r) => !r.ok).map((r) => r.path.slice(4)));
         const landed = results.filter((r) => r.ok).length;
         log.info(`Restored ${landed} of ${writes.length} values from save copy ${id}`);
         let after = null;
@@ -214,13 +276,24 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
                 log.warn(`The copy after a restore couldn't be made: ${error.message}`);
             }
         }
-        res.json({ ok: landed === writes.length, results, before, after, afterError });
+        res.json({
+            ok: landed === writes.length,
+            results,
+            stayed: whatStayed(groups, select, failed),
+            before,
+            after,
+            afterError,
+            // Closing the game before its next cloud save would lose the restore.
+            cloudSaved: landed ? await saveToCloud() : null,
+        });
     }
 
     /**
-     * { id, select: "all" | paths } -> { ok, results: [{ path, ok, error? }], before, after, afterError }: the ids of
-     * the copies taken before and after (null when nothing was left to restore, or nothing landed), and why the copy
-     * after is missing when the restore landed but it couldn't be made.
+     * { id, select: "all" | paths } -> { ok, results: [{ path, ok, error? }], stayed: [{ key, n }], before, after,
+     * afterError }: what is still different from the copy, by save key (whatStayed), the ids of the copies taken before
+     * and after (null when nothing was left to restore, or nothing landed), whether the game's cloud save got through
+     * after it (`cloudSaved`, null when nothing landed), and why the copy after is missing when
+     * the restore landed but it couldn't be made.
      */
     let running = Promise.resolve();
     app.post("/api/save-copies/restore", async (req, res) => {

@@ -187,7 +187,11 @@
             "ZenithMarket"
         ],
         "firebase": [
+            "addSaveEntry",
             "addSaveEntryJsonList",
+            "addSaveEntryList",
+            "addSaveEntryMap",
+            "addSaveEntryString",
             "addToMessageQueue",
             "analyticsEvent",
             "areaCheck",

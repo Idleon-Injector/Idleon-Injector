@@ -11,10 +11,12 @@
  * opening never raises a number and a lock clears those kills. Every load lowers a number past what the portal asks for
  * to it again (_customEvent_LoadAllData), so a lock can't ask for more.
  *
- * The game's cloud save writes this list for the character in play only, so saveOthersPlaces adds the others'.
+ * The game's cloud save writes this list for the character in play only, so setLeft notes the others' for it (see
+ * otherCharacters.js).
  */
 
-import { behavior, cList, events, firebase, gga } from "../core/globals.js";
+import { behavior, cList, events, gga } from "../core/globals.js";
+import { noteCharacterField } from "../core/otherCharacters.js";
 import { characterInPlay } from "./wardrobe/perfect.js";
 
 const WORLD = 50; // maps to a world, its town first
@@ -230,8 +232,6 @@ export function mapPlaces(world) {
     };
 }
 
-// Whose numbers changed since the game's page opened (an undo too), for saveOthersPlaces.
-const touched = new Set();
 // The last change, for undoPlaces: each number it replaced, exactly. Gone with the game's page.
 let step = null;
 let lastId = 0;
@@ -257,19 +257,7 @@ function setLeft(name, map, portal, left) {
     const row = [...(killsOf(name)[map] ?? cList.MapDetails[map][0].map(Number))];
     row[portal] = left;
     killsOf(name)[map] = row;
-    touched.add(name);
-}
-
-/**
- * Add the changed lists of characters not in play to the cloud save the game is about to send, by its own save entry:
- * without it their change is only in the local save, and gone when the game loads the cloud's (it does unless the local
- * one is newer: another PC, a cleared browser), unless each of them was played first.
- */
-export function saveOthersPlaces() {
-    for (const name of touched) {
-        if (name === gga.UserInfo[0] || !characters().includes(name)) continue;
-        firebase.addSaveEntryJsonList(`KLA_${gga.GetPlayersUsernames.indexOf(name)}`, killsOf(name));
-    }
+    noteCharacterField(name, "KillsLeft2Advance");
 }
 
 // A portal's arrow at the screen's edge ([x, y, node, shown, clickable] in the map's _PortalsXY): ours while it's locked.
