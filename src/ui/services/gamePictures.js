@@ -5,6 +5,7 @@
 
 import van from "../vendor/van-1.6.0.js";
 import { fetchGamePictures } from "./api.js";
+import { onScreen } from "../state/onScreen.js";
 import { placeMadeOn, reloadPlace } from "./changeLog.js";
 
 // How many pictures one strip holds: 40, the most the game puts in one (see getGamePictures). A mob costs it 2 to 4 ms
@@ -43,41 +44,45 @@ const readLate = async () => {
 };
 
 // Pictures to ask for once more, by strip or <img> address: `ask` says what it still waits for (the server's `again`),
-// if anything. Asked one after another, after each of `waits` in turn while the first of them still has to wait.
-const makeQueue = (waits) => {
+// if anything. Asked one after another, until one still has to wait: less and less often while the game's graphics card
+// fails (or no answer comes), and at one pace for monsters the game hasn't loaded yet, as at its character select. Nothing
+// tells the menu when a character enters; one ask stands for all monsters and reads no picture until then.
+// The server's "rest" is another picture's failure and says nothing about the one asked for.
+const CARD_WAITS_MS = [2000, 5000, 10000];
+const PACE_MS = 3000;
+const makeQueue = () => {
     const missed = new Map();
     let failures = 0;
     let asking = false;
     const askMissed = async () => {
+        if (!onScreen()) return void setTimeout(askMissed, PACE_MS); // nobody sees them now
         for (const [key, ask] of missed) {
             const again = await ask();
             missed.delete(key);
-            if (again && queueOf(again) === queue) {
+            if (again === true) failures++;
+            else if (again !== "rest") failures = 0;
+            if (again) {
                 missed.set(key, ask); // to the end: one that never comes keeps none of the others waiting
-                setTimeout(askMissed, waits[Math.min(++failures, waits.length - 1)]);
+                const cardWait = CARD_WAITS_MS[Math.min(failures, CARD_WAITS_MS.length - 1)];
+                setTimeout(askMissed, again === true ? cardWait : PACE_MS);
                 return void readLate(); // those that came don't wait for it either
             }
-            if (again) askLater(again, key, ask);
-            failures = 0;
         }
         asking = false;
         void readLate();
     };
-    const queue = (key, ask) => {
+    return (key, ask) => {
         missed.set(key, ask);
         if (asking) return;
         asking = true;
-        setTimeout(askMissed, waits[0]);
+        setTimeout(askMissed, CARD_WAITS_MS[0]);
     };
-    return queue;
 };
-// What the game's graphics card didn't hand over, or the menu heard no answer for: less often while it goes on failing.
-const cardQueue = makeQueue([2000, 5000, 10000]);
-// Monsters the game hasn't loaded yet, as at its character select. One ask stands for them all and reads no picture there,
-// so it goes on at one pace: nothing tells the menu when a character enters.
-const monsterQueue = makeQueue([3000]);
-const queueOf = (again) => (again === "monsters" ? monsterQueue : cardQueue);
-const askLater = (again, key, ask) => queueOf(again)(key, ask);
+// The pictures with monsters on them wait on their own, whatever for, so neither they nor the others hold each other up:
+// strips of mobs, and an <img> of a pet or a mob.
+const monsterQueue = makeQueue();
+const otherQueue = makeQueue();
+const askLater = (key, ask) => (/^mob:|\/(pet|mob)-picture\?/.test(key) ? monsterQueue : otherQueue)(key, ask);
 
 /** Asks for one strip; what it still waits for (see makeQueue) when it, or some of it, didn't come. */
 const takeStrip = async (kind, batch) => {
@@ -88,11 +93,14 @@ const takeStrip = async (kind, batch) => {
         image.src = strip.png;
         await image.decode().catch(() => (image = null));
     }
+    let isNews = false;
     batch.forEach((name, i) => {
+        const key = `${kind}:${name}`;
         const place = image && strip.pictures?.[i];
-        art.set(`${kind}:${name}`, place ? { image, ...place } : null);
+        isNews ||= Boolean(place) || art.get(key) === undefined;
+        art.set(key, place ? { image, ...place } : null);
     });
-    artReady.val++;
+    if (isNews) artReady.val++; // rows drawn anew for nothing, each time they are asked for, would flicker
     return strip?.again;
 };
 
@@ -101,7 +109,7 @@ const loadStrip = async (kind, batch) => {
     const again = await takeStrip(kind, batch);
     if (again) {
         for (const key of keys) missedBy.set(key, new Map());
-        askLater(again, keys.join(), async () => {
+        askLater(keys.join(), async () => {
             // Not those that came: the game would read them again each time, and a failed read would take them away.
             const stillAgain = await takeStrip(
                 kind,
@@ -137,7 +145,7 @@ const askImage = async (url) => {
     blank.delete(url);
     for (const target of targets) {
         answered.set(target, url);
-        if (answer.ok) {
+        if (answer?.ok) {
             target.src = url;
         } else {
             show({ target });
@@ -168,7 +176,7 @@ export const watchPictures = () =>
             target.addEventListener("load", show, { once: true });
             if (blank.has(url)) return void blank.get(url).add(target);
             blank.set(url, new Set([target]));
-            void askImage(url).then((again) => again && askLater(again, url, () => askImage(url)));
+            void askImage(url).then((again) => again && askLater(url, () => askImage(url)));
         },
         true
     );

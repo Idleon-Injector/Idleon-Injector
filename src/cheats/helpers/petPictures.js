@@ -66,6 +66,8 @@ export function getPetSprite(id) {
 }
 
 const petKey = (id) => String(cList.CompanionDB[id]?.[0]);
+/** isMonsterLate for a pet, by its index in CompanionDB. */
+export const isPetLate = (id) => isMonsterLate(petKey(id));
 
 // A monster's idle frames by its key; null for a key the game has no monster for.
 function monsterSprite(key) {

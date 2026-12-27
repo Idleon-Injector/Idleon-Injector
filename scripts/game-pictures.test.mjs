@@ -8,6 +8,7 @@ import { importRepo } from "./known-bugs/index.mjs";
 const globals = await importRepo("src/cheats/core/globals.js");
 const { drawGamePictures, getGamePictures } = await importRepo("src/cheats/helpers/gamePictures.js");
 const { getMonsterPicture } = await importRepo("src/cheats/helpers/petPictures.js");
+const { getBundlePicture } = await importRepo("src/cheats/helpers/bundles.js");
 
 // A stand-in picture as the game keeps one: lime's image, its browser image in buffer.__srcImage.
 const picture = (label, width, height) => ({ width, height, buffer: { __srcImage: { label } } });
@@ -241,11 +242,12 @@ globals.registerCommonVariables({
                         },
                     },
                     MonsterDefinitionsGET: { h: { frogG: { h: { MovingFrame: 2 } }, mushG: { h: {} } } },
-                    CustomLists: { h: {} },
+                    CustomLists: { h: { CompanionDB: { 128: ["frogG"] } } },
                 },
             },
         },
     },
+    "scripts.CustomMapsREAL": { GemPopupBundleMessages: () => ({ h: {} }) },
     "lime.utils.Assets": {
         exists: (path) => path in files,
         getLibrary: () => ({
@@ -885,6 +887,29 @@ test("mobs stand still in one strip, cut to the mob; asked for again until the g
     } finally {
         delete loadedFonts[2];
     }
+});
+
+test("a starter pack's card without its pet yet says so, and isn't kept", async (t) => {
+    const names = ["OffersBG0", "OffersBGb0", "OffersBGc0", "OffersD0"];
+    for (const name of names) {
+        files[`assets/data/${name}.png`] = picture(name, 268, 446);
+        Object.assign(files[`assets/data/${name}.png`].buffer.__srcImage, { width: 268, height: 446 });
+    }
+    t.after(() => {
+        for (const name of names) delete files[`assets/data/${name}.png`];
+        delete loadedFonts[2];
+    });
+    // A pet read before is remembered for the session: this one is another.
+    globals.monsterDefs.Pet0 = { h: { MovingFrame: 1 } };
+    globals.cList.CompanionDB[128] = ["Pet0"];
+    monsterSprite.animations.h[1] = { animName: "Pet0", frames: [frogFrame], durations: [100] };
+    const early = await getBundlePicture("bon_w");
+    assert.equal(early.again, "monsters");
+    assert.match(early.png, /OffersBG0/);
+    assert.doesNotMatch(early.png, /frogG/);
+    loadedFonts[2] = {};
+    const card = await getBundlePicture("bon_w");
+    assert.match(card, /^data:image\/png;268x446;.*OffersBG0.*frogG/);
 });
 
 test("an item's own icon, by the item's id: any item, not only hats", async () => {
