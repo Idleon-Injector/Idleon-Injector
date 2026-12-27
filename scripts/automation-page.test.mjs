@@ -1422,7 +1422,11 @@ test("round 5: an On the game answers after the deadline can't undo an Off click
     }
     await Promise.all([on, off]);
     const sequence = order.slice(from).map(([kind, , value]) => (kind === "toggle" ? `toggle ${value}` : kind));
-    assert.deepEqual(sequence, ["toggle true", "save", "list", "toggle false", "save"], "the On ended before the Off began");
+    assert.deepEqual(
+        sequence,
+        ["toggle true", "save", "list", "toggle false", "save"],
+        "the On ended before the Off began"
+    );
     assert.equal(shopsOn(), false);
     assert.ok(!fileStartup.includes("automation shops"), "the On's late startup change came before the Off, not after");
 });

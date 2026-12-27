@@ -264,6 +264,7 @@ export async function automationTabKit() {
     }
     return {
         game,
+        router,
         fixture,
         gga: game.gga,
         fake,

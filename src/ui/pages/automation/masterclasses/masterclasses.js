@@ -220,7 +220,15 @@ const useMasterclass = ({ spec, page, tab, entry, body }) => {
         }
         return grids.get(currency);
     };
-    body.append(top.node, ...(statues ? [statues.node] : []), upgradesNode);
+    // The Armory's resources stand under its upgrades: a tile there appears with the first upgrade of its currency
+    // switched on, and above them it would push the switches down under the pointer.
+    if (statues)
+        body.append(
+            statues.node,
+            upgradesNode,
+            GroupPart({ title: "Resources", hidden: () => !top.ids.val.length }, top.node)
+        );
+    else body.append(top.node, upgradesNode);
 
     const bulk = usePicksBulk({
         targets: () => [
@@ -325,7 +333,7 @@ const useStatues = ({ page, tab, entry }) => {
         picks: things.picks,
         clear: things.clear,
         grid,
-        stats: () => (grid.things().some(({ bare }) => !bare()) ? [[heldText(parchments.val), "parchments"]] : []),
+        stats: () => (grid.ids.val.length ? [[heldText(parchments.val), "parchments"]] : []),
         node: GroupPart({ title: "Royal Statues", hidden: () => !grid.ids.val.length }, grid.node),
         show: (data) => {
             parchments.val = data.parchments;

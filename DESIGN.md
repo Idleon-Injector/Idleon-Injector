@@ -790,6 +790,20 @@ the automation's own switch in the same place on all of them. What an automation
 - **On the left what it can buy or do, as pictures:** in colour while switched on, dim while off. Under the name stands
   where it is and where it ends, in words that fit the tile (`levelNote`): "587, stops at 800" or "587 to 800", "870 / 870",
   "Lv 230" without an end, "Off" when it is off.
+- **Each of them has a small switch at the tile's foot** (`PressTile`'s `toggle`, 2026-12-27; Lumi: "I enable it and then
+  individually click every single thing, it's a lot"), one straight line of them per row, under two lines of name or one. It
+  flips without opening the tile, all across the foot, and nothing moves. While the automation is off, a thing that is on has
+  only the switch's outline, and the line on the right says "30 on, automation off". Clicks that follow each other quickly
+  are saved one after another, in order; one that fails goes back and says "Not saved" on its tile. Tab reaches the grid's
+  tile, then its switch; on a switch the arrows go from switch to switch. A tile that is a switch itself (a farm's plot)
+  has none, nor one with nothing to switch (a currency, a rate). _test (automation-turn-on)_
+- **Turning an automation on with nothing in it on switches all of it on,** every tab's too, in one save: "On, with all 30
+  switched on". Only the player's own press does it (its switch, "Turn on", the Overview, Home), never a game start, and
+  never with one thing on already. Not Gem shop (it spends gems), Outposts (three upgrades share points that don't come
+  back) and Pets (one pull a day, from one of two boxes): the player says what those may use. `automationThings.js` lists
+  them all. _test (automation-turn-on)_
+- **What comes and goes with a switch stands under the switches,** not over them (the Royal Armory's resources): one pressed
+  must not push the next away.
 - **What it pays with is a line of small pictures over them** ("Femur 16.5T"). Pressed, one says what is saved for with it.
 - **On the right with nothing pressed:** three of the things that are on, "All 90 vault upgrades", "90 on"; then the
   automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed

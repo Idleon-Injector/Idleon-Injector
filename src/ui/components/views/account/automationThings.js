@@ -63,12 +63,12 @@ export const allOnOf = async (cheat, saved, withOn) => {
         return isNone ? { settings: { farmingSkipPlots: [] }, count: plots.length } : null;
     }
     const lists = Object.entries(LISTS[cheat]);
+    if (lists.some(([key]) => (saved[key] ?? []).some(({ on }) => on))) return null;
     const names = [...new Set(lists.map(([, [name]]) => name).filter(Boolean))];
     const reads = Object.fromEntries(
         await Promise.all(names.map(async (name) => [name, await readComputed("automation", name)]))
     );
     const ids = lists.map(([key, [name, of]]) => [key, of(reads[name])]);
-    if (ids.some(([key, own]) => (saved[key] ?? []).some(({ id, on }) => on && own.includes(String(id))))) return null;
     return {
         settings: Object.fromEntries(ids.map(([key, own]) => [key, withOn(saved[key] ?? [], own)])),
         count: ids.reduce((n, [, own]) => n + own.length, 0),

@@ -225,14 +225,13 @@ const switchNow = async (cheat, on, entry = null, startup = true) => {
 const holders = new Map(); // key -> Set of their `sync`
 const holdBy = (key, sync) => holders.set(key, (holders.get(key) ?? new Set()).add(sync));
 
+const WITH_ALL = "with all";
+
 // All of an automation's things on, in one save, as Enable all does it (automationThings.js says which and which
 // automations not); nothing while at least one is on. It runs inside the step that turned the automation on.
 const switchThingsOn = async (cheat, entry = null) => {
     if (!hasThings(cheat)) return false;
     try {
-        // The game counts them (its `picks`), so with one on nothing else is asked.
-        const found = await findAutomation(cheat);
-        if (found?.picks?.some(({ on }) => on > 0)) return false;
         const config = await readConfig();
         if (!config.gameRead) throw new Error(GAME_NOT_READ);
         const all = await allOnOf(cheat, config.cheatConfig.automation, (list, ids) =>
@@ -247,7 +246,7 @@ const switchThingsOn = async (cheat, entry = null) => {
         fileBehind.val = true; // as for the picks: from here on the game may hold what the file doesn't
         await sendToGame(["automation"], all.settings);
         for (const [key, value] of Object.entries(all.settings)) holders.get(key)?.forEach((sync) => sync(value));
-        if (entry) switchesOf(entry).why = `with all ${all.count} switched on`;
+        if (entry) switchesOf(entry).why = `${WITH_ALL} ${all.count} switched on`;
         announce(`All ${all.count} switched on`);
         await sendToFile(["automation"], all.settings);
         fileBehind.val = fileBehindSaid.val = false;
@@ -546,6 +545,9 @@ export const createAutomationPicks = (
                 fileBehind.val = true;
                 await sendToGame(path, list);
                 accepted = next;
+                // "With all 30 switched on" ends with the first one switched off.
+                if (entry && patches.some(([, { on }]) => on === false) && switchesOf(entry).why?.startsWith(WITH_ALL))
+                    switchesOf(entry).why = null;
                 await sendToFile(path, list);
                 fileBehind.val = false;
             } catch (error) {
