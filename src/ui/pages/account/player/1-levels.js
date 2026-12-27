@@ -84,11 +84,8 @@ const PlayerTab = () => {
             selected.val = event.target.value;
             load();
         },
-        // A character not in play keeps a change only once it is played (#28: the old caption didn't say so).
-        info: () =>
-            selected.val === current.val
-                ? ""
-                : "Not in play. Switch to them in game before you close it, or changes are lost.",
+        // Their changes go into the cloud save too (otherCharacters.js).
+        info: () => (selected.val === current.val ? "" : "Not in play."),
     });
 
     // The line clears when a save is asked for, not at its turn, so the warning of a failed save before it stays.
