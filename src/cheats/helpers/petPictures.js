@@ -4,6 +4,7 @@
  */
 
 import { cList, gameContext, monsterDefs } from "../core/globals.js";
+import { drawToRead } from "./readCanvas.js";
 
 // Each monster's idle frames and the part of them it fills, by monster key, worked out once per game session.
 const idleOf = new Map();
@@ -28,13 +29,8 @@ function readIdle(key) {
     const canvases = anim.frames.slice(0, count).map((frame) => frame.image.buffer.__srcCanvas);
     const { width, height } = canvases[0];
     // Every idle frame drawn over one another, read back once: the pixels the pet ever fills.
-    const union = document.createElement("canvas");
-    union.width = width;
-    union.height = height;
-    // Kept off the graphics card: reading a canvas back from there makes the game wait about 2 ms a monster.
-    const pen = union.getContext("2d", { willReadFrequently: true });
-    canvases.forEach((canvas) => pen.drawImage(canvas, 0, 0));
-    const pixels = new Uint32Array(pen.getImageData(0, 0, width, height).data.buffer);
+    const union = drawToRead(width, height, (pen) => canvases.forEach((canvas) => pen.drawImage(canvas, 0, 0)));
+    const pixels = new Uint32Array(union.getContext("2d").getImageData(0, 0, width, height).data.buffer);
     const bounds = { left: width, top: height, right: 0, bottom: 0 };
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
@@ -121,16 +117,15 @@ function monsterPicture(spriteOf, idle) {
         const width = right - left;
         const height = bottom - top;
         const frames = idle ? pet.canvases : pet.canvases.slice(0, 1);
-        const strip = document.createElement("canvas");
-        strip.width = width * frames.length;
-        strip.height = height;
-        const draw = strip.getContext("2d", { willReadFrequently: true });
-        frames.forEach((canvas, index) =>
-            draw.drawImage(canvas, left, top, width, height, index * width, 0, width, height)
+        const strip = drawToRead(width * frames.length, height, (pen) =>
+            frames.forEach((canvas, index) =>
+                pen.drawImage(canvas, left, top, width, height, index * width, 0, width, height)
+            )
         );
         return { png: strip.toDataURL("image/png"), width, height, durations: pet.durations.slice(0, frames.length) };
     } catch {
-        // A canvas the browser won't read back (Steam's file:// page, if it ever taints one) shows the name instead.
+        // A canvas the browser won't read back (Steam's file:// page, if it ever taints one; a graphics card out of
+        // memory) shows the name instead, until it's asked for again.
         return null;
     }
 }

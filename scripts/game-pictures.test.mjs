@@ -254,28 +254,49 @@ globals.registerCommonVariables({
     },
 });
 
-// A canvas that writes down what's drawn where; its "PNG" is that list.
+// A canvas that writes down what's drawn where; its "PNG" is that list. A read of the whole of it has the marks drawToRead
+// puts on its first and last pixel, unless the card fails (`reads`: what the next ones hand over instead).
 let taint = false;
+const reads = [];
+const readWhole = (width, height, marks, drawn) => {
+    const data = new Uint8ClampedArray(width * height * 4).fill(drawn.some((one) => !one.startsWith("-")) ? 255 : 0);
+    for (const [x, y, colour] of marks) data.set([...Buffer.from(colour.slice(1), "hex"), 255], (y * width + x) * 4);
+    return { data, drawn: drawn.filter((one) => !one.startsWith("-")) };
+};
 // The pixels a picture with a painted-in tile has; what's put back is written down as how solid each one is.
 let tiled = null;
 globalThis.document = {
     createElement: () => {
-        const drawn = [];
-        return {
-            width: 0,
-            height: 0,
-            getContext: () => ({
-                drawImage: (image, sx, sy, width, height, x, y) =>
-                    drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
-                getImageData: (x, y, width, height) =>
+        let drawn = [];
+        const marks = [];
+        const pen = {
+            fillStyle: "",
+            save() {},
+            restore() {},
+            translate() {},
+            drawImage: (image, sx, sy, width, height, x, y) =>
+                drawn.push(`${image.label}${sx || sy ? `[${sx},${sy}]` : ""}@${x},${y}`),
+            fillRect: (x, y) => marks.push([x, y, pen.fillStyle]),
+            getImageData: (x, y, width, height) => {
+                if (marks.length) return reads.shift()?.(width, height) ?? readWhole(width, height, marks, drawn);
+                return (
                     tiled ?? {
                         data: Uint32Array.from({ length: width * height }, (_, i) =>
                             i % width >= 5 && i % width < 25 && i >= 8 * width && i < 18 * width ? 0xff0000ff : 0
                         ),
-                    },
-                clearRect: (x, y, width, height) => drawn.push(`-${width}x${height}@${x},${y}`),
-                putImageData: (pixels, x, y) => drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`),
-            }),
+                    }
+                );
+            },
+            clearRect: (x, y, width, height) => drawn.push(`-${width}x${height}@${x},${y}`),
+            putImageData: (pixels, x, y) => {
+                if (pixels.drawn) drawn = [...pixels.drawn];
+                else drawn.push(`${pixels.data.filter((_, i) => i % 4 === 3)}@${x},${y}`);
+            },
+        };
+        return {
+            width: 0,
+            height: 0,
+            getContext: () => pen,
             toDataURL(type) {
                 if (taint) throw new Error("SecurityError: tainted canvas");
                 return `data:${type};${this.width}x${this.height};${drawn.join(" ")}`;
@@ -981,4 +1002,32 @@ test("the server lets the menu ask for every kind of picture there is", () => {
     );
     const pages = names(between(made, "const PAGE_FILES = (", ").split"));
     assert.equal(new Set(pages).size, pages.length, "a page's file stands in the list once");
+});
+
+test("a picture the graphics card doesn't hand over is read again, and is none when it never comes", () => {
+    const right = getGamePictures("card", ["A0"]);
+    // What Chromium 87 gives then: whatever was in that memory, even an older read of the same picture, moved a little.
+    const noise = (width, height) => ({
+        data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => i * 7),
+    });
+    const leftover = (width, height) => {
+        const old = readWhole(
+            width,
+            height,
+            [
+                [1, 0, "#000001"],
+                [width - 1, height - 1, "#000001"],
+            ],
+            ["Old@0,0"]
+        );
+        return old;
+    };
+    const empty = (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) });
+    reads.push(noise, leftover, empty);
+    assert.deepEqual(getGamePictures("card", ["A0"]), right);
+    assert.equal(reads.length, 0, "each bad read seen");
+    reads.push(...Array(5).fill(noise));
+    assert.equal(getGamePictures("card", ["A0"]), null);
+    reads.length = 0;
+    assert.deepEqual(getGamePictures("card", ["A0"]), right, "asked again it's there");
 });

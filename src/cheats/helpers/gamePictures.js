@@ -5,6 +5,7 @@
 
 import { cList, gameContext, itemDefs } from "../core/globals.js";
 import { getMonsterStill } from "./petPictures.js";
+import { drawToRead } from "./readCanvas.js";
 
 // The kinds of picture that are files, each a file name start in the game's assets/data. A name is the rest of the file
 // name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3, card-set 0
@@ -565,19 +566,21 @@ export function drawGamePictures(kind, names) {
             return kindPicture(kind, name);
         });
         if (!images.some(Boolean)) return null;
-        const strip = document.createElement("canvas");
-        strip.width = images.reduce((sum, image) => sum + (image?.width ?? 0), 0);
-        strip.height = Math.max(...images.map((image) => image?.height ?? 0));
-        // Read back right after it's drawn, so kept off the graphics card, where the game would wait for it.
-        const pen = strip.getContext("2d", { willReadFrequently: true });
-        let at = 0;
+        let across = 0;
         const pictures = images.map((image) => {
             if (!image) return null;
-            const { source, x, y, width, height } = image;
-            pen.drawImage(source, x, y, width, height, at, 0, width, height);
-            at += width;
-            return { x: at - width, width, height };
+            const { width, height } = image;
+            across += width;
+            return { x: across - width, width, height };
         });
+        const strip = drawToRead(across, Math.max(...images.map((image) => image?.height ?? 0)), (pen) =>
+            images.forEach((image, i) => {
+                if (!image) return;
+                const { source, x, y, width, height } = image;
+                pen.drawImage(source, x, y, width, height, pictures[i].x, 0, width, height);
+            })
+        );
+        const pen = strip.getContext("2d");
         if (kind === "ninja-upgrade")
             pictures.forEach((place, i) => place && Number(names[i]) >= FIRST_TILED_UPGRADE && clearTile(pen, place));
         if (kind === "clicker")
@@ -599,7 +602,7 @@ export function drawGamePictures(kind, names) {
         if (kind === "trophy") pictures.forEach((place) => place && clearAround(pen, place));
         return { strip, pictures };
     } catch {
-        // A disposed image, or a font not loaded the way it was: no pictures.
+        // A disposed image, a font not loaded the way it was, or a canvas that can't be read back: no pictures.
         return null;
     }
 }
