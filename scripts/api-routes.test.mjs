@@ -276,6 +276,22 @@ test("pet pictures come from the game as PNG bytes, one at a time, and are 404 w
     assert.equal(overlap, false);
 });
 
+test("a picture the game's graphics card didn't hand over is asked for once more, then there is none", async () => {
+    const router = new TinyRouter();
+    const failed = { value: undefined, error: { text: "The graphics card didn't hand a picture back" } };
+    const answers = [failed, { value: { png: "right" } }, failed, failed];
+    setupGameRoutes(router, { callHelper: async () => answers.shift() });
+    const read = async () => {
+        let body;
+        const url = "/api/game/pet-frames?id=0";
+        await router.routes.GET.get("/api/game/pet-frames")({ url }, { json: (value) => (body = value) });
+        return body;
+    };
+    assert.deepEqual(await read(), { png: "right" });
+    assert.equal(await read(), null);
+    assert.equal(answers.length, 0);
+});
+
 test("mob pictures come by monster key as pets' do; a key that isn't a plain word never reaches the game", async () => {
     const router = new TinyRouter();
     const calls = [];

@@ -21,7 +21,7 @@
 
 import van from "../../../vendor/van-1.6.0.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { pagePicture, picturesReady, wantPicture } from "../../../services/pagePictures.js";
+import { pageDrawing, picturesReady, wantPicture } from "../../../services/pagePictures.js";
 import { aboutOf } from "../../../menu/automations.js";
 import { ago, formatNumber } from "../../../utils/numberFormat.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
@@ -64,6 +64,7 @@ import {
 import { BoxGrid, PressFrame, PressList, PressRest } from "./components/PressParts.js";
 import { StepPicker } from "./components/StepPicker.js";
 import { TabbedList } from "./tabShared.js";
+import { readCanvas } from "../../../utils/index.js";
 
 const { div, h2, img, p, span } = van.tags;
 
@@ -93,7 +94,7 @@ const tileWidth = (width, { three = false, most = 8 } = {}) => {
 const PLACE = "place:";
 const placeAt = (key, size) => {
     const name = key.slice(PLACE.length);
-    const drawn = pagePicture(name, size);
+    const drawn = pageDrawing(name, size);
     if (!drawn) wantPicture(name, size);
     return drawn;
 };
@@ -107,8 +108,7 @@ const pileIn = (key, [width, height]) => {
     const tall = Math.round(pic.height * 1.35);
     const step = Math.min(stepFor([across, tall], width, height), width / across, height / tall);
     return paintAt(`${PILE}${key}|${step}`, width, height, () => {
-        const own = document.createElement("canvas");
-        [own.width, own.height] = [Math.round(width / step), Math.round(height / step)];
+        const own = readCanvas(Math.round(width / step), Math.round(height / step), "source");
         const [left, top] = [(own.width - across) >> 1, (own.height - tall) >> 1];
         const pen = own.getContext("2d");
         for (const [x, y] of [
@@ -131,8 +131,7 @@ const drawIn = (key, box, scale = null) => {
     if (!drawn) return NOTHING;
     return paintAt(key, ...box, () => {
         const ratio = window.devicePixelRatio || 1;
-        const own = document.createElement("canvas");
-        [own.width, own.height] = box.map((side) => Math.round(side * ratio));
+        const own = readCanvas(...box.map((side) => Math.round(side * ratio)), "source");
         own.getContext("2d").drawImage(
             drawn,
             Math.round((own.width - drawn.width) / 2),

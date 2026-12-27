@@ -16,7 +16,7 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../../assets/icons.js";
 import { art, artReady, NOTHING } from "../../../../services/gamePictures.js";
 import { tellThings } from "../../../../services/changeWords.js";
-import { paintFrame } from "../../../../utils/index.js";
+import { paintFrame, readCanvas } from "../../../../utils/index.js";
 import { searchHits } from "../../../../menu/pageSearch.js";
 import { isFramed, isSmall } from "../../../windowSize.js";
 import { buildNodes, joinClasses, resolveValue } from "../accountShared.js";
@@ -24,7 +24,7 @@ import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../aut
 import { AccountRow } from "./AccountRow.js";
 import { StateSwitch } from "./StateSwitch.js";
 
-const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
+const { aside, button, div, h2, img, p, span, wbr } = van.tags;
 
 /** How big the right side draws, from what the window gives it: the pressed thing and its choices, in steps of the game's pixels. */
 const SIZES = { tile: 2, big: 5, choice: 2 };
@@ -58,17 +58,14 @@ const pictureOf = (art) => {
 const painted = new Map();
 /**
  * A picture as an image URL at `width` x `height` px, crisp at any screen scale (paintFrame); `source` gives the canvas
- * to draw, asked only the first time.
+ * to draw, asked only the first time: a readCanvas, so nothing on the graphics card is read.
  */
 export const paintAt = (key, width, height, source) => {
     const ratio = window.devicePixelRatio || 1;
     const name = `${key}|${width}x${height}|${ratio}`;
     if (painted.has(name)) return painted.get(name);
     const from = source();
-    const out = document.createElement("canvas");
-    out.width = Math.round(width * ratio);
-    out.height = Math.round(height * ratio);
-    out.getContext("2d", { willReadFrequently: true });
+    const out = readCanvas(Math.round(width * ratio), Math.round(height * ratio), "out");
     paintFrame(out, from, 0, from.width, from.height);
     const url = out.toDataURL("image/png");
     painted.set(name, url);
@@ -81,7 +78,7 @@ export const pictureAt = (key, width, height) => {
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
     return paintAt(key, width, height, () => {
-        const own = canvas({ width: pic.width, height: pic.height });
+        const own = readCanvas(pic.width, pic.height, "source");
         own.getContext("2d").drawImage(pic.image, pic.x, 0, pic.width, pic.height, 0, 0, pic.width, pic.height);
         return own;
     });
@@ -98,7 +95,7 @@ const drawn = new WeakMap(); // the picture -> { x, y, width, height }
 const drawnIn = (pic) => {
     if (drawn.has(pic)) return drawn.get(pic);
     const { width, height } = pic;
-    const pen = canvas({ width, height }).getContext("2d", { willReadFrequently: true });
+    const pen = readCanvas(width, height, "look").getContext("2d");
     pen.drawImage(pic.image, pic.x, 0, width, height, 0, 0, width, height);
     const { data } = pen.getImageData(0, 0, width, height);
     const seen = [...Array(width * height).keys()].filter((i) => data[4 * i + 3] > 0);
@@ -127,10 +124,10 @@ export const pictureIn = (key, [width, height], scale = null, trim = false) => {
     const own = trim ? drawnIn(pic) : { x: 0, y: 0, width: pic.width, height: pic.height };
     const step = scale ?? Math.min(most, stepFor([own.width, own.height], width, height));
     return paintAt(`${key}|${step}${trim ? "|trim" : ""}`, width, height, () => {
-        const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
+        const box = readCanvas(Math.round(width / step), Math.round(height / step), "source");
         const left = Math.floor((box.width - own.width) / 2);
         const top = Math.floor((box.height - own.height) / 2);
-        box.getContext("2d", { willReadFrequently: true }).drawImage(
+        box.getContext("2d").drawImage(
             pic.image,
             pic.x + own.x,
             own.y,
@@ -157,8 +154,8 @@ export const layersIn = (layers, size, [width, height], scale = null) => {
     if (come[0] !== layers[0]) return NOTHING;
     const step = scale ?? stepFor(size, width, height);
     return paintAt(`${come.join("+")}|${step}`, width, height, () => {
-        const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
-        const pen = box.getContext("2d", { willReadFrequently: true });
+        const box = readCanvas(Math.round(width / step), Math.round(height / step), "source");
+        const pen = box.getContext("2d");
         const [x, y] = [Math.floor((box.width - size[0]) / 2), Math.floor((box.height - size[1]) / 2)];
         for (const [key, left, top] of come) {
             const pic = art.get(key);

@@ -15,8 +15,6 @@ const canvasOf = (width, height) => {
     canvas.height = height;
     return canvas;
 };
-// Read back pixel by pixel, so kept off the graphics card, where the game would wait for it.
-const penOf = (canvas) => canvas.getContext("2d", { willReadFrequently: true });
 
 /** Clears every pixel outside the largest connected part (a portal without its sparks). */
 const keepLargest = ({ data, width, height }) => {
@@ -185,15 +183,13 @@ const fitted = (picture, density) => {
 /**
  * The picture for the bar, as two canvases: `on` in its colours, `off` in quiet greys. Both have a dark edge where the
  * art has none, so it stands off any bar. Null for an empty picture.
- * @param {CanvasImageSource} source
+ * @param {HTMLCanvasElement} source - from drawGamePictures, safe to read
  * @param {number[]} box - The part to show: left, top, right, bottom
  * @param {boolean} whole - Only its largest connected part
  * @param {number} density - Pixels a point
  */
 export function pinPicture(source, [left, top, right, bottom], whole, density) {
-    const cut = penOf(canvasOf(right - left, bottom - top));
-    cut.drawImage(source, -left, -top);
-    const pixels = cut.getImageData(0, 0, right - left, bottom - top);
+    const pixels = source.getContext("2d").getImageData(left, top, right - left, bottom - top);
     if (whole) keepLargest(pixels);
     const own = trimmed(pixels);
     if (!own) return null;
@@ -212,8 +208,8 @@ export function pinPicture(source, [left, top, right, bottom], whole, density) {
     const [x0, y0] = [seat(art.width, sumX), seat(art.height, sumY)];
 
     const solid = new Uint8Array(side * side); // 1 the art, 2 its light part, which gets an edge
-    const on = penOf(canvasOf(side, side));
-    const off = penOf(canvasOf(side, side));
+    const on = canvasOf(side, side).getContext("2d");
+    const off = canvasOf(side, side).getContext("2d");
     const [lit, grey] = [on.createImageData(side, side), off.createImageData(side, side)];
     for (let y = 0; y < art.height; y++)
         for (let x = 0; x < art.width; x++) {

@@ -1,5 +1,5 @@
 import van from "../../../../vendor/van-1.6.0.js";
-import { paintFrame } from "../../../../utils/index.js";
+import { paintFrame, readCanvas } from "../../../../utils/index.js";
 
 const { img, span } = van.tags;
 
@@ -42,10 +42,8 @@ const MONSTER_SIZE = 42;
 
 // The part of a picture the monster fills (alpha above 8), from the menu's own copy of frame 0.
 const trimmedSize = (image) => {
-    const copy = document.createElement("canvas");
-    copy.width = image.naturalWidth;
-    copy.height = image.naturalHeight;
-    const pen = copy.getContext("2d", { willReadFrequently: true });
+    const copy = readCanvas(image.naturalWidth, image.naturalHeight, "look");
+    const pen = copy.getContext("2d");
     pen.drawImage(image, 0, 0);
     const pixels = pen.getImageData(0, 0, copy.width, copy.height).data;
     let left = copy.width;
