@@ -121,6 +121,7 @@ test("the title says that they start with the game, but not of one that can't, o
     await holds(automation("automation shops"), sushi);
     assert.equal(countNow(), "2 on, 1 starts with the game");
     await holds(sushi);
+    takeStartup({ startupCheats: ["w7 sushitools", "automation shops", "automation pets"] }); // ticked in Pinned
     assert.equal(countNow(), "1 on");
     await holds(automation("automation shops"), automation("automation pets"));
     takeStartup({ startupCheats: ["automation pets"] });

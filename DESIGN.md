@@ -813,7 +813,7 @@ the automation's own switch in the same place on all of them. What an automation
   them all. _test (automation-turn-on)_
 - **An automation's switch does the same wherever it is pressed** (Lumi, 2026-12-27): on starts it now and with the game,
   off takes both back. A pin in the game's bar has the menu do that part, closed or not (`switchedOutside`), and says at
-  the pin why it failed. _test (menu-ready-ping, strip-press, autostart)_
+  the pin why it failed, also when no menu could start. _test (menu-ready-ping, strip-press, autostart)_
 - **What it pays with is a line of small pictures over them** ("Femur 16.5T"). Pressed, one says what is saved for with it.
 - **On the right with nothing pressed:** three of the things that are on, "All 90 vault upgrades", "90 on"; then the
   automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed

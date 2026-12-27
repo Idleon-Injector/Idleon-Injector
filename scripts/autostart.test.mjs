@@ -74,7 +74,10 @@ test("one that starts by itself but is off now says so in sight; one that is on,
 
 test("a pinned automation's switch changes its Autostart as its page's does; an ordinary cheat's doesn't", async () => {
     await hold();
+    const { getAutomations, switchAutomation } = await importRepo("src/cheats/core/automations.js");
+    const { id } = getAutomations().find(({ cheat }) => cheat === "automation vault");
     const flip = async (row, on) => {
+        if (row === vault) switchAutomation(id, on); // the fake game only notes that the cheat ran
         const node = find(row, ({ attributes }) => attributes?.role === "switch")[0];
         await node.listeners.change({ target: { checked: on } });
         await store.loadCheatStates(); // the game's own news of it
@@ -101,6 +104,14 @@ test("a pinned automation's switch changes its Autostart as its page's does; an 
     await ahead;
     assert.deepEqual(await startup(), []);
     await flip(rowFor(OFF), false);
+
+    // One whose save failed isn't read out as saved beside the reason.
+    failSaves = 1;
+    await flip(vault, true);
+    assert.equal(said(vault), "It's on now, but couldn't be saved.");
+    const status = find(vault, ({ attributes }) => attributes?.role === "status").map(text);
+    assert.ok(!status.some((words) => /saved$/i.test(words)), status.join(" | "));
+    await flip(vault, false);
 });
 
 test("a cheat that takes a value starts with the one in its field, keeps it, and refuses without one", async () => {

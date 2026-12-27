@@ -67,20 +67,32 @@ const element = () => {
         offsetWidth: 40,
         offsetLeft: 0,
         lastChild: {},
-        style: { setProperty() {} },
+        style: { setProperty() {}, removeProperty() {} },
         classList: {
             add: (name) => classes.add(name),
-            remove: (name) => classes.delete(name),
+            remove: (...names) => names.forEach((name) => classes.delete(name)),
             toggle: (name, on = !classes.has(name)) => (on ? classes.add(name) : classes.delete(name)),
+            contains: (name) => classes.has(name),
+        },
+        get className() {
+            return [...classes].join(" ");
+        },
+        set className(names) {
+            classes.clear();
+            for (const name of names.split(" ").filter(Boolean)) classes.add(name);
         },
         append: (...nodes) => node.children.push(...nodes),
+        appendChild: (child) => node.children.push(child),
+        remove() {},
+        focus() {},
+        blur() {},
         replaceChildren: (...nodes) => (node.children = nodes),
         setAttribute() {},
         addEventListener: (type, listener) => (node.listeners[type] = listener),
         getBoundingClientRect: () => ({ left: 0, width: 40 }),
         querySelectorAll: () => [],
-        matches: () => false,
-        contains: () => false,
+        matches: (names) => names.startsWith(".") && classes.has(names.slice(1)),
+        contains: (other) => other === node,
     };
     return node;
 };
@@ -120,4 +132,81 @@ test("only a press on an automation's pin has the menu do the rest of its switch
     const said = container.children[2];
     assert.equal(said.textContent, "It's on, but nothing in it is: no character");
     assert.match(said.className, /is-shown is-failed is-late/);
+
+    // It goes by itself, at once when something else is pointed at, and stays while its place is.
+    said.listeners.animationend();
+    assert.equal(said.className, "cheat-said is-failed", "faded: the next one starts anew");
+    sayFailed("automation vault", "no character");
+    const elsewhere = element();
+    elsewhere.closest = () => null;
+    strip.listeners.pointerover({ target: elsewhere });
+    assert.equal(said.className, "cheat-said is-failed");
+    sayFailed("automation vault", "no character");
+    strip.children[0].closest = () => null;
+    strip.listeners.pointerover({ target: strip.children[0] });
+    assert.equal(said.className, "cheat-said is-shown is-failed");
+});
+
+test("a pin pressed while no menu can start says at the pin that it wasn't saved, and the next press tries again", async () => {
+    const loads = [];
+    const posted = [];
+    const frame = Object.defineProperty(element(), "src", {
+        set(url) {
+            loads.push(url);
+        },
+        configurable: true,
+    });
+    frame.hasAttribute = () => loads.length > 0;
+    frame.contentWindow = { postMessage: (data) => posted.push(data) };
+    const page = { root: element(), body: element() };
+    globalThis.document = {
+        querySelectorAll: () => [],
+        createElement: (tag) => (tag === "iframe" ? frame : element()),
+        querySelector: () => null,
+        getElementById: () => null,
+        documentElement: page.root,
+        head: element(),
+        body: page.body,
+        activeElement: null,
+    };
+    globalThis.ResizeObserver = globalThis.MutationObserver = class {
+        observe() {}
+    };
+    setCheatConfig({});
+    const { setWebPort } = await importRepo("src/cheats/core/state.js");
+    const { injectWebUI, onMenuMessage } = await importRepo("src/cheats/ui/overlay.js");
+    setWebPort(8080, "key");
+    injectWebUI();
+    const container = page.body.children[0];
+    const all = (node) => [node, ...node.children.flatMap(all)];
+    const byClass = (name) => all(container).find((node) => node.classList.contains(name));
+    const press = (command) => {
+        const pin = Object.assign(element(), { dataset: { cheat: command } });
+        byClass("cheat-strip").listeners.click({ target: { closest: () => pin } });
+    };
+    const says = () => byClass("cheat-said").textContent;
+    // The frame loaded, and five seconds went by without the menu's word.
+    const loadsNoMenu = () => {
+        frame.listeners.load();
+        byClass("cheat-wait").listeners.animationend();
+    };
+    const SWITCHED = "idleon-injector:switched:";
+    const told = () => posted.filter((data) => data.startsWith(SWITCHED)).map((data) => data.slice(SWITCHED.length));
+
+    press("automation vault");
+    assert.equal(loads.length, 1);
+    press("automation vault");
+    assert.equal(loads.length, 1, "it is starting already");
+    press("automation vault");
+    loadsNoMenu();
+    assert.equal(says(), "It's on now, but couldn't be saved.");
+    press("automation vault");
+    assert.equal(loads.length, 2);
+    frame.listeners.load();
+    onMenuMessage({ source: frame.contentWindow, data: "idleon-injector:ready" });
+    assert.deepEqual(told(), ["off:automation vault"], "not what was said not to be saved");
+    press("automation vault");
+    assert.equal(loads.length, 2);
+    assert.deepEqual(told(), ["off:automation vault", "on:automation vault"]);
+    press("automation vault");
 });

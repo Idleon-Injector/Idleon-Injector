@@ -48,9 +48,8 @@ export const HomeAutomations = ({ load, settled }) => {
     const kept = new Set(); // switched off here
     const grid = div({ class: "home-grid" });
     const count = van.state(null); // how many are on; null until the game was read
-    const onNow = van.state([]); // their cheats
-    // How many of those start by themselves (Sushi Auto Play can't).
-    const atStart = van.derive(() => onNow.val.filter(autostarts).length);
+    const canStart = van.state([]); // the cheats of those that can start by themselves (Sushi Auto Play can't)
+    const atStart = van.derive(() => canStart.val.filter(autostarts).length);
     const rows = van.state(0);
     const failed = van.state(false);
 
@@ -130,8 +129,9 @@ export const HomeAutomations = ({ load, settled }) => {
             const { node } = shown.get(automation.cheat);
             if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
         });
-        onNow.val = list.filter(({ on }) => on).map(({ cheat }) => cheat);
-        count.val = onNow.rawVal.length;
+        const running = list.filter(({ on }) => on);
+        canStart.val = running.filter(({ startup }) => startup).map(({ cheat }) => cheat);
+        count.val = running.length;
         rows.val = list.length;
     };
     const read = async () => {

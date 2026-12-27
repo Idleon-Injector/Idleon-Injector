@@ -282,14 +282,23 @@ const switchThingsOn = async (cheat, entry = null) => {
 
 /**
  * An automation the player switched elsewhere (a pinned cheat's row, a pin in the game's bar), which runs or stopped
- * already: the rest of what its own switch does, whether it starts with the game and its things.
+ * already: the rest of what its own switch does, whether it starts with the game and its things. Only while the game has
+ * it that way: a newer press does its own part, and any page can put the menu in a frame and say a pin was pressed.
  */
 export const switchedOutside = (cheat, on) =>
     inTurn(async () => {
-        await changeStartup(cheat, on).catch(() => {
+        const isSo = async () => (await findAutomation(cheat))?.on === on;
+        const notSaved = () => {
             throw new Error(`It's ${on ? "on" : "off"} now, but couldn't be saved.`);
-        });
-        return on && switchThingsOn(cheat);
+        };
+        if (!(await isSo().catch(notSaved))) return false;
+        try {
+            await changeStartup(cheat, on).catch(notSaved);
+            return on && (await switchThingsOn(cheat));
+        } catch (error) {
+            if (await isSo().catch(() => true)) throw error;
+            return false;
+        }
     });
 
 const findAutomation = async (cheat) =>

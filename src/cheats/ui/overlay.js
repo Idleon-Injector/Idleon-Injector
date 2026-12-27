@@ -24,6 +24,7 @@ const CHEAT_MESSAGE = "idleon-injector:cheat:";
 // With "on:" or "off:" and a command after it: a pin switched that automation, and the menu does the rest of what its own
 // switches do (whether it starts with the game, its things). It answers with the command and the reason when that fails.
 const SWITCHED_MESSAGE = "idleon-injector:switched:";
+const SWITCHED = /^idleon-injector:switched:(on|off):(.+)$/;
 const SWITCH_FAILED_MESSAGE = /^idleon-injector:switch-failed:([^:]+):(.+)$/s;
 
 // The icon set's close (src/ui/assets/icons.js).
@@ -38,13 +39,27 @@ let toggleBtn = null;
 let strip = null;
 // What the menu is told once it has started.
 let forMenu = [];
+// The frame loaded, but no menu started in it.
+let noMenu = false;
 
 const tellClosed = () => uiIframe.contentWindow?.postMessage(CLOSED_MESSAGE, "*");
 
 // The menu starts on its first opening (or the first automation a pin switches), not with the game: started at character
 // select, its page would keep saying no character is in play.
 const startMenu = () => {
-    if (!uiIframe.hasAttribute("src")) uiIframe.src = `http://localhost:${webPort}`;
+    if (uiIframe.hasAttribute("src") && !noMenu) return;
+    noMenu = false;
+    uiContainer.classList.remove("is-loaded");
+    uiIframe.src = `http://localhost:${webPort}`;
+};
+/** The menu didn't start (the injector is closed): what the pins wanted saved wasn't. The next press or opening tries again. */
+const menuMissing = () => {
+    noMenu = true;
+    for (const message of forMenu) {
+        const [, state, command] = message.match(SWITCHED) ?? [];
+        if (command) strip?.sayFailed(command, `It's ${state} now, but couldn't be saved.`);
+    }
+    forMenu = [];
 };
 
 /** Opens the menu or lets it go. Closed, the frame is hidden, so its controls leave the game's tab order. */
@@ -208,6 +223,7 @@ export function injectWebUI() {
     const cuts = [1, 2, 3].map((n) => box("cheat-cut", `cheat-cut-${n}`));
     const wait = box("cheat-wait");
     wait.textContent = "Starting the menu";
+    wait.addEventListener("animationend", menuMissing); // its 5 s after a load, which the menu's start ends
     cuts[2].append(wait, uiIframe);
     cuts[1].append(cuts[2]);
     cuts[0].append(cuts[1]);
@@ -247,6 +263,7 @@ export function injectWebUI() {
 export function onMenuMessage(event) {
     if (!uiIframe || event.source !== uiIframe.contentWindow) return;
     if (event.data === READY_MESSAGE) {
+        noMenu = false;
         uiContainer.classList.add("is-ready");
         if (!isOpen()) tellClosed(); // closed while it was still starting
         tellMenu();

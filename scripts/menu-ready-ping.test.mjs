@@ -40,8 +40,16 @@ test("the menu says it started, and says it again when the game page asks", asyn
     assert.equal(onScreen(), true);
     message({ source: parent, data: "idleon-injector:closed" });
     assert.equal(onScreen(), false);
+    // Started closed, by a pin, maybe at character select: its first opening reads the page again, later ones don't.
+    const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
+    assert.equal(reloadPlace.val, null);
     listeners.focus.forEach((listener) => listener({}));
     assert.equal(onScreen(), true);
+    const read = reloadPlace.val;
+    assert.ok(read.view);
+    message({ source: parent, data: "idleon-injector:closed" });
+    listeners.focus.forEach((listener) => listener({}));
+    assert.equal(reloadPlace.val, read);
 
     // A pin switched an automation: whether it starts with the game and its things follow, as with its own switch.
     const { fetchConfig } = await importRepo("src/ui/services/api.js");
@@ -49,15 +57,24 @@ test("the menu says it started, and says it again when the game page asks", asyn
     const starts = async () => (await fetchConfig()).startupCheats.includes("automation vault");
     const { cheatConfig } = await importRepo("src/cheats/core/state.js");
     const { inTurn } = await importRepo("src/ui/components/views/account/automation.js");
+    const { getAutomations, switchAutomation } = await importRepo("src/cheats/core/automations.js");
+    const { id } = getAutomations().find(({ cheat }) => cheat === "automation vault");
     const vaultOn = () => (cheatConfig.automation.vault ?? []).filter(({ on }) => on).length;
-    const switched = async (state, source = parent) => {
+    const switched = async (state, source = parent, really = state) => {
         posted.length = 0;
+        switchAutomation(id, really === "on");
         message({ source, data: `idleon-injector:switched:${state}:automation vault` });
         await inTurn(() => {});
     };
     cheatConfig.automation.vault = [];
     await switched("on", {});
     assert.equal(vaultOn(), 0, "another window's word doesn't count");
+    await switched("on", parent, "off");
+    assert.equal(vaultOn(), 0, "nor what the game doesn't have so: any page can frame the menu and say it");
+    message({ source: parent, data: "idleon-injector:switched:on:spawn frogG 100" });
+    await inTurn(() => {});
+    assert.deepEqual((await fetchConfig()).startupCheats, []);
+    assert.deepEqual(posted, []);
     await switched("on");
     const all = vaultOn();
     assert.ok(all > 1);
@@ -72,14 +89,22 @@ test("the menu says it started, and says it again when the game page asks", asyn
     assert.equal(vaultOn(), 1);
     assert.deepEqual(posted, []);
     // Why it failed goes back to the pin.
-    const read = router.routes.POST.get("/api/game/computed/read");
-    router.routes.POST.set("/api/game/computed/read", (req, res) => res.status(500).json({ error: "no character" }));
+    const readGame = router.routes.POST.get("/api/game/computed/read");
+    let meanwhile = () => {};
+    router.routes.POST.set("/api/game/computed/read", async (req, res) => {
+        if ((await req.json()).name === "list") return readGame(req, res);
+        meanwhile();
+        return res.status(500).json({ error: "no character" });
+    });
     cheatConfig.automation.vault = [];
     await switched("on");
-    router.routes.POST.set("/api/game/computed/read", read);
-    assert.equal(posted.length, 1);
+    const [failed] = posted;
+    meanwhile = () => switchAutomation(id, false);
+    await switched("on");
+    assert.deepEqual(posted, [], "switched off again meanwhile: no word that it's on");
+    router.routes.POST.set("/api/game/computed/read", readGame);
     assert.match(
-        posted[0],
+        failed,
         /^idleon-injector:switch-failed:automation vault:It's on, but nothing in it is: .*no character/
     );
     assert.equal(vaultOn(), 0);

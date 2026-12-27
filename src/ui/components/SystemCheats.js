@@ -259,13 +259,17 @@ export const CheatRow = (
                     return { ok: false };
                 }
                 const result = await store.executeCheat(asked.action, next);
-                if (!result.ok) say("failed", plainReason(result.message));
+                let { ok } = result;
+                if (!ok) say("failed", plainReason(result.message));
                 // A pinned automation (Home): the rest of what its own switch does; its Autostart box follows.
                 else if (cheat.cheat.startsWith("automation "))
                     await switchedOutside(cheat.cheat, next)
-                        .catch(({ message }) => say("failed", message))
+                        .catch(({ message }) => {
+                            ok = false;
+                            say("failed", message);
+                        })
                         .then(readStartup);
-                return { ok: result.ok };
+                return { ok };
             },
         });
 

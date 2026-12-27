@@ -215,7 +215,7 @@ export function createStrip(container, { toggleMenu, openAt, tellSwitched }) {
     let named = null;
     const hideName = () => {
         named = null;
-        said.classList.remove("is-shown");
+        said.classList.remove("is-shown", "is-late");
     };
     const say = (at, text, state = "", kind = "") => {
         named = at;
@@ -268,6 +268,8 @@ export function createStrip(container, { toggleMenu, openAt, tellSwitched }) {
     const sayFailed = (command, why) => {
         const pin = [...pins()].find(({ dataset }) => dataset.cheat === command);
         const at = shelf.contains(pin) && !container.matches(".has-tray") ? more : (pin ?? open);
+        hideName();
+        void said.offsetWidth; // or its 12 s would go on from an earlier failure's
         say(at, why, "", `is-failed${pin && inUse(pin) ? "" : " is-late"}`);
     };
 
@@ -440,11 +442,13 @@ export function createStrip(container, { toggleMenu, openAt, tellSwitched }) {
     }
     const point = ({ target }) => {
         if (waiting.length) drawWaiting();
+        if (named?.contains(target) && said.matches(".is-late")) return said.classList.remove("is-late"); // it stays now
         const pin = target.closest(".cheat-pin");
         if (pin) return void (named !== pin && showName(pin));
         if (!room.inBar && open.dataset.trouble && open.contains(target)) return say(open, open.dataset.trouble);
         hideName();
     };
+    said.addEventListener("animationend", hideName);
     strip.addEventListener("pointerover", point);
     strip.addEventListener("focusin", point);
     strip.addEventListener("pointerleave", hideName);

@@ -24,7 +24,7 @@ import { ConfigHistory } from "./views/ConfigHistory.js";
 import { Support } from "./views/Support.js";
 import { followCheats, switchedOutside } from "./views/account/automation.js";
 import { readStartup } from "../menu/autostart.js";
-import { startChangeLog } from "../services/changeLog.js";
+import { currentPlace, reloadPlace, startChangeLog } from "../services/changeLog.js";
 import { mountAnnouncer } from "./inPlace.js";
 import { setClosedInGame } from "../state/onScreen.js";
 import { revealFound } from "../utils/index.js";
@@ -124,11 +124,14 @@ export const App = () => {
     const sayReady = () => window.parent.postMessage("idleon-injector:ready", "*");
     if (inOverlay) sayReady();
     if (inOverlay) {
+        let unseen = null; // started closed, by a pin, and not opened since
         window.addEventListener("message", ({ source, data }) => {
             if (source !== window.parent) return;
             if (data === "idleon-injector:ping") sayReady();
-            if (data === "idleon-injector:closed") setClosedInGame(true);
-            // A pin in the game's bar that needs a value: Home's Pinned has its row, with the field.
+            if (data === "idleon-injector:closed") {
+                setClosedInGame(true);
+                unseen ??= true;
+            }
             // A pin switched an automation: the rest of what its own switch does. The bar says it when that fails.
             const [, state, automation] = String(data).match(/^idleon-injector:switched:(on|off):(.+)$/) ?? [];
             if (automation)
@@ -137,6 +140,7 @@ export const App = () => {
                         window.parent.postMessage(`idleon-injector:switch-failed:${automation}:${message}`, "*")
                     )
                     .then(readStartup);
+            // A pin in the game's bar that needs a value: Home's Pinned has its row, with the field.
             const [, pin] = String(data).match(/^idleon-injector:cheat:(.+)$/) ?? [];
             if (!pin) return;
             store.openMenu({ view: "HOME" });
@@ -145,7 +149,12 @@ export const App = () => {
             revealFound(() => document.querySelector(`${controls} input, ${controls} button`), true, 120);
         });
         // The game page focuses the menu each time it opens it: pages that read the game by themselves go on (onScreen.js).
-        window.addEventListener("focus", () => setClosedInGame(false));
+        window.addEventListener("focus", () => {
+            setClosedInGame(false);
+            // Its page was read at the pin's press, maybe at character select with nobody in play.
+            if (unseen) reloadPlace.val = currentPlace();
+            unseen = false;
+        });
         // The bar's tray of pins hangs over the menu: a press here or Escape puts it away, and only this page hears them.
         const sayPressed = () => window.parent.postMessage("idleon-injector:pressed", "*");
         window.addEventListener("pointerdown", sayPressed, true);

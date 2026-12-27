@@ -78,6 +78,15 @@ const MENU = `
     font: 450 15px/1.35 ${MENU_FONT};
     text-align: center;
 }
+/* How long a loaded page may take to say it is the menu; overlay.js hears the end (menuMissing). */
+.is-loaded .cheat-wait {
+    animation: cheat-no-menu 5s;
+}
+@keyframes cheat-no-menu {
+    to {
+        opacity: 1;
+    }
+}
 .is-ready .cheat-wait {
     display: none;
 }
