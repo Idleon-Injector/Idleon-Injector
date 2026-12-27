@@ -5,6 +5,7 @@
 
 import { cList, gameContext, itemDefs } from "../core/globals.js";
 import { getMonsterStill } from "./petPictures.js";
+import { drawToPng, drawToRead, noPicture } from "./readCanvas.js";
 
 // The kinds of picture that are files, each a file name start in the game's assets/data. A name is the rest of the file
 // name (card A0 is assets/data/CardsA0.png, card Blank the game's blank card, card-frame 3 CardsBorder3, card-set 0
@@ -538,6 +539,25 @@ const DRAWN = new Map([
     ["page", (name) => (PAGE_FILES.includes(name) ? filePicture(`assets/data/${name}.png`) : null)],
 ]);
 
+/** What some kinds have taken off their pictures once they are on the strip, by kind. */
+const TOUCH_UPS = {
+    "ninja-upgrade": (pen, place, name) => Number(name) >= FIRST_TILED_UPGRADE && clearTile(pen, place),
+    clicker: (pen, place, name) => {
+        const { shade } = CLICKER_UPGRADES[name.replace(/\d+$/, "")] ?? {};
+        if (shade) clearShade(pen, place, shade);
+        if (name === "ShinyFeathers") clearShade(pen, place, SHINY_FEATHERS_GROUND);
+        if (name === "ShinyBar")
+            SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
+    },
+    garden: (pen, place, name) => {
+        clearGround(pen, place);
+        // The end of a word stands in the corner over the branch.
+        if (name === "evolve") pen.clearRect(place.x, 0, 3, 11);
+    },
+    "rank-star": clearBar,
+    trophy: clearAround,
+};
+
 /**
  * Pictures of one kind side by side on one canvas, read from the game's loaded pictures (checked 2026-12-21 at character
  * select), with each name's place on it (null for a name the game has no picture of). Only a known kind,
@@ -552,65 +572,69 @@ const DRAWN = new Map([
  * @returns {{ strip?: HTMLCanvasElement, png?: string, pictures: Array<{ x: number, width: number, height: number } | null> } | null}
  */
 export function drawGamePictures(kind, names) {
-    const has = (list) => Object.prototype.hasOwnProperty.call(list, kind);
-    const known = kind === "background" || DRAWN.has(kind) || has(PARTS) || has(FILES);
-    if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
     try {
-        if (kind === "background") return names.length === 1 ? backgroundFile(names[0]) : null;
-        const images = names.map((name) => {
-            if (typeof name !== "string" || !NAME.test(name)) return null;
-            if (kind === "item" && !Object.prototype.hasOwnProperty.call(itemDefs, name)) return null;
-            if (DRAWN.has(kind)) return DRAWN.get(kind)(name);
-            if (kind in PARTS) return partPicture(kind, name);
-            return kindPicture(kind, name);
-        });
-        if (!images.some(Boolean)) return null;
-        const strip = document.createElement("canvas");
-        strip.width = images.reduce((sum, image) => sum + (image?.width ?? 0), 0);
-        strip.height = Math.max(...images.map((image) => image?.height ?? 0));
-        // Read back right after it's drawn, so kept off the graphics card, where the game would wait for it.
-        const pen = strip.getContext("2d", { willReadFrequently: true });
-        let at = 0;
-        const pictures = images.map((image) => {
-            if (!image) return null;
-            const { source, x, y, width, height } = image;
-            pen.drawImage(source, x, y, width, height, at, 0, width, height);
-            at += width;
-            return { x: at - width, width, height };
-        });
-        if (kind === "ninja-upgrade")
-            pictures.forEach((place, i) => place && Number(names[i]) >= FIRST_TILED_UPGRADE && clearTile(pen, place));
-        if (kind === "clicker")
-            pictures.forEach((place, i) => {
-                const { shade } = CLICKER_UPGRADES[names[i]?.replace(/\d+$/, "")] ?? {};
-                if (place && shade) clearShade(pen, place, shade);
-                if (place && names[i] === "ShinyFeathers") clearShade(pen, place, SHINY_FEATHERS_GROUND);
-                if (place && names[i] === "ShinyBar")
-                    SHINY_BAR.widths.forEach((width, row) => pen.clearRect(place.x, SHINY_BAR.from + row, width, 1));
-            });
-        if (kind === "garden")
-            pictures.forEach((place, i) => {
-                if (!place) return;
-                clearGround(pen, place);
-                // The end of a word stands in the corner over the branch.
-                if (names[i] === "evolve") pen.clearRect(place.x, 0, 3, 11);
-            });
-        if (kind === "rank-star") pictures.forEach((place) => place && clearBar(pen, place));
-        if (kind === "trophy") pictures.forEach((place) => place && clearAround(pen, place));
-        return { strip, pictures };
+        const laid = layOut(kind, names);
+        return laid?.draw ? { strip: stripOf(kind, names, laid), pictures: laid.pictures } : laid;
     } catch {
-        // A disposed image, or a font not loaded the way it was: no pictures.
-        return null;
+        return null; // see getGamePictures
     }
 }
 
-/** The same as a PNG, for the menu's rows: `{ png, pictures }`. */
-export function getGamePictures(kind, names) {
-    const drawn = drawGamePictures(kind, names);
-    if (!drawn?.strip) return drawn; // none, or a background, which is a file
+/** Where each picture goes on the strip, and `draw`, which puts them there; or a background's file, or null for none. */
+function layOut(kind, names) {
+    const has = (list) => Object.prototype.hasOwnProperty.call(list, kind);
+    const known = kind === "background" || DRAWN.has(kind) || has(PARTS) || has(FILES);
+    if (!known || !Array.isArray(names) || names.length > MOST_PICTURES) return null;
+    if (kind === "background") return names.length === 1 ? backgroundFile(names[0]) : null;
+    const images = names.map((name) => {
+        if (typeof name !== "string" || !NAME.test(name)) return null;
+        if (kind === "item" && !Object.prototype.hasOwnProperty.call(itemDefs, name)) return null;
+        if (DRAWN.has(kind)) return DRAWN.get(kind)(name);
+        if (kind in PARTS) return partPicture(kind, name);
+        return kindPicture(kind, name);
+    });
+    if (!images.some(Boolean)) return null;
+    let across = 0;
+    const pictures = images.map((image) => {
+        if (!image) return null;
+        const { width, height } = image;
+        across += width;
+        return { x: across - width, width, height };
+    });
+    const height = Math.max(...images.map((image) => image?.height ?? 0));
+    const draw = (pen) =>
+        images.forEach((image, i) => {
+            if (!image) return;
+            const { source, x, y, width, height } = image;
+            pen.drawImage(source, x, y, width, height, pictures[i].x, 0, width, height);
+        });
+    return { across, height, draw, pictures };
+}
+
+function stripOf(kind, names, { across, height, draw, pictures }) {
+    const strip = drawToRead(across, height, draw);
+    const pen = strip.getContext("2d");
+    if (kind in TOUCH_UPS) pictures.forEach((place, i) => place && TOUCH_UPS[kind](pen, place, names[i]));
+    return strip;
+}
+
+/**
+ * The same as a PNG, for the menu's rows: `{ png, pictures }`. Fails only when the graphics card didn't hand the strip
+ * over, which the server asks for once more.
+ */
+export async function getGamePictures(kind, names) {
     try {
-        return { png: drawn.strip.toDataURL("image/png"), pictures: drawn.pictures };
-    } catch {
-        return null; // tainted (Steam's file:// page, if it ever taints one): the rows show no pictures
+        const laid = layOut(kind, names);
+        if (!laid?.draw) return laid; // none, or a background, which is a file
+        const { across, height, draw, pictures } = laid;
+        const png =
+            kind in TOUCH_UPS
+                ? stripOf(kind, names, laid).toDataURL("image/png")
+                : await drawToPng(across, height, draw);
+        return { png, pictures };
+    } catch (error) {
+        // A disposed image, a font not loaded the way it was, or a tainted canvas (Steam's file:// page, if it ever
+        // taints one): no pictures.
+        return noPicture(error);
     }
 }

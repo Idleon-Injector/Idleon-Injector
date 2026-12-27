@@ -8,6 +8,7 @@ import { firebase, gameContext, gga, itemDefs } from "../core/globals.js";
 import { knownBundles } from "../constants.js";
 import { itemBonuses } from "./attire/outfits.js";
 import { getPetSprite } from "./petPictures.js";
+import { drawToPng, noPicture } from "./readCanvas.js";
 import { chestSize, isItem, takeSlots } from "./storageSlots.js";
 
 /**
@@ -254,27 +255,25 @@ const OFFER_SMALL_PET_AT = [
  */
 function drawOfferCard(n, source) {
     const glow = source(`assets/data/OffersBGb${n}.png`);
-    const canvas = document.createElement("canvas");
-    canvas.width = glow.width; // the card, without the room the menu leaves beside it
-    canvas.height = glow.height;
-    const pen = canvas.getContext("2d");
-    pen.imageSmoothingEnabled = false; // pixel art, grown like the game grows it
-    pen.drawImage(source(`assets/data/OffersBG${n}.png`), 0, 0);
-    pen.globalAlpha = 0.6;
-    pen.drawImage(glow, 0, 0);
-    pen.globalAlpha = 1;
-    pen.drawImage(source(`assets/data/OffersBGc${n}.png`), 0, 0);
+    const { width, height } = glow; // the card, without the room the menu leaves beside it
     const pet = getPetSprite(OFFER_PETS[n]);
-    if (pet) {
-        const [frame] = pet.canvases;
-        const { bounds, feet } = pet;
-        const middle = ((bounds.left + bounds.right) / 2) * 3;
-        const bigTop = OFFER_BIG_PET_FEET_Y[n] - feet.y * 3;
-        pen.drawImage(frame, canvas.width / 2 - middle, bigTop, frame.width * 3, frame.height * 3);
-        pen.drawImage(frame, ...OFFER_SMALL_PET_AT[n]);
-    }
-    if (n < 2) pen.drawImage(source(`assets/data/OffersD${n}.png`), 209, 66);
-    return canvas;
+    return drawToPng(width, height, (pen) => {
+        pen.imageSmoothingEnabled = false; // pixel art, grown like the game grows it
+        pen.drawImage(source(`assets/data/OffersBG${n}.png`), 0, 0);
+        pen.globalAlpha = 0.6;
+        pen.drawImage(glow, 0, 0);
+        pen.globalAlpha = 1;
+        pen.drawImage(source(`assets/data/OffersBGc${n}.png`), 0, 0);
+        if (pet) {
+            const [frame] = pet.canvases;
+            const { bounds, feet } = pet;
+            const middle = ((bounds.left + bounds.right) / 2) * 3;
+            const bigTop = OFFER_BIG_PET_FEET_Y[n] - feet.y * 3;
+            pen.drawImage(frame, width / 2 - middle, bigTop, frame.width * 3, frame.height * 3);
+            pen.drawImage(frame, ...OFFER_SMALL_PET_AT[n]);
+        }
+        if (n < 2) pen.drawImage(source(`assets/data/OffersD${n}.png`), 209, 66);
+    });
 }
 
 const getBundleMessages = () => {
@@ -348,24 +347,20 @@ export function getBundleCatalog() {
  * About 8 ms a picture (they're big), so the server hands them out one at a time.
  *
  * @param {string} code - a pack's code, `bun_a`
- * @returns {string | null}
+ * @returns {Promise<string | null>}
  */
-export function getBundlePicture(code) {
+export async function getBundlePicture(code) {
     if (!getAllBundles().some(([, known]) => known === code)) return null;
     const loaded = gameContext["lime.utils.Assets"].getLibrary("default").cachedImages.h;
     const source = (path) => loaded[path].buffer.__srcCanvas ?? loaded[path].buffer.__srcImage;
     if (!loaded[picturePath(code)]) return null;
     try {
-        if (code in offerCards) return drawOfferCard(offerCards[code], source).toDataURL("image/png");
-        const image = loaded[picturePath(code)];
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        canvas.getContext("2d").drawImage(source(picturePath(code)), 0, 0);
-        return canvas.toDataURL("image/png");
-    } catch {
+        if (code in offerCards) return await drawOfferCard(offerCards[code], source);
+        const { width, height } = loaded[picturePath(code)];
+        return await drawToPng(width, height, (pen) => pen.drawImage(source(picturePath(code)), 0, 0));
+    } catch (error) {
         // A disposed or tainted image (Steam's file:// page, if it ever taints one), or an offers picture the game
         // hasn't loaded, shows the name instead.
-        return null;
+        return noPicture(error);
     }
 }
