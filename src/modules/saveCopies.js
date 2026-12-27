@@ -268,7 +268,7 @@ function restoreWrites(groups, select) {
 
 /**
  * What a restore leaves different from the copy, by save key: the changes it may not write and the ones that `failed`
- * (paths), without what the game moves by itself. For a selection, only the keys it is in.
+ * (paths), without what the game moves by itself and a restore leaves alone. For a selection, only the keys it is in.
  * @returns {Array<{ key: string, n: number }>}
  */
 function whatStayed(groups, select, failed = new Set()) {
@@ -277,7 +277,7 @@ function whatStayed(groups, select, failed = new Set()) {
         .filter(({ key }) => !keys || keys.has(key))
         .map(({ key, changes }) => ({
             key,
-            n: changes.filter((c) => !c.onItsOwn && (!c.restorable || failed.has(c.path))).length,
+            n: changes.filter((c) => failed.has(c.path) || (!c.onItsOwn && !c.restorable)).length,
         }))
         .filter(({ n }) => n);
 }

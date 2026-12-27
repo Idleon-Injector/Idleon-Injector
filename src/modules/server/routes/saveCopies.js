@@ -164,12 +164,13 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         }
         const key = keyOf(older);
         if (sinceCache.has(key)) return sinceCache.get(key);
+        const copy = await readParsed(id); // the first one has to be readable too
         let since;
         if (!older) since = { keys: [], itself: 0, first: true };
         else {
             const counts = new Map();
             let itself = 0;
-            for (const { key, changes } of diffSave(await readParsed(older.id), await readParsed(id))) {
+            for (const { key, changes } of diffSave(await readParsed(older.id), copy)) {
                 const own = changes.filter((change) => !change.onItsOwn).length;
                 itself += changes.length - own;
                 if (own) counts.set(key, own);

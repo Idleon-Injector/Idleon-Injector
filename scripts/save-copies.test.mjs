@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url);
 const TinyRouter = require("../src/modules/server/tinyRouter");
 const { createGameBridge } = require("../src/modules/game/gameBridge");
 const { setupSaveCopyRoutes } = require("../src/modules/server/routes/saveCopies");
-const { diffSave, listCopies, pickExpired, pruneCopies, writeCopy } = require("../src/modules/saveCopies");
+const { diffSave, listCopies, pickExpired, pruneCopies, whatStayed, writeCopy } = require("../src/modules/saveCopies");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "save-copies-test-"));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -551,6 +551,21 @@ test("what changed since the copy before passes over one that can't be read", as
     assert.deepEqual(body.since[last].keys, [{ key: "Money", n: 1 }]);
     assert.equal(body.since[broken], null);
     assert.equal(body.since[first].first, true);
+
+    // The oldest one that can be read is the first; one before it that can't still says so.
+    const other = server();
+    const oldest = await cloudSave(other);
+    fs.writeFileSync(path.join(other.dir, `${oldest}.json.gz`), "half a file");
+    assert.equal(
+        (await request(other.router, "POST", "/api/save-copies/since", { ids: [oldest] })).body.since[oldest],
+        null
+    );
+});
+
+test("a value the game moves by itself is named when its write failed, and only then", () => {
+    const groups = [{ key: "Exp0", changes: [{ path: "Exp0[0]", onItsOwn: true, restorable: true }] }];
+    assert.deepEqual(whatStayed(groups, "all"), []);
+    assert.deepEqual(whatStayed(groups, "all", new Set(["Exp0[0]"])), [{ key: "Exp0", n: 1 }]);
 });
 
 test("after a restore the game saves to the cloud at once, and the answer says whether it got through", async (t) => {
