@@ -75,9 +75,14 @@ const changed = new Map();
 
 /** A value at `keys` (["gga", "PlayerDATABASE", "h", name, "h", field, ...]) was written. */
 export function noteCharacterWrite(keys) {
-    if (keys[1] !== "PlayerDATABASE" || !(keys[5] in SAVE)) return;
-    if (!changed.has(keys[3])) changed.set(keys[3], new Set());
-    changed.get(keys[3]).add(keys[5]);
+    if (keys[1] === "PlayerDATABASE" && keys[5]) noteCharacterField(keys[3], keys[5]);
+}
+
+/** The same for code that changes a record itself: call it after every change to a field of `name`'s. */
+export function noteCharacterField(name, field) {
+    if (!(field in SAVE)) return;
+    if (!changed.has(name)) changed.set(name, new Set());
+    changed.get(name).add(field);
 }
 
 /** Add what changed to the save the game is about to send. */

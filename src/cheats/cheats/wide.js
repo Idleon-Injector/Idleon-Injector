@@ -12,6 +12,7 @@
 import { defineCheat } from "../core/registration.js";
 import { cheatState } from "../core/state.js";
 import { firebase, gga } from "../core/globals.js";
+import { noteCharacterField } from "../core/otherCharacters.js";
 import { deepCopy } from "../utils/deepCopy.js";
 import { rollAllObols } from "../helpers/obolRolling.js";
 import { recalculateStats } from "../helpers/attire/outfits.js";
@@ -117,6 +118,7 @@ defineCheat({
                     players[playerName].h.CardPreset = deepCopy(cardPreset);
                     const cardPresetIndex = players[playerName].h.PlayerStuff[2];
                     players[playerName].h.CardEquip = deepCopy(cardPreset[cardPresetIndex]);
+                    noteCharacterField(playerName, "CardEquip");
 
                     count++;
                 }

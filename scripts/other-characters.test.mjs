@@ -98,3 +98,12 @@ test("a value the game refuses keeps neither the other changes nor the save back
     assert.ok("Lv0_2" in save());
     assert.equal(errors.mock.callCount(), 1);
 });
+
+test("a cheat that changes the records itself is in it too: cards copied to everyone", async () => {
+    await importRepo("src/cheats/cheats/wide.js");
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    gga.CardPreset = [["CardsA1"], ["CardsB2"]];
+    for (const { h } of Object.values(gga.PlayerDATABASE.h)) h.PlayerStuff = [0, 0, 1];
+    assert.equal((await runCheat("wide cardcopy")).ok, true);
+    assert.deepEqual(plain(save()).CardEquip_1, ["List", ["CardsB2"]]);
+});
