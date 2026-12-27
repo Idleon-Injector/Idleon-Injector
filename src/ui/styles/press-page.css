@@ -258,6 +258,72 @@
         inset 0 0 0 5px var(--c-accent);
 }
 
+/* While the player chooses (usePress' `choosing`) a tick in the picture's upper right corner says what is on, at the same
+   place on every tile, and the whole tile flips it. The page's dark around it keeps it clear of a bright picture. */
+.press-tile__tick {
+    display: none;
+}
+[data-choosing] .press-tile__tick {
+    position: absolute;
+    top: 8px;
+    left: min(calc(50% + 20px), calc(100% - 20px));
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--c-void);
+    box-shadow:
+        inset 0 0 0 1.5px var(--c-text-muted),
+        0 0 0 3px var(--c-void);
+    color: transparent;
+}
+[data-choosing] .press-tile:not(.is-bare) .press-tile__tick {
+    background: var(--c-switch-on);
+    box-shadow: 0 0 0 3px var(--c-void);
+    color: var(--c-white);
+}
+.press-tile__tick svg {
+    width: 16px;
+    height: 16px;
+}
+.press-tile__tick path {
+    stroke-width: 3;
+}
+/* A name without a picture keeps its line: a smaller one stands in the air over it. */
+.no-pictures [data-choosing] .press-tile__tick,
+[data-choosing].no-pictures .press-tile__tick,
+[data-choosing] .auto-words .press-tile__tick {
+    top: -4px;
+    width: 16px;
+    height: 16px;
+}
+/* Nine plots to a line on a phone: the crop stays to be seen beside it. */
+@media (max-width: 480px) {
+    [data-choosing] .auto-plots .press-tile__tick {
+        top: 3px;
+        left: calc(100% - 15px);
+        width: 14px;
+        height: 14px;
+    }
+    .auto-plots .press-tile__tick svg {
+        width: 12px;
+        height: 12px;
+    }
+}
+/* Beside its name a small picture has it at its own corner. */
+[data-choosing] .press-tile--small .press-tile__tick {
+    top: -4px;
+    right: -5px;
+    left: auto;
+    grid-area: 1 / 1 / 3 / 2;
+}
+/* Nothing to turn on or off: it stands back from the presses. */
+.viewport [data-choosing] .press-tile[aria-disabled="true"] {
+    background: none;
+    cursor: default;
+}
+
 /* Few things (FewGrid, components/PressLevels.js): as many to a line as their names fit in, bigger where there is room. */
 .press-few.press-grid {
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));

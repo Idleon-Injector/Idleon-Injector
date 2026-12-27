@@ -274,6 +274,27 @@ test("Pets+ on, then Undo: the companions are back to none listed, the startup c
     assert.deepEqual((await undo(router, line.id)).body, { ok: false, error: "Nothing left to undo" });
 });
 
+test("an automation turned on with all its things is one line, and one Undo turns all of it off again", async (t) => {
+    useInstall(t, NOW);
+    const game = start({}, { automation: { vault: false } });
+    const { config, router, live, states, bridge } = game;
+    // As automation.js saves them: the start and the switch, then its things.
+    await bridge.executeCheat("automation vault", true);
+    await config.saveConfiguration({ startupCheats: [...live.startupCheats, "automation vault"] }, bridge);
+    const vault = ["0", "1", "2"].map((id) => ({ id, on: true }));
+    await config.saveConfiguration({ cheatConfig: { automation: { vault } } }, bridge);
+
+    const [line] = await history(router);
+    assert.deepEqual(Object.keys(byPath(line.entries)).sort(), [
+        "cheatConfig › automation › vault",
+        "startupCheats › automation vault",
+    ]);
+    assert.equal((await undo(router, line.id)).body.ok, true);
+    assert.deepEqual(live.startupCheats, ["b"]);
+    assert.deepEqual(live.cheatConfig.automation.vault, []);
+    assert.equal(states.automation.vault, false);
+});
+
 test("undo of an undo puts the change back, and the change can be undone again", async (t) => {
     useInstall(t, NOW);
     const game = start();

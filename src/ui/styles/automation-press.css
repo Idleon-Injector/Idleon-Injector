@@ -330,6 +330,47 @@
     display: none;
 }
 
+/* "Choose" and "Done" have what the line leaves them, as wide as each other: the line never breaks, nothing on it moves. */
+.viewport .press-page .auto-press .auto-rest .tabbed-list__tool-group .auto-choose {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 92px;
+    padding: 0;
+}
+/* In a phone's sheet the three share the line. */
+.viewport .press-page[data-press-sheet] .auto-press .auto-rest .is-three .account-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 120px;
+    padding: 0;
+}
+.viewport .press-page[data-press-sheet] .auto-press .auto-rest .is-three .auto-choose {
+    flex: none;
+    width: 25%;
+}
+.viewport .press-page .auto-press .auto-rest .tabbed-list__tool-group .auto-choose.btn-main {
+    background: var(--c-accent);
+    color: var(--c-accent-ink);
+}
+.viewport .auto-press .auto-done {
+    position: fixed;
+    right: var(--page-pad);
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 50;
+    min-width: 112px;
+    height: 48px;
+    border-radius: 14px;
+    box-shadow: var(--shadow-float);
+    font-size: 1rem;
+}
+.viewport .auto-press .auto-done[hidden] {
+    display: none;
+}
+/* The last tiles scroll clear of it. */
+.viewport .press-page[data-press-sheet] .auto-press [data-choosing] > .tabbed-list__body {
+    padding-bottom: 88px;
+}
+
 /* A save the config file lacks, with the way to send it again. */
 .auto-notice {
     display: flex;

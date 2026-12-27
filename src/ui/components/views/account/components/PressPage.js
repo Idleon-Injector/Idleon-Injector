@@ -232,6 +232,8 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const room = van.state({ width: 0, height: 0 });
     /** Whether the page has one thing only: beside the page (`alone`) it is open from the start, without its tile. */
     const single = van.state(false);
+    /** While on, a press on a tile turns its thing on or off (PressTile's `flip`) and opens nothing. */
+    const choosing = van.state(false);
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
     const tiles = new Map(); // id -> { node, picture, near, inView }
@@ -274,6 +276,9 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         sizes,
         sideWidth,
         single,
+        choosing,
+        /** Ends the choosing by the player's own press or key. */
+        doneChoosing: () => (choosing.val = false),
         alone: () => single.val && !sheet.val,
         room,
         narrow,
@@ -285,6 +290,7 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         scroller: null,
         /** Press a thing: it opens, or closes when it was open. */
         toggle: (id) => {
+            if (choosing.rawVal) return;
             all.val = false;
             open.val = open.rawVal === id ? null : id;
         },
@@ -367,6 +373,8 @@ const breakable = (name) =>
  * @param {() => boolean} [opts.hidden] while the game doesn't show it either (a dream cloud not reached yet)
  * @param {() => void} [opts.onPress] for a tile that is a switch itself, off while it is `bare` (a farm's plot, in or out): a
  *   press does this and opens nothing
+ * @param {() => void} [opts.flip] turns it on or off while the player chooses (usePress' `choosing`): a tick in the
+ *   picture's corner says which. One without it only stands there meanwhile
  */
 export const PressTile = ({
     press,
@@ -383,7 +391,9 @@ export const PressTile = ({
     warning = "",
     hidden = null,
     onPress = null,
+    flip = null,
 }) => {
+    const canChoose = Boolean(onPress || flip);
     const near = van.state(false);
     const called = () => (typeof name === "function" ? name() : name);
     // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
@@ -403,12 +413,14 @@ export const PressTile = ({
                         failed() && "is-failed",
                         bare() && "is-bare"
                     ),
-                "aria-pressed": () => String(onPress ? !bare() : press.open.val === id),
+                "aria-pressed": () => String(onPress || (flip && press.choosing.val) ? !bare() : press.open.val === id),
+                "aria-disabled": () => String(!canChoose && press.choosing.val),
                 "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
-                ...(onPress && { onkeydown: ignoreHeldKey }),
+                ...(canChoose && { onkeydown: (e) => (onPress || press.choosing.rawVal) && ignoreHeldKey(e) }),
                 onclick: (e) => {
                     if (onPress) return onPress();
+                    if (press.choosing.rawVal) return flip?.();
                     press.toggle(id);
                     // From the keyboard (a click no pointer made) the keys go on in what it opened.
                     if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
@@ -418,6 +430,7 @@ export const PressTile = ({
                 { class: "press-tile__art", "aria-hidden": "true" },
                 drawn ?? img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
+            canChoose ? span({ class: "press-tile__tick" }, Icons.Check()) : null,
             span(
                 { class: "press-tile__name" },
                 () => breakable(called()),
@@ -800,7 +813,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     const measure = () => {
         const box = page();
         if (!box?.clientWidth) {
-            // Another page opened: a sheet doesn't wait over it.
+            // Another page opened: a sheet doesn't wait over it, and nothing is chosen any more.
+            press.choosing.val = false;
             if (press.sheet.rawVal) press.close();
             return;
         }
@@ -1015,16 +1029,21 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     // And as Tab is pressed, before it moves: what shows may have changed since (another of the page's tabs).
     document.addEventListener("keydown", (e) => e.key === "Tab" && settle(), true);
 
-    // ---- Escape closes it, unless it only took back what was typed. ----
+    // ---- Escape closes it, or ends the choosing, unless it only took back what was typed. ----
     let typed = null;
     document.addEventListener("keydown", (e) => (typed = e.key === "Escape" ? e.target.value : null), true);
     document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || e.defaultPrevented || !visible(side)) return;
-        if (press.alone() || (press.open.rawVal === null && !press.all.rawVal)) return;
+        const opened = press.open.rawVal !== null || press.all.rawVal;
+        const choosing = press.choosing.rawVal && !opened;
+        if (e.key !== "Escape" || e.defaultPrevented || !visible(choosing ? list : side)) return;
+        if (!choosing && (press.alone() || !opened)) return;
         if (!side.contains(e.target) && !list.contains(e.target) && e.target !== document.body) return;
         if (typed !== undefined && e.target.value !== typed) return;
         e.preventDefault();
-        leave(true);
+        if (!choosing) return leave(true);
+        press.doneChoosing();
+        // One key after mouse clicks: the tile pressed last gets no ring for it.
+        if (!e.target.closest("[data-keyboard]")) e.target.blur();
     });
 
     // ---- The sheet: back closes it, a swipe down too, and the pressed thing stays in sight over it. ----

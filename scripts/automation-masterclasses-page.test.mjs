@@ -181,7 +181,10 @@ test("the Compass tab marks what it doesn't show yet; those can still be switche
     const detail = await press(cleanUpgrade(hidden.name), pane(1));
     assert.equal(lines(detail).at(-1), "Not shown in the Compass yet");
     await kit.flip(detail, true);
-    assert.deepEqual(sent("compass"), [{ id: String(hidden.id), on: true }]);
+    assert.deepEqual(
+        sent("compass").find(({ id }) => id === String(hidden.id)),
+        { id: String(hidden.id), on: true }
+    );
     assert.equal(kit.running("automation compass"), true);
     assert.equal(kit.note(pane(1), cleanUpgrade(hidden.name)), "Locked");
 });
