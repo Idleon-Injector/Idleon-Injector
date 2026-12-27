@@ -91,3 +91,45 @@ test("Pets has one thing: it is open from the start, the automation's switch ove
     await kit.flip(own, true);
     assert.equal(own.hidden, false, "it stays, so nothing moves under the pointer");
 });
+
+test("while the sidebar still folds in a window made small, the settings stay beside the tiles", async (t) => {
+    const { PressSide, usePress } = await importRepo("src/ui/components/views/account/components/PressPage.js");
+    const { div } = (await importRepo("src/ui/vendor/van-1.6.0.js")).default.tags;
+    const { document } = globalThis;
+    const real = [
+        globalThis.window.matchMedia,
+        globalThis.getComputedStyle,
+        globalThis.requestAnimationFrame,
+        document.querySelector,
+    ];
+    t.after(() => {
+        [
+            globalThis.window.matchMedia,
+            globalThis.getComputedStyle,
+            globalThis.requestAnimationFrame,
+            document.querySelector,
+        ] = real;
+        isSmall.val = false;
+    });
+    globalThis.window.matchMedia = () => ({ matches: true }); // 900 px and up
+    globalThis.requestAnimationFrame = (run) => setTimeout(run);
+    globalThis.getComputedStyle = () => ({ overflowY: "auto" });
+    let folded = true;
+    document.querySelector = (selector) => (selector === ".sidebar-collapsed" && folded ? div() : null);
+    isSmall.val = true;
+    /** Whether the right side is a sheet on a page `width` px wide. */
+    const isSheet = async (width) => {
+        const press = usePress();
+        const list = div(div({ class: "tabbed-list__body" }));
+        const side = PressSide({ press, list, name: "Thing", rest: div(), detail: () => div() });
+        const box = div({ class: "tab-container" }, list, side);
+        box.clientWidth = width;
+        side.closest = () => box;
+        box.dataset ??= {};
+        await until(() => press.scroller, "it to be measured");
+        return press.sheet.val;
+    };
+    assert.equal(await isSheet(704), false, "the sidebar is on its way");
+    folded = false;
+    assert.equal(await isSheet(704), true, "with the sidebar open there is no room");
+});

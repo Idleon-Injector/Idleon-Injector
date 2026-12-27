@@ -391,7 +391,7 @@ export const FieldLine = ({
  * One of a few on a line of its own: its word, the choices, and under it `note` or why it wasn't saved. The picked one
  * pressed again sends what the config file still lacks (`fileBehind`, `resave`).
  */
-const PickLine = ({ word, thing, options, shown, save, fileBehind, resave, note = "" }) => {
+const PickLine = ({ word, thing, options, shown, save, fileBehind, resave, note = "", late = () => "" }) => {
     const reason = van.state("");
     let lacks = false; // the reason is only the config file's: it goes once a save writes the file
     van.derive(() => {
@@ -410,9 +410,9 @@ const PickLine = ({ word, thing, options, shown, save, fileBehind, resave, note 
         info: [
             span({ class: "press-switch__word" }, word),
             div(
-                { class: "press-switch__line", hidden: () => !note && !reason.val },
+                { class: "press-switch__line", hidden: () => !note && !reason.val && !late() },
                 p({ class: () => joinClasses("press-switch__note", reason.val && "is-failed"), role: "status" }, () =>
-                    span(reason.val || note)
+                    span(late() || reason.val || note)
                 )
             ),
         ],
@@ -583,10 +583,18 @@ export const pickThings = ({
             );
         };
         const word = "stopAt" in own ? own.stopAt : stopAt;
+        // Without a number the wait for the game is said at the switch, or at the pick while a pick waits: the switch
+        // may be hidden (Pets).
+        const picking = van.state(0);
+        const pick = (saving) => {
+            picking.val++;
+            return saving.finally(() => picking.val--);
+        };
+        const lateAt = (atPick) => (word === null && picking.val > 0 === atPick && field.late.val) || "";
         const row = PressSwitch({
             label: own.verb ?? verb,
             thing: shownName,
-            note: () => (word === null && field.late.val) || turnOn.note() || (item.on.val ? waits() : ""),
+            note: () => lateAt(false) || turnOn.note() || (item.on.val ? waits() : ""),
             action: turnOn.action,
             checked: () => item.on.val,
             failed: trouble.flip,
@@ -632,9 +640,10 @@ export const pickThings = ({
                     thing: shownName,
                     options,
                     shown: () => shown.val,
-                    save: (next) => write(key, { [key]: next }),
+                    save: (next) => pick(write(key, { [key]: next })),
                     fileBehind: picks.fileBehind,
-                    resave: () => field.other(() => picks.resave(), "switch"),
+                    resave: () => pick(field.other(() => picks.resave(), "switch")),
+                    late: () => lateAt(true),
                 });
             }),
             page.notice()
