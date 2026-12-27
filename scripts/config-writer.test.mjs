@@ -181,7 +181,7 @@ test("a new folder's own first config isn't kept as one from before 3.0", async 
             run = async () => value;
         };
     await loadCommonJs("src/modules/config/setupWizard.js", {
-        enquirer: { Select: answer("steam"), Toggle: answer(true), Confirm: answer(true) },
+        enquirer: { Select: answer("steam"), Confirm: answer(true) },
         "../utils/logger": captureLogger(),
     }).runSetupWizard(join(dir, "config.custom.js"));
     const { config } = start();
