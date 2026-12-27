@@ -800,7 +800,7 @@
 }
 
 /* Beside the sidebar in a small window the buttons keep their width, and what doesn't fit moves to the next line. */
-@media (max-width: 1023px) {
+@media (max-width: 899px) {
     .account-tab-header {
         flex-wrap: wrap;
     }

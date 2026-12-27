@@ -66,7 +66,7 @@ const escape = async () => {
     await settle();
 };
 globalThis.requestAnimationFrame = (frame) => setTimeout(frame);
-globalThis.window.matchMedia ??= () => ({ matches: false, addListener() {} });
+globalThis.window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 globalThis.getComputedStyle ??= () => ({ gridTemplateColumns: "1px 1px 1px 1px" });
 
 const { gameContext } = await importRepo("src/cheats/core/globals.js");

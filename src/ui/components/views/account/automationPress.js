@@ -391,7 +391,7 @@ export const FieldLine = ({
  * One of a few on a line of its own: its word, the choices, and under it `note` or why it wasn't saved. The picked one
  * pressed again sends what the config file still lacks (`fileBehind`, `resave`).
  */
-const PickLine = ({ word, thing, options, shown, save, fileBehind, resave, note = "" }) => {
+const PickLine = ({ word, thing, options, shown, save, fileBehind, resave, note = "", late = () => "" }) => {
     const reason = van.state("");
     let lacks = false; // the reason is only the config file's: it goes once a save writes the file
     van.derive(() => {
@@ -410,9 +410,9 @@ const PickLine = ({ word, thing, options, shown, save, fileBehind, resave, note 
         info: [
             span({ class: "press-switch__word" }, word),
             div(
-                { class: "press-switch__line", hidden: () => !note && !reason.val },
+                { class: "press-switch__line", hidden: () => !note && !reason.val && !late() },
                 p({ class: () => joinClasses("press-switch__note", reason.val && "is-failed"), role: "status" }, () =>
-                    span(reason.val || note)
+                    span(late() || reason.val || note)
                 )
             ),
         ],
@@ -583,10 +583,18 @@ export const pickThings = ({
             );
         };
         const word = "stopAt" in own ? own.stopAt : stopAt;
+        // Without a number the wait for the game is said at the switch, or at the pick while a pick waits: the switch
+        // may be hidden (Pets).
+        const picking = van.state(0);
+        const pick = (saving) => {
+            picking.val++;
+            return saving.finally(() => picking.val--);
+        };
+        const lateAt = (atPick) => (word === null && picking.val > 0 === atPick && field.late.val) || "";
         const row = PressSwitch({
             label: own.verb ?? verb,
             thing: shownName,
-            note: () => (word === null && field.late.val) || turnOn.note() || (item.on.val ? waits() : ""),
+            note: () => lateAt(false) || turnOn.note() || (item.on.val ? waits() : ""),
             action: turnOn.action,
             checked: () => item.on.val,
             failed: trouble.flip,
@@ -632,9 +640,10 @@ export const pickThings = ({
                     thing: shownName,
                     options,
                     shown: () => shown.val,
-                    save: (next) => write(key, { [key]: next }),
+                    save: (next) => pick(write(key, { [key]: next })),
                     fileBehind: picks.fileBehind,
-                    resave: () => field.other(() => picks.resave(), "switch"),
+                    resave: () => pick(field.other(() => picks.resave(), "switch")),
+                    late: () => lateAt(true),
                 });
             }),
             page.notice()
@@ -858,6 +867,7 @@ const LastDone = (entries) => {
  * @param {string} opts.what what it reads ("the vault")
  * @param {string} opts.name what a pressed thing is ("Vault upgrade")
  * @param {string} [opts.sheetWord] the button that opens the right side where it is a sheet
+ * @param {boolean} [opts.single] a page of one thing (Pets) in one view without settings or tools of its own
  */
 export const AutomationPress = ({
     page,
@@ -871,6 +881,7 @@ export const AutomationPress = ({
     name,
     clear = () => {},
     sheetWord = "Settings",
+    single = false,
     className = "",
     ...frame
 }) => {
@@ -966,8 +977,40 @@ export const AutomationPress = ({
               )
             : PressAll(press, sheetWord)
     );
+    // One thing alone has no tile to press: beside the page it is open from the start (PressPage.js), with the
+    // automation's own switch over its settings.
+    const only = () => (single && page.all()[0]) || null;
+    let stood = false;
+    van.derive(() => {
+        press.single.val = only() !== null;
+        const alone = press.alone();
+        if (alone && press.open.val !== only().tile) press.open.val = only().tile;
+        // As a sheet it waits for its button like any other.
+        else if (stood && !alone) press.close();
+        stood = alone;
+    });
+    const mainInto = (box) => {
+        const own = box.querySelector(".press-lines .press-switch");
+        own?.parentNode.insertBefore(views[0].main, own);
+    };
+    const detail = (tile) => {
+        const node = page.detail(tile);
+        const thing = only();
+        if (!thing) return node;
+        const own = node.querySelector(".press-switch");
+        // On, the thing's own switch says the same as the automation's. Once it was off it stays, as the way back.
+        let wasOff = false;
+        van.derive(() => {
+            wasOff ||= Boolean(thing.bare?.());
+            if (own) own.hidden = press.alone() && !wasOff;
+        });
+        if (press.alone()) mainInto(node);
+        node.append(div({ hidden: () => !press.alone() }, LastDone(views[0].tab.entries)));
+        return node;
+    };
     van.derive(() => {
         const sheet = press.sheet.val;
+        if (press.alone()) return void mainInto(page.side);
         for (const view of views)
             if (sheet) view.over.append(view.main);
             else view.rest.insertBefore(view.main, view.rest.children[3]);
@@ -1000,7 +1043,7 @@ export const AutomationPress = ({
         list,
         name,
         rest: div(...views.map(({ rest }) => rest)),
-        detail: page.detail,
+        detail,
     });
     page.side = side;
     return PressFrame({

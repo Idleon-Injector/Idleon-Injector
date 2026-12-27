@@ -5,7 +5,7 @@ import { Icons } from "../assets/icons.js";
 import { withTooltip } from "./Tooltip.js";
 import { WORLDS, AREAS } from "../menu/menuModel.js";
 import { menuError, menuTree } from "../menu/pageRegistry.js";
-import { isRail, menuLevel, levelHead, LevelItems, DRILL_AREAS } from "./MenuLevels.js";
+import { isFolded, isRail, toggleSidebar, menuLevel, levelHead, LevelItems, DRILL_AREAS } from "./MenuLevels.js";
 import { PagePicture } from "./PagePicture.js";
 import { replay } from "./inPlace.js";
 
@@ -162,16 +162,24 @@ const MenuNav = () => {
         });
         return next;
     });
-    // A long list scrolls inside the middle; the open entry is kept in view, on a new list and after search.
+    // A long list scrolls inside the middle; the open entry is kept in view, on a new list, after search and in a window
+    // made lower. The rail has room for few: it stands in their middle, under whole ones.
+    const keepInView = () => {
+        const open = [...box.querySelectorAll(".menu-panel:not(.is-leaving) .tab-button.active")].pop();
+        if (!open) return;
+        if (!isRail()) return open.scrollIntoView({ block: "nearest" });
+        const over = open.offsetTop - (box.clientHeight - open.offsetHeight) / 2;
+        const top = [...open.parentElement.querySelectorAll(".menu-nav-btn")].find((entry) => entry.offsetTop >= over);
+        box.scrollTop = over > 0 ? top.offsetTop : 0;
+    };
+    new ResizeObserver(keepInView).observe(box);
     van.derive(() => {
         store.app.menuPage;
         store.app.activeTab;
         menuLevel.val;
         menuTree.val;
-        requestAnimationFrame(() => {
-            const open = [...box.querySelectorAll(".menu-panel:not(.is-leaving) .tab-button.active")].pop();
-            if (open) open.scrollIntoView({ block: "nearest" });
-        });
+        isRail();
+        requestAnimationFrame(keepInView);
     });
     return box;
 };
@@ -392,13 +400,13 @@ export const Sidebar = () => {
                     {
                         type: "button",
                         class: "sidebar-toggle",
-                        "aria-label": () => (store.app.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"),
-                        "aria-expanded": () => String(!store.app.sidebarCollapsed),
-                        onclick: () => store.toggleSidebar(),
+                        "aria-label": () => (isFolded() ? "Expand sidebar" : "Collapse sidebar"),
+                        "aria-expanded": () => String(!isFolded()),
+                        onclick: () => toggleSidebar(),
                     },
                     Icons.Panel()
                 ),
-                () => (store.app.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"),
+                () => (isFolded() ? "Expand sidebar" : "Collapse sidebar"),
                 "right"
             )
         )

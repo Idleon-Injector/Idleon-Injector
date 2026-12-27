@@ -660,7 +660,8 @@ export const UpgradesPage = ({
                     group.wraps && "press-grid--wraps"
                 ),
                 style: () => {
-                    if (group.board) return `--columns: ${group.board}`;
+                    if (group.board)
+                        return `--columns: ${group.board}; --rows: ${Math.max(...group.things.map((thing) => thing.place[1]))}`;
                     const [width, height] = boxOf(group);
                     const own = columnsOf(group);
                     return `--art-w: ${width}; --art-h: ${height}; --word: ${wordOf(group)}px${own ? `; --columns: ${own}` : ""}`;
