@@ -1,6 +1,7 @@
 /**
  * The one way every automation page looks (Automation › ...): the things it can buy or do as pictures on the left, in
- * colour while they are switched on, with the level and where it stops under the name. A pressed one shows on the right
+ * colour while they are switched on, with the level and where it stops under the name and its switch at its foot
+ * (TileSwitch), so ten of them are ten clicks and none opens. A pressed one shows on the right
  * (PressPage.js): its own switch, its stop-at, "Save for it" and what it pays with. With none pressed the same place has
  * the automation's own switch and what it is doing, its settings, what changes all of its things, and what it did last.
  * Where the right side is a sheet the automation's switch stands over the list instead, so it is always in sight.
@@ -62,6 +63,7 @@ import {
     usePress,
 } from "./components/PressPage.js";
 import { BoxGrid, PressFrame, PressList, PressRest } from "./components/PressParts.js";
+import { StateSwitch } from "./components/StateSwitch.js";
 import { StepPicker } from "./components/StepPicker.js";
 import { TabbedList } from "./tabShared.js";
 
@@ -226,7 +228,8 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
 
     /**
      * A grid of things: { id, name, picture ("kind:name", or a function), note, bare, trouble, search, detail(page),
-     * onTile(node), scale (its own step), whole (never cut), draw(box) (its picture's URL, where it is several), onPress (it is a switch itself: PressTile's) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
+     * onTile(node), scale (its own step), whole (never cut), draw(box) (its picture's URL, where it is several), onPress (it is a switch itself: PressTile's), toggle() (its switch
+     * on the tile: TileSwitch) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
      * there is room; `field`: nine to a line at any width, as a farm's plots; `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
      * Fire), and a thing's own picture stands on the right. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
      */
@@ -282,7 +285,7 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
         });
         let signature = null;
         const tileOf = (thing) => {
-            const tile = PressTile({
+            const cell = PressTile({
                 press,
                 id: thing.tile,
                 name: thing.name,
@@ -294,12 +297,14 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
                 bare: () => thing.bare?.() ?? false,
                 small,
                 onPress: thing.onPress ?? null,
+                toggle: thing.toggle ?? null,
             });
+            const tile = press.tiles.get(thing.tile).node;
             // A word too long for a narrow tile takes a smaller size instead of breaking.
             if (LONG_WORD.test(thing.name)) tile.setAttribute("data-long-word", "");
             thing.node = tile;
             thing.onTile?.(tile);
-            return tile;
+            return cell;
         };
         const show = (list) => {
             const now = JSON.stringify(list.map(({ id, name }) => [id, name]));
@@ -479,6 +484,20 @@ export const SettingSwitch = ({ setting, word, thing, note = "" }) => {
 };
 
 /**
+ * A thing's switch on its tile, the same as the one it has once pressed. Of a thing that is on while its automation is
+ * off (`off`), the track is only an outline, and it says so for a screen reader: on, but nothing happens yet.
+ */
+const TileSwitch = ({ name, off = () => "", checked, ...own }) =>
+    StateSwitch({
+        ...own,
+        checked,
+        words: ["", ""],
+        name: () => (checked() && off() ? `${name}, ${off()}` : name),
+        ownStatus: true,
+        className: () => joinClasses("tile-switch", Boolean(off()) && "is-idle"),
+    });
+
+/**
  * What a thing says while its automation is off, with the way out beside it (Ballot's): { note(), action, forRow(row) }.
  * `note` is "" while the automation runs.
  */
@@ -500,9 +519,8 @@ const useTurnOn = (tab, entry, trouble, wanted) => {
                 switchAutomation(cheat, true, late.onLate, startup, entry).finally(() => inTurn(tab.afterSave))
             );
             if (!ok)
-                trouble.refused.val = entry.val.on
-                    ? `On now, but not at the next start: ${error.message}`
-                    : error.message;
+                trouble.refused.val =
+                    entry.val.on && !error.isOn ? `On now, but not at the next start: ${error.message}` : error.message;
             // The button goes with what it was for: the keys stay on the line.
             if (!off() && [action, document.body].includes(document.activeElement))
                 (row.querySelector("input") ?? row).focus({ preventScroll: true });
@@ -643,6 +661,7 @@ export const pickThings = ({
 
     const thing = (own) => {
         const item = picks.get(own.id);
+        const trouble = troubleOf(own.id);
         const says =
             own.note ??
             ((width) => levelNote(own.level(), { stopAt: item.stopAt.val, max: own.max?.() ?? null, width }));
@@ -650,7 +669,24 @@ export const pickThings = ({
             ...own,
             note: (width) => (!item.on.val ? span("Off") : own.shut?.() ? span("Locked") : says(width)),
             bare: () => !item.on.val,
-            trouble: troubleOf(own.id),
+            trouble,
+            toggle: () =>
+                TileSwitch({
+                    name: `${own.label ?? own.name}: ${own.verb ?? verb}`,
+                    off: () => (entry.val?.on === false ? `${entry.val.label} is off` : ""),
+                    checked: () => item.on.val,
+                    failed: trouble.flip,
+                    onFlip: async (on) => {
+                        // Newer than a flip on the right that still waits behind its stop-at's save.
+                        picks.askedAll([own.id], "on");
+                        const outcome = await picks.set(own.id, { on }).then(
+                            () => ({ ok: true }),
+                            (error) => ({ ok: false, error })
+                        );
+                        if (outcome.ok && on) trouble.refused.val = "";
+                        return trouble.keep(outcome);
+                    },
+                }),
             // The page search's rows: Enable all acts only on the ones it shows.
             onTile: (node) => (item.row = node),
             detail: detailOf(own),
@@ -776,7 +812,8 @@ export const automationPicture = (cheat) => {
  * runs; pressed, its switch where every page has it, then `lines()` (its settings, the way to its page) and what it did.
  */
 export const automationThing = ({ entry, onSwitched, note = null, lines = () => [], ...own }) => {
-    const { cheat } = entry.val;
+    const { cheat, startup } = entry.val;
+    const flip = van.state(null);
     return {
         id: cheat,
         name: entry.val.label ?? cheat,
@@ -784,8 +821,26 @@ export const automationThing = ({ entry, onSwitched, note = null, lines = () => 
         note: note ?? (() => span(entry.val.on === null ? "Unknown" : entry.val.on ? "On" : "Off")),
         bare: () => !entry.val.on,
         trouble: {
-            says: () => (entry.val.on && entry.val.failed ? "Problem" : ""),
+            says: () =>
+                notSaved(failedFlip(flip, entry.val.on), "Not switched") ||
+                (entry.val.on && entry.val.failed ? "Problem" : ""),
         },
+        toggle: () =>
+            TileSwitch({
+                name: `${entry.val.label ?? cheat} automation`,
+                checked: () => Boolean(entry.val.on),
+                failed: flip,
+                onFlip: async (on) => {
+                    try {
+                        await switchAutomation(cheat, on, null, startup, entry);
+                        return { ok: true };
+                    } catch (error) {
+                        return { ok: false, error };
+                    } finally {
+                        await Promise.resolve(onSwitched?.()).catch(() => {});
+                    }
+                },
+            }),
         detail: (page) =>
             div(
                 { class: "press-lines" },
@@ -915,6 +970,7 @@ export const AutomationPress = ({
         // page.all() so that a grid made by a later read counts too.
         const shown = () => (page.all(), view.things()).filter(({ node }) => node && shownBySearch(node));
         const on = () => shown().filter((thing) => !thing.bare?.()).length;
+        const isIdle = () => on() > 0 && resolveValue(tab.entries)[0]?.val?.on === false;
         view.main = div({ class: "auto-main" }, tab.switches);
         const label = () => (view.title ? resolveValue(view.title) : trayLabel(shown().length, view.word));
         view.rest = PressRest({
@@ -942,7 +998,10 @@ export const AutomationPress = ({
         const title = div(
             { class: "auto-rest__title" },
             label,
-            div({ class: "press-values__where" }, view.where ?? (() => `${on()} on`))
+            div(
+                { class: "press-values__where" },
+                view.where ?? (() => (isIdle() ? `${on()} on, automation off` : `${on()} on`))
+            )
         );
         // A question stands with its answers, over where the button was: a long sheet may not show the title then.
         view.rest.insertBefore(title, view.rest.children[1]);

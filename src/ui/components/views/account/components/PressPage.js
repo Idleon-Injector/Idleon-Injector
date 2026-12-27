@@ -366,6 +366,8 @@ const breakable = (name) =>
  * @param {() => boolean} [opts.hidden] while the game doesn't show it either (a dream cloud not reached yet)
  * @param {() => void} [opts.onPress] for a tile that is a switch itself, off while it is `bare` (a farm's plot, in or out): a
  *   press does this and opens nothing
+ * @param {() => HTMLElement} [opts.toggle] makes its own switch (StateSwitch) at its foot, for a thing that is on or off: it
+ *   flips without opening the tile. Beside the tile's button, not in it, so what comes back is the two in one box
  */
 export const PressTile = ({
     press,
@@ -382,6 +384,7 @@ export const PressTile = ({
     warning = "",
     hidden = null,
     onPress = null,
+    toggle = null,
 }) => {
     const near = van.state(false);
     const called = () => (typeof name === "function" ? name() : name);
@@ -389,7 +392,7 @@ export const PressTile = ({
     // press on All to changes hundreds.
     let last = NOTHING;
     // Tiles are made after a read, and again when the page's things are others: what the old ones follow ends with them.
-    const [node] = buildNodes(() =>
+    const [node, flip = null] = buildNodes(() => [
         button(
             {
                 type: "button",
@@ -425,17 +428,20 @@ export const PressTile = ({
                     : null
             ),
             note === null ? null : span({ class: "press-tile__note" }, () => failed() || note())
-        )
-    );
+        ),
+        ...(toggle ? [toggle()] : []),
+    ]);
     // What History calls it. One that draws itself is a mob, or says what it is ("sigil:3").
     const keyed = (own) => (own.includes(":") ? own : `mob:${own}`);
     const about = () => ({ name: called(), picture: drawn && picture ? keyed(picture) : pictureOf(art) });
-    const tile = { node, picture, near, about };
+    const box = flip?.querySelector("input") ?? null;
+    box?.setAttribute("tabindex", "-1"); // Tab reaches the one of the tile the keys are on (PressSide)
+    const tile = { node, box, picture, near, about };
     press.tiles.set(id, tile);
     press.watch(node, tile);
     // The menu's search opens what it found.
     if (!onPress) node.addEventListener("searchfound", () => press.open.rawVal === id || press.toggle(id));
-    return node;
+    return flip ? div({ class: joinClasses("press-cell", small && "press-cell--small") }, node, flip) : node;
 };
 
 /** The tiles' grid: arrow keys move in it, Tab reaches one of them. */
@@ -923,7 +929,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     const usual = () => {
         const grids = new Map();
         for (const [id, { node }] of press.tiles) {
-            const grid = node.parentElement;
+            const grid = node.closest(".press-grid") ?? node.parentElement;
             if (node.isConnected)
                 grids.set(grid, [...(grids.get(grid) ?? []), { id, words: node.getAttribute("data-search") ?? "" }]);
         }
@@ -981,7 +987,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     setTimeout(() => (roomKept.val = true), 4000);
     [stage, side, cheats].forEach((node) => grew.observe(node));
 
-    // ---- Tab reaches one tile: the open one, or the one the keys were on last. ----
+    // ---- Tab reaches one tile: the open one, or the one the keys were on last; then its switch, where it has one. ----
     // The tiles as they stand on the page: one part's, made again, are the last in press.tiles.
     const inOrder = () => {
         const own = new Set([...press.tiles.values()].map(({ node }) => node));
@@ -989,19 +995,30 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     const settle = () => {
         const nodes = inOrder();
-        const now = nodes.find((node) => node.tabIndex === 0 && visible(node));
-        if (!now) nodes.find(visible)?.setAttribute("tabindex", "0");
+        const now = nodes.find((node) => node.tabIndex === 0 && visible(node)) ?? nodes.find(visible);
+        if (now) reach(now);
     };
     const reach = (node) => {
-        for (const other of press.tiles.values()) if (other.node.tabIndex === 0) other.node.tabIndex = -1;
-        node.tabIndex = 0;
+        for (const { node: other, box } of press.tiles.values()) {
+            const tab = other === node ? 0 : -1;
+            for (const part of [other, box]) if (part && part.tabIndex !== tab) part.tabIndex = tab;
+        }
     };
+    const boxes = () => {
+        const own = new Map([...press.tiles.values()].map(({ node, box }) => [node, box]));
+        return inOrder()
+            .map((node) => own.get(node))
+            .filter(Boolean);
+    };
+    const ofBox = (box) => box.closest?.(".press-cell")?.querySelector(PRESSED);
     list.addEventListener("focusin", (e) => {
-        const tile = e.target.closest?.(PRESSED);
+        const tile = e.target.closest?.(PRESSED) ?? ofBox(e.target);
         if (tile) reach(tile);
     });
     list.addEventListener("keydown", (e) => {
         if (e.target.closest?.(PRESSED)) moveByKeys(e, inOrder());
+        // On a tile's switch the arrows go from switch to switch.
+        else if (ofBox(e.target)) moveByKeys(e, boxes());
     });
     van.derive(() => {
         void searchHits.val;

@@ -175,7 +175,8 @@ const filterPane = (pane, query, read) => {
     const hits = new Set(rows.filter((row) => rowWords.get(row).includes(words)));
     const anyHit = (inBox) => inBox.some((row) => hits.has(row));
 
-    rows.forEach((row) => hits.has(row) || row.setAttribute(MISS, ""));
+    // A tile goes with its switch (PressTile's box around the two).
+    rows.forEach((row) => hits.has(row) || (row.closest(".press-cell") ?? row).setAttribute(MISS, ""));
     sections.forEach(({ box, rows: inBox }) => anyHit(inBox) || box.setAttribute(MISS, ""));
     tabbed.forEach(({ tabs, panes }) =>
         tabs.forEach((tab, i) =>

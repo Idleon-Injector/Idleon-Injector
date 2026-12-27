@@ -277,6 +277,14 @@ const ALL_CHEATS = [
     "automation traps",
     "automation vault",
 ];
+// Nothing switched on in any automation, as a new player has it: turning one on switches its things on too.
+const nothingOn = async () => {
+    const { updateSessionConfig } = await importRepo("src/ui/services/api.js");
+    const { cheatConfig } = await importRepo("src/cheats/core/state.js");
+    const lists = Object.entries(cheatConfig.automation).filter(([, held]) => held?.[0]?.id !== undefined);
+    await updateSessionConfig({ cheatConfig: { automation: Object.fromEntries(lists.map(([key]) => [key, []])) } });
+    updates.length = saves.length = 0;
+};
 // A tray tool that asks: its first answer ("Disable them").
 const answerYes = (root) => byClass(root, "tabbed-list__yes")[0].listeners.click({});
 const overview = (await importRepo("src/ui/pages/automation/overview/overview.js")).default.component();
@@ -309,26 +317,35 @@ test("the overview lists the automations with a label, each with its status", ()
 test("a switch turns the automation on now and at every start, and off again", async () => {
     const box = checkbox(row(overview, "Shops"));
     await box.listeners.change({ target: { checked: true } });
-    await until(() => saves.length === 1, "the config file to save");
+    await until(() => saves.length === 2, "the start and the items to save");
     assert.deepEqual(commands.at(-1), ["automation shops", true]);
     assert.equal(shopsOn(), true);
     assert.deepEqual(startup(), ["automation shops"]);
+    assert.equal(fileShops().length, 45, "with nothing on yet every item goes on with it");
     await until(
-        () => text(byClass(row(overview, "Shops"), "automation-row__status")[0]) === "No shop item is switched on",
+        () =>
+            text(byClass(row(overview, "Shops"), "automation-row__status")[0]) ===
+            "On, with all 45 switched on. Waiting for a character to be in game",
         () =>
             `the status to show the game line, not ${text(byClass(row(overview, "Shops"), "automation-row__status")[0])}`
     );
 
     await box.listeners.change({ target: { checked: false } });
-    await until(() => saves.length === 2, "the config file to save");
+    await until(() => saves.length === 3, "the config file to save");
     assert.equal(shopsOn(), false);
     assert.deepEqual(startup(), []);
+    await nothingOn();
 });
 
 test("Enable all runs on one click; Disable all asks in the tray and writes nothing until it is answered", async () => {
     await until(() => button(overview, "Enable all"), "Enable all");
     await button(overview, "Enable all").listeners.click({ preventDefault() {} });
     await until(() => shopsOn() && button(overview, "Disable all"), "every automation to run");
+    // Gem shop, Outposts and Pets spend what doesn't come back: they run, and the player picks.
+    const { automation } = (await importRepo("src/cheats/core/state.js")).cheatConfig;
+    for (const key of ["gemshop", "outposts", "pets"]) assert.ok(!automation[key].some(({ on }) => on), key);
+    for (const key of ["shops", "vault", "kitchens", "meals", "poppyTarpit", "statues", "dailygifts"])
+        assert.ok(automation[key].length && automation[key].every(({ on }) => on), key);
     assert.deepEqual(startup(), ALL_CHEATS);
 
     const since = commands.length;
@@ -351,6 +368,7 @@ test("Enable all runs on one click; Disable all asks in the tray and writes noth
     assert.deepEqual(startup(), []);
 });
 
+await nothingOn();
 const shops = (await importRepo("src/ui/pages/automation/shops/shops.js")).default.component();
 const tileOf = (name) =>
     byClass(shops, "press-tile").find((node) => text(byClass(node, "press-tile__name")[0]) === name);

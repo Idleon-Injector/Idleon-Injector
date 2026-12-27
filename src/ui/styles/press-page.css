@@ -258,6 +258,88 @@
         inset 0 0 0 5px var(--c-accent);
 }
 
+/* A thing that is on or off has its switch at the tile's foot (PressTile's `toggle`), over the tile's own ground: the whole
+   foot flips it, and the picture and the words over it open the thing. */
+.press-cell {
+    --foot: 34px;
+    position: relative;
+    display: flex;
+    min-width: 0;
+}
+.press-cell > .press-tile {
+    flex: 1 1 auto;
+}
+.viewport .press-cell:not(.press-cell--small) > .press-tile {
+    padding-bottom: calc(var(--foot) + 2px);
+}
+.press-cell > .tile-switch {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    justify-content: center;
+    height: var(--foot);
+}
+.tile-switch .state-switch__words {
+    display: none;
+}
+.tile-switch input {
+    right: calc(50% - 15px);
+    width: 30px;
+    height: 18px;
+}
+.tile-switch .slider {
+    flex: none;
+    width: 30px;
+    height: 18px;
+}
+.tile-switch .slider::before {
+    width: 12px;
+    height: 12px;
+}
+.tile-switch input:checked ~ .slider::before {
+    transform: translateX(12px);
+}
+/* On, but what it belongs to is off: only the outline of a switch that is on. */
+.tile-switch.is-idle input:checked ~ .slider {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--c-switch-on);
+}
+.tile-switch.is-idle input:checked ~ .slider::before {
+    background: var(--c-switch-on);
+    box-shadow: none;
+}
+/* A save that takes a while: the switch is where it was pressed to, a shade weaker until it is through. */
+.tile-switch .slider {
+    transition:
+        background-color 180ms var(--ease-soft),
+        opacity 180ms var(--ease-soft);
+}
+.tile-switch.is-saving .slider {
+    opacity: 0.5;
+    transition-delay: 0ms, 500ms;
+}
+/* A small tile has its switch at its end. */
+.viewport .press-cell--small > .press-tile {
+    padding-right: 58px;
+}
+.press-cell--small > .tile-switch {
+    top: 0;
+    left: auto;
+    width: 54px;
+    height: auto;
+}
+@media (pointer: coarse) {
+    .press-cell {
+        --foot: 42px;
+    }
+}
+@media (hover: hover) {
+    .viewport .press-cell:hover > .press-tile:not(.is-open) {
+        background: rgba(255, 255, 255, 0.045);
+    }
+}
+
 /* Few things (FewGrid, components/PressLevels.js): as many to a line as their names fit in, bigger where there is room. */
 .press-few.press-grid {
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));

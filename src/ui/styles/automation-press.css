@@ -38,6 +38,10 @@
     overflow-wrap: normal;
 }
 
+/* One with a switch of its own has the room of two for it. */
+.auto-small > .press-cell--small {
+    grid-column: span 2;
+}
 /* One thing in the line has the room of two, so its name stands on one line. */
 .auto-small > :only-child {
     grid-column: span 2;
@@ -479,6 +483,7 @@
 }
 .auto-line .automation-row__status {
     display: -webkit-box;
+    min-height: 2.5rem; /* what it does now may take two lines: the tiles under it stay where they are */
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;

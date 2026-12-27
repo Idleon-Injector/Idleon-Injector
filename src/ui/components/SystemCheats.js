@@ -30,6 +30,7 @@ import { AccountRow, RowMore, RowTitles } from "./views/account/components/Accou
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import { Strength } from "./Strength.js";
 import { joinClasses } from "./views/account/accountShared.js";
+import { switchOnThings } from "./views/account/automation.js";
 import { Said, clickAgain, isSecondPress, plainReason, replay, useSaid } from "./inPlace.js";
 import { PagePicture } from "./PagePicture.js";
 import { withTooltip } from "./Tooltip.js";
@@ -258,6 +259,8 @@ export const CheatRow = (
                 }
                 const result = await store.executeCheat(asked.action, next);
                 if (!result.ok) say("failed", plainReason(result.message));
+                // A pinned automation (Home): its things go on with it, as with its own switch.
+                else if (next) await switchOnThings(cheat.cheat).catch(({ message }) => say("failed", message));
                 return { ok: result.ok };
             },
         });
