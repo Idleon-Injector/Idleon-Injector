@@ -134,16 +134,18 @@ const CARD_FAILED = "The graphics card didn't hand a picture back";
 const CARD_WAIT_MS = 500;
 const CARD_REST_MS = 1000;
 const AGAIN = { again: true };
+const REST = { again: "rest" }; // not asked for: another picture just failed
 let failedAt = -Infinity;
 
 /**
  * A picture from the running game, through one of its picture helpers, or null: no game, no picture. AGAIN when the
- * graphics card didn't hand it over.
+ * graphics card didn't hand it over, REST right after that; the helper itself says `again: "monsters"` while the game hasn't loaded its monsters
+ * (petPictures.js), which is no failure and rests nothing.
  * Pictures only ever come from the game on the player's PC; nothing is written to disk.
  */
 function readGamePicture(gameBridge, helper, args) {
     const read = pictureTurn.then(async () => {
-        if (args[0] !== "background" && Date.now() - failedAt < CARD_REST_MS) return AGAIN;
+        if (args[0] !== "background" && Date.now() - failedAt < CARD_REST_MS) return REST;
         try {
             let result = await gameBridge.callHelper(helper, args);
             if (result.error?.text === CARD_FAILED) {
@@ -273,14 +275,17 @@ function readMonsterPicture(gameBridge, req, idle) {
     return readGamePicture(gameBridge, "getMonsterPicture", [key, idle]);
 }
 
-/** A PNG data URL as an image for <img>; 404 without one, and the menu shows the name instead; 503 for AGAIN. */
+/**
+ * A PNG data URL as an image for <img>; 404 without one, and the menu shows the name instead; 503 for one to ask again. A
+ * picture that isn't whole yet (a starter pack without its pet) is shown and not kept.
+ */
 function sendPicture(res, picture) {
-    if (picture === AGAIN) return res.status(503).json({ error: "Not now" });
+    if (picture?.again && !picture.png) return res.status(503).json({ error: "Not now", again: picture.again });
     const dataUrl = picture?.png ?? picture;
     if (!dataUrl) return res.status(404).json({ error: "No picture" });
     res.statusCode = 200;
     res.setHeader("Content-Type", "image/png");
-    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("Cache-Control", picture.again ? "no-store" : "private, max-age=3600");
     res.end(Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64"));
 }
 
@@ -314,8 +319,8 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
         res.json(fits ? await readGamePicture(gameBridge, "getGamePictures", [kind, names]) : null);
     });
 
-    // The idle frames in one strip, for the hover animation; null without a game or picture. The menu also asks it
-    // whether pictures work at all, which a 404 would log as an error in the browser.
+    // The idle frames in one strip, for the hover animation; null without a game or picture, `again` when they can still
+    // come. The menu also asks it whether pictures work at all, which a 404 would log as an error in the browser.
     app.get("/api/game/pet-frames", async (req, res) => {
         res.json(await readPetPicture(gameBridge, req, true));
     });

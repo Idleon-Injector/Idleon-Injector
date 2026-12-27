@@ -7,7 +7,7 @@
 import { firebase, gameContext, gga, itemDefs } from "../core/globals.js";
 import { knownBundles } from "../constants.js";
 import { itemBonuses } from "./attire/outfits.js";
-import { getPetSprite } from "./petPictures.js";
+import { getPetSprite, isPetLate, MONSTERS_LATE } from "./petPictures.js";
 import { drawToPng, noPicture } from "./readCanvas.js";
 import { chestSize, isItem, takeSlots } from "./storageSlots.js";
 
@@ -347,7 +347,8 @@ export function getBundleCatalog() {
  * About 8 ms a picture (they're big), so the server hands them out one at a time.
  *
  * @param {string} code - a pack's code, `bun_a`
- * @returns {Promise<string | null>}
+ * @returns {Promise<string | { png: string, again: "monsters" } | null>} with `again`, a starter pack's card still without
+ *   its pet, which the browser mustn't keep
  */
 export async function getBundlePicture(code) {
     if (!getAllBundles().some(([, known]) => known === code)) return null;
@@ -355,7 +356,10 @@ export async function getBundlePicture(code) {
     const source = (path) => loaded[path].buffer.__srcCanvas ?? loaded[path].buffer.__srcImage;
     if (!loaded[picturePath(code)]) return null;
     try {
-        if (code in offerCards) return await drawOfferCard(offerCards[code], source);
+        if (code in offerCards) {
+            const png = await drawOfferCard(offerCards[code], source);
+            return isPetLate(OFFER_PETS[offerCards[code]]) ? { png, ...MONSTERS_LATE } : png;
+        }
         const { width, height } = loaded[picturePath(code)];
         return await drawToPng(width, height, (pen) => pen.drawImage(source(picturePath(code)), 0, 0));
     } catch (error) {
