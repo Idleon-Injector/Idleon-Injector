@@ -477,6 +477,12 @@ copy; a restore's own copies stay their 30 days. Gems and bundles received from 
 the cloud save counter are never restored, and neither are the gems owned or bought once gems came from the server
 after the copy (a gem that comes in between the plan and the write refuses the restore).
 
+A list or map whose length changed goes back whole when the copy is from the same game version (the game ran with it),
+and from any version when it is one the player's play makes longer (`GROWS`: the hat rack, the Slab, jars). The other
+lists are tables the game reads by place and an update makes longer: from another version, the places both have go back
+and the ones the update added stay. A restore says "Restored everything." only when the game read every value back as
+written; else it names what is still different. A character is never added or taken away.
+
 Why: game-side code makes no network calls, and the server already talks to the game through `Runtime.evaluate`, so
 a pull needs no new channel. Writing into the game's own maps and arrays keeps the injector's proxies and the game's
 classes, and the values the game reconciles with its server on load would otherwise be granted twice (or, for gems
@@ -488,8 +494,9 @@ Monitor's WebSocket (a listed exception for its own feature). A one-click restor
 shows the game picks it up on reload.
 
 Trade-off: a copy waits up to 30 seconds in the page, so closing the game right after a save can lose that copy.
-A copy is only compared or restored while the character it was taken on is in play. Restored values of characters
-not in play reach the cloud only once each is played.
+A copy is only compared or restored while the character it was taken on is in play. A restore ends with a cloud save
+(`window.saveNow`), or says to keep the game open. The game's cloud save leaves out most of a character not in play, so
+what was written there is added to it by the game's own entries ([other characters](../src/cheats/core/otherCharacters.js)).
 
 Source: [save copies](../src/modules/saveCopies.js), [routes](../src/modules/server/routes/saveCopies.js),
 [game side](../src/cheats/core/saveCopy.js).
