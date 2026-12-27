@@ -1813,11 +1813,11 @@ test("levels: a save that waited its turn keeps the warning of the failed save b
 test("levels: what is risky about the main level shows before it is pressed, and Set all is for the skills", async () => {
     const root = await openPage("src/ui/pages/account/player/1-levels.js", "press-tile");
     const tile = (name) => byClass(root, "press-tile").find((node) => text(node).includes(name));
-    assert.match(text(byClass(tile("Main level"), "press-tile__warning")[0]), /shadowbanned/);
+    assert.match(text(byClass(tile("Main level"), "press-tile__warning")[0]), /Over 2,999 .* shadowbans/);
     assert.equal(byClass(root, "press-tile__warning").length, 1);
     assert.match(text(byClass(root, "tabbed-list__tools-label")[0]), /^All \d+ skill levels$/);
     const row = await opened(root, "Main level");
-    assert.match(text(byClass(row, "is-warning")[0]), /shadowbanned/);
+    assert.match(text(byClass(row, "is-warning")[0]), /Over 2,999 .* shadowbans/);
 });
 
 test("levels: a number typed for one character never lands on another picked before it saved", async () => {
