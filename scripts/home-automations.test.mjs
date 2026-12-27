@@ -110,12 +110,26 @@ const flip = (cheat, checked) => switchOf(cheat).listeners.change({ target: { ch
 const saidAt = (cheat) => text(byClass(entryOf(cheat), "home-auto__said")[0]);
 const countNow = () => text(byClass(home, "account-section__meta")[0]);
 
+test("the title says that they start with the game, but not of one that can't", async () => {
+    const sushi = automation("w7 sushitools", { startup: false });
+    await holds(automation("automation shops"), automation("automation pets"));
+    assert.equal(countNow(), "2 on, start with the game");
+    await holds(automation("automation shops"), automation("automation pets"), sushi);
+    assert.equal(countNow(), "3 on, 2 start with the game");
+    await holds(automation("automation shops"), sushi);
+    assert.equal(countNow(), "2 on, 1 starts with the game");
+    await holds(sushi);
+    assert.equal(countNow(), "1 on");
+    await holds();
+    assert.equal(countNow(), "");
+});
+
 test("its switch turns it off and on in its place; a failure is said there, and it goes once the player leaves Home", async () => {
     await holds(
         automation("automation shops", { did: [{ what: "Bought Oil Barrel", time: Date.now() - HOUR }] }),
         automation("automation pets")
     );
-    assert.equal(countNow(), "2 on");
+    assert.equal(countNow(), "2 on, start with the game");
     refuse = true;
     await flip("automation shops", false);
     await until(() => saidAt("automation shops") === "the cheat broke", "the failure at the entry");
@@ -126,7 +140,7 @@ test("its switch turns it off and on in its place; a failure is said there, and 
     await until(() => /is-off/.test(classOf(entryOf("automation shops"))), "the entry to step back");
     assert.equal(lineOf("automation shops"), "Buys the shop items you picked");
     assert.equal(saidAt("automation shops"), "");
-    assert.equal(countNow(), "1 on");
+    assert.equal(countNow(), "1 on, starts with the game");
     assert.equal(entries().indexOf(entryOf("automation shops")), 1, "in its place, after Pets as in the sidebar");
     await flip("automation shops", true);
     await until(() => !/is-off/.test(classOf(entryOf("automation shops"))), "on again from the same switch");

@@ -395,6 +395,7 @@
 }
 
 .cheat-pin {
+    position: relative; /* over the command fading out before it, which is masked and would take its presses */
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -438,6 +439,25 @@
 .cheat-pin:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: 1px;
+}
+/* It takes presses well past its picture, up to Autostart's room and the controls', never over them. */
+@media (hover: hover) and (min-width: 601px) {
+    .cheat-pin::before {
+        content: "";
+        position: absolute;
+        inset: -6px -5px;
+    }
+    /* Pressed it shrinks; its room doesn't, or a press at the edge would miss. */
+    .cheat-pin:active::before {
+        transform: scale(1.09);
+    }
+    .is-side .cheat-pin::before {
+        inset: -10px -4px -2px;
+    }
+    /* The name with its arrow goes over that room: it opens the cheat's settings. */
+    .system-cheats__row .row-opener .account-row__bonus {
+        z-index: 1;
+    }
 }
 /* On a touch screen, and in a window as narrow as a phone, both wait behind the row's "…" on a second line (has-more,
    tabbed-list.css), the pin with its word; an Autostart that waits for its cheat stands there all the time. */
