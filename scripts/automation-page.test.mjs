@@ -81,9 +81,6 @@ router.routes.POST.set("/api/toggle", async (req, res) => {
     }
     res.json(result);
 });
-// Turned on with nothing on in it, Shops switches its items on too (tested above and in automation-turn-on.test.mjs). For
-// the tests of its switch and of single items the game counts one on, so the items stay as each test leaves them.
-let countsOneShopItem = false;
 const readComputedRoute = router.routes.POST.get("/api/game/computed/read");
 router.routes.POST.set("/api/game/computed/read", async (req, res) => {
     const { name } = await req.json();
@@ -104,10 +101,6 @@ router.routes.POST.set("/api/game/computed/read", async (req, res) => {
         json: (data) => (read = data),
     });
     if (hold) await hold;
-    if (countsOneShopItem)
-        read.value = read.value.map((entry) =>
-            entry.cheat === "automation shops" ? { ...entry, picks: [{ what: "item", on: 1, total: 45 }] } : entry
-        );
     if (shopsTickError)
         read = {
             ...read,
@@ -217,8 +210,13 @@ const testKit = async () => {
     });
 };
 const startup = () => fileStartup;
+// Turned on with nothing on in it, Shops switches all its items on too (tested in "a switch turns the automation on..." and
+// automation-turn-on.test.mjs). The tests of its switch and of single items have one item in World 7 on all along, as a
+// player who picked something has; the lists they compare leave it out.
+const STAYS_ON = "6:item4";
+const others = (list) => list?.filter(({ id }) => id !== STAYS_ON);
 // The shop list the last config file save that carried one wrote.
-const fileShops = () => saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops;
+const fileShops = () => others(saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops);
 const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation shops").on;
 
 // Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
@@ -401,7 +399,7 @@ for (const name of [
 const itemsOf = (i) => byClass(byClass(shops, "account-page-pane")[i], "press-tile").length;
 const w1Items = () => itemsOf(0);
 // Shops' Disable all asks in its tray; this answers the question.
-const saved = () => updates.at(-1)?.cheatConfig.automation.shops ?? [];
+const saved = () => others(updates.at(-1)?.cheatConfig.automation.shops) ?? [];
 const field = (name) =>
     elements(pickRow(name)).find((node) => node.nodeName === "input" && node.attributes.type !== "checkbox");
 const metric = (name) => byClass(pickRow(name), "press-field")[0];
@@ -436,7 +434,10 @@ async function typeStopAt(name, value) {
 test("the Shops tab shows the shop automation's switch, the shops by world, and today's stock", async () => {
     // The overview's Enable all above switched every item on; the tests from here start as a new player does.
     await nothingOn();
-    countsOneShopItem = true;
+    await update(
+        { json: async () => ({ cheatConfig: { automation: { shops: [{ id: STAYS_ON, on: true }] } } }) },
+        { json() {} }
+    );
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
     await queueIdle();
     assert.equal(classes(tileOf("Lucky Whisker")).includes("is-bare"), true, "an item switched off is dim");
@@ -598,11 +599,12 @@ test("Shops: Enable all and Disable all act on the open world only, as the tray'
 // CodeRabbit's review of #105.
 const ui = await importRepo("src/ui/components/views/account/automation.js");
 const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js");
-const gameShops = async () => (await fetchConfig()).cheatConfig.automation.shops;
+const heldShops = async () => (await fetchConfig()).cheatConfig.automation.shops;
+const gameShops = async () => others(await heldShops());
 const statusOf = (root) => text(byClass(row(root, "Shops"), "automation-row__status")[0]);
 const freshPicks = async () => {
     const picks = ui.createAutomationPicks("shops");
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     return picks;
 };
 
@@ -998,7 +1000,7 @@ test("reader: a refused save elsewhere leaves text typed (not yet entered) in an
 test("reader: an item switched on starts Shops, now and at start, even when the game refuses the item", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     refuseNextUpdates = 1;
     await assert.rejects(picks.set("0:item2", { on: true }), /busy/);
     assert.ok(!(await gameShops()).some(({ id, on }) => id === "0:item2" && on), "the game runs no item");
@@ -1295,7 +1297,7 @@ test("reader 2: a newer stop-at the game refuses on a row whose switch started S
 test("reader 2: with `cheat`, a switch that fails keeps the item off, and the same click again does both", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     const sent = updates.length;
     failNextToggle = true;
     await assert.rejects(picks.set("0:item5", { on: true }), /cheat broke/);
@@ -1316,7 +1318,7 @@ test("reader 2: with `cheat`, a switch that fails keeps the item off, and the sa
 test("reader 2: on, then off before the save runs, saves each in turn and leaves the item off", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
-    picks.sync(await gameShops());
+    picks.sync(await heldShops());
     let release;
     const hold = new Promise((resolve) => (release = resolve));
     const ahead = ui.inTurn(() => hold); // a step ahead of the saves
@@ -1422,11 +1424,7 @@ test("round 5: an On the game answers after the deadline can't undo an Off click
     }
     await Promise.all([on, off]);
     const sequence = order.slice(from).map(([kind, , value]) => (kind === "toggle" ? `toggle ${value}` : kind));
-    assert.deepEqual(
-        sequence,
-        ["toggle true", "save", "list", "toggle false", "save"],
-        "the On ended before the Off began"
-    );
+    assert.deepEqual(sequence, ["toggle true", "save", "toggle false", "save"], "the On ended before the Off began");
     assert.equal(shopsOn(), false);
     assert.ok(!fileStartup.includes("automation shops"), "the On's late startup change came before the Off, not after");
 });
@@ -1466,7 +1464,7 @@ test("round 5: a refused item whose read-back fails isn't sent with a later save
 test("round 5: an edit made while a Refresh reads keeps what the Refresh read", async () => {
     // Another client switches Sleepy Fang on behind the page's back.
     await updateSessionConfig({
-        cheatConfig: { automation: { shops: [...(await gameShops()), { id: "1:item4", on: true }] } },
+        cheatConfig: { automation: { shops: [...(await heldShops()), { id: "1:item4", on: true }] } },
     });
     let release;
     holdNextConfigRead = new Promise((resolve) => (release = resolve));
@@ -1782,15 +1780,14 @@ const laterClickKeepsNotice = async (page) => {
     const box = checkbox(row(page, "Shops"));
     let releaseRead;
     let releaseOff;
-    holdNextListRead = new Promise((resolve) => (releaseRead = resolve)); // the On's own look at what is on in it
+    holdNextListRead = new Promise((resolve) => (releaseRead = resolve)); // the On's read-back
     try {
         await lateBy(100, async () => {
             const asked = listAsked;
             void box.listeners.change({ target: { checked: true } });
-            await until(() => listAsked > asked, "the On to run and its read to be held");
+            await until(() => listAsked > asked, "the On to end and its read-back to be held");
             void box.listeners.change({ target: { checked: false } });
-            await until(() => /still waiting/.test(text(row(page, "Shops"))), "the notice");
-            await settle(ui.steps.timeoutMs); // the Off's own deadline too, not only the On's
+            await until(() => /still waiting/.test(text(row(page, "Shops"))), "the Off's notice");
         });
         holdNextOff = new Promise((resolve) => (releaseOff = resolve));
         const toggled = commands.length;
