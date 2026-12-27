@@ -20,7 +20,7 @@
     max-width: var(--list-end, none);
 }
 .press-page .press-side {
-    --side-top: 24px;
+    --side-top: var(--side-from, 24px);
     --side-air: 14px; /* a row's ground reaches this far past its words, on both sides */
     position: absolute;
     top: var(--side-top);
@@ -1519,4 +1519,35 @@
 }
 .press-faces .press-choice:disabled {
     cursor: default;
+}
+
+/* ---- One thing alone in a small window: its picture stands where the tiles would, its settings where they always do ---- */
+.press-page .tabbed-list[data-single] {
+    visibility: hidden;
+}
+.press-page .press-side.is-single {
+    width: calc(100% + 2 * var(--side-air));
+}
+.press-side.is-single .press-side__one > .press-lines {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--press-side);
+    column-gap: var(--press-gap);
+}
+.press-side.is-single .press-lines > * {
+    grid-column: 2;
+}
+.press-page .press-side.is-single .press-side__stage .press-side__one .press-lines > .press-head {
+    flex-direction: column;
+    grid-row: 1 / span 12;
+    grid-column: 1;
+    align-self: start;
+    gap: 14px;
+    min-height: 0;
+    padding-top: 28px;
+    text-align: center;
+}
+.press-side.is-single .press-head__words {
+    flex: none;
+    max-width: 100%;
+    padding: 0;
 }

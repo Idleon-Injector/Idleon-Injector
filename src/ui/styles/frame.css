@@ -2,7 +2,7 @@
  * The desktop window's frame (components/PageFrame.js): the page stands still and its list holds the window. The bar
  * (the page's picture and title, its buttons, the search) is the page's top line; under it one quiet line says what the
  * page is, then the list runs to the window's foot. Nothing here has a box: the page's parts lie on the page, parted by
- * room. The cheats stand beside it from the bar's line (system-cheats.css). Under 1024 px the search stands alone and
+ * room. The cheats stand beside it from the bar's line (system-cheats.css). Under 900 px the search stands alone and
  * the page keeps its own top.
  */
 
@@ -12,7 +12,7 @@
     display: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
     /* The page column, in the same place on every view (PageFrame sets --page-inset, --bar-width, --side-width and --search-width). */
     .viewport.pages-frame .menu-top,
     .viewport.pages-frame #tab-content > .tab-pane {
@@ -251,7 +251,7 @@
     }
 }
 /* The field is short here on every page. */
-@media (min-width: 1024px) and (max-width: 1199px) {
+@media (min-width: 900px) and (max-width: 1199px) {
     .page-bar .is-used .search-icon,
     .page-bar .search-here__only {
         display: none;
@@ -266,4 +266,31 @@
     .page-bar .search-close {
         width: 28px;
     }
+}
+/* The Steam game's first window with the sidebar folded: the page's title has the arrow that opens its world's list. */
+.viewport.pages-frame .page-bar .syslist-bar[data-in-bar]:not([hidden]) {
+    position: static;
+    flex: none;
+    order: 0;
+    max-width: none;
+    margin: 0 0 0 -8px;
+}
+.syslist-bar[data-in-bar] .syslist-toggle {
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 10px;
+}
+.syslist-bar[data-in-bar] .syslist-toggle__words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.syslist-bar[data-in-bar] .syslist-panel {
+    right: auto;
+    width: 300px;
+    max-height: calc(100vh - 100px);
 }

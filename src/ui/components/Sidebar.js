@@ -5,7 +5,7 @@ import { Icons } from "../assets/icons.js";
 import { withTooltip } from "./Tooltip.js";
 import { WORLDS, AREAS } from "../menu/menuModel.js";
 import { menuError, menuTree } from "../menu/pageRegistry.js";
-import { isRail, menuLevel, levelHead, LevelItems, DRILL_AREAS } from "./MenuLevels.js";
+import { isFolded, isRail, toggleSidebar, menuLevel, levelHead, LevelItems, DRILL_AREAS } from "./MenuLevels.js";
 import { PagePicture } from "./PagePicture.js";
 import { replay } from "./inPlace.js";
 
@@ -392,13 +392,13 @@ export const Sidebar = () => {
                     {
                         type: "button",
                         class: "sidebar-toggle",
-                        "aria-label": () => (store.app.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"),
-                        "aria-expanded": () => String(!store.app.sidebarCollapsed),
-                        onclick: () => store.toggleSidebar(),
+                        "aria-label": () => (isFolded() ? "Expand sidebar" : "Collapse sidebar"),
+                        "aria-expanded": () => String(!isFolded()),
+                        onclick: () => toggleSidebar(),
                     },
                     Icons.Panel()
                 ),
-                () => (store.app.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"),
+                () => (isFolded() ? "Expand sidebar" : "Collapse sidebar"),
                 "right"
             )
         )

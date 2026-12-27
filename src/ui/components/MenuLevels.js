@@ -21,7 +21,20 @@ const { div, button, span } = van.tags;
 const narrowQuery = window.matchMedia("(max-width: 760px)");
 const isNarrow = van.state(narrowQuery.matches);
 narrowQuery.addEventListener("change", (e) => (isNarrow.val = e.matches));
-export const isRail = () => store.app.sidebarCollapsed || isNarrow.val;
+// The Steam game's first window (960 px): the sidebar folds by itself there, and its button's last press is kept apart.
+const smallQuery = window.matchMedia("(max-width: 1023px)");
+export const isSmall = van.state(smallQuery.matches);
+smallQuery.addEventListener("change", (e) => (isSmall.val = e.matches));
+// Concept B only (localStorage smallSize = "b"); without it the sidebar stays as it is (concept A).
+const foldsWhenSmall = localStorage.getItem("smallSize") === "b";
+const openedSmall = van.state(localStorage.getItem("sidebarOpenSmall") === "true");
+export const isFolded = () => (foldsWhenSmall && isSmall.val ? !openedSmall.val : store.app.sidebarCollapsed);
+export const toggleSidebar = () => {
+    if (!foldsWhenSmall || !isSmall.val) return store.toggleSidebar();
+    openedSmall.val = !openedSmall.val;
+    localStorage.setItem("sidebarOpenSmall", openedSmall.val);
+};
+export const isRail = () => isFolded() || isNarrow.val;
 
 /** Areas whose views become a list (Advanced). An area with one view just opens it. */
 export const DRILL_AREAS = AREAS.filter((area) => area.tabs && area.tabs.length > 1);

@@ -329,7 +329,7 @@
         display: none;
     }
 }
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
     .map-line {
         padding-top: 20px;
     }

@@ -90,7 +90,7 @@
 
 /* Beside a page's list the rows of its right side (press-page.css) have a ground that reaches past the page's edge into
    the window's own: the boxes around a page end where the window's scroller does and needn't cut it. */
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
     .world-tab,
     .world-sub-content,
     .world-sub-pane,
@@ -103,7 +103,7 @@
 
 /* A short, narrow window: under the title a page's panel kept a two-row slot of its own scroll. Here the page scrolls
    as one, its title, panels and every row, so a list gets the window. (A desktop window's list holds it: frame.css.) */
-@media (max-height: 820px) and (max-width: 1023px) {
+@media (max-height: 820px) and (max-width: 899px) {
     .viewport .world-sub-pane > .tab-container {
         overflow-y: auto;
     }

@@ -28,8 +28,8 @@ const { aside, button, canvas, div, h2, img, p, span, wbr } = van.tags;
 /** How big the right side draws, from what the window gives it: the pressed thing and its choices, in steps of the game's pixels. */
 const SIZES = { tile: 2, big: 5, choice: 2 };
 /** The right side needs this much page beside the sidebar; under it, it is a sheet. */
-const SIDE_FROM = 760;
-/** Under this window height (px) a sheet draws smaller, so its fields stay over the edge. */
+const SIDE_FROM = 600;
+/** Under this window height (px) the right side draws smaller, so its fields stay over the edge. */
 const SHORT_UNDER = 640;
 /** The pictures painted in one go: one takes up to 16 ms, and a step longer than 50 ms can be felt. */
 const AT_ONCE = 2;
@@ -228,6 +228,8 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const sizes = van.state(SIZES);
     /** The list's room in px, for a page that sizes its tiles to fit. */
     const room = van.state({ width: 0, height: 0 });
+    /** Whether the page has one thing only, in a small window: it is open from the start, without its tile. */
+    const single = van.state(false);
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
     const tiles = new Map(); // id -> { node, picture, near, inView }
@@ -269,6 +271,7 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         sheet,
         sizes,
         sideWidth,
+        single,
         room,
         narrow,
         tiles,
@@ -677,7 +680,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             type: "button",
             class: "press-side__close",
             "aria-label": "Close",
-            hidden: () => press.open.val === null && !press.sheet.val,
+            hidden: () => press.single.val || (press.open.val === null && !press.sheet.val),
             onclick: () => leave(true),
         },
         Icons.Close()
@@ -685,7 +688,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     const cheats = div({ class: "press-side__cheats", "data-cheats-slot": "" });
     const side = aside(
         {
-            class: () => joinClasses("press-side", press.sheet.val && "is-sheet", !roomKept.val && "is-measuring"),
+            class: () =>
+                joinClasses(
+                    "press-side",
+                    press.sheet.val && "is-sheet",
+                    press.single.val && "is-single",
+                    !roomKept.val && "is-measuring"
+                ),
             "aria-label": name,
             hidden: () => !shows(),
             // The key that opened it is still down: focus is on its first button by then, which only a new press runs.
@@ -800,13 +809,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         }
         const width = box.clientWidth;
         const tall = window.innerHeight;
-        const sheet = width < SIDE_FROM || !window.matchMedia("(min-width: 1024px)").matches;
-        const gap = Math.round(Math.max(28, Math.min(50, width * 0.032)));
-        const wide = press.sideWidth?.(width, gap) ?? Math.max(300, Math.min(418, width * 0.264));
+        const sheet = width < SIDE_FROM || !window.matchMedia("(min-width: 900px)").matches;
+        const gap = Math.round(Math.max(22, Math.min(50, width * 0.032)));
+        const wide = press.sideWidth?.(width, gap) ?? Math.max(width < 800 ? 280 : 300, Math.min(418, width * 0.264));
         const own = Math.round(sheet ? Math.min(width, 520) : wide);
-        // The Steam game's first window is 572 px high: a sheet with big pictures there leaves its field under the edge.
-        const short = sheet && tall < SHORT_UNDER;
-        const big = short ? 2 : sheet ? 3 : own >= 400 && tall >= 880 ? 5 : tall >= 740 ? 4 : 3;
+        // The Steam game's first window is 572 px high: big pictures there leave a field under the edge.
+        const short = tall < SHORT_UNDER && (sheet || width < 900);
+        const big = press.single.val ? 5 : short ? 2 : sheet ? 3 : own >= 400 && tall >= 880 ? 5 : tall >= 740 ? 4 : 3;
         const sizes = { tile: 2, big, choice: own >= 356 && !short ? 2 : 1.5 };
         const at = JSON.stringify([sheet, own, sizes]);
         if (at !== measured) {
@@ -820,12 +829,13 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             box.style.setProperty("--press-stack-w", String(stackFor(big)[0]));
             box.style.setProperty("--press-stack-step", big >= 5 ? "30px" : big >= 3 ? "22px" : "14px");
             const roomy = own >= 400 && !sheet;
-            box.style.setProperty("--press-name", roomy ? "1.625rem" : "1.375rem");
-            box.style.setProperty("--press-head-gap", roomy ? "24px" : "18px");
+            const close = width < 900 && !sheet;
+            box.style.setProperty("--press-name", roomy ? "1.625rem" : close ? "1.1875rem" : "1.375rem");
+            box.style.setProperty("--press-head-gap", roomy ? "24px" : close ? "14px" : "18px");
             box.toggleAttribute("data-press-sheet", sheet);
             box.toggleAttribute("data-press-short", short);
             // Which numbers take the room of their − and + (press-page.css).
-            box.dataset.pressTight = own < 290 ? "all" : own < 370 ? "long" : "";
+            box.dataset.pressTight = own < 280 ? "all" : own < 370 ? "long" : "";
             stage.style.minHeight = "";
             headRoom = need = shown = cheatsTall = 0;
             stage.classList.remove("has-head-room");
@@ -833,6 +843,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
             press.sizes.val = sizes;
             keepRoom();
         }
+        // A small window's description runs over the right side too: that starts under it.
+        const words = width < 900 && !sheet && box.querySelector(".account-tab-header__desc");
+        const under = words ? words.getBoundingClientRect().bottom - box.getBoundingClientRect().top - 12 : 0;
+        box.style.setProperty("--side-from", `${Math.max(24, Math.round(under))}px`);
         // A sheet leaves the sidebar in reach.
         if (sheet) box.style.setProperty("--press-left", `${Math.round(box.getBoundingClientRect().left)}px`);
         const now = scrollerOf();
@@ -860,7 +874,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     // things need more, all the cheats leave free. That is settled from the things measured, before the cheats come up,
     // never by the one pressed, or the cheats would move under it.
     const lowest = () => {
-        if (press.sheet.rawVal) return Infinity;
+        // In a small window all of the pressed thing shows, and the side scrolls to its cheats.
+        if (press.sheet.rawVal || page().clientWidth < 900) return Infinity;
         const part = Math.round(side.clientHeight * LOWEST);
         return need > part ? Math.min(need, Math.max(part, side.clientHeight - cheatsTall - FOOT)) : part;
     };
@@ -931,8 +946,9 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         const mine = ++asked;
         requestAnimationFrame(() => {
             if (mine !== asked) return;
-            const ids = visible(side) && !press.sheet.rawVal ? usual() : [];
-            if (!ids.length && !press.sheet.rawVal) return;
+            const alone = press.single.rawVal;
+            const ids = visible(side) && !press.sheet.rawVal && !alone ? usual() : [];
+            if (!ids.length && !press.sheet.rawVal && !alone) return;
             const next = () => {
                 if (mine !== asked) return;
                 if (ids.length) measureThings(ids.splice(0, MEASURED_AT_ONCE));
@@ -988,7 +1004,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     document.addEventListener("keydown", (e) => (typed = e.key === "Escape" ? e.target.value : null), true);
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || e.defaultPrevented || !visible(side)) return;
-        if (press.open.rawVal === null && !press.all.rawVal) return;
+        if (press.single.rawVal || (press.open.rawVal === null && !press.all.rawVal)) return;
         if (!side.contains(e.target) && !list.contains(e.target) && e.target !== document.body) return;
         if (typed !== undefined && e.target.value !== typed) return;
         e.preventDefault();

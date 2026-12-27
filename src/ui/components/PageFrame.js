@@ -1,5 +1,5 @@
 /**
- * The desktop window's frame (1024 px and up): the page stands still and its list holds the window.
+ * The desktop window's frame (900 px and up: the Steam game opens at 960): the page stands still and its list holds the window.
  *
  * - One bar over every view: the page's own picture, title and buttons stand on the search's row (`PageBar`), and its
  *   description becomes one quiet line under them. A narrower window keeps the search on its own and the page's top in
@@ -20,12 +20,13 @@ import { VIEWS } from "../state/constants.js";
 import { openPagePane, openView } from "../menu/openPage.js";
 import { searchHits } from "../menu/pageSearch.js";
 import { SIDE } from "./SystemCheats.js";
+import { isRail, isSmall } from "./MenuLevels.js";
 import { PageLight } from "./PageLight.js";
 import { LIST_SCROLLERS, listOf, standHeads } from "./standingHeads.js";
 
 const { div } = van.tags;
 
-const DESKTOP = "(min-width: 1024px)";
+const DESKTOP = "(min-width: 900px)";
 // In rem: a list page, a table page, and a list whose rows run in two columns (its narrowest and widest).
 const LIST = 48;
 const TABLE = 60;
@@ -59,7 +60,7 @@ export const pageRoom = pageLight.element;
  * The search's row: on a desktop window the open view's title leads it, then its buttons, then the search, whose
  * answers (`panel`) hang from the row.
  */
-export const PageBar = ({ bar, panel }, close) => {
+export const PageBar = ({ bar, panel }, close, listLine) => {
     const lead = div({ class: "page-bar__lead" });
     const tail = div({ class: "page-bar__tail" });
     const row = div(
@@ -75,6 +76,7 @@ export const PageBar = ({ bar, panel }, close) => {
     let docked = null;
     const putBack = () => {
         const { header, icon, words, actions } = docked;
+        row.after(listLine);
         raise();
         if (icon) header.prepend(icon);
         header.querySelector(".account-tab-header__main").prepend(...words);
@@ -103,6 +105,13 @@ export const PageBar = ({ bar, panel }, close) => {
     // Looked up each time: a page's total can be another node after a read.
     let searchWidth = 0;
     const lowered = () => docked.header.querySelector(".account-tab-header__main > .amount-left");
+    // In a small window with the sidebar folded, the line that opens its list is an arrow beside the page's title.
+    const placeLine = () => {
+        const title = isSmall.val && isRail() ? lead.querySelector(".account-tab-header__title") : null;
+        listLine.toggleAttribute("data-in-bar", Boolean(title));
+        if (title ? title.nextElementSibling !== listLine : listLine.previousElementSibling !== row)
+            (title ?? row).after(listLine);
+    };
     const raise = () => {
         const total = lowered();
         if (total) lead.querySelector(".account-tab-header__title").after(total);
@@ -280,6 +289,7 @@ export const PageBar = ({ bar, panel }, close) => {
         const box = openBox(view);
         const header = [...box.querySelectorAll(".account-tab-header")].find(shown) ?? null;
         dock(desktop ? header : null);
+        placeLine();
         viewport.classList.toggle("pages-frame", desktop);
         const container =
             box === view ? null : [...box.children].find((node) => node.classList.contains("tab-container"));
@@ -341,6 +351,8 @@ export const PageBar = ({ bar, panel }, close) => {
         store.app.menuPage;
         store.app.menuWorld;
         searchHits.val;
+        isRail();
+        isSmall.val;
         soon();
     });
     scrollFromAnywhere();

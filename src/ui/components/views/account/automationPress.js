@@ -67,6 +67,11 @@ import { TabbedList } from "./tabShared.js";
 
 const { div, h2, img, p, span } = van.tags;
 
+// The Steam game's first window is 960 px wide.
+const smallQuery = window.matchMedia("(max-width: 1023px)");
+const isSmall = van.state(smallQuery.matches);
+smallQuery.addEventListener("change", (e) => (isSmall.val = e.matches));
+
 /** The room for a thing's picture: as tall for all of them, and as wide as its tile allows up to this. */
 const TILE = [116, 72];
 const SMALL = [40, 40];
@@ -966,8 +971,32 @@ export const AutomationPress = ({
               )
             : PressAll(press, sheetWord)
     );
+    // One thing alone, beside a small window's page: no tile to press, it is open with the automation's own switch over
+    // its settings, its picture where the tiles would be.
+    van.derive(() => {
+        const all = page.all();
+        const alone = isSmall.val && !press.sheet.val && views.length === 1 && all.length === 1 ? all[0].tile : null;
+        press.single.val = alone !== null;
+        if (alone !== null && press.open.val !== alone) press.open.val = alone;
+    });
+    const putMain = (box) => {
+        const own = box?.querySelector(".press-lines > .press-switch");
+        if (own) own.before(views[0].main);
+    };
+    const detail = (tile) => {
+        const node = page.detail(tile);
+        if (page.all().length !== 1) return node;
+        const own = node.querySelector(".press-switch");
+        // On, the thing's own switch says the same as the automation's.
+        const wasOn = !page.all()[0].bare?.();
+        van.derive(() => own && (own.hidden = press.single.val && wasOn));
+        if (press.single.rawVal) own?.before(views[0].main);
+        node.append(div({ hidden: () => !press.single.val }, LastDone(views[0].tab.entries)));
+        return node;
+    };
     van.derive(() => {
         const sheet = press.sheet.val;
+        if (press.single.val) return void putMain(page.side);
         for (const view of views)
             if (sheet) view.over.append(view.main);
             else view.rest.insertBefore(view.main, view.rest.children[3]);
@@ -1000,9 +1029,10 @@ export const AutomationPress = ({
         list,
         name,
         rest: div(...views.map(({ rest }) => rest)),
-        detail: page.detail,
+        detail,
     });
     page.side = side;
+    van.derive(() => list.toggleAttribute("data-single", press.single.val));
     return PressFrame({
         reads: what,
         pictures: page.pictures,
