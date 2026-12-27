@@ -20,7 +20,7 @@
 }
 /* A long name takes as many lines as it needs, never a cut; set as tight as in wide tiles, the longest word is whole. */
 .upgrades-page .press-tile__name.press-tile__name {
-    -webkit-line-clamp: none;
+    -webkit-line-clamp: initial;
     letter-spacing: -0.01em;
 }
 /* What the page has besides: small tiles, each over one and a half of the grid's. */

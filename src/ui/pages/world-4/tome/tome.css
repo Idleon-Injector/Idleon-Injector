@@ -13,7 +13,7 @@
     height: 40px;
 }
 .viewport .tome-page .press-tile__name {
-    -webkit-line-clamp: none; /* the end of a name says what it counts ("in Seconds") */
+    -webkit-line-clamp: initial; /* the end of a name says what it counts ("in Seconds") */
 }
 .tome-page .page-picture {
     display: flex;

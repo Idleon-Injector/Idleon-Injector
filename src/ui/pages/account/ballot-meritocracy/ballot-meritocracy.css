@@ -15,7 +15,7 @@
 }
 /* A bonus without a short name shows its whole sentence. */
 .votes-page .press-tile .press-tile__name {
-    -webkit-line-clamp: none;
+    -webkit-line-clamp: initial;
 }
 /* Without pictures the words stand on a line of their own, which every tile keeps free. */
 .votes-page.no-pictures .press-tile__note {
