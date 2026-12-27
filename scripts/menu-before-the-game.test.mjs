@@ -32,9 +32,11 @@ const helpers = {
 };
 const accessors = await importRepo("src/cheats/api/stateAccessors.js");
 Object.assign(helpers, {
-    readGamePath: accessors.readPath,
-    readGamePaths: accessors.readPaths,
-    readComputedValue: accessors.readComputed,
+    readGamePath: accessors.onceReady(accessors.readPath),
+    readGamePaths: accessors.onceReady(accessors.readPaths),
+    readGameEntries: accessors.onceReady(accessors.readEntries),
+    readComputedValue: accessors.onceReady(accessors.readComputed),
+    readComputedValues: accessors.onceReady(accessors.readComputedMany),
 });
 // The rows a few cheats add from the game's own lists, which the pretend game lacks, aren't this test's matter.
 for (const cheat of Object.values((await importRepo("src/cheats/core/registration.js")).cheats))
@@ -56,6 +58,19 @@ const Runtime = {
 const client = Object.assign(new EventEmitter(), { Runtime });
 const router = new TinyRouter();
 setupApiRoutes(router, "context", client, { cheatConfig: {}, startupCheats: [], injectorConfig: {} });
+
+test("a page read before anyone is logged in says so, not what the read tripped over", async () => {
+    for (const [url, body] of [
+        ["/api/game/gga/read", { path: "OptionsListAccount" }],
+        ["/api/game/gga/read-many", { paths: ["Lv0", "Money"] }],
+        ["/api/game/gga/read-entries", { rootPath: "PlayerDATABASE.h", keys: ["Ann"], fields: ["Lv0"] }],
+        ["/api/game/computed/read", { namespace: "farming", name: "field" }],
+        ["/api/game/computed/read-many", { namespace: "farming", name: "field", argSets: [[0], [1]] }],
+    ]) {
+        const { body: answer } = await request(router, "POST", url, body);
+        assert.equal(answer.error, "The game isn't ready. Log in if you haven't.", url);
+    }
+});
 
 test("a menu open before the game is ready gets its cheats once it is, and the console shows no line", async (t) => {
     const server = createServer();

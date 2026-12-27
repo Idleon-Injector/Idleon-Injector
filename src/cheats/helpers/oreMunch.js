@@ -6,8 +6,10 @@
  */
 
 import { cList, events } from "../core/globals.js";
+import { characterInPlay } from "./wardrobe/perfect.js";
 
 export const oreMunchFoods = () => {
+    characterInPlay(); // the menu's functions aren't there on the character screen
     const munch = (...args) => events(189)._customBlock_OreMunch(...args);
     const comma = (n) => events(189)._customBlock_CommaNotation(n);
     const notate = (n, how) => events(124)._customBlock_NotateNumber(n, how);
