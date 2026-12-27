@@ -1,5 +1,6 @@
 import { fetchMobFrames } from "../../../../services/api.js";
 import { art } from "../../../../services/gamePictures.js";
+import { readCanvas } from "../../../../utils/index.js";
 import { MonsterPicture } from "./MonsterPicture.js";
 
 /*
@@ -12,10 +13,8 @@ const stills = new Map();
 const stillOf = (key) => {
     const picture = art.get(`mob:${key}`);
     if (!picture || stills.has(key)) return picture && stills.get(key);
-    const cell = document.createElement("canvas");
-    cell.width = picture.width;
-    cell.height = picture.height;
-    cell.getContext("2d", { willReadFrequently: true }).drawImage(
+    const cell = readCanvas(picture.width, picture.height, "out");
+    cell.getContext("2d").drawImage(
         picture.image,
         picture.x,
         0,

@@ -13,7 +13,7 @@
 import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage } from "../../../components/views/account/components/UpgradesPage.js";
 import { cleanName, linesOf, toInt } from "../../../components/views/account/accountShared.js";
 
@@ -48,8 +48,8 @@ const pictureAt = (index, level) => {
     const key = `${own}@${at}`;
     if (!art.get(key)) {
         const { width, height } = pic;
-        const image = Object.assign(document.createElement("canvas"), { width, height });
-        const pen = image.getContext("2d", { willReadFrequently: true });
+        const image = readCanvas(width, height);
+        const pen = image.getContext("2d");
         pen.drawImage(pic.image, pic.x, 0, width, height, 0, 0, width, height);
         const pixels = pen.getImageData(0, 0, width, height);
         for (let i = 0; i < pixels.data.length; i += 4)

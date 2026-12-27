@@ -338,27 +338,25 @@ const askGame = ({ pictures }) => {
         globalThis.document.createElement = (name) => {
             const node = realCreate(name);
             if (name !== "canvas") return node;
-            // A strip is read whole (`strip`: its hats, 100 px each) and cut up, then painted on one sheet and cut up again
-            // (`hats`: which stands where on it, by its left edge).
-            let strip = null;
-            const hats = {};
+            // A canvas holds a strip (`strip`: its hats, 100 px each) or one hat out of one.
             node.getContext = () => ({
                 drawImage: (source, x, ...rest) => {
-                    if (hatStrips.has(source.src)) strip = hatStrips.get(source.src).slice(-x / 100);
-                    node.hat = source.hat;
-                    hats[rest.length === 3 ? x : 0] = node.hat;
+                    const strip = hatStrips.get(source.src) ?? source.strip;
+                    const cutOut = rest.length > 3 && strip?.[Math.floor(x / 100)];
+                    node.strip = cutOut ? null : strip?.slice(-x / 100);
+                    node.hat = cutOut || source.hat;
                 },
-                putImageData: (pixels, x) => (node.hat = pixels.strip?.[Math.floor(-x / 100)] ?? pixels.hats[-x]),
+                putImageData: () => {},
                 // The tall hat fills its picture; the others fill the middle 10x6 of theirs.
                 getImageData: (x, y, w, h) => {
                     const data = new Uint8ClampedArray(w * h * 4);
                     for (let py = 0; py < h; py++)
                         for (let px = 0; px < w; px++) {
                             const at = px % 100;
-                            const full = strip?.[Math.floor(px / 100)] === hat(12) && at < 4;
+                            const full = node.strip?.[Math.floor(px / 100)] === hat(12) && at < 4;
                             if (full || (at >= 5 && at < 15 && py >= 2 && py < 8)) data[(py * w + px) * 4 + 3] = 255;
                         }
-                    return { data, strip, hats };
+                    return { data };
                 },
                 clearRect: () => {},
             });

@@ -88,25 +88,20 @@ const askGame = ({ pictures = true, town = [], missing = [], blank = [], gate = 
         const node = real.create(name);
         if (name !== "canvas") return node;
         // The menu's own pictures are cut in between, nameless and never blank.
-        // A strip is read whole (`strip`: its things, 10 px each) and cut up, then painted on one sheet and cut up again
-        // (`things`: what stands where on it, by its left edge).
-        let strip = null;
-        const things = {};
+        // A canvas holds a strip (`strip`: its things, 10 px each) or one thing out of one.
         node.getContext = () => ({
             drawImage: (source, x, ...rest) => {
-                const cutOut = rest.length > 3 && strips.get(source.src)?.[x / 10]; // one picture straight out of a strip
-                if (!cutOut && strips.has(source.src)) strip = strips.get(source.src).slice(-x / 10);
+                const strip = strips.get(source.src) ?? source.strip;
+                const cutOut = rest.length > 3 && strip?.[Math.floor(x / 10)];
+                node.strip = cutOut ? null : strip?.slice(-x / 10);
                 node.thing = cutOut || source.thing;
-                things[rest.length === 3 ? x : 0] = node.thing;
             },
             getImageData: (x, y, w, h) => ({
                 data: new Uint8ClampedArray(w * h * 4).map((_, i) =>
-                    blank.includes(strip?.[Math.floor(((i >> 2) % w) / 10)]?.split(":")[1]) ? 0 : 255
+                    blank.includes(node.strip?.[Math.floor(((i >> 2) % w) / 10)]?.split(":")[1]) ? 0 : 255
                 ),
-                strip,
-                things,
             }),
-            putImageData: (pixels, x) => (node.thing = pixels.strip?.[Math.floor(-x / 10)] ?? pixels.things[-x]),
+            putImageData: () => {},
             clearRect: () => {},
             fillRect: () => {},
         });

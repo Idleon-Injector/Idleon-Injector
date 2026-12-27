@@ -11,7 +11,7 @@ import { shownBySearch } from "../../../menu/pageSearch.js";
 import { gga, readCList } from "../../../services/api.js";
 import { captureGesture } from "../../../services/changeLog.js";
 import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.js";
-import { toIndexedArray } from "../../../utils/index.js";
+import { readCanvas, toIndexedArray } from "../../../utils/index.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
     cleanName,
@@ -42,7 +42,7 @@ import {
     useTiles,
 } from "../../../components/views/account/components/PressParts.js";
 
-const { canvas, div, img, span } = van.tags;
+const { div, img, span } = van.tags;
 const STATUS_PATH = "BribeStatus";
 const idAt = (index) => `bribe-${index}`;
 
@@ -58,8 +58,8 @@ const letterArt = (kind, paid, width) => {
     const mark = paid ? art.get("bribe:W") : null;
     if (!letter) return (void artReady.val, NOTHING);
     return paintAt(`letter|${kind}|${Boolean(mark)}`, width, LETTER[1], () => {
-        const box = canvas({ width, height: LETTER[1] });
-        const pen = box.getContext("2d", { willReadFrequently: true });
+        const box = readCanvas(width, LETTER[1], "source");
+        const pen = box.getContext("2d");
         const put = (from, to, w) => pen.drawImage(letter.image, letter.x + from, 0, w, 80, to, 0, w, 80);
         const gone = LETTER[0] - width;
         put(0, 0, POSTMARK - gone);
