@@ -280,8 +280,26 @@ const switchThingsOn = async (cheat, entry = null) => {
     }
 };
 
-/** An automation turned on elsewhere than with its own switch (a pinned cheat's row): its things as its own switch does. */
-export const switchOnThings = async (cheat) => hasThings(cheat) && inTurn(() => switchThingsOn(cheat));
+/**
+ * An automation the player switched elsewhere (a pinned cheat's row, a pin in the game's bar), which runs or stopped
+ * already: the rest of what its own switch does, whether it starts with the game and its things. Only while the game has
+ * it that way: a newer press does its own part, and any page can put the menu in a frame and say a pin was pressed.
+ */
+export const switchedOutside = (cheat, on) =>
+    inTurn(async () => {
+        const isSo = async () => (await findAutomation(cheat))?.on === on;
+        const notSaved = () => {
+            throw new Error(`It's ${on ? "on" : "off"} now, but couldn't be saved.`);
+        };
+        if (!(await isSo().catch(notSaved))) return false;
+        try {
+            await changeStartup(cheat, on).catch(notSaved);
+            return on && (await switchThingsOn(cheat));
+        } catch (error) {
+            if (await isSo().catch(() => true)) throw error;
+            return false;
+        }
+    });
 
 const findAutomation = async (cheat) =>
     (await readAutomations()).find((automation) => automation.cheat === cheat) ?? null;
@@ -1056,6 +1074,10 @@ export const AutomationStats = (parts) =>
         )
     );
 
+// Whether a cheat is on, as the game last told the menu. App.js hands it over: the pages load without the store.
+let isCheatOn = () => false;
+export const followCheats = (isOn) => (isCheatOn = isOn);
+
 /**
  * What every system's automation tab shares: the entries of its automations (`cheats`, one state each, in `entries`)
  * with their switch rows in `switches`, and the tab's read as a step. `read(automation, cheatConfig)` is the tab's own
@@ -1113,7 +1135,8 @@ export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = f
     };
     readWhileRunning({
         nodes: [switches, ...shownIn],
-        running: () => always || entries.some((entry) => entry.val?.on),
+        // One a pin turned on (the game's own bar) is on in the cheat states before this page has read it.
+        running: () => always || entries.some((entry) => entry.val?.on) || cheats.some(isCheatOn),
         busy: () => loading.val,
         // Not afterSave's tolerant read: with no save to explain it, a game that didn't answer is said.
         read: () =>

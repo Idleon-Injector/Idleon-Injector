@@ -254,14 +254,6 @@ test("the Overview takes back 'with all' and 'nothing in it is' once another pag
     assert.doesNotMatch(line(), /nothing in it is/);
 });
 
-test("a cheat with nothing to fill doesn't wait for the pages' queue", async () => {
-    let release;
-    const ahead = ui.inTurn(() => new Promise((resolve) => (release = resolve)));
-    assert.equal(await Promise.race([ui.switchOnThings("wide talents"), kit.settle(200).then(() => "waits")]), false);
-    release();
-    await ahead;
-});
-
 test("Gem shop, Outposts and Pets: turned on, nothing in them goes on", async () => {
     await set({ gemshop: [], outposts: [], pets: [] });
     for (const [name, label] of [
