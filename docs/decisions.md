@@ -483,8 +483,9 @@ Monitor's WebSocket (a listed exception for its own feature). A one-click restor
 shows the game picks it up on reload.
 
 Trade-off: a copy waits up to 30 seconds in the page, so closing the game right after a save can lose that copy.
-A copy is only compared or restored while the character it was taken on is in play. Restored values of characters
-not in play reach the cloud only once each is played.
+A copy is only compared or restored while the character it was taken on is in play. A restore ends with a cloud save
+(`window.saveNow`), or says to keep the game open. The game's cloud save leaves out most of a character not in play, so
+what was written there is added to it by the game's own entries ([other characters](../src/cheats/core/otherCharacters.js)).
 
 Source: [save copies](../src/modules/saveCopies.js), [routes](../src/modules/server/routes/saveCopies.js),
 [game side](../src/cheats/core/saveCopy.js).
