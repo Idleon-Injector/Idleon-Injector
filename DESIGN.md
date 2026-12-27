@@ -307,7 +307,8 @@ game's.
       goes only while the pointer isn't on Home's lists.
     - **No cloud save** for 10 minutes of play is the same line under it, without a button: "No cloud save for 12 min."
       and the reason in grey. It comes and goes only as Home opens.
-    - **Automations** that are on, its count beside the title, in the menu's order, which nothing changes: a 75 px
+    - **Automations** that are on, its count beside the title with "start with the game" (their switch is their
+      Autostart; "16 on, 15 start with the game" with one that can't), in the menu's order, which nothing changes: a 75 px
       picture, the name, the switch, and under the name what it last did and when ("Bought Oil Barrel, 20 min ago"). One
       that did nothing yet says what it does, in grey; one that waits says so in the same grey; only one that fails now
       is red ("Problem: …"). The lines follow the game while Home is open, each on its own: the list isn't drawn again.
@@ -331,7 +332,8 @@ game's.
   (`menu/automations.js`). Until the game gives a picture, a line icon holds its room. _test (cheat-pictures)_
 - **Every cheat row has a pin and Autostart** (a page's cheats panel, the Cheats area, Home; its Cheats have no pin):
   their rooms are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so
-  nothing moves. On a touch screen both wait behind the row's "…".
+  nothing moves. On a touch screen both wait behind the row's "…". The pin takes presses in at least 36 px each way,
+  up to Autostart's room and the switch's, though its picture is 17. _test (home-lists)_
     - **Autostart** is a drawn box with its word: ticked in lavender, the cheat turns on each time the injector starts.
       It is the config file's startup list. A cheat that starts by itself but is off now keeps its Autostart in sight. A
       cheat with a value starts with the one in its field. A dangerous cheat isn't offered it, but one already in the

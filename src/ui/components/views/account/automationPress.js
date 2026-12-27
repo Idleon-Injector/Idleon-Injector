@@ -286,7 +286,7 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
             const sizes = ids.val.map((id) => art.get(pictureOf(things.get(`${key}/${id}`) ?? {}))).filter(Boolean);
             const at = (side) =>
                 sizes.map((pic) => pic[side]).sort((a, b) => a - b)[Math.floor((sizes.length - 1) * 0.9)];
-            return sizes.length ? stepFor([at("width"), at("height")], ...own.val) : null;
+            return sizes.length ? Math.max(1, stepFor([at("width"), at("height")], ...own.val)) : null;
         });
         const paint = (thing) => {
             const now = pictureOf(thing);
@@ -295,10 +295,8 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
             const wanted = thing.scale ?? scaleNow.val;
             const [width, height] = own.val;
             const fits = pic ? stepFor([pic.width, pic.height], width, height) : wanted;
-            // Wider than its tile even at the game's size: drawn smaller, not cut.
-            if (pic && thing.whole && fits === 1)
-                return pictureIn(now, own.val, Math.min(1, width / pic.width, height / pic.height));
-            return pictureIn(now, own.val, wanted && Math.min(wanted, fits));
+            // Bigger than its tile even at the game's size: its empty edge goes first (pictureIn's own).
+            return pictureIn(now, own.val, fits < 1 ? null : wanted && Math.min(wanted, fits));
         };
         const node = BoxGrid({
             box: () => own.val,

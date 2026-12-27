@@ -1623,7 +1623,7 @@
 @media (min-width: 900px) and (max-width: 1023px) {
     /* All of every name: a line more, never a cut. */
     .viewport .press-page [data-narrow-tiles] .press-tile__name {
-        -webkit-line-clamp: none;
+        -webkit-line-clamp: initial;
     }
     /* A pick over the list (Pets' Follower) ends where the list does. */
     .viewport .press-page:not([data-press-sheet]) [data-strip] .account-page-toolbar > .character-picker {

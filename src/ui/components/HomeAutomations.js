@@ -2,7 +2,8 @@
  * Home's automations: every one that is on, big, in the menu's own order: its picture, its name, its switch at the end of
  * its column, and under the name what it last did and when, or in grey what it does. One that waits says so in that same
  * line; only one that fails now is red. The name and the picture lead to its page. One switched off here stays in its
- * place until the player leaves Home, so it's easily switched on again.
+ * place until the player leaves Home, so it's easily switched on again. The title says that they start with the game: a
+ * switch turns one on now and at every start, so they need no Autostart.
  */
 
 import van from "../vendor/van-1.6.0.js";
@@ -46,6 +47,7 @@ export const HomeAutomations = ({ load, settled }) => {
     const kept = new Set(); // switched off here
     const grid = div({ class: "home-grid" });
     const count = van.state(null); // how many are on; null until the game was read
+    const atStart = van.state(0); // how many of those start by themselves (Sushi Auto Play can't)
     const rows = van.state(0);
     const failed = van.state(false);
 
@@ -125,7 +127,9 @@ export const HomeAutomations = ({ load, settled }) => {
             const { node } = shown.get(automation.cheat);
             if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
         });
-        count.val = list.filter(({ on }) => on).length;
+        const running = list.filter(({ on }) => on);
+        count.val = running.length;
+        atStart.val = running.filter(({ startup }) => startup).length;
         rows.val = list.length;
     };
     const read = async () => {
@@ -183,12 +187,18 @@ export const HomeAutomations = ({ load, settled }) => {
         show([...shown.values()].map(({ entry }) => entry.rawVal).filter(({ on }) => on));
     });
 
+    const summary = () => {
+        const [on, starts] = [count.val, atStart.val];
+        if (!on) return "";
+        if (!starts) return `${on} on`;
+        return `${on} on, ${starts < on ? `${starts} ` : ""}${starts === 1 ? "starts" : "start"} with the game`;
+    };
     const all = section(
         { class: "home-automations", "aria-label": "Automations" },
         div(
             { class: "account-section__header" },
             span({ class: "account-section__title" }, "Automations"),
-            span({ class: "account-section__meta" }, () => (count.val ? `${count.val} on` : ""))
+            span({ class: "account-section__meta" }, summary)
         ),
         grid,
         div(

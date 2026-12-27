@@ -113,6 +113,13 @@ test("a message from another window doesn't hide the stand-in Close", () => {
     assert.equal(ready(), false);
 });
 
+test("what the menu brings into view doesn't leave the menu 16 px up", () => {
+    const under = find(container, (node) => node.className === "cheat-under");
+    const at = { scrollTop: 16, scrollTo: (left, top) => (at.scrollTop = top) };
+    under.listeners.scroll({ target: at });
+    assert.equal(at.scrollTop, 0);
+});
+
 const CLOSED = "idleon-injector:closed";
 
 test("a menu closed on the game's side is told so, however it was closed, and one opened again isn't", () => {
