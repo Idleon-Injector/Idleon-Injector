@@ -120,6 +120,18 @@ export function resolveWatchablePath(path) {
     return { target, prop, original };
 }
 
+const HAXE_KEYS = ["__id__", "hx__closures__"];
+const withoutHaxeKeys = (key, value) => (HAXE_KEYS.includes(key) ? undefined : value);
+/**
+ * A game value as JSON. Haxe numbers the maps it hands to a closure (`__id__`), which is no data: with it, a map written
+ * back (an Undo) isn't known as one (see gameValue), and one the game numbered since looks changed.
+ */
+export const plainJson = (value) => {
+    const text = JSON.stringify(value);
+    // A filter runs once per value: only for what has such a key.
+    return HAXE_KEYS.some((key) => text?.includes(`"${key}"`)) ? JSON.stringify(value, withoutHaxeKeys) : text;
+};
+
 /**
  * Read a game value by dot/bracket path string.
  * @param {string} path - Path like "gga.StampLevel" or "gga.StampLevel[0][3]"
@@ -133,7 +145,7 @@ export function readPath(path) {
     // CDP returnByValue cannot serialize Haxe arrays/objects directly — they come
     // back as {}. JSON round-trip coerces them into plain serializable values.
     try {
-        const value = JSON.parse(JSON.stringify(raw));
+        const value = JSON.parse(plainJson(raw));
         return { value };
     } catch {
         return { value: raw };
@@ -297,7 +309,7 @@ export function writePaths(writes = []) {
         const keys = value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
         const read = keys.length > 0 && keys.every((key) => /^\d+$/.test(key)) ? Object.assign([], value) : value;
         // A missing value reads as null, as it does in the check's answer (JSON has no undefined).
-        return JSON.stringify(read ?? null) === JSON.stringify(expect ?? null);
+        return plainJson(read ?? null) === plainJson(expect ?? null);
     };
     // An entry without `expect` was planned from the same read as the batch's guarded ones (Star Signs: the claims
     // and their points balance, #158), so it is written only when every guard holds, checked before any write.

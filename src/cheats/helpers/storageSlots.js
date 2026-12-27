@@ -8,6 +8,7 @@
  */
 
 import { cList, events, gameContext, gga, itemDefs } from "../core/globals.js";
+import { plainJson } from "../utils/pathResolver.js";
 import { characterInPlay } from "./wardrobe/perfect.js";
 import { unreleasedItems } from "./wardrobe/planner.js";
 
@@ -129,8 +130,11 @@ export function takeSlots(remove, { chestWaits = false } = {}) {
     gga.InventorySlotsOwned = Math.min(gga.InventorySlotsOwned, inventorySize(gga.InvBagsUsed));
 }
 
-/** Open the slots a used bag or chest adds, as the game does: new sizes, the slots unlocked, a chest past 480 longer. */
-function openSlots() {
+/**
+ * Open the slots a used bag or chest adds, as the game does: new sizes, the slots unlocked, a chest past 480 longer.
+ * Also what a page's change to the used maps, and its Undo, end with: the sizes are this session's, not the save's.
+ */
+export function openSlots() {
     gga.ChestSlotsOwned = chestSize();
     gga.InventorySlotsOwned = inventorySize(gga.InvBagsUsed);
     while (gga.ChestOrder.length < 24 * Math.ceil(gga.ChestSlotsOwned / 24)) {
@@ -386,7 +390,8 @@ export function addableItems() {
 
 /**
  * The chest, or `character`'s inventory (the one in play's is the game's own), with the slots the game takes items in
- * now: the chest's and the one in play's from their last load (see takeSlots); another character's from its bags, as
+ * now: the chest's and the one in play's from their last load (see takeSlots), fewer once a restored backup took bags or
+ * chests away; another character's from its bags, as
  * the game works it out when it loads, since a bag switched on here opens its slots at once (see openSlots).
  * `locks`: the inventory slots the player locked in the game (1), which nothing here changes; the chest has none.
  * `path`: where the game keeps the three lists, for a page that writes an amount.
@@ -399,7 +404,7 @@ function holder(kind, character) {
             order: gga.ChestOrder,
             quantity: gga.ChestQuantity,
             map: gga.ChestMap,
-            size: Number(gga.ChestSlotsOwned),
+            size: Math.min(gga.ChestSlotsOwned, chestSize()),
             locks: [],
         };
     }
@@ -411,7 +416,7 @@ function holder(kind, character) {
         order: player.InventoryOrder,
         quantity: player.ItemQuantity,
         map: player.ItemMap,
-        size: player === gga ? Number(gga.InventorySlotsOwned) : inventorySize(player.InvBagsUsed),
+        size: Math.min(player === gga ? gga.InventorySlotsOwned : Infinity, inventorySize(player.InvBagsUsed)),
         locks: player.LockedSlots ?? [],
     };
 }
@@ -552,9 +557,9 @@ const CHEST_PAGE = 24;
  * player's yet (a bag, chest or pack opens them): the rest of an inventory, and of the chest's last page or as far as
  * items wait there (see takeSlots). `locked`: the slots the player locked in the game. `limits`: the most one slot
  * holds, by item type (null: the game's own number is broken). `paths`: where the game keeps the slots' items, amounts
- * and locks. `owner` is whose inventory this is: the one asked for, or the one in play when it's gone. `undo`: what
- * undoRemove can put back here ([{ id, slot, item, amount, put }], the newest last; `put` is what changeSlotItem put in
- * its place), so a page whose answer got lost knows what was done.
+ * and locks. `owner` is whose inventory this is: the one asked for, or the one in play when it's gone. `account`: its
+ * first character, which tells it from another. `undo`: what undoRemove can put back here, of what the typed commands took
+ * out ([{ id, slot, item, amount, put }], the newest last; `put` is what changeSlotItem put in its place).
  *
  * @param {"bags" | "chests"} kind
  * @param {string} [asked]
@@ -575,6 +580,7 @@ export function storageSlots(kind, asked) {
     return {
         owner,
         inPlay,
+        account: gga.GetPlayersUsernames[0],
         characters: gga.GetPlayersUsernames.filter((name) => name in gga.PlayerDATABASE.h),
         size,
         slots,
@@ -682,6 +688,12 @@ export function changeSlotItem(kind, slot, seen, item, amount, character) {
 export function undoRemove(id = waiting().pop()?.id) {
     const was = waiting().find((entry) => entry.id === id);
     if (!was) throw new Error("Nothing to put back.");
+    const back = putItemBack(was);
+    removed.splice(removed.indexOf(was), 1);
+    return back;
+}
+
+function putItemBack(was) {
     const { kind, owner, item, amount, stats } = was;
     const at = holder(kind, owner);
     const isSame = isItem(at.order[was.slot]) && at.order[was.slot] === was.put?.item;
@@ -695,7 +707,6 @@ export function undoRemove(id = waiting().pop()?.id) {
     );
     if (free === undefined) throw new Error(`No room in ${at.where}. Empty a slot, then try again.`);
     setSlot(at, free, item, amount, stats);
-    removed.splice(removed.indexOf(was), 1);
     return { name: described(item).name, where: at.where, slot: free };
 }
 
@@ -715,4 +726,122 @@ export function fillSlot(kind, slot, item, amount, character) {
     if (isItem(at.order[slot])) throw new Error("That slot isn't empty any more.");
     setSlot(at, slot, id, amount, newStats(id));
     return { name, where: at.where };
+}
+
+const CHANGES = {
+    on: useStorageItem,
+    off: dropStorageItem,
+    all: useAllStorage,
+    remove: removeSlotItem,
+    change: changeSlotItem,
+    fill: fillSlot,
+    back: putItemBack,
+};
+/**
+ * What one of the changes above would write, for Account > Storage: the page writes it, so it is in the change log with
+ * its Undo like every page's save. The change runs for real, what it left is compared with what was there, and all of
+ * it is put back, in one step of the game. So the page's changes and the commands' are the same code, refusals included.
+ *
+ * Each write has what it is (`part`: a slot's "order", "quantity" or "map", or the "used" bags or chests), its `slot`,
+ * its `owner` (null: the chest's) and the value it replaces (`expect`). A slot that gets or loses an item has all three
+ * parts, changed or not, so its Undo brings back that item with its amount and stats, or nothing.
+ *
+ * "back" puts an item back that a change took out ({ kind, owner, slot, item, amount, stats, put }, `put` being what the
+ * change left there: { item, amount, stats }), as undoRemove does. `asLeft`: the slot still holds exactly that.
+ *
+ * @param {"on" | "off" | "all" | "remove" | "change" | "fill" | "back"} what
+ * @param {...any} args - that change's own
+ * @returns {{ inPlay: string, account: string, writes: Array<object>, names: object, slot?: number, asLeft?: boolean }}
+ */
+export function planStorage(what, ...args) {
+    const inPlay = characterInPlay();
+    const players = Object.keys(gga.PlayerDATABASE.h).map((name) => ({ name, saved: gga.PlayerDATABASE.h[name].h }));
+    const rootOf = (name) => `PlayerDATABASE.h[${name}].h.`;
+    const holders = [
+        { owner: null, root: "", order: "ChestOrder", quantity: "ChestQuantity", map: "ChestMap", from: gga },
+        ...players.map(({ name, saved }) => ({
+            owner: name,
+            ...(name === inPlay ? { root: "", from: gga } : { root: rootOf(name), from: saved }),
+            order: "InventoryOrder",
+            quantity: "ItemQuantity",
+            map: "ItemMap",
+        })),
+    ].map(({ owner, root, from, ...keys }) => ({
+        owner,
+        parts: Object.entries(keys).map(([part, key]) => ({
+            part,
+            path: root + key,
+            list: from[key],
+            old: [...from[key]],
+        })),
+    }));
+    const used = [
+        { owner: null, path: "InvStorageUsed", map: gga.InvStorageUsed },
+        { owner: inPlay, path: "InvBagsUsed", map: gga.InvBagsUsed },
+        ...players.map(({ name, saved }) => ({
+            owner: name,
+            path: `${rootOf(name)}InvBagsUsed`,
+            map: saved.InvBagsUsed,
+        })),
+    ].map((one) => ({ ...one, old: { ...one.map.h } }));
+    const sizes = [gga.ChestSlotsOwned, gga.InventorySlotsOwned];
+    const undos = [...removed];
+
+    const more = {};
+    if (what === "back") {
+        const [was] = args;
+        const put = { ...was.put, mark: statsMark(was.put.stats) };
+        const { order, quantity, map } = holder(was.kind, was.owner);
+        more.asLeft =
+            order[was.slot] === put.item &&
+            Number(quantity[was.slot]) === Number(put.amount) &&
+            statsMark(map[was.slot]) === put.mark;
+        args = [{ ...was, put }];
+    }
+    const writes = [];
+    try {
+        const done = CHANGES[what](...args);
+        if (what === "back") more.slot = done.slot;
+        for (const { owner, path, map, old } of used) {
+            if (plainJson(map.h) === plainJson(old)) continue;
+            writes.push({ part: "used", owner, path, value: { h: { ...map.h } }, expect: { h: old } });
+        }
+        for (const { owner, parts } of holders) {
+            const [order] = parts;
+            order.list.forEach((item, slot) => {
+                const isNew = slot >= order.old.length;
+                const differs = ({ list, old }) =>
+                    list[slot] !== old[slot] && plainJson(list[slot]) !== plainJson(old[slot]);
+                const changed = parts.filter((part) => isNew || differs(part));
+                const hasItem = isItem(item) || (!isNew && isItem(order.old[slot]));
+                for (const { part, path, list, old } of changed.length && hasItem ? parts : changed)
+                    writes.push({
+                        part,
+                        owner,
+                        slot,
+                        path: `${path}[${slot}]`,
+                        value: list[slot],
+                        // A slot the chest didn't have yet: its Undo locks it again.
+                        ...(isNew
+                            ? { missing: { order: LOCKED, quantity: 0, map: { h: {} } }[part] }
+                            : { expect: old[slot] }),
+                    });
+            });
+        }
+        const items = writes.filter(({ part }) => part === "order").flatMap(({ value, expect }) => [value, expect]);
+        const names = Object.fromEntries(items.filter((i) => i && isItem(i)).map((i) => [i, described(i).name]));
+        // Copied now: what is put back below must not change it.
+        return JSON.parse(plainJson({ inPlay, account: gga.GetPlayersUsernames[0], writes, names, ...more }));
+    } finally {
+        for (const { list, old } of holders.flatMap(({ parts }) => parts)) {
+            list.length = old.length;
+            old.forEach((value, slot) => (list[slot] = value));
+        }
+        for (const { map, old } of used) {
+            for (const id of Object.keys(map.h)) if (!(id in old)) delete map.h[id];
+            Object.assign(map.h, old);
+        }
+        [gga.ChestSlotsOwned, gga.InventorySlotsOwned] = sizes;
+        removed.splice(0, removed.length, ...undos);
+    }
 }

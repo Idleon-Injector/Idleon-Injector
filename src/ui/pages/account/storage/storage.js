@@ -3,9 +3,10 @@
  * give them their slots, as the game's own pictures (PressPage.js).
  *
  * A pressed slot shows on the right with its amount, Change item and Remove; an empty one with the list of items to put
- * in. The game does every change itself (src/cheats/helpers/storageSlots.js) and first checks that the slot still holds
- * what the player saw. An amount is saved as one value with the same check, so one typed for an item never lands on
- * another after the game sorted. After each change, worked or not, the slots are read again.
+ * in. The game works out every change (planStorage, src/cheats/helpers/storageSlots.js) and first checks that the slot
+ * still holds what the player saw; the page saves that like any other, so it stands in History with its Undo. An amount
+ * is saved as one value with the same check, so one typed for an item never lands on another after the game sorted.
+ * After each change, worked or not, the slots are read again.
  *
  * A bag's or a chest's switch uses it without the item, or takes it back as if never used, its items moved to free
  * slots (the "bags" and "chests" cheats).
@@ -14,7 +15,8 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, searchHits, shownBySearch } from "../../../menu/pageSearch.js";
-import { executeCheatAction, readComputed } from "../../../services/api.js";
+import { fetchChanges, markChangesUndone, readComputed } from "../../../services/api.js";
+import { captureGesture, changesVersion } from "../../../services/changeLog.js";
 import { art, artReady, loadArt } from "../../../services/gamePictures.js";
 import { Icons } from "../../../assets/icons.js";
 import { formatNumber, noCommas, parseNumber } from "../../../utils/numberFormat.js";
@@ -31,6 +33,7 @@ import {
     oneAtATime,
     resolveNumberInput,
     useWriteStatus,
+    writeManyVerified,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 import { saveFailureReason } from "../../../components/views/account/autoSave.js";
@@ -56,10 +59,11 @@ import {
 } from "../../../components/views/account/components/PressPage.js";
 import { PressBlank } from "../../../components/views/account/components/PressParts.js";
 import { TabbedList } from "../../../components/views/account/tabShared.js";
+import { undoAction } from "../../../components/views/account/undo.js";
 
 const { div, h2, img, p, span } = van.tags;
 
-/** The page's tabs. `cheat`: the command a tab's changes go through, and its part of the game's answers. */
+/** The page's tabs. `cheat`: what the game calls a tab's things, bags or chests. */
 const TABS = [
     { id: "chest", label: "Chest", cheat: "chests", keywords: ["Storage chest", "Chest editor", "Items"] },
     { id: "inventory", label: "Inventory", cheat: "bags", keywords: ["Inventory editor", "Items"] },
@@ -114,10 +118,91 @@ const readAddable = async () => {
     }
 };
 
+/** What one change writes (planStorage), as the game holds things now. */
+const planOf = (what, ...args) => readComputed("storage", "plan", [what, ...args]);
+
+const isItem = (item) => Boolean(item) && !["Blank", "LockedInvSpace"].includes(item);
+/** What History says of one of a plan's writes: the slot's item with its amount, or how many are used. */
+const saysOfWrite = ({ part, owner, slot, value, expect }, { names }, all) => {
+    if (part === "used") {
+        const [name, one] = owner ? ["Bags", "bag"] : ["Storage chests", "chest"];
+        return { name, word: ({ h }) => count(Object.keys(h).length, one) };
+    }
+    // A bag's or a chest's slots, and the items that move with them, go along with its switch.
+    if (all.some((write) => write.part === "used")) return { beside: true };
+    const at = (name) => all.find((write) => write.slot === slot && write.owner === owner && write.part === name);
+    const isSame = at("order").value === at("order").expect;
+    if (part !== (isSame ? "quantity" : "order")) return { beside: true };
+    const name = `${owner ? "Inventory" : "Chest"} slot ${slot + 1}`;
+    if (isSame) return { name, picture: `item:${at("order").value}` };
+    const worded = (item, amount) =>
+        !isItem(item) ? "Empty" : Number(amount) === 1 ? names[item] : `${exact(amount)} ${names[item]}`;
+    const { expect: had, value: has } = at("quantity");
+    return {
+        name,
+        words: [
+            [expect, worded(expect, had)],
+            [value, worded(value, has)],
+        ],
+    };
+};
+/** Saves a plan as one change: all of it, or nothing when the game holds something else by then. */
+const savePlan = async (plan, after) => {
+    const { writes, inPlay, account } = plan;
+    // The game signs out and into another account without a new page: what was there isn't this one's.
+    const still = [{ path: "GetPlayersUsernames[0]", value: account }];
+    await writeManyVerified(
+        writes.map(({ path, value, expect, missing, ...write }, i) => ({
+            path,
+            value,
+            expect,
+            missing,
+            together: true,
+            // Once for all of them: they go back together.
+            ...(i === 0 && { still }),
+            says: saysOfWrite({ ...write, value, expect }, plan, writes),
+        })),
+        { character: inPlay, after }
+    ).catch((error) => {
+        throw error.results?.some((result) => result.error === "changed since") ? new Error(MOVED) : error;
+    });
+};
+
+/**
+ * What was in a holder's slots before a change here took it out, by slot, the last one each: from the change log, so an
+ * Undo in History takes it off here too. `put`: what the change left there.
+ */
+const takenOut = (actions, { owner, account }, kind) => {
+    const found = new Map();
+    const keys =
+        kind === "bags" ? ["InventoryOrder", "ItemQuantity", "ItemMap"] : ["ChestOrder", "ChestQuantity", "ChestMap"];
+    for (const { id, entries } of actions) {
+        const slot = Number(/\[(\d+)\]$/.exec(entries[0].slot)?.[1]);
+        const [order, quantity, map] = keys.map((key) => entries.find((entry) => entry.slot === `${key}[${slot}]`));
+        if (entries.length !== 3 || !order || !quantity || !map || found.has(slot)) continue;
+        if (entries.some((entry) => entry.undone || entry.waiting || entry.unsure || !entry.hasBefore)) continue;
+        if (!isItem(order.before) || (kind === "bags" && order.character !== owner)) continue;
+        if (order.still[0]?.value !== account) continue;
+        found.set(slot, {
+            id,
+            indexes: entries.map(({ index }) => index),
+            kind,
+            owner,
+            slot,
+            item: order.before,
+            amount: quantity.before,
+            stats: map.before,
+            put: { item: order.after, amount: quantity.after, stats: map.after },
+        });
+    }
+    return found;
+};
+
 /** One holder's slots with what a pressed one shows: the chest, or the shown character's inventory. */
 const createHolder = ({ tab, press, inTurn, openTab }) => {
     const { id: where, cheat: kind } = tab;
     const info = van.state(null); // the last read (storageSlots, src/cheats/helpers/storageSlots.js)
+    let taken = new Map(); // what an Undo here can put back, by slot (takenOut), as of that read
     const tiles = []; // by slot; `made` keeps those past the end, so what shows one still follows it when it's back
     const made = [];
     const shown = van.state(0); // how many of them the page has: a big chest's come a part at a time
@@ -188,12 +273,16 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
 
     // `first(next)` runs before the slots show what was read, so the right side doesn't show a step in between.
     const read = async (character, first = null) => {
-        const next = await readComputed("storage", "slots", [kind, character]);
+        const [next, { actions }] = await Promise.all([
+            readComputed("storage", "slots", [kind, character]),
+            fetchChanges(),
+        ]);
         const other = info.val && next.owner !== info.val.owner;
         const at = press.open.val?.startsWith(`${where}:`) ? Number(press.open.val.split(":")[1]) : -1;
         if (at >= next.slots.length || (other && at >= 0)) press.close();
         for (const [item, entry] of Object.entries(next.items)) items.set(item, entry);
         first?.(next);
+        taken = takenOut(actions, next, kind);
         info.val = next;
         while (tiles.length > next.slots.length) {
             press.tiles.delete(idOf(tiles.length - 1));
@@ -232,76 +321,59 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
     };
 
     /**
-     * Runs one command, then reads the slots again whether it worked or not, so they show what the game holds.
-     * `landed(now, before, failure)`: the game holds what was asked. Then no answer in time isn't a failure (the game
-     * saying no always is), and without it a good one isn't a success. `show(now)` runs once it landed, before the
-     * slots change.
+     * Runs one change, then reads the slots again whether it worked or not, so they show what the game holds.
+     * `show()` runs once it worked, before the slots change.
      */
-    const change = (command, landed, show = () => {}) =>
+    const change = (task, show = () => {}) =>
         inTurn(async () => {
-            const before = info.val;
+            const { owner } = info.val;
             let failure = null;
-            await executeCheatAction(command).catch((caught) => (failure = caught));
-            let done = false;
-            try {
-                await read(before.owner, (now) => {
-                    done = !failure?.refused && landed(now, before, failure);
-                    if (done) show(now);
-                });
-            } catch {
+            await task().catch((caught) => (failure = caught));
+            await read(owner, () => failure || show()).catch(() => {
                 throw failure ?? new Error("Couldn't read it back. Refresh.");
-            }
-            if (!done) throw failure ?? new Error("The game didn't keep it. Look again.");
+            });
+            if (failure) throw failure;
         });
-    // A slot's place in a command: its number from 1, and whose inventory it is.
-    const command = (what, slot, rest, owner) =>
-        [kind, what, slot + 1, ...rest, kind === "bags" ? owner : ""].filter(Boolean).join(" ");
+    // The writes belong to the press that asked for them, also after the game answered with the plan.
+    const save = (...asked) => {
+        const inGesture = captureGesture();
+        return planOf(...asked).then((plan) => inGesture(() => savePlan(plan)));
+    };
 
-    // What the game can put back in this holder: the one that was in a slot last, or one by its id.
-    const undoFor = (slot, { undo } = info.val) => undo.filter((was) => was.slot === slot).pop();
-    const undoOf = (id, { undo } = info.val) => undo.find((was) => was.id === id);
-    const isNew = (undo, before) => Boolean(undo) && !before.undo.some(({ id }) => id === undo.id);
-
-    const remove = (slot, { item, mark, owner }) =>
-        change(command("remove", slot, [`${item}#${mark}`], owner), (now, before) => {
-            const undo = undoFor(slot, now);
-            return isNew(undo, before) && undo.item === item && !undo.put;
-        });
+    const remove = (slot, { item, mark, owner }) => change(() => save("remove", kind, slot, `${item}#${mark}`, owner));
     const swap = (slot, { item, mark, owner }, entry, amount) =>
         change(
-            command("change", slot, [`${item}#${mark}`, entry.item, amount], owner),
-            (now, before) => {
-                const undo = undoFor(slot, now);
-                return isNew(undo, before) && undo.item === item && undo.put === entry.item;
-            },
+            () => save("change", kind, slot, `${item}#${mark}`, entry.item, amount, owner),
             () => (tiles[slot].changing.val = false)
         );
-    /** Puts back that item only, by its id: the game can have another one to put back by now. */
+    const fill = (slot, owner, entry, amount) => change(() => save("fill", kind, slot, entry.item, amount, owner));
+    /**
+     * Puts back what was in the slot: History's own Undo while the slot is as the change left it. With something else
+     * there by now the item goes in the first free one, as a change of its own.
+     */
     const putBack = (slot, was) => {
-        const isBack = (entry) => entry?.[0] === was.item;
-        const held = ({ slots }) => slots.filter(isBack).length;
+        let at = slot;
         return change(
-            `${kind} undo ${was.id}`,
-            // Without an answer it's back only when it's in a slot again: the game forgets it when it reloads.
-            (now, before, failure) => !undoOf(was.id, now) && (!failure || held(now) > held(before)),
-            (now) => {
-                if (press.open.val !== idOf(slot) || isBack(now.slots[slot])) return;
-                // Something else landed in its slot, so the game gave it the first free one.
-                const at = now.slots.findIndex((entry, i) => isBack(entry) && tiles[i]?.item.val !== was.item);
-                if (at < 0) return;
+            async () => {
+                const inGesture = captureGesture();
+                const plan = await planOf("back", was);
+                if (plan.asLeft) return undoAction(was.id);
+                // Undone in another window since this page read it: a second one would make a copy.
+                const { actions } = await fetchChanges();
+                if (!actions.some(({ id, entries }) => id === was.id && !entries.some(({ undone }) => undone)))
+                    throw new Error("already undone");
+                await inGesture(() => savePlan(plan));
+                at = plan.slot;
+                await markChangesUndone(was.id, was.indexes);
+                changesVersion.val++;
+            },
+            () => {
+                if (at === slot || press.open.val !== idOf(slot)) return;
                 press.open.val = idOf(at);
                 tiles[at].said.val = { text: `Back in slot ${at + 1}. Slot ${slot + 1} was taken.` };
             }
         );
     };
-    const fill = (slot, owner, entry, amount) =>
-        change(
-            command("fill", slot, [entry.item, amount], owner),
-            // Loot can go on top of it at once. Without an answer only the exact amount says it's not just loot.
-            ({ slots }, before, failure) =>
-                slots[slot]?.[0] === entry.item &&
-                (failure ? !before.slots[slot] && slots[slot][1] === amount : slots[slot][1] >= amount)
-        );
     const setAmount = (slot, { item, owner }, amount) =>
         inTurn(async () => {
             const { paths, inPlay, owner: shown } = info.val;
@@ -340,13 +412,13 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
         );
     /** What was in this slot before Remove or Change item, with the way back. */
     const Before = (slot) => {
-        const was = undoFor(slot);
+        const was = taken.get(slot);
         if (!was) return null;
         const undoing = useWriteStatus({ errorMs: 0 });
         const { name } = itemOf(was.item);
         return div(
             { class: "storage-before" },
-            span({ class: "storage-before__words" }, was.put ? `Was ${name}` : `${name} removed`),
+            span({ class: "storage-before__words" }, isItem(was.put.item) ? `Was ${name}` : `${name} removed`),
             ActionButton({
                 label: "Undo",
                 status: undoing.status,
@@ -616,7 +688,7 @@ const createHolder = ({ tab, press, inTurn, openTab }) => {
             const now = item.val;
             const { mark } = made[slot];
             const swapping = changing.val && Boolean(now) && state.val === "open";
-            const key = JSON.stringify([owner, now, mark, state.val, swapping, undoFor(slot)?.id ?? 0]);
+            const key = JSON.stringify([owner, now, mark, state.val, swapping, taken.get(slot)?.id ?? ""]);
             if (key === shown) return;
             // Another item came in: what was being picked was for the one before.
             if (changing.rawVal && !swapping) changing.val = false;
@@ -751,12 +823,16 @@ const StoragePage = () => {
             uses[tabId].status.val = status[tabId];
         }
     };
-    // Runs a command that switches `entries`, then reads the game again whether it worked or not, so the switches show
+    // Saves what switches `entries` (a plan's name and arguments), then reads the game again whether it worked or not, so the switches show
     // what the game holds. `landed()` says whether that is what was asked for: then a failed answer (no reply in time)
     // isn't a failure.
-    const switching = async (command, entries, on, landed) => {
+    const switching = async (asked, entries, on, landed) => {
+        const inGesture = captureGesture();
         let failure = null;
-        await executeCheatAction(command).catch((caught) => (failure = caught));
+        // Which slots there are is this session's: the game works that out again after the change, and after its Undo.
+        await planOf(...asked)
+            .then((plan) => inGesture(() => savePlan(plan, { cheat: `${asked[1]} sizes` })))
+            .catch((caught) => (failure = caught));
         // Nothing was changed, and the switches stay the ones the player pressed until Refresh.
         if (failure?.message === CHARACTER_CHANGED) throw failure;
         try {
@@ -777,16 +853,16 @@ const StoragePage = () => {
     const flip = ({ tabId, item, entry }, on, owner) =>
         inTurn(() =>
             useWriteStatus().run(async () => {
-                // A bag goes on the character the player saw: the command names it. Another one shown by now means the
+                // A bag goes on the character the player saw: the change names it. Another one shown by now means the
                 // press was for bags that are gone.
                 const own = tabId === "bags" && !entry.val.shared;
                 if (own && owner !== character.val) throw new Error(CHARACTER_CHANGED);
                 // Use all, or a read since the press, can have it as asked already.
                 if (known && entry.val.used === on) return { cancelled: true };
-                const command = `${tabId} ${on ? "on" : "off"} ${item}${own ? ` ${owner}` : ""}`;
+                const asked = [on ? "on" : "off", tabId, item, ...(own ? [owner] : [])];
                 // Read for another character by then, it doesn't say how it went for this one.
                 const landed = () => entry.val.used === on && (!own || owner === character.val);
-                return switching(command, [entry], on, landed);
+                return switching(asked, [entry], on, landed);
             })
         );
     // Only adds, so it runs on one press.
@@ -796,7 +872,7 @@ const StoragePage = () => {
         const { ok, error } = await bulk.run(() =>
             inTurn(() =>
                 switching(
-                    `${tabId} all`,
+                    ["all", tabId],
                     piecesOf(tabId).map(({ entry }) => entry),
                     true,
                     // The page shows one character's bags; `everyone` speaks for all of them.
@@ -893,7 +969,7 @@ const StoragePage = () => {
                     ActionButton({
                         label: "Use all",
                         status: bulk.status,
-                        // The command takes every one, so it waits while the search hides some. Other characters can
+                        // It takes every one, so it waits while the search hides some. Other characters can
                         // miss bags this one uses.
                         disabled: () => loading.val || isSearching() || (id === "chests" && allUsed(id)),
                         onClick: (e) => {

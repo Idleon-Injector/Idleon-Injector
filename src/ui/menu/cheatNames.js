@@ -44,6 +44,7 @@ export const CHEAT_NAMES = {
     "bags undo": { label: "Put back an inventory item" },
     "bags fill": { label: "Fill an inventory slot" },
     "bags change": { label: "Change an inventory item" },
+    "bags sizes": { label: "Recount the inventory slots" },
     "bags status": { label: "List the used inventory bags" },
     "chests all": { label: "Use all storage chests" },
     "chests on": { label: "Use a storage chest" },
@@ -53,6 +54,7 @@ export const CHEAT_NAMES = {
     "chests undo": { label: "Put back a chest item" },
     "chests fill": { label: "Fill a chest slot" },
     "chests change": { label: "Change a chest item" },
+    "chests sizes": { label: "Recount the chest slots" },
     "chests status": { label: "List the used storage chests" },
 
     // Multipliers

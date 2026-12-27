@@ -11,6 +11,7 @@ import {
     changeSlotItem,
     dropStorageItem,
     fillSlot,
+    openSlots,
     removeSlotItem,
     storageItems,
     storageStatus,
@@ -132,6 +133,14 @@ for (const { name, one, example, all } of STORAGE) {
                     const of = character.join(" ") || undefined;
                     const to = changeSlotItem(name, Number(slot) - 1, item, next, Number(amount), of);
                     return `${to.from} changed to ${Number(amount).toLocaleString("en-US")} ${to.name} in ${to.where}. ${name} undo puts it back.`;
+                },
+            },
+            {
+                name: "sizes",
+                message: `Work out the sizes again after the used ${name} changed (the Storage page runs this)`,
+                fn: () => {
+                    openSlots();
+                    return sizeNow();
                 },
             },
             {

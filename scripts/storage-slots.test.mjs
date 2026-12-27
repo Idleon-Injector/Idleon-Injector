@@ -81,6 +81,8 @@ const {
     changeSlotItem,
     dropStorageItem,
     fillSlot,
+    openSlots,
+    planStorage,
     removeSlotItem,
     storageSlots,
     storageStatus,
@@ -91,6 +93,7 @@ const {
 const { getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { runCheat } = await importRepo("src/cheats/core/registration.js");
+const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
 
 const LOCKED = "LockedInvSpace";
 const KEYS = [
@@ -896,4 +899,72 @@ test("slots: the typed commands, counting slots from 1", (t) => {
     assert.equal(run("chests undo").message, "Weapon Upgrade Stone I is back in slot 1 of the chest.");
     assert.equal(run("chests remove 5").ok, false);
     assert.equal(run("chests fill x StoneW1").message, "That slot isn't open in the chest.");
+});
+
+test("plan: every change is only worked out, the game is left as it was, refusals too", (t) => {
+    const items = { 0: ["Copper", 5], 4: ["EquipmentRings13", 1, { STR: 12 }] };
+    account(t, {
+        Me: { bags: { 102: 4 }, items: { ...items, 18: ["StoneW1", 9] } },
+        Last: { items },
+        chest: { items },
+    });
+    const refs = [gga.ChestOrder, gga.ChestMap[4], gga.InventoryOrder, gga.InvBagsUsed.h];
+    const before = everything();
+    const plans = [
+        ["remove", "chests", 4, "EquipmentRings13"],
+        ["change", "bags", 4, "EquipmentRings13", "Copper", 7, "Last"],
+        ["fill", "bags", 2, "StoneW1", 3, "Me"],
+        ["on", "chests", "InvStorage31"],
+        ["off", "bags", "InvBag102", "Me"],
+        ["all", "bags"],
+    ];
+    for (const plan of plans) {
+        const { writes, inPlay, account: who } = planStorage(...plan);
+        assert.ok(writes.length > 0, plan.join(" "));
+        assert.deepEqual([inPlay, who], ["Me", "First"]);
+        assert.equal(everything(), before, plan.join(" "));
+    }
+    assert.throws(() => planStorage("remove", "chests", 0, "StoneW1"), {
+        message: "It changed in the game. Look again.",
+    });
+    assert.throws(() => planStorage("on", "bags", "InvBag102", "Me"), { message: "Already used." });
+    assert.equal(everything(), before);
+    assert.ok(
+        refs.every((ref, i) => ref === [gga.ChestOrder, gga.ChestMap[4], gga.InventoryOrder, gga.InvBagsUsed.h][i])
+    );
+    assert.throws(() => undoRemove(), { message: "Nothing to put back." }, "a planned Remove took nothing out");
+});
+
+test("plan: what it writes is what the change does", (t) => {
+    const items = { 4: ["EquipmentRings13", 1, { STR: 12 }], 58: ["Copper", 3] };
+    const start = { Me: { bags: { 102: 4 }, items: { 18: ["StoneW1", 9] } }, chest: { used: { 30: 9 }, items } };
+    for (const [plan, run] of [
+        [["remove", "chests", 4, "EquipmentRings13"], () => removeSlotItem("chests", 4, "EquipmentRings13")],
+        [["off", "chests", "InvStorage31"], () => dropStorageItem("chests", "InvStorage31")],
+        [["off", "bags", "InvBag102", "Me"], () => dropStorageItem("bags", "InvBag102", "Me")],
+        [["all", "bags"], () => useAllStorage("bags")],
+        [["all", "chests"], () => useAllStorage("chests")],
+    ]) {
+        account(t, start);
+        const { writes } = planStorage(...plan);
+        const { ok } = writePaths(writes.map((write) => ({ ...write, path: `gga.${write.path}` })));
+        assert.equal(ok, true, plan.join(" "));
+        openSlots();
+        const written = everything();
+        account(t, start);
+        run();
+        assert.equal(written, everything(), plan.join(" "));
+    }
+});
+
+test("plan: a chest past 480 slots gets longer, and Undo locks what it added", (t) => {
+    account(t, { chest: { used: { 0: 3 } }, towers: 210 });
+    const { writes } = planStorage("on", "chests", "InvStorage31");
+    const [added] = writes.filter(({ slot, part }) => slot === 480 && part === "order");
+    assert.equal(gga.ChestOrder.length, 480);
+    assert.deepEqual([added.missing, "expect" in added], [LOCKED, false]);
+    assert.equal(
+        writes.filter(({ part }) => part === "map").every(({ missing }) => missing.h),
+        true
+    );
 });
