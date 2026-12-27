@@ -18,8 +18,8 @@ const log = createLogger("Save copies");
 
 // The game keeps the newest copy until it's taken; a save comes every ~4 minutes, so a copy waits at most this long.
 const PULL_EVERY_MS = 30 * 1000;
-// A cloud save is through in a second or two; without internet the menu shouldn't stand still for it.
-const CLOUD_SAVE_MS = 6000;
+// A cloud save is through in 1 to 5 seconds; without internet the menu shouldn't stand still for it.
+const CLOUD_SAVE_MS = 10000;
 
 /** A list as the game gave it back, without what Haxe adds to its maps (saveCopy.js leaves it out of a copy too). */
 const withoutHaxe = (value) =>
