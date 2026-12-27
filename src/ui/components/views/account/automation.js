@@ -356,7 +356,11 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
                 },
                 {
                     onSuccess: () => said.clear(),
-                    onError: (caught) => said.say("failed", caught.message),
+                    onError: (caught) => {
+                        said.say("failed", caught.message);
+                        // "Nothing in it is on" goes with the first thing the player then switches on.
+                        if (caught.isOn) known.onFilled = () => said.clear();
+                    },
                 }
             ).then(() => (checkbox.checked = Boolean(entry.val.on)));
         },
@@ -545,6 +549,7 @@ export const createAutomationPicks = (
                 fileBehind.val = true;
                 await sendToGame(path, list);
                 accepted = next;
+                if (entry && switched.length) switchesOf(entry).onFilled?.();
                 // "With all 30 switched on" ends with the first one switched off.
                 if (entry && patches.some(([, { on }]) => on === false) && switchesOf(entry).why?.startsWith(WITH_ALL))
                     switchesOf(entry).why = null;

@@ -154,7 +154,12 @@ test("a game that refuses the things says so at the switch: the automation is on
     assert.equal(kit.running("automation vault"), true);
     assert.equal(isOn("vault"), 0);
     assert.ok(tilesOf(vault).every(isBare));
-    // Off and on again tries again.
+    // It goes with the first thing switched on by hand; off and on again tries the rest again.
+    flipTile(vault, "Natural Talent", true);
+    await kit.idle();
+    assert.doesNotMatch(text(kit.row(vault, "Upgrade Vault")), /nothing in it is/);
+    flipTile(vault, "Natural Talent", false);
+    await kit.idle();
     await flipMain(vault, "Upgrade Vault", false);
     await flipMain(vault, "Upgrade Vault", true);
     assert.equal(isOn("vault"), tilesOf(vault).length);
