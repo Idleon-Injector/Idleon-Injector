@@ -3100,3 +3100,33 @@ test("Atom Collider: Max all and Reset all wait while the levels are read again,
     click(buttonIn(root, "Refresh"));
     await until(() => enabled(maxAll) && enabled(resetAll), "a read that works to free them");
 });
+
+test("Death Note: a skull whose picture came late shows once the page is read again, the others all along", async (t) => {
+    const { art } = await importRepo("src/ui/services/gamePictures.js");
+    const realCreate = globalThis.document.createElement;
+    t.after(() => {
+        globalThis.document.createElement = realCreate;
+        for (let n = 0; n < 8; n++) art.delete(`skull:${n}`);
+    });
+    globalThis.document.createElement = (name) => {
+        const node = realCreate(name);
+        if (name !== "canvas") return node;
+        const solid = (x, y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) });
+        node.getContext = () =>
+            new Proxy({}, { get: (_, key) => (key === "getImageData" ? solid : () => {}), set: () => true });
+        node.toDataURL = () => "data:,skull";
+        return node;
+    };
+    const come = (n) => art.set(`skull:${n}`, { image: {}, x: 0, width: 20, height: 20 });
+    come(0);
+    const root = await openDeathNote();
+    await pressMob(root);
+    const pictures = () => byClass(root, "dn-skull__art").length;
+    const words = () => byClass(root, "dn-skull__word").map(text).filter(Boolean).length;
+    const [picturesFirst, wordsFirst] = [pictures(), words()];
+    assert.ok(picturesFirst + wordsFirst > 0);
+    for (let n = 1; n < 8; n++) come(n);
+    click(buttonIn(root, "Refresh"));
+    await until(() => pictures() > picturesFirst, "the late skulls to show");
+    assert.equal(words(), 0);
+});

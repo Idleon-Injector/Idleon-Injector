@@ -1,9 +1,11 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { currentPlace, reloadPlace, savesLogged } from "../../../services/changeLog.js";
-import { configSaveCount } from "../../../services/api.js";
-import { rowSaving } from "./autoSave.js";
+import { configSaveCount, running } from "../../../services/api.js";
+import { pagesReading } from "../../../services/gamePictures.js";
+import { isRowField, rowSaving } from "./autoSave.js";
 
 const RETRY_MS = 5000;
+const TYPING_MS = 1000;
 
 /**
  * Shared account-page load helpers.
@@ -64,6 +66,7 @@ export const useAccountLoad = ({
 
     const load = async (task) => {
         const said = error.rawVal;
+        pagesReading.add(place);
         try {
             // A save that landed while this load ran may have been read before it landed: read again.
             // ponytail: at most three reads; a page saved into nonstop would show the third read.
@@ -101,6 +104,8 @@ export const useAccountLoad = ({
             if (error.rawVal !== said) console.error(`[account-load] ${label} load failed:`, caughtError);
             tryAgainLater();
             return undefined;
+        } finally {
+            pagesReading.delete(place);
         }
     };
 
@@ -128,11 +133,22 @@ export const useAccountLoad = ({
     // ponytail: re-runs the page's last load; a load must only read, which is how every page loads today.
     let handled = reloadPlace.rawVal;
     const pending = van.state(false);
+    // Late pictures came: nobody asked for this read, and a page that reads turns its fields off for a moment, so it waits
+    // until the player has left the field they are in too, and no save or other request runs.
+    let quiet = null;
+    const readWhenQuiet = () => {
+        if (isRowField(document.activeElement) || busy() || rowSaving() || running.requests)
+            return void (quiet = setTimeout(readWhenQuiet, TYPING_MS));
+        pending.val = true;
+    };
     van.derive(() => {
         const target = reloadPlace.val;
         if (!target || target === handled) return;
         handled = target;
-        if (target.view === place.view && target.page === place.page) pending.val = true;
+        if (target.view !== place.view || target.page !== place.page) return;
+        if (!target.pictures) return void (pending.val = true);
+        clearTimeout(quiet);
+        quiet = setTimeout(readWhenQuiet);
     });
     // Started from a microtask: a derive that sets a state it reads stops listening to it (VanJS).
     const start = () => {

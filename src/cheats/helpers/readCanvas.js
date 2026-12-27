@@ -70,7 +70,8 @@ export function readDrawn(width, height, draw) {
         const isMark = (at) => [...mark, 255].every((colour, i) => Math.abs(data[at + i] - colour) <= NEAR);
         if (!isMark(0) || !isMark(data.length - 4)) continue;
         // Nothing but the two: the card may have lost what was to be drawn. Nothing each time is an empty picture.
-        const isEmpty = new Uint32Array(data.buffer, 4, width * (height + 2) - 2).every((pixel) => !pixel);
+        // By how solid a pixel is alone: Brave changes the colour of see-through ones too.
+        const isEmpty = new Uint32Array(data.buffer, 4, width * (height + 2) - 2).every((pixel) => !(pixel >>> 24));
         if (isEmpty && tries < TRIES - 1) continue;
         return pixels;
     }

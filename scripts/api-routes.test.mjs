@@ -283,7 +283,7 @@ test("a picture the game's graphics card didn't hand over is asked for once more
     const png = "data:image/png;base64,cG5n";
     const answers = [failed, { value: { png } }, failed, failed];
     setupGameRoutes(router, { callHelper: async () => answers.shift() });
-    const read = async (path) => {
+    const read = async (path, query = "id=0&code=bun_a") => {
         const seen = { status: 200 };
         const res = {
             json: (value) => (seen.body = value),
@@ -291,7 +291,7 @@ test("a picture the game's graphics card didn't hand over is asked for once more
             setHeader() {},
             end: () => (seen.body = "picture"),
         };
-        await router.routes.GET.get(path)({ url: `${path}?id=0&code=bun_a` }, res);
+        await router.routes.GET.get(path)({ url: `${path}?${query}` }, res);
         return seen;
     };
     assert.deepEqual((await read("/api/game/pet-frames")).body, { png });
@@ -301,6 +301,9 @@ test("a picture the game's graphics card didn't hand over is asked for once more
     const notNow = await read("/api/game/pet-picture");
     assert.equal(notNow.status, 503, "a 404 is a pet without a picture");
     assert.equal(answers.length, 2, "the game is left alone right after a failure");
+    answers.unshift({ value: { png } });
+    const map = await read("/api/game/pictures", "kind=background&names=UImap1");
+    assert.deepEqual(map.body, { png }, "but a background is a file, not a read off the card");
     t.mock.timers.setTime(1000);
     assert.deepEqual(await read("/api/game/pet-picture"), { status: 200, body: "picture" });
     assert.deepEqual(await read("/api/game/bundle-picture"), { status: 200, body: "picture" });

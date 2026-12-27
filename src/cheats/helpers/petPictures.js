@@ -34,7 +34,7 @@ function readIdle(key) {
     const bounds = { left: width, top: height, right: 0, bottom: 0 };
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-            if (!pixels[y * width + x]) continue;
+            if (!(pixels[y * width + x] >>> 24)) continue; // see-through, whatever its colour (see readDrawn)
             if (x < bounds.left) bounds.left = x;
             if (x >= bounds.right) bounds.right = x + 1;
             if (y < bounds.top) bounds.top = y;

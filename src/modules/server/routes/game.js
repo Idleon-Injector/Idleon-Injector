@@ -128,7 +128,8 @@ const PICTURE_GAP_MS = 16;
 let pictureTurn = Promise.resolve();
 // The game's graphics card gave none of a picture's reads back (helpers/readCanvas.js says it in these words): asked once
 // more a moment later. When that fails too, the menu hears that there is a picture to ask for again (AGAIN, a 503 for an
-// <img>), and the game is left alone with pictures for a moment: each failed one holds it up for a few reads.
+// <img>), and the game is left alone with pictures for a moment: each failed one holds it up for a few reads. A
+// background is the game's own file and never comes off the card, so it doesn't wait.
 const CARD_FAILED = "The graphics card didn't hand a picture back";
 const CARD_WAIT_MS = 500;
 const CARD_REST_MS = 1000;
@@ -142,7 +143,7 @@ let failedAt = -Infinity;
  */
 function readGamePicture(gameBridge, helper, args) {
     const read = pictureTurn.then(async () => {
-        if (Date.now() - failedAt < CARD_REST_MS) return AGAIN;
+        if (args[0] !== "background" && Date.now() - failedAt < CARD_REST_MS) return AGAIN;
         try {
             let result = await gameBridge.callHelper(helper, args);
             if (result.error?.text === CARD_FAILED) {

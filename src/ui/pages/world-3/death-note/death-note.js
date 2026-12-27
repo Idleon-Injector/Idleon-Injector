@@ -929,7 +929,10 @@ const DeathNoteTab = () => {
                 await Promise.all([loadArt("mob", first), loadArt("skull", ["8"])]);
                 pictures.val = first.some((mobId) => art.get(`mob:${mobId}`));
             };
-            const readSkullArt = async () => (skullArt.val ??= await loadSkullArt());
+            // Again while one is missing: the card may not have handed it over yet.
+            const readSkullArt = async () => {
+                if (!skullArt.rawVal?.every(Boolean)) skullArt.val = (await loadSkullArt()) ?? skullArt.rawVal;
+            };
             const [[currentPlayer, rawPlayerNames, rawKillsLeft, rawMinibossKills, rawSkulls, rawCrystalSkulls, rift]] =
                 await Promise.all([
                     Promise.all([

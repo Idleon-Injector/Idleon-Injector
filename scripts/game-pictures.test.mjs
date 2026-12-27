@@ -860,7 +860,13 @@ test("mobs stand still in one strip, cut to the mob; none before the game has lo
     );
     loadedFonts[2] = {};
     try {
-        reads.push(...Array(5).fill((width, height, marks) => readWhole(width, height, marks, [])));
+        // Brave changes the colour of see-through pixels too: neither a lost read nor the mob's box goes by them.
+        const inBrave = (drawn) => (width, height, marks) => {
+            const read = readWhole(width, height, marks, drawn);
+            for (let at = 0; at < read.data.length; at += 4) if (!read.data[at + 3]) read.data[at] = 1;
+            return read;
+        };
+        reads.push(...Array(5).fill(inBrave([])), inBrave(["frogG@0,0"]));
         assert.equal(await getGamePictures("mob", ["frogG"]), null, "lost for now, and not remembered as having none");
         assert.deepEqual(await getGamePictures("mob", ["frogG", "mushG", "none", "frogG"]), {
             png: "data:image/png;40x10;frogG[5,8]@0,0 frogG[5,8]@20,0",
@@ -1035,6 +1041,15 @@ test("a browser that changes each read a little against fingerprinting gets its 
         assert.deepEqual(await getGamePictures("card", ["A0", "B3"]), right);
     }
     assert.equal(asked, 4);
+    // Brave changes see-through pixels too: a read whose drawing the card lost is still seen as empty.
+    const lost = (width, height, marks) => {
+        const read = readWhole(width, height, marks, []);
+        read.data[(width + 3) * 4] = 1;
+        return read;
+    };
+    reads.push(lost);
+    assert.deepEqual(await getGamePictures("card", ["A0", "B3"]), right);
+    assert.equal(asked, 6);
 });
 
 test("a picture the graphics card doesn't hand over is read again, and is none when it never comes", async () => {
