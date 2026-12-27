@@ -474,7 +474,8 @@ export const readCharacterInPlay = (expected) =>
  * change log, and the page reads the game again.
  *
  * @param {Array<{ path: string, value: any, says?: object, thing?: string }>} writes - what History says of one: `says`
- *   (tellPath's `about`), `thing` (the id of the press page's thing it is about)
+ *   (tellPath's `about`), `thing` (the id of the press page's thing it is about); `still` ([{ path, value }]): what its
+ *   Undo checks first
  * @param {{ log?: boolean, undo?: object, clear?: string[], after?: object, character?: string }} [options]
  * @returns {Promise<any>}
  */
@@ -498,6 +499,8 @@ const writeManyLogged = async (writes, change, options) => {
         if (writes[i].together) entry.together = true;
         // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
         if (writes[i].runs) entry.runs = true;
+        // What the game must still hold for its Undo (see writeVerified's `still`).
+        if (writes[i].still) entry.still = writes[i].still;
         // Nothing there yet and nothing counts as `missing` (a card from a later update as 0): Undo puts that back.
         if (entry.absent && writes[i].missing !== undefined)
             Object.assign(entry, { hasBefore: true, before: writes[i].missing });

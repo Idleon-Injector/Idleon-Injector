@@ -1,5 +1,5 @@
 // Account › Storage's bags and storage chests on the fake game: a switch per bag (the picked character's) and per chest
-// (shared), running the real "bags" and "chests" commands, and Use all for a whole tab.
+// (shared), saving what the real "bags" and "chests" commands would write, and Use all for a whole tab.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -13,7 +13,9 @@ await loadUi(router);
 const { gga } = game;
 const { bEngine } = await importRepo("src/cheats/core/globals.js");
 const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
-const { requestLimit } = await importRepo("src/ui/services/api.js");
+const { fetchChanges, requestLimit } = await importRepo("src/ui/services/api.js");
+const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+const { lineOf } = await importRepo("src/ui/services/changeWords.js");
 const page = (await importRepo("src/ui/pages/account/storage/storage.js")).default;
 const [ME, OTHER] = gga.GetPlayersUsernames;
 const THIRD = gga.GetPlayersUsernames[2];
@@ -91,12 +93,22 @@ const open = async () => {
     await until(() => pageRead(root) && tileOf(root, "InvBag1"), "the bags to load");
     return root;
 };
-// The commands the game ran, in order.
+// The changes the page asked the game for, in order ("on bags InvBag7 Name").
 const ran = [];
-const runCheat = game.page.cheat;
-game.page.cheat = (action, on) => {
-    ran.push(action);
-    return runCheat(action, on);
+const readFromGame = game.page.readComputedValue;
+game.page.readComputedValue = (ns, name, args) => {
+    if (name === "plan") ran.push(args.join(" "));
+    return readFromGame(ns, name, args);
+};
+/** The next change the page asks for gets `answer`'s answer. */
+const answerPlan = (t, answer) => {
+    const { readComputedValue } = game.page;
+    t.after(() => (game.page.readComputedValue = readComputedValue));
+    game.page.readComputedValue = (...asked) => {
+        if (asked[1] !== "plan") return readComputedValue(...asked);
+        game.page.readComputedValue = readComputedValue;
+        return answer(() => readComputedValue(...asked));
+    };
 };
 // Answers the requests `match` picks only once `release()` is called; `count` says how many came.
 const holdRequests = (t, match) => {
@@ -212,7 +224,7 @@ test("a refusal says why on its switch, changes nothing, and goes with the next 
 });
 
 test("one switch flipped back and forth quickly ends as last asked", async (t) => {
-    const held = holdRequests(t, (url) => url.includes("/toggle"));
+    const held = holdRequests(t, (url) => url.includes("/write-many"));
     const row = await rowOf(root, "InvBag7");
     ran.length = 0;
     const first = flip(row, true);
@@ -223,7 +235,7 @@ test("one switch flipped back and forth quickly ends as last asked", async (t) =
     assert.equal(switchOf(row).attributes.checked, false, "the switch shows the newest flip");
     held.release();
     await first;
-    assert.deepEqual(ran, [`bags on InvBag7 ${ME}`, `bags off InvBag7 ${ME}`], "for the character shown");
+    assert.deepEqual(ran, [`on bags InvBag7 ${ME}`, `off bags InvBag7 ${ME}`], "for the character shown");
     assert.deepEqual([isOn(row), 6 in gga.InvBagsUsed.h, failOf(row)], [false, false, ""]);
 });
 
@@ -233,8 +245,8 @@ test("switches flipped on several rows at once run one after the other, and none
     const rows = [];
     for (const item of items) rows.push(await rowOf(root, item));
     await Promise.all(rows.map((row) => flip(row, true)));
-    const bags = ["InvBag7", "InvBag8", "InvBag100"].map((item) => `bags on ${item} ${ME}`);
-    assert.deepEqual(ran, [...bags, "chests on InvStorage20"]);
+    const bags = ["InvBag7", "InvBag8", "InvBag100"].map((item) => `on bags ${item} ${ME}`);
+    assert.deepEqual(ran, [...bags, "on chests InvStorage20"]);
     for (const item of items) assert.equal(isOn(await rowOf(root, item)), true, item);
     await Promise.all(rows.map((row) => flip(row, false)));
     for (const item of items) assert.equal(isOn(await rowOf(root, item)), false, item);
@@ -260,7 +272,7 @@ test("a read asked for before a flip that answers late doesn't put the old state
 test("a command with no answer in time that landed anyway isn't called a failure", async (t) => {
     const { timeoutMs } = requestLimit;
     t.after(() => (requestLimit.timeoutMs = timeoutMs));
-    const held = holdRequests(t, (url) => url.includes("/toggle"));
+    const held = holdRequests(t, (url) => url.includes("/write-many"));
     requestLimit.timeoutMs = 300;
     const row = (await rowOf(root, "InvStorage30")) ?? (await rowOf(root, "InvStorage31"));
     await flip(row, true);
@@ -274,7 +286,8 @@ test("a change that can't be read back says so, and the next try works", async (
     const read = game.page.readComputedValue;
     t.after(() => (game.page.readComputedValue = read));
     const row = await rowOf(root, "InvStorage32");
-    game.page.readComputedValue = (ns, ...rest) => (ns === "storage" ? { error: "gone" } : read(ns, ...rest));
+    game.page.readComputedValue = (ns, ...rest) =>
+        ns === "storage" && rest[0] !== "plan" ? { error: "gone" } : read(ns, ...rest);
     await flip(row, true);
     assert.equal(failOf(row), "Couldn't read it back. Refresh.");
     game.page.readComputedValue = read;
@@ -311,13 +324,10 @@ test("another character in play: the bag shown still switches for the character 
 
 test("the character in play changes just before the game runs a flip: it still goes on the character shown", async (t) => {
     const row = await rowOf(root, "InvBag8");
-    const run = game.page.cheat;
-    t.after(() => (game.page.cheat = run));
-    game.page.cheat = (...args) => {
+    answerPlan(t, (run) => {
         playOther(t);
-        game.page.cheat = run;
-        return run(...args);
-    };
+        return run();
+    });
     await flip(row, true);
     assert.deepEqual([7 in bagsOf(ME), 7 in bagsOf(OTHER)], [true, false]);
     assert.deepEqual([failOf(row), isOn(row)], ["", true]);
@@ -333,7 +343,7 @@ test("another character picked: their bags show, and a switch changes theirs onl
     ran.length = 0;
     const row = await rowOf(root, "InvBag4");
     await flip(row, false);
-    assert.deepEqual(ran, [`bags off InvBag4 ${OTHER}`]);
+    assert.deepEqual(ran, [`off bags InvBag4 ${OTHER}`]);
     assert.deepEqual([isOn(row), 3 in bagsOf(OTHER), 3 in gga.InvBagsUsed.h], [false, false, true]);
     assert.equal(tray(root), "All 30 bags · 5 used · 27 slots");
     await flip(row, true);
@@ -374,12 +384,12 @@ test("a pick whose read fails leaves the picker on the rows shown, so a switch c
     assert.equal(chosen(root), ME, "still the one whose rows show");
     ran.length = 0;
     await flip(await rowOf(root, "InvBag8"), true);
-    assert.deepEqual(ran, [`bags on InvBag8 ${ME}`]);
+    assert.deepEqual(ran, [`on bags InvBag8 ${ME}`]);
     assert.deepEqual([7 in gga.InvBagsUsed.h, 7 in bagsOf(OTHER)], [true, false]);
 });
 
 test("a character pressed while a switch runs shows once it ended, and the switch stays the first one's", async (t) => {
-    const held = holdRequests(t, (url) => url.includes("/toggle") && held.count === 0);
+    const held = holdRequests(t, (url) => url.includes("/write-many") && held.count === 0);
     const row = await rowOf(root, "InvBag8");
     const saving = flip(row, true);
     await until(() => held.count === 1, "the command to leave");
@@ -395,16 +405,12 @@ test("a character pressed while a switch runs shows once it ended, and the switc
 });
 
 test("a flip without an answer isn't called done because the next character has that bag", async (t) => {
-    const run = game.page.cheat;
-    t.after(() => {
-        game.page.cheat = run;
-        delete bagsOf(OTHER)[7];
-    });
+    t.after(() => delete bagsOf(OTHER)[7]);
     bagsOf(OTHER)[7] = "2";
-    game.page.cheat = () => {
+    answerPlan(t, () => {
         playOther(t);
-        return { ok: false, message: "No answer." };
-    };
+        return { error: "No answer." };
+    });
     await flip(await rowOf(root, "InvBag8"), true);
     assert.equal(failOf(await rowOf(root, "InvBag8")), "No answer.");
 });
@@ -436,7 +442,7 @@ test("a shared bag refused after the character changed says why on the row now s
 });
 
 test("a bag flipped while a chest saves, the character in play changed: both land", async (t) => {
-    const held = holdRequests(t, (url) => url.includes("/toggle") && held.count === 0);
+    const held = holdRequests(t, (url) => url.includes("/write-many") && held.count === 0);
     const chest = flip(await rowOf(root, "InvStorage42"), true);
     await until(() => held.count === 1, "the chest's command to leave");
     const bag = flip(await rowOf(root, "InvBag8"), true);
@@ -449,19 +455,20 @@ test("a bag flipped while a chest saves, the character in play changed: both lan
     await flip(await rowOf(root, "InvBag8"), false);
 });
 
-// The next command's read fails, `lost` the command's own answer too (it lands all the same).
+// The read after the next change fails, `lost` the change's own answer too (it lands all the same).
 const failNext = (t, { lost = false } = {}) => {
-    const { readComputedValue, cheat } = game.page;
-    t.after(() => Object.assign(game.page, { readComputedValue, cheat }));
-    game.page.cheat = async (...args) => {
-        game.page.cheat = cheat;
+    const { readComputedValue, writeGamePaths } = game.page;
+    t.after(() => Object.assign(game.page, { readComputedValue, writeGamePaths }));
+    game.page.writeGamePaths = (...args) => {
+        game.page.writeGamePaths = writeGamePaths;
         game.page.readComputedValue = (ns, ...rest) => {
             if (ns !== "storage") return readComputedValue(ns, ...rest);
             game.page.readComputedValue = readComputedValue;
             return { error: "gone" };
         };
-        const answer = await cheat(...args);
-        return lost ? { ok: false, message: "No answer." } : answer;
+        const answer = writeGamePaths(...args);
+        if (lost) throw new Error("No answer.");
+        return answer;
     };
 };
 
@@ -473,7 +480,7 @@ for (const lost of [false, true])
         const saving = flip(row, true);
         await flip(row, false);
         await saving;
-        assert.deepEqual(ran, [`bags on InvBag8 ${ME}`, `bags off InvBag8 ${ME}`]);
+        assert.deepEqual(ran, [`on bags InvBag8 ${ME}`, `off bags InvBag8 ${ME}`]);
         assert.deepEqual([isOn(row), 7 in gga.InvBagsUsed.h, failOf(row)], [false, false, ""]);
     });
 
@@ -508,6 +515,120 @@ test("no character in play: the page says so, and a chest's switch too", async (
     await until(() => pageRead(empty) && tileOf(empty, "InvBag1"), "Refresh to read it");
 });
 
+const newest = async () => (await fetchChanges()).actions[0];
+/**
+ * All the slots and what gives them, with the sizes the game works with now. A chest that grew stays as long, its new
+ * slots locked: only the slots that are the player's count.
+ */
+const everything = () =>
+    JSON.stringify([
+        ...[gga.ChestOrder, gga.ChestQuantity, gga.ChestMap].map((list) => list.slice(0, gga.ChestSlotsOwned)),
+        gga.ChestOrder.slice(gga.ChestSlotsOwned).filter((item) => item !== "LockedInvSpace"),
+        [gga.InvStorageUsed, gga.ChestSlotsOwned],
+        [gga.InventoryOrder, gga.ItemQuantity, gga.ItemMap, gga.InvBagsUsed, gga.InventorySlotsOwned],
+        [OTHER, THIRD].map((name) => {
+            const { InventoryOrder, ItemQuantity, ItemMap, InvBagsUsed } = gga.PlayerDATABASE.h[name].h;
+            return [InventoryOrder, ItemQuantity, ItemMap, InvBagsUsed];
+        }),
+    ]);
+
+test("a bag's switch stands in History, and its Undo takes the bag, its slots and the size back", async () => {
+    const row = await rowOf(root, "InvBag8");
+    // The sizes as the game has them once a character loaded.
+    await flip(row, true);
+    await flip(row, false);
+    const before = everything();
+    await flip(row, true);
+    const { id, entries } = await newest();
+    const line = lineOf(await newest(), { cheats: [] });
+    assert.deepEqual(
+        line.values.map(({ name, who, entry }) => [name, who, entry.slot]),
+        [["Bags", ME, "InvBagsUsed"]]
+    );
+    assert.ok(entries.length > 1, "the slots it opened go with it");
+    assert.notEqual(everything(), before);
+    await undoAction(id);
+    assert.equal(everything(), before);
+    await press(refresh(root));
+    await until(() => !isOn(row), "the switch to follow");
+});
+
+test("a bag's Undo is refused while something lies in a slot it gave", async () => {
+    const row = await rowOf(root, "InvBag8");
+    await flip(row, true);
+    const { id, entries } = await newest();
+    const { path } = entries.find(({ slot }) => slot.startsWith("InventoryOrder["));
+    const slot = Number(path.match(/\d+/)[0]);
+    gga.InventoryOrder[slot] = "Copper";
+    gga.ItemQuantity[slot] = 3;
+    await assert.rejects(undoAction(id), /changed since/);
+    assert.deepEqual([gga.InventoryOrder[slot], 7 in gga.InvBagsUsed.h], ["Copper", true]);
+    gga.InventoryOrder[slot] = "Blank";
+    gga.ItemQuantity[slot] = 0;
+    await undoAction(id);
+    assert.equal(7 in gga.InvBagsUsed.h, false);
+});
+
+test("one bag undone, then another, with no game save between: both go back", async () => {
+    // Undo puts back the live bags; the saved ones stay behind until the game saves.
+    for (const item of ["InvBag103", "InvBag104"]) {
+        const row = await rowOf(root, item);
+        const wasOn = isOn(row);
+        const before = everything();
+        await flip(row, !wasOn);
+        await undoAction((await newest()).id);
+        assert.equal(everything(), before, item);
+        await press(refresh(root));
+        await until(() => isOn(row) === wasOn, "the switch to follow");
+    }
+});
+
+test("a chest switched off with an item in its last slot: Undo brings the item back there", async () => {
+    const row = await rowOf(root, "InvStorage42");
+    await flip(row, true);
+    const last = gga.ChestSlotsOwned - 1;
+    const stats = { STR: 5 };
+    gga.ChestOrder[last] = "EquipmentHats1";
+    gga.ChestQuantity[last] = 1;
+    gga.ChestMap[last] = { h: { ...stats } };
+    const before = everything();
+    await flip(row, false);
+    assert.equal(gga.ChestOrder[last], "LockedInvSpace");
+    await undoAction((await newest()).id);
+    assert.equal(everything(), before);
+    gga.ChestOrder[last] = "Blank";
+    gga.ChestQuantity[last] = 0;
+    gga.ChestMap[last] = { h: {} };
+    await press(refresh(root));
+    await until(() => isOn(row), "the switch to follow");
+    await flip(row, false);
+});
+
+for (const [tab, index, name] of [
+    ["Bags", 0, "Bags"],
+    ["Storage chests", 1, "Storage chests"],
+])
+    test(`Use all on ${tab} is one line in History, and its Undo takes all of it back`, async () => {
+        await openTab(root, tab);
+        const before = everything();
+        await press(useAll(root, index));
+        await until(() => everything() !== before && !inTurnBusy(root), "all of them to be used");
+        const { id, entries } = await newest();
+        const { values } = lineOf(await newest(), { cheats: [] });
+        const all = new Set(entries.map(({ path }) => path));
+        assert.equal(all.size, entries.length, "each value once");
+        assert.ok(values.every((value) => entries.length > 1 && value.entry.says.name === name));
+        assert.deepEqual(
+            values.map(({ after }) => after),
+            index ? ["48 chests"] : gga.GetPlayersUsernames.map(() => "30 bags")
+        );
+        await undoAction(id);
+        assert.equal(everything(), before);
+        await press(refresh(root));
+        await until(() => !inTurnBusy(root) && !/ (30|48) used/.test(tray(root, index)), "the page to follow");
+        await openTab(root, "Bags");
+    });
+
 test("the search: the tray counts what it shows, and Use all waits, since it takes every one", (t) => {
     t.after(() => (searchHits.val = null));
     searchHits.val = new Set([tileOf(root, "InvBag1"), tileOf(root, "InvBag8")]);
@@ -531,7 +652,7 @@ test("Use all on Chests uses every chest, then has nothing left to do", async ()
 });
 
 test("Use all on Bags runs once on a double press, uses every bag on every character and says so", async (t) => {
-    const held = holdRequests(t, (url) => url.includes("/toggle"));
+    const held = holdRequests(t, (url) => url.includes("/write-many"));
     const button = useAll(root, 0);
     ran.length = 0;
     const first = press(button);
@@ -541,31 +662,65 @@ test("Use all on Bags runs once on a double press, uses every bag on every chara
     await until(() => held.count === 1, "the command to leave");
     held.release();
     await Promise.all([first, flipped]);
-    assert.deepEqual(ran, ["bags all"]);
+    assert.deepEqual(ran, ["all bags"]);
     for (const name of [ME, OTHER, THIRD]) assert.equal(Object.keys(bagsOf(name)).length, 30, name);
     assert.equal(failOf(await rowOf(root, "InvBag115")), "");
     assert.equal(noteBeside(root, 0), "Every character uses every bag now.");
     assert.equal(useAll(root, 0).attributes["aria-disabled"], "false", "another character may miss one later");
 });
 
+test("Use all with every bag used still opens the slots that are locked, and History says which", async () => {
+    gga.ChestOrder[5] = "LockedInvSpace";
+    await press(useAll(root, 0));
+    await until(() => !inTurnBusy(root), "Use all to end");
+    assert.equal(gga.ChestOrder[5], "Blank");
+    const { title, change } = lineOf(await newest(), { cheats: [] });
+    assert.deepEqual([title, change], ["Chest slot 6", { before: "Not yours yet", after: "Empty" }]);
+    // One the game refuses doesn't count as done because the bags are used.
+    gga.ChestOrder[5] = "LockedInvSpace";
+    const { writeGamePaths } = game.page;
+    game.page.writeGamePaths = (...asked) => {
+        gga.ChestOrder[5] = "Copper";
+        return writeGamePaths(...asked);
+    };
+    try {
+        await press(useAll(root, 0));
+    } finally {
+        game.page.writeGamePaths = writeGamePaths;
+    }
+    assert.equal(noteBeside(root, 0), "It changed in the game. Look again.");
+    gga.ChestOrder[5] = "Blank";
+});
+
+test("what Use all said goes once its Undo made it untrue", async () => {
+    delete bagsOf(OTHER)[7];
+    await press(useAll(root, 0));
+    assert.equal(noteBeside(root, 0), "Every character uses every bag now.");
+    await undoAction((await newest()).id);
+    assert.equal(7 in bagsOf(OTHER), false);
+    // Any change reads the switches again.
+    const chest = await rowOf(root, "InvStorage42");
+    await flip(chest, false);
+    await until(() => noteBeside(root, 0) === "", "the line to go");
+    await flip(chest, true);
+    await press(useAll(root, 0));
+});
+
 test("Use all on Bags that landed without an answer in time isn't a failure, one that missed a character is", async (t) => {
     const { timeoutMs } = requestLimit;
     t.after(() => (requestLimit.timeoutMs = timeoutMs));
     delete bagsOf(OTHER)[7];
-    const held = holdRequests(t, (url) => url.includes("/toggle"));
+    const held = holdRequests(t, (url) => url.includes("/write-many"));
     requestLimit.timeoutMs = 300;
     await press(useAll(root, 0));
     assert.equal(7 in bagsOf(OTHER), true);
     assert.equal(noteBeside(root, 0), "Every character uses every bag now.");
     held.release();
 
-    const { cheat } = game.page;
-    t.after(() => (game.page.cheat = cheat));
-    game.page.cheat = () => ({ ok: false, message: "No answer." });
+    answerPlan(t, () => ({ error: "No answer." }));
     delete bagsOf(OTHER)[7];
     await press(useAll(root, 0));
     assert.equal(noteBeside(root, 0), "No answer.", "every bag shown is used, but another character misses one");
-    game.page.cheat = cheat;
     await press(useAll(root, 0));
 });
 
