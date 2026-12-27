@@ -1555,3 +1555,32 @@ test("Make it perfect the page never hears about raises the food stacks too", as
     assert.deepEqual([...gga.EquipmentQuantity[2]], quantity, "one Undo puts all of it back");
     assert.equal(line(page), "", "the words go once it is undone");
 });
+
+test("the buttons stay with the goal while the right side builds others unseen to measure them", async () => {
+    // The first one: the side measures that.
+    await show(nameOf(tiles(page)[0]));
+    // The last test here, so these stay. What a browser lays out: the side measures its things only on a page it sees.
+    globalThis.requestAnimationFrame = (run) => later(run, 0);
+    Object.defineProperties(Object.getPrototypeOf(doing(page)), {
+        clientHeight: { configurable: true, get: () => 1000 },
+        getClientRects: { configurable: true, value: () => [1] },
+        classList: { configurable: true, value: { add() {}, toggle() {}, remove() {} } },
+    });
+    let measured = 0;
+    const stage = byClass(page, "press-side__stage")[0];
+    const { append } = stage;
+    stage.append = (...nodes) => {
+        measured += nodes.filter((node) => attrOf(node, "class") === "press-side__trial").length;
+        return append.apply(stage, nodes);
+    };
+    // Another character's goals are others: made again, and measured again.
+    const { CharacterClass } = gga;
+    gga.CharacterClass = CharacterClass + 1;
+    await refreshed();
+    gga.CharacterClass = CharacterClass;
+    await refreshed();
+    await until(() => measured, "the side to measure", 3000);
+    await settle();
+    assert.ok(stage.contains(doing(page)), "on the goal that is open");
+    assert.ok(tool(page, EQUIP));
+});
