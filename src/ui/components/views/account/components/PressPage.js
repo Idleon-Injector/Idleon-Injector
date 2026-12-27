@@ -231,6 +231,8 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const room = van.state({ width: 0, height: 0 });
     /** Whether the page has one thing only: beside the page (`alone`) it is open from the start, without its tile. */
     const single = van.state(false);
+    /** While on, a press on a tile turns its thing on or off (PressTile's `flip`) and opens nothing. */
+    const choosing = van.state(false);
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
     const tiles = new Map(); // id -> { node, picture, near, inView }
@@ -273,6 +275,7 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         sizes,
         sideWidth,
         single,
+        choosing,
         alone: () => single.val && !sheet.val,
         room,
         narrow,
@@ -284,6 +287,7 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         scroller: null,
         /** Press a thing: it opens, or closes when it was open. */
         toggle: (id) => {
+            if (choosing.rawVal) return;
             all.val = false;
             open.val = open.rawVal === id ? null : id;
         },
@@ -366,8 +370,8 @@ const breakable = (name) =>
  * @param {() => boolean} [opts.hidden] while the game doesn't show it either (a dream cloud not reached yet)
  * @param {() => void} [opts.onPress] for a tile that is a switch itself, off while it is `bare` (a farm's plot, in or out): a
  *   press does this and opens nothing
- * @param {() => HTMLElement} [opts.toggle] makes its own switch (StateSwitch) at its foot, for a thing that is on or off: it
- *   flips without opening the tile. Beside the tile's button, not in it, so what comes back is the two in one box
+ * @param {() => void} [opts.flip] turns it on or off while the player chooses (usePress' `choosing`): a tick in the
+ *   picture's corner says which. One without it only stands there meanwhile
  */
 export const PressTile = ({
     press,
@@ -384,15 +388,16 @@ export const PressTile = ({
     warning = "",
     hidden = null,
     onPress = null,
-    toggle = null,
+    flip = null,
 }) => {
+    const canChoose = Boolean(onPress || flip);
     const near = van.state(false);
     const called = () => (typeof name === "function" ? name() : name);
     // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
     // press on All to changes hundreds.
     let last = NOTHING;
     // Tiles are made after a read, and again when the page's things are others: what the old ones follow ends with them.
-    const [node, flip = null] = buildNodes(() => [
+    const [node] = buildNodes(() =>
         button(
             {
                 type: "button",
@@ -405,12 +410,14 @@ export const PressTile = ({
                         failed() && "is-failed",
                         bare() && "is-bare"
                     ),
-                "aria-pressed": () => String(onPress ? !bare() : press.open.val === id),
+                "aria-pressed": () => String(onPress || (flip && press.choosing.val) ? !bare() : press.open.val === id),
+                "aria-disabled": () => String(!canChoose && press.choosing.val),
                 "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
-                ...(onPress && { onkeydown: ignoreHeldKey }),
+                ...(canChoose && { onkeydown: (e) => (onPress || press.choosing.rawVal) && ignoreHeldKey(e) }),
                 onclick: (e) => {
                     if (onPress) return onPress();
+                    if (press.choosing.rawVal) return flip?.();
                     press.toggle(id);
                     // From the keyboard (a click no pointer made) the keys go on in what it opened.
                     if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
@@ -420,6 +427,7 @@ export const PressTile = ({
                 { class: "press-tile__art", "aria-hidden": "true" },
                 drawn ?? img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
+            canChoose ? span({ class: "press-tile__tick" }, Icons.Check()) : null,
             span(
                 { class: "press-tile__name" },
                 () => breakable(called()),
@@ -428,20 +436,17 @@ export const PressTile = ({
                     : null
             ),
             note === null ? null : span({ class: "press-tile__note" }, () => failed() || note())
-        ),
-        ...(toggle ? [toggle()] : []),
-    ]);
+        )
+    );
     // What History calls it. One that draws itself is a mob, or says what it is ("sigil:3").
     const keyed = (own) => (own.includes(":") ? own : `mob:${own}`);
     const about = () => ({ name: called(), picture: drawn && picture ? keyed(picture) : pictureOf(art) });
-    const box = flip?.querySelector("input") ?? null;
-    box?.setAttribute("tabindex", "-1"); // Tab reaches the one of the tile the keys are on (PressSide)
-    const tile = { node, box, picture, near, about };
+    const tile = { node, picture, near, about };
     press.tiles.set(id, tile);
     press.watch(node, tile);
     // The menu's search opens what it found.
     if (!onPress) node.addEventListener("searchfound", () => press.open.rawVal === id || press.toggle(id));
-    return flip ? div({ class: joinClasses("press-cell", small && "press-cell--small") }, node, flip) : node;
+    return node;
 };
 
 /** The tiles' grid: arrow keys move in it, Tab reaches one of them. */
@@ -805,7 +810,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     const measure = () => {
         const box = page();
         if (!box?.clientWidth) {
-            // Another page opened: a sheet doesn't wait over it.
+            // Another page opened: a sheet doesn't wait over it, and nothing is chosen any more.
+            press.choosing.val = false;
             if (press.sheet.rawVal) press.close();
             return;
         }
@@ -930,8 +936,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     // ponytail: on a page of more than MEASURED things a taller one with few words still moves the cheats, once.
     const usual = () => {
         const grids = new Map();
-        for (const [id, { node, box }] of press.tiles) {
-            const grid = box ? node.parentElement?.parentElement : node.parentElement; // one with a switch is in a box
+        for (const [id, { node }] of press.tiles) {
+            const grid = node.parentElement;
             if (node.isConnected)
                 grids.set(grid, [...(grids.get(grid) ?? []), { id, words: node.getAttribute("data-search") ?? "" }]);
         }
@@ -989,7 +995,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     setTimeout(() => (roomKept.val = true), 4000);
     [stage, side, cheats].forEach((node) => grew.observe(node));
 
-    // ---- Tab reaches one tile: the open one, or the one the keys were on last; then its switch, where it has one. ----
+    // ---- Tab reaches one tile: the open one, or the one the keys were on last. ----
     // The tiles as they stand on the page: one part's, made again, are the last in press.tiles.
     const inOrder = () => {
         const own = new Set([...press.tiles.values()].map(({ node }) => node));
@@ -997,30 +1003,19 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     };
     const settle = () => {
         const nodes = inOrder();
-        const now = nodes.find((node) => node.tabIndex === 0 && visible(node)) ?? nodes.find(visible);
-        if (now) reach(now);
+        const now = nodes.find((node) => node.tabIndex === 0 && visible(node));
+        if (!now) nodes.find(visible)?.setAttribute("tabindex", "0");
     };
     const reach = (node) => {
-        for (const { node: other, box } of press.tiles.values()) {
-            const tab = other === node ? 0 : -1;
-            for (const part of [other, box]) if (part && part.tabIndex !== tab) part.tabIndex = tab;
-        }
+        for (const other of press.tiles.values()) if (other.node.tabIndex === 0) other.node.tabIndex = -1;
+        node.tabIndex = 0;
     };
-    const boxes = () => {
-        const own = new Map([...press.tiles.values()].map(({ node, box }) => [node, box]));
-        return inOrder()
-            .map((node) => own.get(node))
-            .filter(Boolean);
-    };
-    const ofBox = (box) => box.closest?.(".press-cell")?.querySelector(PRESSED);
     list.addEventListener("focusin", (e) => {
-        const tile = e.target.closest?.(PRESSED) ?? ofBox(e.target);
+        const tile = e.target.closest?.(PRESSED);
         if (tile) reach(tile);
     });
     list.addEventListener("keydown", (e) => {
         if (e.target.closest?.(PRESSED)) moveByKeys(e, inOrder());
-        // On a tile's switch the arrows go from switch to switch.
-        else if (ofBox(e.target)) moveByKeys(e, boxes());
     });
     van.derive(() => {
         void searchHits.val;
@@ -1031,16 +1026,21 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     // And as Tab is pressed, before it moves: what shows may have changed since (another of the page's tabs).
     document.addEventListener("keydown", (e) => e.key === "Tab" && settle(), true);
 
-    // ---- Escape closes it, unless it only took back what was typed. ----
+    // ---- Escape closes it, or ends the choosing, unless it only took back what was typed. ----
     let typed = null;
     document.addEventListener("keydown", (e) => (typed = e.key === "Escape" ? e.target.value : null), true);
     document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape" || e.defaultPrevented || !visible(side)) return;
-        if (press.alone() || (press.open.rawVal === null && !press.all.rawVal)) return;
+        const opened = press.open.rawVal !== null || press.all.rawVal;
+        const choosing = press.choosing.rawVal && !opened;
+        if (e.key !== "Escape" || e.defaultPrevented || !visible(choosing ? list : side)) return;
+        if (!choosing && (press.alone() || !opened)) return;
         if (!side.contains(e.target) && !list.contains(e.target) && e.target !== document.body) return;
         if (typed !== undefined && e.target.value !== typed) return;
         e.preventDefault();
-        leave(true);
+        if (!choosing) return leave(true);
+        press.choosing.val = false;
+        // One key after mouse clicks: the tile pressed last gets no ring for it.
+        if (!e.target.closest("[data-keyboard]")) e.target.blur();
     });
 
     // ---- The sheet: back closes it, a swipe down too, and the pressed thing stays in sight over it. ----

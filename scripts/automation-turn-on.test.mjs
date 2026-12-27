@@ -1,7 +1,7 @@
 // Turning an automation on with nothing in it on yet switches all its things on too, in one save; with one on it leaves
 // them alone, and Gem shop, Outposts and Pets always (automationThings.js says why). Every page is rendered on the fake
-// game: each tile with a switch must be on after its automation's own switch, so a page that gets a new list can't be
-// forgotten. Then the tiles' own switches: quick clicks are all saved, in the order they were made.
+// game: each tile that can be chosen must be on after its automation's own switch, so a page that gets a new list can't be
+// forgotten. Then "Choose", which makes the tiles switches: quick clicks are all saved, in the order they were made.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -20,12 +20,17 @@ const ENTRY = { vault: "upgrade-vault", dailygifts: "daily-gifts", advicefish: "
 const open = async (page) => (await importRepo(`src/ui/pages/automation/${page}/${page}.js`)).default.component();
 const pageOf = (name) => open(ENTRY[name] ?? name);
 const isBare = (tile) => String(tile.attributes.class).split(" ").includes("is-bare");
-const tilesOf = (page) => byClass(page, "press-cell").map((cell) => byClass(cell, "press-tile")[0]);
+const tilesOf = (page) => byClass(page, "press-tile").filter((tile) => byClass(tile, "press-tile__tick").length);
 const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
-const tileSwitch = (page, name) =>
-    byClass(page, "press-cell").find((cell) => nameOf(byClass(cell, "press-tile")[0]) === name);
-const flipTile = (page, name, checked) =>
-    void kit.checkbox(tileSwitch(page, name)).listeners.change({ target: { checked } });
+const isChoosing = (page) => byClass(page, "tabbed-list")[0].attributes["data-choosing"] !== undefined;
+const choose = (page) => kit.button(page, "Choose").listeners.click({ preventDefault() {} });
+const pressTile = (page, name) => kit.tile(page, name).listeners.click({ detail: 1 });
+/** Presses a thing's tile while choosing: it must end as `on`. */
+const flipTile = (page, name, on) => {
+    if (!isChoosing(page)) choose(page);
+    assert.equal(isBare(kit.tile(page, name)), on, `${name} is ${on ? "off" : "on"} before the press`);
+    pressTile(page, name);
+};
 const flipMain = (page, name, checked) => kit.flip(kit.row(page, name), checked);
 
 // Every page whose things go on with it: [page, its automations' names, their lists].
@@ -239,7 +244,7 @@ test("ten tiles switched one after another while an earlier save still runs are 
 test("a tile pressed twice ends as it was pressed last; a refused one goes back, says so, and the others stay", async () => {
     await vaultStartsWith([]);
     flipTile(vault, "Natural Talent", true);
-    flipTile(vault, "Natural Talent", false);
+    pressTile(vault, "Natural Talent");
     await kit.idle();
     await kit.idle();
     assert.equal(isOn("vault"), 0);
@@ -258,18 +263,89 @@ test("a tile pressed twice ends as it was pressed last; a refused one goes back,
     assert.equal(isOn("vault"), 3);
 });
 
-test("a tile's switch opens nothing, has the thing's name, and says when its automation is off", async () => {
+test("while choosing a tile says on or off, opens nothing, and what was open is let go; Done gives the tiles back", async () => {
     await vaultStartsWith([{ id: "1", on: true }]);
-    const box = kit.checkbox(tileSwitch(vault, "Natural Talent"));
-    const label = () => {
-        const name = box.attributes["aria-label"];
-        return typeof name === "function" ? name() : name;
-    };
-    await until(() => label() === "Natural Talent: Buy it, Upgrade Vault is off", label);
-    assert.equal(byClass(tileSwitch(vault, "Natural Talent"), "is-idle").length, 1);
-    assert.match(text(byClass(vault, "auto-rest__title")[0]), /1 on, automation off/);
-    flipTile(vault, "Bigger Damage", true);
+    if (isChoosing(vault)) kit.button(vault, "Done").listeners.click({ preventDefault() {} });
+    const tile = kit.tile(vault, "Natural Talent");
+    const opened = () => byClass(vault, "press-tile").filter((node) => /is-open/.test(node.attributes.class)).length;
+    pressTile(vault, "Natural Talent");
+    await kit.settle(0);
+    assert.equal(opened(), 1);
+    choose(vault);
+    await kit.settle(0);
+    assert.equal(opened(), 0);
+    assert.equal(tile.attributes["aria-pressed"], "true", "on");
+    pressTile(vault, "Natural Talent");
     await kit.idle();
-    assert.equal(label(), "Natural Talent: Buy it", "a thing switched on turns it on");
-    assert.equal(byClass(vault, "press-tile").filter((tile) => /is-open/.test(tile.attributes.class)).length, 0);
+    assert.equal(tile.attributes["aria-pressed"], "false", "off");
+    assert.equal(opened(), 0);
+    assert.equal(isOn("vault"), 0);
+    kit.button(vault, "Done").listeners.click({ preventDefault() {} });
+    await kit.settle(0);
+    assert.equal(isChoosing(vault), false);
+    pressTile(vault, "Natural Talent");
+    await kit.settle(0);
+    assert.equal(opened(), 1);
+    assert.equal(isOn("vault"), 0, "a press opens it again and switches nothing");
+    pressTile(vault, "Natural Talent");
+});
+
+test("every page with Enable all has Choose beside it, but for the Overview, whose rows have their switch", async () => {
+    for (const name of [...PAGES.map(([page]) => page), "farming", "overview", "gem-shop", "outposts", "pets"]) {
+        const page = await pageOf(name);
+        await until(() => byClass(page, "press-tile").length || name === "overview", `${name}'s tiles`);
+        const labels = byClass(page, "tabbed-list__tool-group").map((group) =>
+            byClass(group, "account-btn").map((node) => text(node))
+        );
+        const both = labels.filter(([first]) => first === "Enable all");
+        if (["dailygifts", "gem-shop", "outposts", "pets"].includes(name)) assert.equal(both.length, 0, name);
+        else assert.ok(both.length, name);
+        for (const line of both)
+            assert.deepEqual(line, ["Enable all", "Disable all", ...(name === "overview" ? [] : ["Choose"])], name);
+    }
+});
+
+test("choosing goes on from tab to tab, and what pays for the things only stands there", async () => {
+    const page = await pageOf("masterclasses");
+    await until(() => tilesOf(page).length && kit.button(page, "Choose"), "the Masterclasses");
+    choose(page);
+    byClass(page, "tabbed-list__tab")[1].listeners.click({});
+    await kit.idle();
+    assert.equal(isChoosing(page), true);
+    const pays = byClass(page, "press-tile").find((tile) => !byClass(tile, "press-tile__tick").length);
+    assert.equal(pays.attributes["aria-disabled"], "true");
+    pays.listeners.click({ detail: 1 });
+    await kit.settle(0);
+    assert.equal(byClass(page, "press-tile").filter((tile) => /is-open/.test(tile.attributes.class)).length, 0);
+});
+
+test("Construction: choosing ends on Cogs, which has nothing to choose and no Done", async () => {
+    const page = await pageOf("construction");
+    await until(() => tilesOf(page).length && kit.button(page, "Choose"), "the buildings");
+    choose(page);
+    await kit.settle(0);
+    assert.equal(isChoosing(page), true);
+    byClass(page, "tabbed-list__tab")[1].listeners.click({});
+    await kit.idle();
+    assert.equal(isChoosing(page), false);
+});
+
+test("Royal Armory: the resources over the upgrades stay as they are while choosing", async () => {
+    await set({ armory: [], statues: [] });
+    const page = await pageOf("masterclasses");
+    await until(() => tilesOf(page).length, "the Masterclasses");
+    byClass(page, "tabbed-list__tab")[3].listeners.click({});
+    await kit.idle();
+    const pane = byClass(page, "account-page-pane")[3];
+    const resources = () => byClass(byClass(pane, "auto-small")[0], "press-tile").length;
+    assert.equal(resources(), 0);
+    choose(page);
+    pressTile(pane, nameOf(tilesOf(pane).at(-1)));
+    await kit.idle();
+    await kit.idle();
+    assert.equal(isOn("armory") + isOn("statues"), 1);
+    assert.equal(resources(), 0, "nothing comes over the tiles meanwhile");
+    kit.button(page, "Done").listeners.click({ preventDefault() {} });
+    await kit.idle();
+    assert.equal(resources(), isOn("armory"));
 });

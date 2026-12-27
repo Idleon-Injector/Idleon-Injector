@@ -890,7 +890,7 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
  * names one and many items (["Orion upgrade", "Orion upgrades"], or a function giving them); `afterAll()`, when given,
  * is a queued read the page runs after every bulk save. `selects` are the rows' picks (automationPress.js' pickThings): each gets an All to
  * beside them ("All to Materials | Particles"). `retry` says what saves the config file again after its save failed, on a
- * page without values to press Enter on. Returns { tools(ask), label(), said, busy }: `tools` and `label` go to
+ * page without values to press Enter on. Returns { tools(ask, more), label(), said, busy }: `tools` (`more`: a button after the two) and `label` go to
  * the list's tray, `said` holds a bulk failure, for the page's top line.
  */
 export const usePicksBulk = ({
@@ -939,7 +939,7 @@ export const usePicksBulk = ({
     // The game may hold a list the config file doesn't (a file save failed): the buttons stay, to save it again.
     const behind = () => targets().some(([picks]) => picks.fileBehind());
     const label = () => (isSearching() ? `${total()} matching ${noun(total())}` : `All ${total()} ${noun(total())}`);
-    const tools = (ask) => {
+    const tools = (ask, more = null) => {
         const disableAll = ActionButton({
             label: "Disable all",
             variant: "danger",
@@ -986,7 +986,7 @@ export const usePicksBulk = ({
             })
         );
         const switches = div(
-            { class: "tabbed-list__tool-group" },
+            { class: joinClasses("tabbed-list__tool-group", more && "is-three") },
             ActionButton({
                 label: "Enable all",
                 status: bulk.status,
@@ -996,7 +996,8 @@ export const usePicksBulk = ({
                     void setAll(true);
                 },
             }),
-            disableAll
+            disableAll,
+            more
         );
         return allTos.length ? [switches, ...allTos] : switches;
     };

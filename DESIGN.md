@@ -790,21 +790,24 @@ the automation's own switch in the same place on all of them. What an automation
 - **On the left what it can buy or do, as pictures:** in colour while switched on, dim while off. Under the name stands
   where it is and where it ends, in words that fit the tile (`levelNote`): "587, stops at 800" or "587 to 800", "870 / 870",
   "Lv 230" without an end, "Off" when it is off.
-- **Each of them has a small switch at the tile's foot** (`PressTile`'s `toggle`, 2026-12-27; Lumi: "I enable it and then
-  individually click every single thing, it's a lot"), one straight line of them per row, under two lines of name or one. It
-  flips without opening the tile and nothing moves. Only the switch and a finger's room around it flip it (54 px wide, 34
-  high, 42 on touch); a press beside it opens the tile, so a slip never switches anything. While the automation is off, a thing that is on has
-  only the switch's outline, and the line on the right says "30 on, automation off". Clicks that follow each other quickly
-  are saved one after another, in order; one that fails goes back and says "Not saved" on its tile. Tab reaches the grid's
-  tile, then its switch; on a switch the arrows go from switch to switch. A tile that is a switch itself (a farm's plot)
-  has none, nor one with nothing to switch (a currency, a rate). _test (automation-turn-on)_
+- **"Choose" makes every tile a switch** (2026-12-27; Lumi: "I enable it and then individually click every single thing,
+  it's a lot"). It stands beside Enable all and Disable all, on one line at every size, and reads "Done" while it is on, as
+  wide as before. Then a press anywhere on a tile turns it on or off at once, and a tick in the picture's upper right corner
+  says which: filled when on, an empty ring when off. At rest a tile shows no switch of its own: a row of small switches
+  under the tiles was tried and dropped, as it made the page busier.
+    - Quick clicks are saved one after another, in order; one that fails goes back and says "Not saved" on its tile.
+    - Done and Escape end it, and so does leaving the page. From tab to tab it stays on, except on one with nothing to choose
+      (Construction's Cogs).
+    - Nothing opens meanwhile, and what was open is let go. What has nothing to turn on (a currency) only stands there.
+    - Nothing moves: what comes and goes with a switch (the Royal Armory's resources) waits until it ends (`page.held`).
+    - Where the right side is a sheet, "Choose" closes it, and "Done" stands over the tiles in the lower right, at the thumb.
+    - Not on the Overview, whose rows have their switch, nor where there is no Enable all (Gem shop, Outposts, Pets, Daily Gifts).
+      _test (automation-turn-on)_
 - **Turning an automation on with nothing in it on switches all of it on,** every tab's too, in one save: "On, with all 30
   switched on". Only the player's own press does it (its switch, "Turn on", the Overview, Home), never a game start, and
   never with one thing on already. Not Gem shop (it spends gems), Outposts (three upgrades share points that don't come
   back) and Pets (one pull a day, from one of two boxes): the player says what those may use. `automationThings.js` lists
   them all. _test (automation-turn-on)_
-- **What comes and goes with a switch stands under the switches,** not over them (the Royal Armory's resources): one pressed
-  must not push the next away.
 - **What it pays with is a line of small pictures over them** ("Femur 16.5T"). Pressed, one says what is saved for with it.
 - **On the right with nothing pressed:** three of the things that are on, "All 90 vault upgrades", "90 on"; then the
   automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed

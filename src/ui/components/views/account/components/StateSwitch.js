@@ -34,7 +34,7 @@ const { input, label, span } = van.tags;
  * @param {object} [opts.failed] a van.state(null) the page keeps for it, when its row can be replaced while it saves:
  *   the new row's switch then says the reason. Set to null, it's forgotten
  * @param {*} [opts.title] tooltip
- * @param {string|(() => string)} [opts.className]
+ * @param {string} [opts.className]
  * @returns {HTMLElement}
  */
 export const StateSwitch = ({
@@ -121,7 +121,7 @@ export const StateSwitch = ({
                     isOn() ? "is-on" : "",
                     failure() ? "is-failed" : "",
                     pending.val !== null ? "is-saving" : "",
-                    resolveValue(className)
+                    className
                 ),
             title: () => failure() || resolveValue(title) || "",
         },

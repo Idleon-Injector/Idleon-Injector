@@ -1,9 +1,9 @@
 /**
  * The one way every automation page looks (Automation › ...): the things it can buy or do as pictures on the left, in
- * colour while they are switched on, with the level and where it stops under the name and its switch at its foot
- * (TileSwitch), so ten of them are ten clicks and none opens. A pressed one shows on the right
+ * colour while they are switched on, with the level and where it stops under the name. A pressed one shows on the right
  * (PressPage.js): its own switch, its stop-at, "Save for it" and what it pays with. With none pressed the same place has
  * the automation's own switch and what it is doing, its settings, what changes all of its things, and what it did last.
+ * "Choose" there makes every tile a switch until "Done" (usePress' `choosing`): ten things are ten clicks, none opens.
  * Where the right side is a sheet the automation's switch stands over the list instead, so it is always in sight.
  *
  * Only how it looks is here: what an automation buys, saves and skips is automation.js' and the game side's.
@@ -27,7 +27,7 @@ import { aboutOf } from "../../../menu/automations.js";
 import { ago, formatNumber } from "../../../utils/numberFormat.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
 import { NumberInput } from "../../NumberInput.js";
-import { Said } from "../../inPlace.js";
+import { Said, announce } from "../../inPlace.js";
 import { joinClasses, resolveValue, useWriteStatus } from "./accountShared.js";
 import { ignoreHeldKey, SaveState, saveFailureReason, saveStateClass } from "./autoSave.js";
 import {
@@ -63,11 +63,10 @@ import {
     usePress,
 } from "./components/PressPage.js";
 import { BoxGrid, PressFrame, PressList, PressRest } from "./components/PressParts.js";
-import { StateSwitch } from "./components/StateSwitch.js";
 import { StepPicker } from "./components/StepPicker.js";
 import { TabbedList } from "./tabShared.js";
 
-const { div, h2, img, p, span } = van.tags;
+const { button, div, h2, img, p, span } = van.tags;
 
 /** The room for a thing's picture: as tall for all of them, and as wide as its tile allows up to this. */
 const TILE = [116, 72];
@@ -192,6 +191,28 @@ const useTrouble = (isOn, fileBehind) => {
     };
 };
 
+/**
+ * A thing's press while the player chooses: on or off at once, saved after what was asked before it. Pressed again
+ * meanwhile, only the newest one says that it failed (`flip`, as its switch does, on its tile).
+ */
+const useFlip = ({ name, isOn, flip, save }) => {
+    const { run } = useWriteStatus();
+    let wanted = null;
+    let presses = 0;
+    return async () => {
+        const mine = ++presses;
+        const on = (wanted = !(wanted ?? isOn()));
+        flip.val = null;
+        announce(`${name}: ${on ? "on" : "off"}`);
+        const { error } = await run(() => save(on));
+        if (mine !== presses) return;
+        wanted = null;
+        if (!error) return;
+        flip.val = { reason: saveFailureReason(error), action: error.action, on: isOn() };
+        announce(`${name}: not saved, ${flip.val.reason}`);
+    };
+};
+
 /** A page's things and its pressed one. `box` is the most room a picture gets, `scale` its step where it isn't by size. */
 export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     const things = new Map(); // tile id -> thing
@@ -199,6 +220,11 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     const press = usePress({ want: loadKeys, whose: ACCOUNT });
     const made = van.state(0); // goes up as tiles are made: a page whose groups follow the game counts them again
     const page = { press, pictures, side: null };
+    /** What `now` says, held while the player chooses: what comes and goes with a switch would move the tiles away. */
+    page.held = (now) => {
+        let last;
+        return () => (press.choosing.val ? last : (last = now()));
+    };
     /** Every thing on the page now. */
     page.all = () => (void made.val, [...things.values()]);
     // A thing that is a switch itself (onPress) has nothing to open.
@@ -228,8 +254,8 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
 
     /**
      * A grid of things: { id, name, picture ("kind:name", or a function), note, bare, trouble, search, detail(page),
-     * onTile(node), scale (its own step), whole (never cut), draw(box) (its picture's URL, where it is several), onPress (it is a switch itself: PressTile's), toggle() (its switch
-     * on the tile: TileSwitch) }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
+     * onTile(node), scale (its own step), whole (never cut), draw(box) (its picture's URL, where it is several), onPress (it is a switch itself) and flip (on or off while the
+     * player chooses): PressTile's }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
      * there is room; `field`: nine to a line at any width, as a farm's plots; `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
      * Fire), and a thing's own picture stands on the right. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
      */
@@ -279,14 +305,13 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
         const node = BoxGrid({
             box: () => own.val,
             className: joinClasses(
-                small && "auto-small",
-                three ? "auto-three" : field ? "auto-plots" : nine && "auto-nine",
+                small ? "auto-small" : three ? "auto-three" : field ? "auto-plots" : nine && "auto-nine",
                 words && "auto-words"
             ),
         });
         let signature = null;
         const tileOf = (thing) => {
-            const cell = PressTile({
+            const tile = PressTile({
                 press,
                 id: thing.tile,
                 name: thing.name,
@@ -298,14 +323,13 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
                 bare: () => thing.bare?.() ?? false,
                 small,
                 onPress: thing.onPress ?? null,
-                toggle: thing.toggle ?? null,
+                flip: thing.flip ?? null,
             });
-            const tile = press.tiles.get(thing.tile).node;
             // A word too long for a narrow tile takes a smaller size instead of breaking.
             if (LONG_WORD.test(thing.name)) tile.setAttribute("data-long-word", "");
             thing.node = tile;
             thing.onTile?.(tile);
-            return cell;
+            return tile;
         };
         const show = (list) => {
             const now = JSON.stringify(list.map(({ id, name }) => [id, name]));
@@ -483,20 +507,6 @@ export const SettingSwitch = ({ setting, word, thing, note = "" }) => {
         onFlip: (on) => save.run(() => setting.set(null, on, late.onLate)),
     });
 };
-
-/**
- * A thing's switch on its tile, the same as the one it has once pressed. Of a thing that is on while its automation is
- * off (`off`), the track is only an outline, and it says so for a screen reader: on, but nothing happens yet.
- */
-const TileSwitch = ({ name, off = () => "", checked, ...own }) =>
-    StateSwitch({
-        ...own,
-        checked,
-        words: ["", ""],
-        name: () => (checked() && off() ? `${name}, ${off()}` : name),
-        ownStatus: true,
-        className: () => joinClasses("tile-switch", Boolean(off()) && "is-idle"),
-    });
 
 /**
  * What a thing says while its automation is off, with the way out beside it (Ballot's): { note(), action, forRow(row) }.
@@ -680,23 +690,20 @@ export const pickThings = ({
             note: (width) => (!item.on.val ? span("Off") : own.shut?.() ? span("Locked") : says(width)),
             bare: () => !item.on.val,
             trouble,
-            toggle: () =>
-                TileSwitch({
-                    name: `${own.label ?? own.name}: ${own.verb ?? verb}`,
-                    off: () => (entry.val?.on === false ? `${entry.val.label} is off` : ""),
-                    checked: () => item.on.val,
-                    failed: trouble.flip,
-                    onFlip: async (on) => {
-                        // Newer than a flip on the right that still waits behind its stop-at's save.
-                        picks.askedAll([own.id], "on");
-                        const outcome = await picks.set(own.id, { on }).then(
-                            () => ({ ok: true }),
-                            (error) => ({ ok: false, error })
-                        );
-                        if (outcome.ok && on) trouble.refused.val = "";
-                        return trouble.keep(outcome);
-                    },
-                }),
+            flip: useFlip({
+                name: own.label ?? own.name,
+                isOn: () => item.on.rawVal,
+                flip: trouble.flip,
+                save: async (on) => {
+                    // Newer than a flip on the right that still waits behind its stop-at's save.
+                    picks.askedAll([own.id], "on");
+                    await picks.set(own.id, { on }).catch((error) => {
+                        trouble.keep({ error });
+                        throw error;
+                    });
+                    if (on) trouble.refused.val = "";
+                },
+            }),
             // The page search's rows: Enable all acts only on the ones it shows.
             onTile: (node) => (item.row = node),
             detail: detailOf(own),
@@ -835,22 +842,15 @@ export const automationThing = ({ entry, onSwitched, note = null, lines = () => 
                 notSaved(failedFlip(flip, entry.val.on), "Not switched") ||
                 (entry.val.on && entry.val.failed ? "Problem" : ""),
         },
-        toggle: () =>
-            TileSwitch({
-                name: `${entry.val.label ?? cheat} automation`,
-                checked: () => Boolean(entry.val.on),
-                failed: flip,
-                onFlip: async (on) => {
-                    try {
-                        await switchAutomation(cheat, on, null, startup, entry);
-                        return { ok: true };
-                    } catch (error) {
-                        return { ok: false, error };
-                    } finally {
-                        await Promise.resolve(onSwitched?.()).catch(() => {});
-                    }
-                },
-            }),
+        flip: useFlip({
+            name: entry.val.label ?? cheat,
+            isOn: () => Boolean(entry.rawVal.on),
+            flip,
+            save: (on) =>
+                switchAutomation(cheat, on, null, startup, entry).finally(() =>
+                    Promise.resolve(onSwitched?.()).catch(() => {})
+                ),
+        }),
         detail: (page) =>
             div(
                 { class: "press-lines" },
@@ -869,6 +869,19 @@ export const automationThing = ({ entry, onSwitched, note = null, lines = () => 
 };
 
 /* ---- The page ---- */
+
+/** "Choose", beside Enable all and Disable all: "Done" while every tile is a switch. */
+const ChooseButton = ({ press, choose, disabled }) =>
+    ActionButton({
+        label: () => (press.choosing.val ? "Done" : "Choose"),
+        variant: () => (press.choosing.val ? "main" : "quiet"),
+        className: "auto-choose",
+        tooltip: () => (press.choosing.rawVal ? "" : CHOOSE_DOES),
+        disabled: () => !press.choosing.val && disabled(),
+        buttonProps: { "aria-label": () => (press.choosing.val ? "Done" : `Choose: ${CHOOSE_DOES}`) },
+        onClick: choose,
+    });
+const CHOOSE_DOES = "Turn things on and off with one click";
 
 /** A grid with its name over it and a quiet line at its end (what a currency is being saved for). */
 export const GroupPart = ({ title, note = null, hidden = () => false }, ...grids) =>
@@ -943,6 +956,16 @@ export const AutomationPress = ({
 }) => {
     const { press } = page;
     const open = () => views.find((view) => view.id === activeId.val) ?? views[0];
+    // The tiles are pressed next: what was open is let go, and a sheet leaves them.
+    const choose = () => {
+        const fromSheet = press.all.rawVal && document.activeElement?.closest(".press-side");
+        // Escape may have left the keys, with their ring, on a tile the mouse pressed.
+        const at = document.activeElement;
+        if (at?.matches(".press-tile") && !at.closest("[data-keyboard]")) at.blur();
+        press.close();
+        press.choosing.val = !press.choosing.rawVal;
+        if (fromSheet) requestAnimationFrame(() => over.focus({ preventScroll: true })); // the keys were in it
+    };
 
     for (const view of views) {
         const { tab, bulk = null, resave = null } = view;
@@ -980,7 +1003,6 @@ export const AutomationPress = ({
         // page.all() so that a grid made by a later read counts too.
         const shown = () => (page.all(), view.things()).filter(({ node }) => node && shownBySearch(node));
         const on = () => shown().filter((thing) => !thing.bare?.()).length;
-        const isIdle = () => on() > 0 && resolveValue(tab.entries)[0]?.val?.on === false;
         view.main = div({ class: "auto-main" }, tab.switches);
         const label = () => (view.title ? resolveValue(view.title) : trayLabel(shown().length, view.word));
         view.rest = PressRest({
@@ -1000,7 +1022,8 @@ export const AutomationPress = ({
                 }
                 return [...looks.values()];
             },
-            tools: (ask) => (bulk ? [bulk.tools(ask)].flat() : []),
+            tools: (ask) =>
+                bulk ? [bulk.tools(ask, ChooseButton({ press, choose, disabled: () => !shown().length }))].flat() : [],
             activeId,
             className: "auto-rest",
             hidden: () => open() !== view,
@@ -1008,10 +1031,7 @@ export const AutomationPress = ({
         const title = div(
             { class: "auto-rest__title" },
             label,
-            div(
-                { class: "press-values__where" },
-                view.where ?? (() => (isIdle() ? `${on()} on, automation off` : `${on()} on`))
-            )
+            div({ class: "press-values__where" }, view.where ?? (() => `${on()} on`))
         );
         // A question stands with its answers, over where the button was: a long sheet may not show the title then.
         view.rest.insertBefore(title, view.rest.children[1]);
@@ -1097,6 +1117,24 @@ export const AutomationPress = ({
         : PressList({ body });
     // Over the tabs; under them where each tab is an automation of its own.
     list.querySelector(".tabbed-list__head")[views.length > 1 ? "append" : "prepend"](notices, line);
+
+    // Beside a sheet "Done" stands over the tiles, at the thumb.
+    const over = button(
+        {
+            type: "button",
+            class: "account-btn btn-main auto-done",
+            hidden: () => !press.choosing.val || !press.sheet.val,
+            onclick: choose,
+        },
+        "Done"
+    );
+    list.append(over);
+    van.derive(() => {
+        list.toggleAttribute("data-choosing", press.choosing.val);
+        views.forEach(({ rest }) => rest.drop()); // Disable all's question goes with it: one Escape for both
+    });
+    // It stays on from tab to tab, but not on one with nothing to choose (Construction's Cogs), which has no "Done".
+    van.derive(() => open().bulk || (press.choosing.val = false));
 
     const side = PressSide({
         press,
