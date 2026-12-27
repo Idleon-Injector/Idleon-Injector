@@ -3,7 +3,19 @@
 A cheat menu for Legends of Idleon. It runs next to the game, on Steam or in a browser, and opens its menu in your
 browser and inside the game.
 
-![The injector's menu on the Stamps page, with the stamp cheats beside it](docs/menu.png)
+![The injector's menu in the game, on a page with the game's own pictures](https://github.com/Idleon-Injector/Idleon-Injector/releases/download/3.1.0/menu.png)
+
+## What it can do
+
+- Change almost anything on your account: stamps, cards, bubbles, cooking, farming and much more, with a page for each part of the game and the game's own pictures.
+- Do it for any character on the pages that are about one, without switching to them in the game.
+- Turn on cheats such as faster minigames, better drops or free upgrades, and set how strong they are.
+- Let automations do the daily work with what you've earned yourself: buy upgrades, collect, farm, arrange your cog board, play your summoning battles.
+- Add, change and remove items in your chest and inventories, and equip a full gear set for a goal like damage or mining.
+- Open or lock any place on the world maps.
+- Pin the cheats you use most, so they are one press away in the menu and in the bar at the top of the game.
+- Undo a change on the page or in History, or go back to an earlier save when something broke.
+- Start the game faster and with less memory, and bring it back by itself after a crash.
 
 ## Download
 
@@ -33,7 +45,7 @@ After that, the injector offers new versions itself.
 
 1. Start the injector: `InjectCheatsUI.exe` on Windows, `InjectCheatsUI-linux` on Linux, `InjectCheatsUI-macos-arm64`
    or `InjectCheatsUI-macos-x64` on a Mac.
-2. The first time, it asks two things in its window: Steam or web, and whether you want the menu inside the game.
+2. The first time, it asks two things in its window: where you play (Steam or browser), and whether you want the menu inside the game.
    Your answers are saved in `config.custom.js`. If you copied that file from an older version, it skips the questions
    and uses your settings.
 3. It starts the game for you, through Steam or in a browser such as Chrome, Edge or Brave.
