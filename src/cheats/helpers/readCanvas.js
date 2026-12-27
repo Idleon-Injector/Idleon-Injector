@@ -9,6 +9,19 @@
 const TRIES = 5;
 let marks = 0;
 
+/** The card gave none of the tries back: another try later may do. The server asks once more on this text (routes/game.js). */
+class CardFailed extends Error {
+    constructor() {
+        super("The graphics card didn't hand a picture back");
+    }
+}
+
+/** What a picture helper answers when drawing failed: null, no picture; only a failed card goes on to the server. */
+export function noPicture(error) {
+    if (error instanceof CardFailed) throw error;
+    return null;
+}
+
 // A canvas off the graphics card. In Chromium 87 its first read takes it off, for as long as it keeps its size.
 function offTheCard(width, height) {
     const canvas = document.createElement("canvas");
@@ -19,15 +32,15 @@ function offTheCard(width, height) {
 }
 
 /**
- * A canvas of `width` x `height` with what `draw(pen)` puts on it, sure to have been read back as it was drawn and off
- * the graphics card from then on, so any further read of it is safe. Throws when the card doesn't hand the picture over.
+ * The pixels of what `draw(pen)` puts on a canvas of `width` x `height`, sure to have been read back as it was drawn, with
+ * a line more over and under them. Throws when the card doesn't hand the picture over.
  *
  * @param {number} width
  * @param {number} height
  * @param {(pen: CanvasRenderingContext2D) => void} draw - called again for each try
- * @returns {HTMLCanvasElement}
+ * @returns {ImageData}
  */
-export function drawToRead(width, height, draw) {
+export function readDrawn(width, height, draw) {
     for (let tries = 0; tries < TRIES; tries++) {
         const canvas = document.createElement("canvas");
         canvas.width = width;
@@ -52,9 +65,29 @@ export function drawToRead(width, height, draw) {
         // Nothing but the two: the card may have lost what was to be drawn. Nothing each time is an empty picture.
         const isEmpty = new Uint32Array(data.buffer, 4, width * (height + 2) - 2).every((pixel) => !pixel);
         if (isEmpty && tries < TRIES - 1) continue;
-        const own = offTheCard(width, height);
-        own.getContext("2d").putImageData(pixels, 0, -1);
-        return own;
+        return pixels;
     }
-    throw new Error("The graphics card didn't hand a picture back");
+    throw new CardFailed();
+}
+
+/** What readDrawn reads, on a canvas off the graphics card, so any further read of it is safe. */
+export function drawToRead(width, height, draw) {
+    const pixels = readDrawn(width, height, draw);
+    const own = offTheCard(width, height);
+    own.getContext("2d").putImageData(pixels, 0, -1);
+    return own;
+}
+
+/**
+ * What readDrawn reads, as a PNG data URL. An ImageBitmap of pixels never is on the graphics card, while the first read
+ * of drawToRead's canvas waits for the card once more: a whole frame of the game with the menu in a window of its own
+ * (52 ms a strip, this 18; Electron 11.5, 2026-12-27).
+ */
+export async function drawToPng(width, height, draw) {
+    const pixels = readDrawn(width, height, draw);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("bitmaprenderer").transferFromImageBitmap(await createImageBitmap(pixels, 0, 1, width, height));
+    return canvas.toDataURL("image/png");
 }
