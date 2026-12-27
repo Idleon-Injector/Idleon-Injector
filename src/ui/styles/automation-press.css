@@ -495,6 +495,11 @@
     padding: 4px 0;
     background: none;
 }
+/* Beside the name and one line of status, wherever the second line's room is empty. */
+.auto-line .account-row__controls {
+    align-self: start;
+    margin-top: 14px;
+}
 .auto-line .automation-row__status {
     display: -webkit-box;
     min-height: 2.5rem; /* what it does now may take two lines: the tiles under it stay where they are */
