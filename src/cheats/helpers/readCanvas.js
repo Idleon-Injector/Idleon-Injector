@@ -7,18 +7,25 @@
  */
 
 const TRIES = 5;
+// Some browsers change what a page reads off a canvas a little, against fingerprinting: Helium moves most colours by 1 or
+// 2 (2026-12-27: 733 of 866 right pictures refused). So a mark counts within NEAR of its colour, and the marks' colours
+// are STEP apart, farther than two of them can meet.
+const STEP = 16;
+const NEAR = 7;
 let marks = 0;
+/** The next mark's colour, [r, g, b]: 4096 of them in turn, so none a try just before had. */
+const nextMark = () => {
+    marks = (marks + 1) % STEP ** 3;
+    return [marks >> 8, (marks >> 4) % STEP, marks % STEP].map((level) => level * STEP + STEP / 2);
+};
 
-/** The card gave none of the tries back: another try later may do. The server asks once more on this text (routes/game.js). */
-class CardFailed extends Error {
-    constructor() {
-        super("The graphics card didn't hand a picture back");
-    }
-}
+// The card gave none of the tries back: another try later may do. The server and the menu ask again on this text
+// (routes/game.js). A plain Error: Chrome puts another class's name before its text ("CardFailed: The ...").
+const CARD_FAILED = "The graphics card didn't hand a picture back";
 
 /** What a picture helper answers when drawing failed: null, no picture; only a failed card goes on to the server. */
 export function noPicture(error) {
-    if (error instanceof CardFailed) throw error;
+    if (error.message === CARD_FAILED) throw error;
     return null;
 }
 
@@ -50,24 +57,25 @@ export function readDrawn(width, height, draw) {
         pen.translate(0, 1);
         draw(pen);
         pen.restore();
-        // The very first and last pixel, on a line of their own over and under the picture, in a colour no try before
+        // The very first and last pixel, on a line of their own over and under the picture, in a colour no try just before
         // had: with both in their place, all between them came across too. An older read left in memory lies elsewhere.
-        const mark = (marks = (marks % 0xffffff) + 1);
-        pen.fillStyle = `#${mark.toString(16).padStart(6, "0")}`;
+        const mark = nextMark();
+        pen.fillStyle = `rgb(${mark.join()})`;
         pen.clearRect(0, 0, width, 1);
         pen.clearRect(0, height + 1, width, 1);
         pen.fillRect(0, 0, 1, 1);
         pen.fillRect(width - 1, height + 1, 1, 1);
         const pixels = pen.getImageData(0, 0, width, height + 2);
         const { data } = pixels;
-        const isMark = (at) => ((data[at] << 16) | (data[at + 1] << 8) | data[at + 2]) === mark && data[at + 3] === 255;
+        const isMark = (at) => [...mark, 255].every((colour, i) => Math.abs(data[at + i] - colour) <= NEAR);
         if (!isMark(0) || !isMark(data.length - 4)) continue;
         // Nothing but the two: the card may have lost what was to be drawn. Nothing each time is an empty picture.
-        const isEmpty = new Uint32Array(data.buffer, 4, width * (height + 2) - 2).every((pixel) => !pixel);
+        // By how solid a pixel is alone: Brave changes the colour of see-through ones too.
+        const isEmpty = new Uint32Array(data.buffer, 4, width * (height + 2) - 2).every((pixel) => !(pixel >>> 24));
         if (isEmpty && tries < TRIES - 1) continue;
         return pixels;
     }
-    throw new CardFailed();
+    throw new Error(CARD_FAILED);
 }
 
 /** What readDrawn reads, on a canvas off the graphics card, so any further read of it is safe. */

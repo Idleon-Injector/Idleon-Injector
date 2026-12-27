@@ -40,7 +40,7 @@ export const saveFailureReason = (error) => {
 const isEditField = (node) => /^(INPUT|SELECT|TEXTAREA)$/.test(String(node?.nodeName ?? "").toUpperCase());
 // One of the row's own fields, for leaving a field: a switch that saves by itself isn't, so leaving a level for it
 // saves the level; a switch that edits the row's draft (marked `data-row-field`) is.
-const isRowField = (node) =>
+export const isRowField = (node) =>
     isEditField(node) &&
     (!/^(checkbox|radio)$/i.test(String(node?.type ?? node?.attributes?.type ?? "")) ||
         (node?.getAttribute?.("data-row-field") ?? null) !== null);

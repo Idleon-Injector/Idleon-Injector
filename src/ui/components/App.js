@@ -25,6 +25,7 @@ import { Support } from "./views/Support.js";
 import { followCheats, switchedOutside } from "./views/account/automation.js";
 import { readStartup } from "../menu/autostart.js";
 import { currentPlace, reloadPlace, startChangeLog } from "../services/changeLog.js";
+import { watchPictures } from "../services/gamePictures.js";
 import { mountAnnouncer } from "./inPlace.js";
 import { setClosedInGame } from "../state/onScreen.js";
 import { revealFound } from "../utils/index.js";
@@ -82,6 +83,8 @@ export const App = () => {
     store.loadCheats();
     // Pages that fail to load show in the sidebar's status line (#77).
     loadPages();
+
+    watchPictures();
 
     // Field focus rings for the keyboard only (Lumi, 2026-11-22: nothing stays outlined after a click). A text field
     // matches :focus-visible on a click too, so Tab marks keyboard use and any mouse or touch press clears it.
