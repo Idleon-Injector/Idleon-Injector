@@ -6,6 +6,7 @@
  */
 
 import { gameContext, gga } from "../core/globals.js";
+import { noteCharacterWrite } from "../core/otherCharacters.js";
 
 /**
  * Parses a path string into segments, handling both dot notation and bracket notation.
@@ -228,6 +229,7 @@ export function deletePath(path) {
     if (resolved.error) return resolved;
     const { target, prop } = resolved;
     if (!delete target[prop]) return { error: `Unable to delete ${path}` };
+    noteCharacterWrite(parsePath(path));
     return { ok: true };
 }
 
@@ -245,6 +247,7 @@ export function writePath(path, value) {
     if (resolved.error) return resolved;
     const { target, prop } = resolved;
     target[prop] = value;
+    noteCharacterWrite(parsePath(path));
     return { ok: true, value: readPath(path).value };
 }
 
@@ -339,12 +342,14 @@ export function writePaths(writes = []) {
             if (entry.remove) {
                 if (Array.isArray(target)) return { path, ok: false, error: "Not a map" };
                 delete target[prop];
+                noteCharacterWrite(parsePath(path));
                 return { path, ok: !(prop in target), gone: !(prop in target) };
             }
             if (entry.list) {
                 if (!Array.isArray(target[prop])) return { path, ok: false, error: "Not a list" };
                 fillList(target[prop], entry.value);
             } else target[prop] = entry.value && typeof entry.value === "object" ? gameValue(entry.value) : entry.value;
+            noteCharacterWrite(parsePath(path));
             const { value } = readPath(path);
             // Keep a non-serializable value from failing the entire CDP response.
             JSON.stringify(value);

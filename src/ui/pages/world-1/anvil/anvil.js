@@ -292,11 +292,8 @@ const AnvilTab = () => {
             selected.val = e.target.value;
             return load();
         },
-        // The game saves these from the character in play only.
-        info: () =>
-            !shownName.val || shownName.val === current.val
-                ? ""
-                : "Not in play. Switch to them in game before you close it, or changes are lost.",
+        // Their changes go into the cloud save too (otherCharacters.js).
+        info: () => (!shownName.val || shownName.val === current.val ? "" : "Not in play."),
     });
     load();
 
