@@ -814,18 +814,19 @@ export function planStorage(what, ...args) {
                     list[slot] !== old[slot] && plainJson(list[slot]) !== plainJson(old[slot]);
                 const changed = parts.filter((part) => isNew || differs(part));
                 const hasItem = isItem(item) || (!isNew && isItem(order.old[slot]));
-                for (const { part, path, list, old } of changed.length && hasItem ? parts : changed)
+                for (const { part, path, list, old } of changed.length && hasItem ? parts : changed) {
+                    const none = { order: LOCKED, quantity: 0, map: { h: {} } }[part];
                     writes.push({
                         part,
                         owner,
                         slot,
                         path: `${path}[${slot}]`,
-                        value: list[slot],
-                        // A slot the chest didn't have yet: its Undo locks it again.
-                        ...(isNew
-                            ? { missing: { order: LOCKED, quantity: 0, map: { h: {} } }[part] }
-                            : { expect: old[slot] }),
+                        // A slot can have no stats map, and nothing can't be sent: an empty one is the same to the game.
+                        value: list[slot] ?? none,
+                        // Nothing there yet: a slot the chest didn't have, which its Undo locks again, or such a map.
+                        ...(old[slot] === undefined ? { missing: none } : { expect: old[slot] }),
                     });
+                }
             });
         }
         const items = writes.filter(({ part }) => part === "order").flatMap(({ value, expect }) => [value, expect]);

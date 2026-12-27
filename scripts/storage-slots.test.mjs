@@ -93,7 +93,7 @@ const {
 const { getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { runCheat } = await importRepo("src/cheats/core/registration.js");
-const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
+const { readPath, writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
 
 const LOCKED = "LockedInvSpace";
 const KEYS = [
@@ -967,4 +967,49 @@ test("plan: a chest past 480 slots gets longer, and Undo locks what it added", (
         writes.filter(({ part }) => part === "map").every(({ missing }) => missing.h),
         true
     );
+});
+
+test("plan: a slot without a stats map takes an item and gives one back, each with its Undo", (t) => {
+    account(t, { chest: { used: { 30: 9 }, items: { 2: ["Copper", 5], 58: ["StoneW1", 3] } } });
+    gga.ChestMap[0] = gga.ChestMap[2] = undefined;
+    // The item past the chest's new end goes in slot 1, whose missing map would go to where the item was.
+    const off = planStorage("off", "chests", "InvStorage31").writes;
+    const { writes } = planStorage("remove", "chests", 2, "Copper");
+    for (const write of [...off, ...writes]) {
+        assert.ok("value" in write, write.path);
+        assert.ok("expect" in write || "missing" in write, write.path);
+    }
+    assert.deepEqual(writes.find(({ part }) => part === "map").missing, { h: {} });
+    assert.equal(writePaths(off.map((write) => ({ ...write, path: `gga.${write.path}` }))).ok, true);
+    assert.deepEqual([gga.ChestOrder[0], gga.ChestQuantity[0], gga.ChestMap[0].h], ["StoneW1", 3, {}]);
+});
+
+test("a value the game numbered since the page read it still counts as unchanged", (t) => {
+    t.after(() => delete gga.Numbered);
+    gga.Numbered = { 0: "a", 1: "b", __id__: 4, hx__closures__: {} };
+    const { value } = readPath("gga.Numbered");
+    assert.deepEqual(value, { 0: "a", 1: "b" });
+    // The read route gives numeric keys as a list (normalizeReadValue), and that is what an Undo expects.
+    const expect = Object.assign([], value);
+    assert.equal(writePaths([{ path: "gga.Numbered", value: ["c"], expect }]).ok, true);
+});
+
+test("a restored list keeps the game's own map where only its number differs", (t) => {
+    t.after(() => delete gga.Numbered);
+    const own = Object.assign(map({ STR: 3 }), { __id__: 9 });
+    gga.Numbered = [own, map({ STR: 1 })];
+    writePaths([{ path: "gga.Numbered", value: [map({ STR: 3 }), map({ STR: 2 })], list: true }]);
+    assert.equal(gga.Numbered[0], own);
+    assert.deepEqual(gga.Numbered[1].h, { STR: 2 });
+});
+
+test("writes that stand or fall as one leave nothing behind where there was nothing", (t) => {
+    t.after(() => ["Longer", "Keyed", "Stuck"].forEach((key) => delete gga[key]));
+    Object.assign(gga, { Longer: ["a"], Keyed: map({ a: 1 }) });
+    // The game keeps its own value here.
+    Object.defineProperty(gga, "Stuck", { get: () => 1, set() {}, configurable: true });
+    const paths = ["Longer[0]", "Longer[1]", "Longer[2]", "Keyed.h.b", "Stuck"];
+    const { ok } = writePaths(paths.map((path) => ({ path: `gga.${path}`, value: 2, together: true })));
+    assert.equal(ok, false);
+    assert.deepEqual([gga.Longer, Object.keys(gga.Keyed.h)], [["a"], ["a"]]);
 });

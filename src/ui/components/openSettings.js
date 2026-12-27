@@ -3,21 +3,18 @@
  * (views/Cheats.js).
  */
 import van from "../vendor/van-1.6.0.js";
-import { scrollerOf } from "./views/account/components/ItemSlot.js";
 
 /**
  * Places what floats over a list at its button (home.css): it ends with the button's column where the page ends beside it,
- * and stands over it where what scrolls the list (in a small window it ends before the window does) or the window ends
- * under it and there is room above. Without that room it is scrolled into view.
+ * and stands over it where the window ends under it and there is room above.
  */
 export const fit = (panel) => {
     panel.classList.remove("is-above", "is-end");
     const page = panel.closest(".home-lists, .tabbed-list__body").getBoundingClientRect();
     const { right, bottom, height } = panel.getBoundingClientRect();
     if (right > page.right) panel.classList.add("is-end");
-    const scroller = scrollerOf(panel)?.getBoundingClientRect();
-    if (bottom <= Math.min(window.innerHeight, scroller?.bottom ?? Infinity)) return;
-    if (panel.parentElement.getBoundingClientRect().top - Math.max(0, page.top, scroller?.top ?? 0) > height)
+    if (bottom <= window.innerHeight) return;
+    if (panel.parentElement.getBoundingClientRect().top - Math.max(0, page.top) > height)
         panel.classList.add("is-above");
     else panel.scrollIntoView({ block: "nearest" });
 };
