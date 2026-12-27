@@ -11,7 +11,7 @@
 import { cheatState } from "../core/state.js";
 import { getAutomations, withAutomations } from "../core/automations.js";
 import { cloudSaveTrouble } from "../core/cloudSave.js";
-import { events } from "../core/globals.js";
+import { events, gga } from "../core/globals.js";
 import { getPlayerExpRequired } from "../helpers/player.js";
 import { getPetTokens } from "../helpers/petTokens.js";
 import { getFollowerId } from "../helpers/petFollower.js";
@@ -56,6 +56,21 @@ import {
 } from "../helpers/wardrobe/index.js";
 import { characterInPlay, NO_CHARACTER } from "../helpers/wardrobe/perfect.js";
 export { readPath, readPaths, readEntries, deletePath, writePath } from "../utils/pathResolver.js";
+
+/** A read for the WebUI that says why it fails while no one is logged in: the game has no save to read until then. */
+export const onceReady =
+    (read) =>
+    (...args) => {
+        const notReady = { error: "The game isn't ready. Log in if you haven't." };
+        try {
+            const answer = read(...args);
+            const failed = answer?.error || (answer?.results ?? answer?.value)?.[0]?.ok === false;
+            return failed && !gga ? notReady : answer;
+        } catch (error) {
+            if (!gga) return notReady;
+            throw error;
+        }
+    };
 
 /**
  * Write many game values (see pathResolver's writePaths). With `character`, the one the writes were planned for:

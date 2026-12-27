@@ -3,6 +3,8 @@ import { currentPlace, reloadPlace, savesLogged } from "../../../services/change
 import { configSaveCount } from "../../../services/api.js";
 import { rowSaving } from "./autoSave.js";
 
+const RETRY_MS = 5000;
+
 /**
  * Shared account-page load helpers.
  *
@@ -18,6 +20,8 @@ import { rowSaving } from "./autoSave.js";
  *
  * Loads run one after another, so the newest one answers last and its values stay. `busy()` (reactive) says a page
  * write is running, such as a bulk action: a reload waits for it, and for any row's save loop (`rowSaving`).
+ * A load that failed is tried again every few seconds while the page is shown, with its reason standing until one works:
+ * most fail because no one is logged in yet, and nothing tells the page when someone is.
  * `rereads`: read again each time the page is shown, for what the game or another page changes all the time.
  *
  * @param {{ label?: string, fallbackMessage?: string, busy?: () => boolean, rereads?: boolean }} [opts]
@@ -45,7 +49,21 @@ export const useAccountLoad = ({
     // The config saves answered when the last load that worked started (configSaveCount).
     let readAt = configSaveCount();
 
+    let shown = true;
+    let retry = null;
+    const tryAgainLater = () => {
+        clearTimeout(retry);
+        retry = setTimeout(() => {
+            if (!shown || queued || !error.rawVal) return; // shown again, or loaded meanwhile: that reads
+            if (busy() || rowSaving()) return tryAgainLater();
+            // Not `run`: the page would blink between its reason and Loading.
+            const again = () => load(lastTask);
+            queue = queue.then(again, again);
+        }, RETRY_MS);
+    };
+
     const load = async (task) => {
+        const said = error.rawVal;
         try {
             // A save that landed while this load ran may have been read before it landed: read again.
             // ponytail: at most three reads; a page saved into nonstop would show the third read.
@@ -58,14 +76,10 @@ export const useAccountLoad = ({
                 started = configSaveCount();
                 result = await task();
             } while (savesLogged !== saves && ++reads < 3);
-            // Only a read that worked counts, so a page whose read failed reads again when next shown; its error stays
-            // until then.
             readAt = started;
             error.val = null;
             return result;
         } catch (caughtError) {
-            console.error(`[account-load] ${label} load failed:`, caughtError);
-
             const fallback =
                 fallbackMessage ||
                 `Failed to load ${String(label ?? "account page")
@@ -83,6 +97,9 @@ export const useAccountLoad = ({
             } else {
                 error.val = fallback;
             }
+            // Once per reason: a page left open tries again and again.
+            if (error.rawVal !== said) console.error(`[account-load] ${label} load failed:`, caughtError);
+            tryAgainLater();
             return undefined;
         }
     };
@@ -126,14 +143,13 @@ export const useAccountLoad = ({
     van.derive(() => {
         if (pending.val && !busy() && !rowSaving()) queueMicrotask(start);
     });
-    // Shown again after the config was saved elsewhere since it last read (a History undo, Settings, another page): it
-    // reads again, so it never shows the settings from before. Shown with nothing saved since, it keeps what it read.
+    // Shown again after the config was saved elsewhere since it last read (a History undo, Settings, another page), or
+    // after a read that failed: it reads again, so it never shows the settings from before. Otherwise it keeps what it read.
     // ponytail: only on showing; a page in view while a save lands elsewhere is the one saving, or reads on its next show.
-    let shown = true;
     van.derive(() => {
         const here = currentPlace();
         const now = here.view === place.view && here.page === place.page;
-        if (now && !shown && (rereads || configSaveCount() !== readAt)) pending.val = true;
+        if (now && !shown && (rereads || error.rawVal || configSaveCount() !== readAt)) pending.val = true;
         shown = now;
     });
 
