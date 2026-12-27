@@ -89,9 +89,9 @@ export const pictureAt = (key, width, height) => {
 
 // The game's pictures in whole steps of its pixels, and one and a half where two don't fit.
 const SCALES = [5, 4, 3, 2, 1.5, 1];
-/** The biggest step at which a picture of `[w, h]` fits the room; 1 where none does. */
+/** The biggest step at which a picture of `[w, h]` fits the room; where none does, as much smaller as shows it whole. */
 export const stepFor = ([w, h], width, height) =>
-    SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? 1;
+    SCALES.find((scale) => w * scale <= width && h * scale <= height) ?? Math.min(width / w, height / h);
 
 // Where a picture's drawing lies in its frame: something dropped lies small at the bottom of an empty one.
 const drawn = new WeakMap(); // the picture -> { x, y, width, height }
@@ -114,14 +114,18 @@ const drawnIn = (pic) => {
 /**
  * A picture in the middle of a box of `[width, height]` px, `scale` times the game's size (as big as the box allows when
  * not given), as an image URL: for a page whose pictures are of many sizes, so nothing under them moves. `trim` leaves
- * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike.
+ * its frame's empty edge away; a number is the biggest step it is drawn at, so pictures of one page look alike. A frame
+ * bigger than the box loses its empty edge first, so its drawing gets no smaller than it has to.
  */
 export const pictureIn = (key, [width, height], scale = null, trim = false) => {
     asked?.push(key);
     const pic = art.get(key);
     if (!pic) return (void artReady.val, NOTHING);
+    const tight = !trim && scale === null && (pic.width > width || pic.height > height);
+    const most = tight ? 1 : Number(trim) > 1 ? trim : 5;
+    trim ||= tight;
     const own = trim ? drawnIn(pic) : { x: 0, y: 0, width: pic.width, height: pic.height };
-    const step = scale ?? Math.min(Number(trim) > 1 ? trim : 5, stepFor([own.width, own.height], width, height));
+    const step = scale ?? Math.min(most, stepFor([own.width, own.height], width, height));
     return paintAt(`${key}|${step}${trim ? "|trim" : ""}`, width, height, () => {
         const box = canvas({ width: Math.round(width / step), height: Math.round(height / step) });
         const left = Math.floor((box.width - own.width) / 2);
