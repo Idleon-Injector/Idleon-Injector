@@ -18,6 +18,8 @@ const log = createLogger("Save copies");
 
 // The game keeps the newest copy until it's taken; a save comes every ~4 minutes, so a copy waits at most this long.
 const PULL_EVERY_MS = 30 * 1000;
+// A cloud save is through in a second or two; without internet the menu shouldn't stand still for it.
+const CLOUD_SAVE_MS = 6000;
 
 /** A list as the game gave it back, without what Haxe adds to its maps (saveCopy.js leaves it out of a copy too). */
 const withoutHaxe = (value) =>
@@ -81,6 +83,19 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
         const result = await gameBridge.callHelper("readSave");
         if (result.error) throw new Error(`Couldn't read the save: ${result.error.text}`);
         return result.value;
+    };
+
+    /** Whether the game's cloud save got through, asked for now instead of up to 4 minutes from now (saveNow). */
+    const saveToCloud = async () => {
+        let late;
+        const tooLate = new Promise((done) => (late = setTimeout(done, CLOUD_SAVE_MS, false)));
+        const answer = Promise.resolve(gameBridge.callHelper("saveNow")).then(
+            (result) => !result.error && result.value === "saved",
+            () => false
+        );
+        const through = await Promise.race([answer, tooLate]);
+        clearTimeout(late);
+        return through;
     };
 
     /** The copy and the save now, or null when an HTTP error was sent. */
@@ -224,6 +239,7 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
                 before: null,
                 after: null,
                 afterError: null,
+                cloudSaved: null,
             });
 
         const before = await track(writeCopy(dir, Date.now(), both.nowJson, { kind: "before" }));
@@ -266,13 +282,17 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
             before,
             after,
             afterError,
+            // Closing the game before its next cloud save would lose the restore.
+            cloudSaved: landed ? await saveToCloud() : null,
         });
     }
 
     /**
      * { id, select: "all" | paths } -> { ok, results: [{ path, ok, error? }], stayed: [{ key, n }], before, after,
      * afterError }: what is still different from the copy, by save key (whatStayed), the ids of the copies taken before
-     * and after (null when nothing was left to restore, or nothing landed), and why the copy after is missing when the restore landed but it couldn't be made.
+     * and after (null when nothing was left to restore, or nothing landed), whether the game's cloud save got through
+     * after it (`cloudSaved`, null when nothing landed), and why the copy after is missing when
+     * the restore landed but it couldn't be made.
      */
     let running = Promise.resolve();
     app.post("/api/save-copies/restore", async (req, res) => {

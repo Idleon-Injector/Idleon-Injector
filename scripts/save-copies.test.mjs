@@ -369,7 +369,15 @@ test("a restore is a fork: a copy before, the values written into the game, a co
     // A second click finds nothing left to put back, and makes no copies.
     const copies = (await listCopies(app.dir)).length;
     res = await restore(app, before.id, ["Cards"]);
-    assert.deepEqual(res.body, { ok: true, results: [], stayed: [], before: null, after: null, afterError: null });
+    assert.deepEqual(res.body, {
+        ok: true,
+        results: [],
+        stayed: [],
+        before: null,
+        after: null,
+        afterError: null,
+        cloudSaved: null,
+    });
     assert.equal((await listCopies(app.dir)).length, copies);
 });
 
@@ -545,6 +553,32 @@ test("what changed since the copy before passes over one that can't be read", as
     assert.equal(body.since[first].first, true);
 });
 
+test("after a restore the game saves to the cloud at once, and the answer says whether it got through", async (t) => {
+    const app = server();
+    const id = await cloudSave(app);
+    const answers = [];
+    game.runtime.evaluate = (options) => {
+        if (options.expression !== "saveNow()") return evaluate(options);
+        answers.push(gga.Money);
+        return Promise.resolve({ result: { value: game.saves } });
+    };
+    t.after(() => {
+        game.runtime.evaluate = (options) => (expressions.push(options.expression), evaluate(options));
+        delete game.saves;
+    });
+    const money = gga.Money;
+    for (const [said, through] of [
+        ["saved", true],
+        ["internet", false], // offline
+        ["nothing", false], // cloud saves are off (cloudz)
+    ]) {
+        game.saves = said;
+        gga.Money = money + 1;
+        assert.equal((await restore(app, id, "all")).body.cloudSaved, through, said);
+    }
+    assert.deepEqual(answers, [money, money, money], "asked once each, after the values were back");
+});
+
 test("a character made since the copy is never taken away, and is named", async (t) => {
     const app = server();
     const id = await cloudSave(app);
@@ -597,6 +631,7 @@ test("a selection matching only protected values has nothing to restore", async 
         before: null,
         after: null,
         afterError: null,
+        cloudSaved: null,
     });
     assert.deepEqual(writesSent(), []);
 });
