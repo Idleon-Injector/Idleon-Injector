@@ -811,8 +811,10 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         }
         const width = box.clientWidth;
         const tall = window.innerHeight;
-        // One thing alone has no tiles that need the room.
-        const sheet = !isFramed() || (width < SIDE_FROM && !press.single.rawVal);
+        // One thing alone has no tiles that need the room, and a small window's folded sidebar always leaves it: while it
+        // still folds the page is narrower, which is no reason for a sheet.
+        const folded = isSmall.rawVal && Boolean(document.querySelector(".sidebar-collapsed"));
+        const sheet = !isFramed() || (width < SIDE_FROM && !folded && !press.single.rawVal);
         const small = isSmall.rawVal && !sheet;
         const gap = Math.round(Math.max(28, Math.min(50, width * 0.032)));
         const wide = press.sideWidth?.(width, gap) ?? Math.max(300, Math.min(418, width * 0.264));

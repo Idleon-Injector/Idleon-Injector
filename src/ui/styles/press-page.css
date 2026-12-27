@@ -1002,7 +1002,7 @@
 }
 /* Too narrow for the number and both: on the line kept under them, whose end is Undo all's. */
 .viewport
-    :is([data-press-tight="long"], [data-press-tight="all"])
+    [data-press-tight]:not([data-press-tight=""])
     .press-values--all
     .tabbed-list__tools-row:not(.tabbed-list__answer)
     > .account-setall-row:not([hidden])
