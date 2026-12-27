@@ -39,6 +39,7 @@ import {
     parseStopAt,
     stepBy,
     switchAutomation,
+    pressAutomation,
     inTurn,
     useQueuedField,
     useSettingField,
@@ -191,23 +192,21 @@ const useTrouble = (isOn, fileBehind) => {
 };
 
 /**
- * A thing's press while the player chooses: on or off at once, saved after what was asked before it. Pressed again
- * meanwhile, only the newest one says that it failed (`flip`, as its switch does, on its tile).
+ * A thing's press while the player chooses: on or off at once, saved after what was asked before it. `isOn` says what its
+ * tile shows, with what still waits to be saved (Enable all too). Pressed again meanwhile, only the newest one says that
+ * it failed (`flip`, as its switch does, on its tile).
  */
 const useFlip = ({ name, isOn, flip, save }) => {
     const { run } = useWriteStatus();
-    let wanted = null;
     let presses = 0;
     return async () => {
         const mine = ++presses;
-        const on = (wanted = !(wanted ?? isOn()));
+        const on = !isOn();
         flip.val = null;
         announce(`${name}: ${on ? "on" : "off"}`);
         const { error } = await run(() => save(on));
-        if (mine !== presses) return;
-        wanted = null;
-        if (!error) return;
-        flip.val = { reason: saveFailureReason(error), action: error.action, on: isOn() };
+        if (mine !== presses || !error) return;
+        flip.val = { reason: saveFailureReason(error), action: error.action, on: isOn(), took: isOn() === on };
         announce(`${name}: not saved, ${flip.val.reason}`);
     };
 };
@@ -222,7 +221,7 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     /** What `now` says, held while the player chooses: what comes and goes with a switch would move the tiles away. */
     page.held = (now) => {
         let last;
-        return () => (press.choosing.val ? last : (last = now()));
+        return () => (press.choosing.val ? (last ??= now()) : (last = now()));
     };
     /** Every thing on the page now. */
     page.all = () => (void made.val, [...things.values()]);
@@ -828,7 +827,7 @@ export const automationPicture = (cheat) => {
  * runs; pressed, its switch where every page has it, then `lines()` (its settings, the way to its page) and what it did.
  */
 export const automationThing = ({ entry, onSwitched, note = null, lines = () => [], ...own }) => {
-    const { cheat, startup } = entry.val;
+    const { cheat } = entry.val;
     const flip = van.state(null);
     return {
         id: cheat,
@@ -838,17 +837,15 @@ export const automationThing = ({ entry, onSwitched, note = null, lines = () => 
         bare: () => !entry.val.on,
         trouble: {
             says: () =>
-                notSaved(failedFlip(flip, entry.val.on), "Not switched") ||
+                // Switched, and only its start at launch not saved: what the other tiles say.
+                notSaved(failedFlip(flip, entry.val.on), flip.val?.took ? "Not saved" : "Not switched") ||
                 (entry.val.on && entry.val.failed ? "Problem" : ""),
         },
         flip: useFlip({
             name: entry.val.label ?? cheat,
             isOn: () => Boolean(entry.rawVal.on),
             flip,
-            save: (on) =>
-                switchAutomation(cheat, on, null, startup, entry).finally(() =>
-                    Promise.resolve(onSwitched?.()).catch(() => {})
-                ),
+            save: (on) => pressAutomation(entry, on).finally(() => Promise.resolve(onSwitched?.()).catch(() => {})),
         }),
         detail: (page) =>
             div(
@@ -962,7 +959,8 @@ export const AutomationPress = ({
         const at = document.activeElement;
         if (at?.matches(".press-tile") && !at.closest("[data-keyboard]")) at.blur();
         press.close();
-        press.choosing.val = !press.choosing.rawVal;
+        if (press.choosing.rawVal) return press.doneChoosing();
+        press.choosing.val = true;
         if (fromSheet) requestAnimationFrame(() => over.focus({ preventScroll: true })); // the keys were in it
     };
 
@@ -1128,6 +1126,12 @@ export const AutomationPress = ({
         "Done"
     );
     list.append(over);
+    press.doneChoosing = () => {
+        // "Done" goes: the keys that were on it go on at the button beside the switch.
+        if (document.activeElement === over && over.closest("[data-keyboard]"))
+            line.querySelector(".press-all").focus({ preventScroll: true });
+        press.choosing.val = false;
+    };
     van.derive(() => {
         list.toggleAttribute("data-choosing", press.choosing.val);
         views.forEach(({ rest }) => rest.drop()); // Disable all's question goes with it: one Escape for both

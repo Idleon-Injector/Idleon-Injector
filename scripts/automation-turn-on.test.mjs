@@ -188,6 +188,80 @@ test("while the things can't be read (no character in play) it says so, and save
     }
 });
 
+test("the game's answer lost: what it holds is read back, so all shows on and a tile pressed next keeps the others", async () => {
+    await vaultStartsWith([]);
+    fake.dropNextUpdate = true;
+    await flipMain(vault, "Upgrade Vault", true);
+    assert.match(kit.status(vault, "Upgrade Vault"), /^On, with all \d+ switched on/);
+    assert.doesNotMatch(text(kit.row(vault, "Upgrade Vault")), /nothing in it is/);
+    flipTile(vault, "Natural Talent", false);
+    await kit.idle();
+    assert.equal(isOn("vault"), tilesOf(vault).length - 1);
+    assert.deepEqual(kit.fileSent("vault"), held("vault"), "the file has them too");
+});
+
+test("the answer lost and the game not read back: it says so, and a tile pressed next sends no list from before", async () => {
+    await vaultStartsWith([]);
+    const { cheat } = kit.getAutomations().find(({ label }) => label === "Upgrade Vault");
+    const picks = ui.createAutomationPicks("vault");
+    picks.sync([]);
+    fake.dropNextUpdate = true;
+    let release;
+    fake.holdUpdates = new Promise((resolve) => (release = resolve));
+    const sent = updates.length;
+    const turned = ui.switchAutomation(cheat, true);
+    turned.catch(() => {});
+    await until(() => updates.length > sent, "the save that gets no answer");
+    fake.holdUpdates = null;
+    fake.serverCopyOnly = true;
+    release();
+    try {
+        await assert.rejects(turned, /What is on in it isn't known/);
+        await assert.rejects(picks.set("1", { on: false }), /not read from the game yet/);
+    } finally {
+        fake.serverCopyOnly = false;
+    }
+    assert.equal(isOn("vault"), tilesOf(vault).length, "all stay on");
+    await refresh(vault);
+});
+
+test("the Overview takes back 'with all' and 'nothing in it is' once another page switched its things", async () => {
+    await vaultStartsWith([]);
+    const overview = await open("overview");
+    await until(() => kit.row(overview, "Upgrade Vault"), "the Overview");
+    await kit.idle();
+    const line = () => text(kit.row(overview, "Upgrade Vault"));
+    await flipMain(overview, "Upgrade Vault", true);
+    assert.match(line(), /with all \d+ switched on/);
+    await refresh(overview);
+    assert.match(line(), /with all \d+ switched on/, "still so after a read");
+    await refresh(vault);
+    flipTile(vault, "Natural Talent", false);
+    await kit.idle();
+    await refresh(overview);
+    assert.doesNotMatch(line(), /with all/);
+
+    await vaultStartsWith([]);
+    await refresh(overview);
+    fake.refuseNextUpdates = 1;
+    await flipMain(overview, "Upgrade Vault", true);
+    await until(() => /nothing in it is/.test(line()), "the reason");
+    await refresh(overview);
+    assert.match(line(), /nothing in it is/, "still so after a read");
+    flipTile(vault, "Natural Talent", true);
+    await kit.idle();
+    await refresh(overview);
+    assert.doesNotMatch(line(), /nothing in it is/);
+});
+
+test("a cheat with nothing to fill doesn't wait for the pages' queue", async () => {
+    let release;
+    const ahead = ui.inTurn(() => new Promise((resolve) => (release = resolve)));
+    assert.equal(await Promise.race([ui.switchOnThings("wide talents"), kit.settle(200).then(() => "waits")]), false);
+    release();
+    await ahead;
+});
+
 test("Gem shop, Outposts and Pets: turned on, nothing in them goes on", async () => {
     await set({ gemshop: [], outposts: [], pets: [] });
     for (const [name, label] of [
@@ -263,6 +337,58 @@ test("a tile pressed twice ends as it was pressed last; a refused one goes back,
     assert.equal(isOn("vault"), 3);
 });
 
+test("a tile pressed after Enable all goes off, though its own press before that still waits to be saved", async () => {
+    await vaultStartsWith([]);
+    let release;
+    fake.holdUpdates = new Promise((resolve) => (release = resolve));
+    flipTile(vault, "Natural Talent", true);
+    pressTile(vault, "Natural Talent");
+    void kit.button(vault, "Enable all").listeners.click({ preventDefault() {} });
+    await kit.settle(0);
+    flipTile(vault, "Natural Talent", false);
+    await kit.settle(0);
+    assert.ok(isBare(kit.tile(vault, "Natural Talent")), "off at once");
+    fake.holdUpdates = null;
+    release();
+    await kit.idle();
+    await kit.idle();
+    assert.equal(held("vault").find(({ id }) => id === "1")?.on ?? false, false);
+    assert.equal(isOn("vault"), tilesOf(vault).length - 1);
+});
+
+test("an automation's own tile shows its press at once too, while an earlier save still runs", async () => {
+    const page = await pageOf("gaming");
+    await until(() => kit.tile(page, "Gaming Loop") && kit.button(page, "Choose"), "the Gaming page");
+    assert.equal(kit.running("automation gamingloop"), false);
+    let release;
+    void ui.inTurn(() => new Promise((resolve) => (release = resolve)));
+    flipTile(page, "Gaming Loop", true);
+    await kit.settle(0);
+    assert.ok(!isBare(kit.tile(page, "Gaming Loop")), "on at once");
+    pressTile(page, "Gaming Loop");
+    await kit.settle(0);
+    assert.ok(isBare(kit.tile(page, "Gaming Loop")), "and off again");
+    pressTile(page, "Gaming Loop");
+    release();
+    await kit.idle();
+    await kit.idle();
+    assert.equal(kit.running("automation gamingloop"), true);
+    assert.ok(!isBare(kit.tile(page, "Gaming Loop")));
+    // Only its start at launch isn't saved: it does run.
+    flipTile(page, "Gaming Loop", false);
+    await kit.idle();
+    fake.failSave = true;
+    flipTile(page, "Gaming Loop", true);
+    await until(
+        () => kit.note(page, "Gaming Loop") === "Not saved",
+        () => `what failed, not ${kit.note(page, "Gaming Loop")}`
+    );
+    fake.failSave = false;
+    assert.equal(kit.running("automation gamingloop"), true);
+    flipTile(page, "Gaming Loop", false);
+    await kit.idle();
+});
+
 test("while choosing a tile says on or off, opens nothing, and what was open is let go; Done gives the tiles back", async () => {
     await vaultStartsWith([{ id: "1", on: true }]);
     if (isChoosing(vault)) kit.button(vault, "Done").listeners.click({ preventDefault() {} });
@@ -330,6 +456,18 @@ test("Construction: choosing ends on Cogs, which has nothing to choose and no Do
     assert.equal(isChoosing(page), false);
 });
 
+test("Royal Armory: its parchments are counted beside the title when choosing began on another tab", async () => {
+    await set({ armory: [], statues: [{ id: "0", on: true }] });
+    const page = await pageOf("masterclasses"); // on the tab opened last, not the Armory yet
+    await until(() => tilesOf(page).length && kit.button(page, "Choose"), "the Masterclasses");
+    const says = () => text(byClass(page, "automation-stats")[0]);
+    assert.doesNotMatch(says(), /parchments/);
+    choose(page);
+    byClass(page, "tabbed-list__tab")[3].listeners.click({});
+    await kit.idle();
+    assert.match(says(), /parchments/);
+});
+
 test("Royal Armory: the resources over the upgrades stay as they are while choosing", async () => {
     await set({ armory: [], statues: [] });
     const page = await pageOf("masterclasses");
@@ -348,4 +486,35 @@ test("Royal Armory: the resources over the upgrades stay as they are while choos
     kit.button(page, "Done").listeners.click({ preventDefault() {} });
     await kit.idle();
     assert.equal(resources(), isOn("armory"));
+});
+
+test("where the right side is a sheet, Done from the keyboard gives the keys to the button that opens it", async () => {
+    const page = await pageOf("vault");
+    await until(() => tilesOf(page).length && kit.button(page, "Choose"), "the vault");
+    const done = byClass(page, "auto-done")[0];
+    const opener = byClass(page, "press-all")[0];
+    const doc = globalThis.document;
+    const [closest, matches, focus, was] = [done.closest, done.matches, opener.focus, doc.activeElement];
+    let focused = 0;
+    opener.focus = () => focused++;
+    done.matches = () => false;
+    try {
+        for (const [keyboard, times] of [
+            [false, 0],
+            [true, 1],
+        ]) {
+            if (!isChoosing(page)) choose(page);
+            await kit.settle(0);
+            doc.activeElement = done;
+            done.closest = (what) => (what === "[data-keyboard]" && keyboard ? page : null);
+            done.listeners.click({});
+            await kit.settle(0);
+            assert.equal(isChoosing(page), false);
+            assert.equal(focused, times, keyboard ? "after Tab" : "after a press no ring is made");
+        }
+    } finally {
+        Object.assign(done, { closest, matches });
+        Object.assign(opener, { focus });
+        doc.activeElement = was;
+    }
 });

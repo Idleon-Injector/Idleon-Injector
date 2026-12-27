@@ -178,6 +178,7 @@ const changeStartup = (cheat, on) =>
 // hasn't ended (`clicks`), and what came with its being on (`why`: "since an upgrade was switched on" by that item's save,
 // "with all 30 switched on" by its own switch) until the player uses its own switch or a read finds it off; the entry shows the newest click over the accepted entry.
 const switches = new WeakMap();
+const WITH_ALL = "with all";
 const switchesOf = (entry) => {
     if (!switches.has(entry)) switches.set(entry, { accepted: entry.val, clicks: [], why: null });
     return switches.get(entry);
@@ -191,7 +192,15 @@ const redraw = (entry) => {
 export const showAutomation = (entry, found) => {
     const known = switchesOf(entry);
     known.accepted = found;
-    if (!found?.on) known.why = null;
+    // How many of its things are on, against the first read after they were to go on with it (`marked`): another page may
+    // have switched some since, so what was said of that no longer holds.
+    const count = (found?.picks ?? []).reduce((n, { on }) => n + on, 0);
+    known.marked ??= count;
+    if (!found?.on || (count < known.marked && known.why?.startsWith(WITH_ALL))) known.why = null;
+    if (count > known.marked && known.onFilled) {
+        known.onFilled();
+        known.onFilled = null;
+    }
     redraw(entry);
 };
 
@@ -221,11 +230,10 @@ const switchNow = async (cheat, on, entry = null, startup = true) => {
 };
 
 // The picks and settings of the pages that are open, by their key in cheatConfig.automation: each takes what
-// switchThingsOn saved in the same step, or the page's next save would send its list from before.
-const holders = new Map(); // key -> Set of their `sync`
-const holdBy = (key, sync) => holders.set(key, (holders.get(key) ?? new Set()).add(sync));
-
-const WITH_ALL = "with all";
+// switchThingsOn saved in the same step, or the page's next save would send its list from before; or it forgets its own
+// while nobody knows what the game holds, so no save sends that until a read.
+const holders = new Map(); // key -> Set of their { sync, forget }
+const holdBy = (key, holder) => holders.set(key, (holders.get(key) ?? new Set()).add(holder));
 
 // All of an automation's things on, in one save, as Enable all does it (automationThings.js says which and which
 // automations not); nothing while at least one is on. It runs inside the step that turned the automation on.
@@ -244,21 +252,36 @@ const switchThingsOn = async (cheat, entry = null) => {
         );
         if (!all) return false;
         fileBehind.val = true; // as for the picks: from here on the game may hold what the file doesn't
-        await sendToGame(["automation"], all.settings);
-        for (const [key, value] of Object.entries(all.settings)) holders.get(key)?.forEach((sync) => sync(value));
-        if (entry) switchesOf(entry).why = `${WITH_ALL} ${all.count} switched on`;
+        const keys = Object.keys(all.settings);
+        const each = (act) => keys.forEach((key) => holders.get(key)?.forEach((holder) => act(holder, key)));
+        await sendToGame(["automation"], all.settings).catch(async (error) => {
+            if (!error.unknown) throw error;
+            // No answer, so the game may have taken it: what it holds now says.
+            const read = await readConfig().catch(() => null);
+            if (!read?.gameRead) {
+                each(({ forget }) => forget());
+                throw Object.assign(error, { message: `It's on. What is on in it isn't known: ${error.message}` });
+            }
+            const held = read.cheatConfig.automation;
+            each(({ sync }, key) => sync(held[key]));
+            if (await allOnOf(cheat, held, (list) => list)) throw Object.assign(error, { unknown: false });
+            fileBehind.val = true;
+        });
+        each(({ sync }, key) => sync(all.settings[key]));
+        if (entry) Object.assign(switchesOf(entry), { why: `${WITH_ALL} ${all.count} switched on`, marked: null });
         announce(`All ${all.count} switched on`);
         await sendToFile(["automation"], all.settings);
         fileBehind.val = fileBehindSaid.val = false;
         return true;
     } catch (error) {
-        if (!error.fileOnly) error.message = `It's on, but nothing in it is: ${error.message}`;
+        if (entry) switchesOf(entry).marked = null;
+        if (!error.fileOnly && !error.unknown) error.message = `It's on, but nothing in it is: ${error.message}`;
         throw Object.assign(error, { isOn: true });
     }
 };
 
 /** An automation turned on elsewhere than with its own switch (a pinned cheat's row): its things as its own switch does. */
-export const switchOnThings = (cheat) => inTurn(() => switchThingsOn(cheat));
+export const switchOnThings = async (cheat) => hasThings(cheat) && inTurn(() => switchThingsOn(cheat));
 
 const findAutomation = async (cheat) =>
     (await readAutomations()).find((automation) => automation.cheat === cheat) ?? null;
@@ -281,6 +304,26 @@ const ensureNow = async (cheat, entry = null, why = null) => {
  */
 export const switchAutomation = (cheat, on, onLate = null, startup = true, entry = null) =>
     inTurn(() => switchNow(cheat, on, entry, startup), onLate);
+
+/**
+ * A press on an automation's own switch: what the player asked for shows in `entry` until its step ends, then what the
+ * game answered, or a newer press.
+ */
+export const pressAutomation = (entry, on, onLate = null) => {
+    const { cheat } = entry.val;
+    const known = switchesOf(entry);
+    known.why = null; // the player's own choice now
+    const click = { on };
+    known.clicks.push(click);
+    redraw(entry);
+    return inTurn(() => {
+        known.why = null; // an item's save queued before this click may have set it again
+        return switchNow(cheat, on, entry, entry.val.startup).finally(() => {
+            known.clicks.splice(known.clicks.indexOf(click), 1);
+            redraw(entry);
+        });
+    }, onLate);
+};
 
 /** Make sure an automation runs, now and at every start; one already running is only put in the startup cheats. */
 export const ensureOn = (cheat, onLate = null) => inTurn(() => ensureNow(cheat), onLate);
@@ -323,27 +366,14 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
         checked: () => entry.val.on,
         onchange: (e) => {
             const on = e.target.checked;
-            const cheat = entry.val.cheat;
             said.clear(); // a new try: the last failure goes
-            // What the player clicked shows until its step ends; then what the game answered, or a newer click.
-            const known = switchesOf(entry);
-            known.why = null; // the player's own choice now
-            const click = { on };
-            known.clicks.push(click);
-            redraw(entry);
             // Clicks finish in the order they were made, so the newest click's outcome is the one left showing.
             void run(
                 async () => {
                     let failed = false;
                     let withThings = false;
                     try {
-                        withThings = await inTurn(() => {
-                            known.why = null; // an item's save queued before this click may have set it again
-                            return switchNow(cheat, on, entry, entry.val.startup).finally(() => {
-                                known.clicks.splice(known.clicks.indexOf(click), 1);
-                                redraw(entry);
-                            });
-                        }, late.onLate);
+                        withThings = await pressAutomation(entry, on, late.onLate);
                     } catch (error) {
                         failed = true;
                         throw error;
@@ -359,7 +389,7 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
                     onError: (caught) => {
                         said.say("failed", caught.message);
                         // "Nothing in it is on" goes with the first thing the player then switches on.
-                        if (caught.isOn) known.onFilled = () => said.clear();
+                        switchesOf(entry).onFilled = caught.isOn ? () => said.clear() : null;
                     },
                 }
             ).then(() => (checkbox.checked = Boolean(entry.val.on)));
@@ -522,7 +552,7 @@ export const createAutomationPicks = (
         accepted = heldList(fromConfig(held));
         show();
     };
-    if (path[0] === "automation") holdBy(path[1], sync);
+    if (path[0] === "automation") holdBy(path[1], { sync, forget: () => (synced = false) });
 
     // Show `patches` ([id, { on } or { stopAt }]) and queue the step that saves them onto the accepted list.
     const save = (patches, onLate) => {
@@ -668,7 +698,7 @@ export const createAutomationSetting = (key, { afterSave = null } = {}) => {
         accepted = held ?? null;
         show();
     };
-    holdBy(key, sync);
+    holdBy(key, { sync, forget: () => (synced = false) });
 
     const save = (edits, onLate) => {
         const mine = [...edits];

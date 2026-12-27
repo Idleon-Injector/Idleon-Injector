@@ -273,6 +273,8 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         sideWidth,
         single,
         choosing,
+        /** Ends the choosing by the player's own press or key. */
+        doneChoosing: () => (choosing.val = false),
         alone: () => single.val && !sheet.val,
         room,
         narrow,
@@ -1035,7 +1037,7 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         if (typed !== undefined && e.target.value !== typed) return;
         e.preventDefault();
         if (!choosing) return leave(true);
-        press.choosing.val = false;
+        press.doneChoosing();
         // One key after mouse clicks: the tile pressed last gets no ring for it.
         if (!e.target.closest("[data-keyboard]")) e.target.blur();
     });
