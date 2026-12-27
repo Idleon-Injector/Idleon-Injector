@@ -22,6 +22,11 @@ import { after, test } from "node:test";
 import { captureLogger, importRepo, loadCommonJs, loadUi, until } from "./known-bugs/index.mjs";
 
 const require = createRequire(import.meta.url);
+
+// The list goes by days, and the tests move copies back by an hour or more: in a time zone where it is noon now, all of
+// them are today's, whatever the hour.
+const toNoon = 12 - new Date().getUTCHours();
+process.env.TZ = `Etc/GMT${toNoon > 0 ? "-" : "+"}${Math.abs(toNoon)}`;
 const TinyRouter = require("../src/modules/server/tinyRouter");
 
 const install = mkdtempSync(join(tmpdir(), "config-history-page-"));
