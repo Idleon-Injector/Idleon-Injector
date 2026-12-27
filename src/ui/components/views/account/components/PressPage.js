@@ -930,8 +930,8 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
     // ponytail: on a page of more than MEASURED things a taller one with few words still moves the cheats, once.
     const usual = () => {
         const grids = new Map();
-        for (const [id, { node }] of press.tiles) {
-            const grid = node.closest(".press-grid") ?? node.parentElement;
+        for (const [id, { node, box }] of press.tiles) {
+            const grid = box ? node.parentElement?.parentElement : node.parentElement; // one with a switch is in a box
             if (node.isConnected)
                 grids.set(grid, [...(grids.get(grid) ?? []), { id, words: node.getAttribute("data-search") ?? "" }]);
         }
