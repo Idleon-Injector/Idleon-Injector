@@ -804,7 +804,10 @@ export function planStorage(what, ...args) {
         if (what === "back") more.slot = done.slot;
         for (const { owner, path, map, old } of used) {
             if (plainJson(map.h) === plainJson(old)) continue;
-            writes.push({ part: "used", owner, path, value: { h: { ...map.h } }, expect: { h: old } });
+            // The saved copy of the one in play gets what its live one holds: an Undo puts back only that one, so the
+            // saved one can lag behind until the game saves, and the next Undo would take it for changed since.
+            const { h: now } = owner === inPlay ? gga.InvBagsUsed : map;
+            writes.push({ part: "used", owner, path, value: { h: { ...now } }, expect: { h: old } });
         }
         for (const { owner, parts } of holders) {
             const [order] = parts;

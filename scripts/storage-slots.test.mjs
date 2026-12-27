@@ -957,6 +957,20 @@ test("plan: what it writes is what the change does", (t) => {
     }
 });
 
+test("plan: a saved copy of the bags that lags behind the live ones is brought up to date with them", (t) => {
+    account(t, { Me: { bags: { 7: 2, 102: 4 } } });
+    gga.PlayerDATABASE.h.Me.h.InvBagsUsed = map({ 102: 4 }); // as an Undo of 7 leaves it, until the game saves
+    const used = planStorage("off", "bags", "InvBag102", "Me").writes.filter(({ part }) => part === "used");
+    assert.deepEqual(
+        used.map(({ path, value, expect }) => [path, value.h, expect.h]),
+        [
+            ["InvBagsUsed", { 7: 2 }, { 7: 2, 102: 4 }],
+            ["PlayerDATABASE.h[Me].h.InvBagsUsed", { 7: 2 }, { 102: 4 }],
+        ]
+    );
+    assert.deepEqual(gga.PlayerDATABASE.h.Me.h.InvBagsUsed.h, { 102: 4 }, "only planned");
+});
+
 test("plan: a chest past 480 slots gets longer, and Undo locks what it added", (t) => {
     account(t, { chest: { used: { 0: 3 } }, towers: 210 });
     const { writes } = planStorage("on", "chests", "InvStorage31");
