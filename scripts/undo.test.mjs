@@ -494,6 +494,22 @@ test("a question left for another line is gone with it: the next Undo there asks
     }
 });
 
+test("a line that couldn't be undone says Undone once its page put it back", async () => {
+    const { History } = await importRepo("src/ui/components/views/History.js");
+    ola[100] = 5;
+    await withAction({ label: "Fibers" }, () => writeVerified("OptionsListAccount[100]", 6));
+    const { id } = await newest();
+    ola[100] = 7;
+    const root = History();
+    await until(() => /5→6/.test(text(byClass(root, "change-group")[0])), "History to list the save");
+    const [group] = byClass(root, "change-group");
+    byClass(group, "change-group__button")[0].listeners.click({});
+    await until(() => text(group).includes("hanged since"), "the refusal");
+    ola[100] = 6;
+    await undoAction(id);
+    await until(() => /Undone \d/.test(text(byClass(group, "change-group__reason")[0])), "the line to say Undone");
+});
+
 test("a character's undo is refused when who is in play can't be read", async () => {
     const [first] = gga.GetPlayersUsernames;
     const saved = gga.PlayerDATABASE.h[first].h;

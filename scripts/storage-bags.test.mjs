@@ -569,6 +569,20 @@ test("a bag's Undo is refused while something lies in a slot it gave", async () 
     assert.equal(7 in gga.InvBagsUsed.h, false);
 });
 
+test("one bag undone, then another, with no game save between: both go back", async () => {
+    // Undo puts back the live bags; the saved ones stay behind until the game saves.
+    for (const item of ["InvBag103", "InvBag104"]) {
+        const row = await rowOf(root, item);
+        const wasOn = isOn(row);
+        const before = everything();
+        await flip(row, !wasOn);
+        await undoAction((await newest()).id);
+        assert.equal(everything(), before, item);
+        await press(refresh(root));
+        await until(() => isOn(row) === wasOn, "the switch to follow");
+    }
+});
+
 test("a chest switched off with an item in its last slot: Undo brings the item back there", async () => {
     const row = await rowOf(root, "InvStorage42");
     await flip(row, true);
