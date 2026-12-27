@@ -8,7 +8,6 @@ browser and inside the game.
 ## What it can do
 
 - Change almost anything on your account: stamps, cards, bubbles, cooking, farming and much more, with a page for each part of the game and the game's own pictures.
-- Change your other characters too, not only the one you're playing.
 - Turn on cheats such as faster minigames, better drops or free upgrades, and set how strong they are.
 - Let automations do the daily work: buy upgrades, collect, farm, arrange your cog board and play your summoning battles.
 - Add, change and remove items in your chest and inventories, and equip a full gear set for a goal like damage or mining.
