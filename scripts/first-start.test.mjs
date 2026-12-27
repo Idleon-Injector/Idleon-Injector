@@ -16,8 +16,8 @@ function patch(t, obj, key, value) {
 }
 
 /** A first start in a window of `size`, up to its first question. `steam`: whether the Steam game is found. */
-async function firstStart(t, { steam = true, platform = "win32", columns = 112, rows = 30, dir } = {}) {
-    dir ??= mkdtempSync(join(tmpdir(), "first-start-"));
+async function firstStart(t, { steam = true, platform = "win32", columns = 112, rows = 30, folder = "" } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), "first-start-"));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const stdin = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => stdin });
     const out = [];
@@ -52,11 +52,13 @@ async function firstStart(t, { steam = true, platform = "win32", columns = 112, 
         "../shutdown": shutdown,
         "../utils/logger": logger,
     });
-    const file = join(dir, "config.custom.js");
+    const file = join(dir, folder, "config.custom.js");
     board.start();
     const done = runSetupWizard(file);
     const screen = () => screenOf(out, { columns, rows });
-    const shows = (words) => until(() => screen().text.includes(words), `"${words}" on the screen`);
+    // As much of the words as a row of this window holds.
+    const shows = (words) =>
+        until(() => screen().text.includes(words.slice(0, columns - 4)), `"${words}" on the screen`);
     await shows("Where do you play?");
     const type = async (...keys) => {
         for (const key of keys) {
@@ -123,19 +125,20 @@ test("small windows show the question and every answer, and nothing is wider tha
         { columns: 60, rows: 15 },
         { columns: 40, rows: 10 },
         { columns: 26, rows: 8 },
+        { columns: 6, rows: 8 }, // no room for an answer's name: nothing throws
     ]) {
         const start = await firstStart(t, size);
-        assert.match(start.screen().text, /Where do you play\?\n\n {5}Steam\n {5}Browser/);
+        if (size.columns > 6) assert.match(start.screen().text, /Where do you play\?\n\n {5}Steam\n {5}Browser/);
         await start.type(ENTER);
         await start.shows("Show the menu");
-        assert.match(start.screen().text, /Y {2}Yes {8}N {2}No/);
+        if (size.columns > 6) assert.match(start.screen().text, /Y {2}Yes {8}N {2}No/);
         await start.type("y");
         await start.done;
     }
 });
 
 test("a Mac has the browser alone, and answers that can't be saved say so", async (t) => {
-    const start = await firstStart(t, { platform: "darwin", dir: join(tmpdir(), "first-start-missing", "folder") });
+    const start = await firstStart(t, { platform: "darwin", folder: "missing" });
     assert.doesNotMatch(start.screen().text, / {5}Steam/);
     await start.type(ENTER, ENTER);
     await start.done;

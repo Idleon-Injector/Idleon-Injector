@@ -596,7 +596,7 @@ function choiceRow(picked, name, column = 0, about = "") {
     if (picked) for (let c = 2; c < end; c++) row[c].bg = "h";
     put(row, 5, name, picked ? "x,b" : "body");
     put(row, 5 + column, about, "m");
-    while (row.at(-1).c === " " && !row.at(-1).bg) row.pop();
+    while (row.at(-1)?.c === " " && !row.at(-1).bg) row.pop();
     return serialize(row);
 }
 
