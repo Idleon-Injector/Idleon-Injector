@@ -792,7 +792,8 @@ the automation's own switch in the same place on all of them. What an automation
   "Lv 230" without an end, "Off" when it is off.
 - **Each of them has a small switch at the tile's foot** (`PressTile`'s `toggle`, 2026-12-27; Lumi: "I enable it and then
   individually click every single thing, it's a lot"), one straight line of them per row, under two lines of name or one. It
-  flips without opening the tile, all across the foot, and nothing moves. While the automation is off, a thing that is on has
+  flips without opening the tile and nothing moves. Only the switch and a finger's room around it flip it (54 px wide, 34
+  high, 42 on touch); a press beside it opens the tile, so a slip never switches anything. While the automation is off, a thing that is on has
   only the switch's outline, and the line on the right says "30 on, automation off". Clicks that follow each other quickly
   are saved one after another, in order; one that fails goes back and says "Not saved" on its tile. Tab reaches the grid's
   tile, then its switch; on a switch the arrows go from switch to switch. A tile that is a switch itself (a farm's plot)

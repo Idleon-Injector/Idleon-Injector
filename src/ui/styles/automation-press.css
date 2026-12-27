@@ -38,9 +38,18 @@
     overflow-wrap: normal;
 }
 
-/* One with a switch of its own has the room of two for it. */
+/* One with a switch of its own has the room of two for it, or of three narrow ones, and the switch stands in the middle of
+   the last one: in line with the switches of the tiles under it. */
 .auto-small > .press-cell--small {
-    grid-column: span 2;
+    --span: 2;
+    --switch-end: calc((100% / var(--span) - 54px) / 2);
+
+    grid-column: span var(--span);
+}
+[data-narrow-tiles] .auto-small > .press-cell--small {
+    --span: 3;
+
+    grid-column: span var(--span);
 }
 /* One thing in the line has the room of two, so its name stands on one line. */
 .auto-small > :only-child {

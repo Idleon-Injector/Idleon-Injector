@@ -279,7 +279,8 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
         const node = BoxGrid({
             box: () => own.val,
             className: joinClasses(
-                small ? "auto-small" : three ? "auto-three" : field ? "auto-plots" : nine && "auto-nine",
+                small && "auto-small",
+                three ? "auto-three" : field ? "auto-plots" : nine && "auto-nine",
                 words && "auto-words"
             ),
         });

@@ -63,7 +63,7 @@ const GamingAutomationTab = () => {
     const bits = van.state(null);
     const upgrades = new Map(); // id -> state of the game's row
     const page = useAutomationPress();
-    const top = page.group("top", { small: true });
+    const top = page.group("top", { small: true, nine: true });
     const garden = page.group("garden", { nine: true, box: [106, 76] });
     const imports = page.group("imports", { nine: true });
     const bought = () => [...garden.things(), ...imports.things()];

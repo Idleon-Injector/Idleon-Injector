@@ -258,8 +258,8 @@
         inset 0 0 0 5px var(--c-accent);
 }
 
-/* A thing that is on or off has its switch at the tile's foot (PressTile's `toggle`), over the tile's own ground: the whole
-   foot flips it, and the picture and the words over it open the thing. */
+/* A thing that is on or off has its switch at the tile's foot (PressTile's `toggle`), over the tile's own ground: the
+   switch and a finger's room around it flip it; everything else, the foot beside it too, opens the thing. */
 .press-cell {
     --foot: 34px;
     position: relative;
@@ -274,10 +274,10 @@
 }
 .press-cell > .tile-switch {
     position: absolute;
-    right: 0;
     bottom: 0;
-    left: 0;
+    left: calc(50% - 27px);
     justify-content: center;
+    width: 54px;
     height: var(--foot);
 }
 .tile-switch .state-switch__words {
@@ -321,12 +321,12 @@
 }
 /* A small tile has its switch at its end. */
 .viewport .press-cell--small > .press-tile {
-    padding-right: 58px;
+    padding-right: calc(var(--switch-end, 0px) + 58px);
 }
 .press-cell--small > .tile-switch {
     top: 0;
+    right: var(--switch-end, 0);
     left: auto;
-    width: 54px;
     height: auto;
 }
 @media (pointer: coarse) {
