@@ -109,3 +109,12 @@
 .task-board-worlds .picture-row__note {
     padding: 0 8px;
 }
+/* All seven beside the right side of the Steam game's first window (960 px). */
+@media (min-width: 900px) and (max-width: 1023px) {
+    .task-board-worlds {
+        --row-least: 71px;
+    }
+    .task-board-worlds .picture-row__note {
+        padding: 0;
+    }
+}

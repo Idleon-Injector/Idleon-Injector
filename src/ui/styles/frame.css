@@ -267,7 +267,10 @@
         width: 28px;
     }
 }
-/* The Steam game's first window with the sidebar folded: the page's title has the arrow that opens its world's list. */
+/* A small window with the sidebar folded: the page's title opens its world's list, by the arrow beside it. */
+.page-bar [data-opens-list] {
+    cursor: pointer;
+}
 .viewport.pages-frame .page-bar .syslist-bar[data-in-bar]:not([hidden]) {
     position: static;
     flex: none;
@@ -282,15 +285,39 @@
     padding: 0;
     border-radius: 10px;
 }
+.page-bar [data-opens-list]:hover + .syslist-bar .syslist-toggle {
+    background: rgba(255, 255, 255, 0.09);
+}
+/* Out of sight only: the words stay the name a screen reader says. */
 .syslist-bar[data-in-bar] .syslist-toggle__words {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip-path: inset(50%);
+    clip: rect(0, 0, 0, 0);
 }
 .syslist-bar[data-in-bar] .syslist-panel {
     right: auto;
-    width: 300px;
-    max-height: calc(100vh - 100px);
+    width: max-content;
+    min-width: 240px;
+    max-width: calc(100vw - 100px);
+    max-height: calc(100vh - 88px);
+}
+.syslist-bar:not([data-in-bar]) .syslist-head {
+    display: none;
+}
+.syslist-bar[data-in-bar] .syslist-items .menu-nav-btn {
+    height: 35px;
+    padding-right: 18px;
+}
+.syslist-bar[data-in-bar] .syslist-items .drill-item--sub {
+    height: 30px;
+}
+.syslist-bar[data-in-bar] .syslist-items.is-long {
+    display: block;
+    columns: 2;
+    column-gap: 6px;
+}
+.is-long > .syslist-group {
+    break-inside: avoid;
 }

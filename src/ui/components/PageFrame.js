@@ -20,13 +20,13 @@ import { VIEWS } from "../state/constants.js";
 import { openPagePane, openView } from "../menu/openPage.js";
 import { searchHits } from "../menu/pageSearch.js";
 import { SIDE } from "./SystemCheats.js";
-import { isRail, isSmall } from "./MenuLevels.js";
+import { isRail } from "./MenuLevels.js";
 import { PageLight } from "./PageLight.js";
 import { LIST_SCROLLERS, listOf, standHeads } from "./standingHeads.js";
+import { isFramed, isSmall } from "./windowSize.js";
 
 const { div } = van.tags;
 
-const DESKTOP = "(min-width: 900px)";
 // In rem: a list page, a table page, and a list whose rows run in two columns (its narrowest and widest).
 const LIST = 48;
 const TABLE = 60;
@@ -76,7 +76,6 @@ export const PageBar = ({ bar, panel }, close, listLine) => {
     let docked = null;
     const putBack = () => {
         const { header, icon, words, actions } = docked;
-        row.after(listLine);
         raise();
         if (icon) header.prepend(icon);
         header.querySelector(".account-tab-header__main").prepend(...words);
@@ -105,16 +104,22 @@ export const PageBar = ({ bar, panel }, close, listLine) => {
     // Looked up each time: a page's total can be another node after a read.
     let searchWidth = 0;
     const lowered = () => docked.header.querySelector(".account-tab-header__main > .amount-left");
-    // In a small window with the sidebar folded, the line that opens its list is an arrow beside the page's title.
+    const titleOf = (box) => box.querySelector(".account-tab-header__title");
+    // In a small window with the sidebar folded, the line that opens the level's list is an arrow at the page's title.
     const placeLine = () => {
-        const title = isSmall.val && isRail() ? lead.querySelector(".account-tab-header__title") : null;
+        const title = isSmall.val && !listLine.hidden ? titleOf(lead) : null;
         listLine.toggleAttribute("data-in-bar", Boolean(title));
-        if (title ? title.nextElementSibling !== listLine : listLine.previousElementSibling !== row)
-            (title ?? row).after(listLine);
+        titleOf(lead)?.toggleAttribute("data-opens-list", Boolean(title));
+        const before = title ?? row;
+        if (before.nextSibling !== listLine) before.parentNode.insertBefore(listLine, before.nextSibling);
     };
+    // The title is as much its button as the arrow is.
+    lead.addEventListener("click", (e) => {
+        if (e.target.closest("[data-opens-list]")) listLine.querySelector("button").click();
+    });
     const raise = () => {
         const total = lowered();
-        if (total) lead.querySelector(".account-tab-header__title").after(total);
+        if (total) (listLine.hasAttribute("data-in-bar") ? listLine : titleOf(lead)).after(total);
     };
     const fit = () => {
         row.removeAttribute("data-tight");
@@ -285,11 +290,14 @@ export const PageBar = ({ bar, panel }, close, listLine) => {
         const viewport = row.closest(".viewport");
         const view = viewport && openView();
         if (!view) return;
-        const desktop = window.matchMedia(DESKTOP).matches;
+        const desktop = isFramed();
         const box = openBox(view);
         const header = [...box.querySelectorAll(".account-tab-header")].find(shown) ?? null;
+        // Focus on the list's arrow is lost on the way to the next page's title.
+        const held = listLine.contains(document.activeElement) ? document.activeElement : null;
         dock(desktop ? header : null);
         placeLine();
+        if (held !== document.activeElement) held?.focus({ preventScroll: true });
         viewport.classList.toggle("pages-frame", desktop);
         const container =
             box === view ? null : [...box.children].find((node) => node.classList.contains("tab-container"));
@@ -456,7 +464,6 @@ const dragFromHeads = () =>
 /** The wheel and the page keys move the page's one scroll from anywhere on it. */
 export const scrollFromAnywhere = () => {
     dragFromHeads();
-    const desktop = () => window.matchMedia(DESKTOP).matches;
     // Passive: nothing under the pointer scrolls when this does, so there is nothing to stop.
     document.addEventListener(
         "wheel",
@@ -466,7 +473,7 @@ export const scrollFromAnywhere = () => {
             if (!viewport || e.target.closest(".answers")) return;
             const by = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1);
             const head = e.target.closest("[data-stands]");
-            if (!head && !desktop()) return;
+            if (!head && !isFramed()) return;
             const under = head && listOf(head);
             // A box under the pointer that can still move that way (the cheats' own rows) takes it.
             for (let node = e.target; node !== viewport; node = node.parentElement) {
@@ -480,7 +487,7 @@ export const scrollFromAnywhere = () => {
     );
     document.addEventListener("keydown", (e) => {
         const to = KEYS[e.key];
-        if (!to || !desktop() || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (!to || !isFramed() || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         if (e.target.closest?.(FIELD)) return;
         const box = pageScroll();
         if (!box) return;

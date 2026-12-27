@@ -162,16 +162,24 @@ const MenuNav = () => {
         });
         return next;
     });
-    // A long list scrolls inside the middle; the open entry is kept in view, on a new list and after search.
+    // A long list scrolls inside the middle; the open entry is kept in view, on a new list, after search and in a window
+    // made lower. The rail has room for few: it stands in their middle, under whole ones.
+    const keepInView = () => {
+        const open = [...box.querySelectorAll(".menu-panel:not(.is-leaving) .tab-button.active")].pop();
+        if (!open) return;
+        if (!isRail()) return open.scrollIntoView({ block: "nearest" });
+        const over = open.offsetTop - (box.clientHeight - open.offsetHeight) / 2;
+        const top = [...open.parentElement.querySelectorAll(".menu-nav-btn")].find((entry) => entry.offsetTop >= over);
+        box.scrollTop = over > 0 ? top.offsetTop : 0;
+    };
+    new ResizeObserver(keepInView).observe(box);
     van.derive(() => {
         store.app.menuPage;
         store.app.activeTab;
         menuLevel.val;
         menuTree.val;
-        requestAnimationFrame(() => {
-            const open = [...box.querySelectorAll(".menu-panel:not(.is-leaving) .tab-button.active")].pop();
-            if (open) open.scrollIntoView({ block: "nearest" });
-        });
+        isRail();
+        requestAnimationFrame(keepInView);
     });
     return box;
 };

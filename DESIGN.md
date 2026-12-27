@@ -343,7 +343,14 @@ game's.
     - **What a press said** stands after the command on its own line, so the row keeps its height; beside a page and on a
       phone it goes under it.
 - **The icon rail** (the folded sidebar and a phone) is the same column of pictures without the words, each name its hover
-  label. Nothing is grouped by lines there but Automation.
+  label. Nothing is grouped by lines there but Automation. In a low window it has room for few of them: the current
+  place stands in their middle, and the one on top is always whole.
+- **A small window folds the sidebar by itself** (Lumi, 2026-12-27, for the Steam game's first window, 960 px; it is up to
+  1023 px). The fold button opens it again, and what it was pressed to is kept apart from a big window's. Folded, the page's
+  title opens the list of its world: the title and the small arrow beside it are one button, "World 3 pages" on hover. The
+  list has the world's picture and name on top, every page's picture and name, two columns of them where one is too long,
+  and the open page marked. Enter or Arrow down opens it on that page, the arrows move, Escape goes back to the arrow.
+  _test (small-window)_
 - **The sidebar's foot** (Lumi, 2026-12-22): Discord and GitHub by name, like entries, and the fold button (a sidebar
   drawing) at the end of GitHub's line. Support is an entry of the list, under History. The version stands under the
   name at the top. A line over the foot says what is wrong ("Not connected to the game", "Hook failed"), in the
@@ -363,8 +370,8 @@ game's.
 
 ### The desktop frame (Lumi picked B, 2026-12-21)
 
-From 1024 px up the page stands still and its list holds the window (`PageFrame.js`, `styles/frame.css`). It works on the
-open page by itself, so no page has code for it. Under 1024 px nothing of it applies.
+From 900 px up the page stands still and its list holds the window (`PageFrame.js`, `styles/frame.css`). It works on the
+open page by itself, so no page has code for it. Under 900 px nothing of it applies.
 
 - **One bar over every view:** the system's picture, the title, its total and its Automation link, the page's
   buttons, then the search, on one line. The search ends at the page's right edge, over the cheats beside it, and stands
@@ -431,7 +438,7 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   player asks for less motion. A page comes back on the tab it was left on; a newly opened tab starts at its top. Left,
   Right, Home and End move between the tabs, and Tab goes from the open tab into its list.
 - **Only the list scrolls,** inside its panel, with a slim bar inside the panel's edge. The title, the tabs and the
-  tools stay where they are. Under 1024 px a window too short for the panel scrolls the page instead, so nothing is
+  tools stay where they are. Under 900 px a window too short for the panel scrolls the page instead, so nothing is
   cut off.
 - **Rows melt away at the top** (Lumi's 3D Printer, everywhere since 2026-12-22): once a list scrolls, its rows fade out
   over 16px under the tabs' line, or under the column names. What stands there has no ground, so the landscape stays
@@ -589,7 +596,11 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
 - **Nothing moves.** Pressing another one switches, the same one, the cross or Escape closes, and grid, bar and Cheats
   stay where they are: what a thing doesn't have leaves its room empty. The right side stands still while the grid
   scrolls.
-- **Under 1024 px, or where the page has under 760 px, it is a sheet** over the page's foot, beside the sidebar: the
+- **In a small window (900 to 1023 px, the Steam game's first one) it stands beside the pictures too** (Lumi,
+  2026-12-27): it starts under the description, draws smaller, and scrolls to its cheats as one. The tiles are narrow
+  there, so a name takes the lines it needs, never a cut, and a board fits the window's height.
+- **Under 900 px, or where the page has under 760 px, it is a sheet** (a phone, or a small window whose sidebar the player
+  opened) over the page's foot, beside the sidebar: the
   cross, a swipe down or going back closes it, and the pressed one scrolls into sight over it. The page scrolls as one
   there, title and rows too, so the grid gets the window. "Change all 16 cards" (or "Give
   everyone") on the page opens it for everything. The press that opened it presses nothing in it: a key still held down
@@ -782,7 +793,7 @@ the automation's own switch in the same place on all of them. What an automation
 - **What it pays with is a line of small pictures over them** ("Femur 16.5T"). Pressed, one says what is saved for with it.
 - **On the right with nothing pressed:** three of the things that are on, "All 90 vault upgrades", "90 on"; then the
   automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed
-  thing's own. In a smaller window it stands over the list instead, with Settings beside it that opens the rest.
+  thing's own. As a sheet it stands over the list instead, with Settings beside it that opens the rest.
 - **The line under the switch says what it does now,** short and the same way on every page: "Saving for Feather Restart,
   7.23E46 feathers", "Buying cheapest first", "Off". Counters and history don't stand there.
 - **A pressed thing** has its bonus, its level, what the next one costs or what still locks it, then its switch, "Stop at
@@ -793,6 +804,9 @@ the automation's own switch in the same place on all of them. What an automation
 - **A page with parts** (Cooking's Kitchens, Meals; Shops' worlds) has them as tabs over the pictures. Where each tab is an
   automation of its own (Clickers' Orion, Poppy, Bubba; the Masterclasses) the switch belongs to the open tab: the tabs
   come first, then the switch.
+- **A page of one thing** (Pets) has no tile to press: it is open from the start, its picture big where the tiles would be,
+  the automation's switch over its settings, on every window but a phone. Its own switch shows only once it was off, since
+  on it says the same. _test (small-window)_
 - **Enable all | Disable all** act on what the line over them names (the open tab only, Lumi's pick for Shops too).
   Disable all asks where the button was, so nothing above it moves; Enable all runs on one press.
 - **The automation's switch row says why it is on** when a thing's switch turned it on ("On, since an upgrade was

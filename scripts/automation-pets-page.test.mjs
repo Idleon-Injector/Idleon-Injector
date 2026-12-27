@@ -33,6 +33,8 @@ const tab = page.component();
 await until(() => kit.row(tab, "Pets"), "the tab to load");
 
 const freePet = () => kit.thing(tab, "Free pet");
+// The page has one thing, so the automation's own switch stands over the free pet's.
+const pullIt = async () => byClass(await freePet(), "press-switch").find((node) => /Pull it/.test(text(node)));
 
 test("the automation's switch, off at first and saying Off; then the free pet, and no event wish", async () => {
     assert.deepEqual(byClass(tab, "press-tile__name").map(text), ["Free pet"]);
@@ -70,13 +72,13 @@ test("the box pick saves Legacy, and the current set as no box", async () => {
 
 test("the free pet has its own switch; switching it on switches Pets on too", async () => {
     assert.equal(kit.running("automation pets"), false);
-    await kit.flip(await freePet(), false);
+    await kit.flip(await pullIt(), false);
     // Off is left out of the list, as on the other automation pages; the old wish entry rides along untouched.
     assert.deepEqual(
         kit.sent("pets").map(({ id, on }) => [id, on]),
         [["wish", true]]
     );
-    await kit.flip(await freePet(), true);
+    await kit.flip(await pullIt(), true);
     assert.equal(kit.sent("pets").find(({ id }) => id === "daily").on, true);
     assert.equal(kit.running("automation pets"), true);
 });

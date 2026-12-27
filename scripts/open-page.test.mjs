@@ -77,7 +77,7 @@ test("the open page is found, framed and searched without a look at the pages le
     globalThis.requestAnimationFrame = (run) => frames.push(run);
     let framed = 0;
     open.querySelectorAll = (selector) => (framed++, proto.querySelectorAll.call(open, selector));
-    const viewport = main({ class: "viewport" }, PageBar({ bar: div(), panel: div() }, null));
+    const viewport = main({ class: "viewport" }, PageBar({ bar: div(), panel: div() }, null, div()));
     Object.defineProperty(viewport, "classList", {
         value: { toggle() {}, contains: (name) => name === "viewport" },
     });

@@ -67,11 +67,6 @@ import { TabbedList } from "./tabShared.js";
 
 const { div, h2, img, p, span } = van.tags;
 
-// The Steam game's first window is 960 px wide.
-const smallQuery = window.matchMedia("(max-width: 1023px)");
-const isSmall = van.state(smallQuery.matches);
-smallQuery.addEventListener("change", (e) => (isSmall.val = e.matches));
-
 /** The room for a thing's picture: as tall for all of them, and as wide as its tile allows up to this. */
 const TILE = [116, 72];
 const SMALL = [40, 40];
@@ -863,6 +858,7 @@ const LastDone = (entries) => {
  * @param {string} opts.what what it reads ("the vault")
  * @param {string} opts.name what a pressed thing is ("Vault upgrade")
  * @param {string} [opts.sheetWord] the button that opens the right side where it is a sheet
+ * @param {boolean} [opts.single] a page of one thing (Pets) in one view without settings or tools of its own
  */
 export const AutomationPress = ({
     page,
@@ -876,6 +872,7 @@ export const AutomationPress = ({
     name,
     clear = () => {},
     sheetWord = "Settings",
+    single = false,
     className = "",
     ...frame
 }) => {
@@ -971,32 +968,40 @@ export const AutomationPress = ({
               )
             : PressAll(press, sheetWord)
     );
-    // One thing alone, beside a small window's page: no tile to press, it is open with the automation's own switch over
-    // its settings, its picture where the tiles would be.
+    // One thing alone has no tile to press: beside the page it is open from the start (PressPage.js), with the
+    // automation's own switch over its settings.
+    const only = () => (single && page.all()[0]) || null;
+    let stood = false;
     van.derive(() => {
-        const all = page.all();
-        const alone = isSmall.val && !press.sheet.val && views.length === 1 && all.length === 1 ? all[0].tile : null;
-        press.single.val = alone !== null;
-        if (alone !== null && press.open.val !== alone) press.open.val = alone;
+        press.single.val = only() !== null;
+        const alone = press.alone();
+        if (alone && press.open.val !== only().tile) press.open.val = only().tile;
+        // As a sheet it waits for its button like any other.
+        else if (stood && !alone) press.close();
+        stood = alone;
     });
-    const putMain = (box) => {
-        const own = box?.querySelector(".press-lines > .press-switch");
-        if (own) own.before(views[0].main);
+    const mainInto = (box) => {
+        const own = box.querySelector(".press-lines .press-switch");
+        own?.parentNode.insertBefore(views[0].main, own);
     };
     const detail = (tile) => {
         const node = page.detail(tile);
-        if (page.all().length !== 1) return node;
+        const thing = only();
+        if (!thing) return node;
         const own = node.querySelector(".press-switch");
-        // On, the thing's own switch says the same as the automation's.
-        const wasOn = !page.all()[0].bare?.();
-        van.derive(() => own && (own.hidden = press.single.val && wasOn));
-        if (press.single.rawVal) own?.before(views[0].main);
-        node.append(div({ hidden: () => !press.single.val }, LastDone(views[0].tab.entries)));
+        // On, the thing's own switch says the same as the automation's. Once it was off it stays, as the way back.
+        let wasOff = false;
+        van.derive(() => {
+            wasOff ||= Boolean(thing.bare?.());
+            if (own) own.hidden = press.alone() && !wasOff;
+        });
+        if (press.alone()) mainInto(node);
+        node.append(div({ hidden: () => !press.alone() }, LastDone(views[0].tab.entries)));
         return node;
     };
     van.derive(() => {
         const sheet = press.sheet.val;
-        if (press.single.val) return void putMain(page.side);
+        if (press.alone()) return void mainInto(page.side);
         for (const view of views)
             if (sheet) view.over.append(view.main);
             else view.rest.insertBefore(view.main, view.rest.children[3]);
@@ -1032,7 +1037,6 @@ export const AutomationPress = ({
         detail,
     });
     page.side = side;
-    van.derive(() => list.toggleAttribute("data-single", press.single.val));
     return PressFrame({
         reads: what,
         pictures: page.pictures,

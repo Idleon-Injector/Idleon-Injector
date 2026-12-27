@@ -369,10 +369,16 @@
     width: 60px;
     padding: 14px 6px;
 }
+/* It has room for few of the pictures, so it always stops with a whole one on top, at its end too. */
 .sidebar-collapsed .menu-drill {
     margin: 0 -6px;
     padding-right: 0;
+    padding-bottom: 72px;
     padding-left: 6px;
+    scroll-snap-type: y mandatory;
+}
+.sidebar-collapsed .menu-drill .menu-nav-btn {
+    scroll-snap-align: start;
 }
 .sidebar-collapsed .menu-drill::-webkit-scrollbar {
     width: 6px;
