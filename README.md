@@ -8,14 +8,14 @@ browser and inside the game.
 ## What it can do
 
 - Change almost anything on your account: stamps, cards, bubbles, cooking, farming and much more, with a page for each part of the game and the game's own pictures.
-- Do it for any character on the pages that are about one, without switching to them in the game.
+- Change your other characters too, not only the one you're playing.
 - Turn on cheats such as faster minigames, better drops or free upgrades, and set how strong they are.
-- Let automations do the daily work with what you've earned yourself: buy upgrades, collect, farm, arrange your cog board, play your summoning battles.
+- Let automations do the daily work: buy upgrades, collect, farm, arrange your cog board and play your summoning battles.
 - Add, change and remove items in your chest and inventories, and equip a full gear set for a goal like damage or mining.
 - Open or lock any place on the world maps.
-- Pin the cheats you use most, so they are one press away in the menu and in the bar at the top of the game.
+- Pin your favorite cheats to the bar at the top of the game, one click each.
 - Undo a change on the page or in History, or go back to an earlier save when something broke.
-- Start the game faster and with less memory, and bring it back by itself after a crash.
+- The game starts faster, uses less memory and comes back by itself after a crash.
 
 ## Download
 
