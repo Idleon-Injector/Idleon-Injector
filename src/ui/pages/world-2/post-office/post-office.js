@@ -351,8 +351,11 @@ const PostOfficeTab = () => {
             selected.val = e.target.value;
             return load();
         },
-        // Their changes go into the cloud save too (otherCharacters.js).
-        info: () => (!character.val || character.val === current.val ? "" : "Not in play."),
+        // The game saves these from the character in play only.
+        info: () =>
+            !character.val || character.val === current.val
+                ? ""
+                : "Not in play. Switch to them in game before you close it, or changes are lost.",
     });
     load();
 
