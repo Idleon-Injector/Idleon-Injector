@@ -46,7 +46,7 @@ import { createCharacterSelector } from "../../../components/views/account/compo
 
 const { div, img, span } = van.tags;
 
-const WARNING = "Raising it gets you shadowbanned.";
+const WARNING = "Over 2,999 the game shadowbans the account.";
 /** The game's gold coin, for money. */
 const COIN = "Coins3";
 /** A picture's box in its tile, and in one of two to a line on a phone: a class or a skill is 38 x 36 in the game. */
