@@ -20,7 +20,7 @@ import { voteBonusStatus } from "../helpers/voteBonus.js";
 import { eventShopGifts, planEventShop, writeEventShop } from "../helpers/eventShop.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
 import { mapPlaces } from "../helpers/mapPlaces.js";
-import { addableItems, storageSlots, storageStatus } from "../helpers/storageSlots.js";
+import { addableItems, planStorage, storageSlots, storageStatus } from "../helpers/storageSlots.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
 import { getAutomationBubbles } from "../helpers/automation/bubbles.js";
 import { getAutomationClicker } from "../helpers/automation/clickers.js";
@@ -268,6 +268,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "storage" && name === "status") {
         try {
             return { value: storageStatus(args[0]) };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // What one of Storage's changes would write (args: its name, then its own arguments).
+    if (namespace === "storage" && name === "plan") {
+        try {
+            return { value: planStorage(...args) };
         } catch (error) {
             return { error: error.message };
         }

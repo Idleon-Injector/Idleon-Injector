@@ -81,6 +81,8 @@ const {
     changeSlotItem,
     dropStorageItem,
     fillSlot,
+    openSlots,
+    planStorage,
     removeSlotItem,
     storageSlots,
     storageStatus,
@@ -91,6 +93,7 @@ const {
 const { getBundleCatalog } = await importRepo("src/cheats/helpers/bundles.js");
 const { readComputed } = await importRepo("src/cheats/api/stateAccessors.js");
 const { runCheat } = await importRepo("src/cheats/core/registration.js");
+const { readPath, writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
 
 const LOCKED = "LockedInvSpace";
 const KEYS = [
@@ -896,4 +899,131 @@ test("slots: the typed commands, counting slots from 1", (t) => {
     assert.equal(run("chests undo").message, "Weapon Upgrade Stone I is back in slot 1 of the chest.");
     assert.equal(run("chests remove 5").ok, false);
     assert.equal(run("chests fill x StoneW1").message, "That slot isn't open in the chest.");
+});
+
+test("plan: every change is only worked out, the game is left as it was, refusals too", (t) => {
+    const items = { 0: ["Copper", 5], 4: ["EquipmentRings13", 1, { STR: 12 }] };
+    account(t, {
+        Me: { bags: { 102: 4 }, items: { ...items, 18: ["StoneW1", 9] } },
+        Last: { items },
+        chest: { items },
+    });
+    const refs = [gga.ChestOrder, gga.ChestMap[4], gga.InventoryOrder, gga.InvBagsUsed.h];
+    const before = everything();
+    const plans = [
+        ["remove", "chests", 4, "EquipmentRings13"],
+        ["change", "bags", 4, "EquipmentRings13", "Copper", 7, "Last"],
+        ["fill", "bags", 2, "StoneW1", 3, "Me"],
+        ["on", "chests", "InvStorage31"],
+        ["off", "bags", "InvBag102", "Me"],
+        ["all", "bags"],
+    ];
+    for (const plan of plans) {
+        const { writes, inPlay, account: who } = planStorage(...plan);
+        assert.ok(writes.length > 0, plan.join(" "));
+        assert.deepEqual([inPlay, who], ["Me", "First"]);
+        assert.equal(everything(), before, plan.join(" "));
+    }
+    assert.throws(() => planStorage("remove", "chests", 0, "StoneW1"), {
+        message: "It changed in the game. Look again.",
+    });
+    assert.throws(() => planStorage("on", "bags", "InvBag102", "Me"), { message: "Already used." });
+    assert.equal(everything(), before);
+    assert.ok(
+        refs.every((ref, i) => ref === [gga.ChestOrder, gga.ChestMap[4], gga.InventoryOrder, gga.InvBagsUsed.h][i])
+    );
+    assert.throws(() => undoRemove(), { message: "Nothing to put back." }, "a planned Remove took nothing out");
+});
+
+test("plan: what it writes is what the change does", (t) => {
+    const items = { 4: ["EquipmentRings13", 1, { STR: 12 }], 58: ["Copper", 3] };
+    const start = { Me: { bags: { 102: 4 }, items: { 18: ["StoneW1", 9] } }, chest: { used: { 30: 9 }, items } };
+    for (const [plan, run] of [
+        [["remove", "chests", 4, "EquipmentRings13"], () => removeSlotItem("chests", 4, "EquipmentRings13")],
+        [["off", "chests", "InvStorage31"], () => dropStorageItem("chests", "InvStorage31")],
+        [["off", "bags", "InvBag102", "Me"], () => dropStorageItem("bags", "InvBag102", "Me")],
+        [["all", "bags"], () => useAllStorage("bags")],
+        [["all", "chests"], () => useAllStorage("chests")],
+    ]) {
+        account(t, start);
+        const { writes } = planStorage(...plan);
+        const { ok } = writePaths(writes.map((write) => ({ ...write, path: `gga.${write.path}` })));
+        assert.equal(ok, true, plan.join(" "));
+        openSlots();
+        const written = everything();
+        account(t, start);
+        run();
+        assert.equal(written, everything(), plan.join(" "));
+    }
+});
+
+test("plan: a saved copy of the bags that lags behind the live ones is brought up to date with them", (t) => {
+    account(t, { Me: { bags: { 7: 2, 102: 4 } } });
+    gga.PlayerDATABASE.h.Me.h.InvBagsUsed = map({ 102: 4 }); // as an Undo of 7 leaves it, until the game saves
+    const used = planStorage("off", "bags", "InvBag102", "Me").writes.filter(({ part }) => part === "used");
+    assert.deepEqual(
+        used.map(({ path, value, expect }) => [path, value.h, expect.h]),
+        [
+            ["InvBagsUsed", { 7: 2 }, { 7: 2, 102: 4 }],
+            ["PlayerDATABASE.h[Me].h.InvBagsUsed", { 7: 2 }, { 102: 4 }],
+        ]
+    );
+    assert.deepEqual(gga.PlayerDATABASE.h.Me.h.InvBagsUsed.h, { 102: 4 }, "only planned");
+});
+
+test("plan: a chest past 480 slots gets longer, and Undo locks what it added", (t) => {
+    account(t, { chest: { used: { 0: 3 } }, towers: 210 });
+    const { writes } = planStorage("on", "chests", "InvStorage31");
+    const [added] = writes.filter(({ slot, part }) => slot === 480 && part === "order");
+    assert.equal(gga.ChestOrder.length, 480);
+    assert.deepEqual([added.missing, "expect" in added], [LOCKED, false]);
+    assert.equal(
+        writes.filter(({ part }) => part === "map").every(({ missing }) => missing.h),
+        true
+    );
+});
+
+test("plan: a slot without a stats map takes an item and gives one back, each with its Undo", (t) => {
+    account(t, { chest: { used: { 30: 9 }, items: { 2: ["Copper", 5], 58: ["StoneW1", 3] } } });
+    gga.ChestMap[0] = gga.ChestMap[2] = undefined;
+    // The item past the chest's new end goes in slot 1, whose missing map would go to where the item was.
+    const off = planStorage("off", "chests", "InvStorage31").writes;
+    const { writes } = planStorage("remove", "chests", 2, "Copper");
+    for (const write of [...off, ...writes]) {
+        assert.ok("value" in write, write.path);
+        assert.ok("expect" in write || "missing" in write, write.path);
+    }
+    assert.deepEqual(writes.find(({ part }) => part === "map").missing, { h: {} });
+    assert.equal(writePaths(off.map((write) => ({ ...write, path: `gga.${write.path}` }))).ok, true);
+    assert.deepEqual([gga.ChestOrder[0], gga.ChestQuantity[0], gga.ChestMap[0].h], ["StoneW1", 3, {}]);
+});
+
+test("a value the game numbered since the page read it still counts as unchanged", (t) => {
+    t.after(() => delete gga.Numbered);
+    gga.Numbered = { 0: "a", 1: "b", __id__: 4, hx__closures__: {} };
+    const { value } = readPath("gga.Numbered");
+    assert.deepEqual(value, { 0: "a", 1: "b" });
+    // The read route gives numeric keys as a list (normalizeReadValue), and that is what an Undo expects.
+    const expect = Object.assign([], value);
+    assert.equal(writePaths([{ path: "gga.Numbered", value: ["c"], expect }]).ok, true);
+});
+
+test("a restored list keeps the game's own map where only its number differs", (t) => {
+    t.after(() => delete gga.Numbered);
+    const own = Object.assign(map({ STR: 3 }), { __id__: 9 });
+    gga.Numbered = [own, map({ STR: 1 })];
+    writePaths([{ path: "gga.Numbered", value: [map({ STR: 3 }), map({ STR: 2 })], list: true }]);
+    assert.equal(gga.Numbered[0], own);
+    assert.deepEqual(gga.Numbered[1].h, { STR: 2 });
+});
+
+test("writes that stand or fall as one leave nothing behind where there was nothing", (t) => {
+    t.after(() => ["Longer", "Keyed", "Stuck"].forEach((key) => delete gga[key]));
+    Object.assign(gga, { Longer: ["a"], Keyed: map({ a: 1 }) });
+    // The game keeps its own value here.
+    Object.defineProperty(gga, "Stuck", { get: () => 1, set() {}, configurable: true });
+    const paths = ["Longer[0]", "Longer[1]", "Longer[2]", "Keyed.h.b", "Stuck"];
+    const { ok } = writePaths(paths.map((path) => ({ path: `gga.${path}`, value: 2, together: true })));
+    assert.equal(ok, false);
+    assert.deepEqual([gga.Longer, Object.keys(gga.Keyed.h)], [["a"], ["a"]]);
 });

@@ -120,6 +120,18 @@ export function resolveWatchablePath(path) {
     return { target, prop, original };
 }
 
+const HAXE_KEYS = ["__id__", "hx__closures__"];
+const withoutHaxeKeys = (key, value) => (HAXE_KEYS.includes(key) ? undefined : value);
+/**
+ * A game value as JSON. Haxe numbers the maps it hands to a closure (`__id__`), which is no data: with it, a map written
+ * back (an Undo) isn't known as one (see gameValue), and one the game numbered since looks changed.
+ */
+export const plainJson = (value) => {
+    const text = JSON.stringify(value);
+    // A filter runs once per value: only for what has such a key.
+    return HAXE_KEYS.some((key) => text?.includes(`"${key}"`)) ? JSON.stringify(value, withoutHaxeKeys) : text;
+};
+
 /**
  * Read a game value by dot/bracket path string.
  * @param {string} path - Path like "gga.StampLevel" or "gga.StampLevel[0][3]"
@@ -133,7 +145,7 @@ export function readPath(path) {
     // CDP returnByValue cannot serialize Haxe arrays/objects directly — they come
     // back as {}. JSON round-trip coerces them into plain serializable values.
     try {
-        const value = JSON.parse(JSON.stringify(raw));
+        const value = JSON.parse(plainJson(raw));
         return { value };
     } catch {
         return { value: raw };
@@ -265,7 +277,7 @@ const gameValue = (value) => {
 const fillList = (list, values) => {
     list.length = Math.min(list.length, values.length);
     values.forEach((value, i) => {
-        if (i >= list.length || JSON.stringify(list[i]) !== JSON.stringify(value)) list[i] = gameValue(value);
+        if (i >= list.length || plainJson(list[i]) !== JSON.stringify(value)) list[i] = gameValue(value);
     });
 };
 
@@ -294,10 +306,11 @@ export function writePaths(writes = []) {
     // `expect` is a value the read routes gave, and they give a numeric-key object as an array (normalizeReadValue in
     // routes/game.js): the game's value is read the same way first, so an unchanged one in either shape holds.
     const holds = (value, expect) => {
-        const keys = value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
+        const isMap = value && typeof value === "object" && !Array.isArray(value);
+        const keys = isMap ? Object.keys(value).filter((key) => !HAXE_KEYS.includes(key)) : [];
         const read = keys.length > 0 && keys.every((key) => /^\d+$/.test(key)) ? Object.assign([], value) : value;
         // A missing value reads as null, as it does in the check's answer (JSON has no undefined).
-        return JSON.stringify(read ?? null) === JSON.stringify(expect ?? null);
+        return plainJson(read ?? null) === plainJson(expect ?? null);
     };
     // An entry without `expect` was planned from the same read as the batch's guarded ones (Star Signs: the claims
     // and their points balance, #158), so it is written only when every guard holds, checked before any write.
@@ -338,7 +351,7 @@ export function writePaths(writes = []) {
                     return { path, ok: false, error: "changed since" };
                 }
             }
-            if (entry.together) olds[index] = { target, prop, old: target[prop] };
+            if (entry.together) olds[index] = { target, prop, old: target[prop], isNew: !(prop in target) };
             if (entry.remove) {
                 if (Array.isArray(target)) return { path, ok: false, error: "Not a map" };
                 delete target[prop];
@@ -372,9 +385,12 @@ export function writePaths(writes = []) {
         // Last first, so a value written twice ends as it was.
         for (let index = olds.length - 1; index >= 0; index--) {
             if (!olds[index]) continue;
-            const { target, prop, old } = olds[index];
+            const { target, prop, old, isNew } = olds[index];
             try {
-                target[prop] = old;
+                // One that wasn't there goes again: a list keeps no empty place at its end.
+                if (!isNew) target[prop] = old;
+                else if (Array.isArray(target)) target.length = Math.min(target.length, Number(prop));
+                else delete target[prop];
             } catch {
                 // The one that failed may refuse its old value too: it still has it.
             }
