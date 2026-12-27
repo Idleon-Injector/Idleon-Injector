@@ -308,7 +308,8 @@ game's.
     - **No cloud save** for 10 minutes of play is the same line under it, without a button: "No cloud save for 12 min."
       and the reason in grey. It comes and goes only as Home opens.
     - **Automations** that are on, its count beside the title with "start with the game" (their switch is their
-      Autostart; "16 on, 15 start with the game" with one that can't), in the menu's order, which nothing changes: a 75 px
+      Autostart; "16 on, 15 start with the game" with one that can't, or that
+      Pinned's Autostart took out), in the menu's order, which nothing changes: a 75 px
       picture, the name, the switch, and under the name what it last did and when ("Bought Oil Barrel, 20 min ago"). One
       that did nothing yet says what it does, in grey; one that waits says so in the same grey; only one that fails now
       is red ("Problem: …"). The lines follow the game while Home is open, each on its own: the list isn't drawn again.
@@ -806,10 +807,13 @@ the automation's own switch in the same place on all of them. What an automation
     - Not on the Overview, whose rows have their switch, nor where there is no Enable all (Gem shop, Outposts, Pets, Daily Gifts).
       _test (automation-turn-on)_
 - **Turning an automation on with nothing in it on switches all of it on,** every tab's too, in one save: "On, with all 30
-  switched on". Only the player's own press does it (its switch, "Turn on", the Overview, Home), never a game start, and
-  never with one thing on already. Not Gem shop (it spends gems), Outposts (three upgrades share points that don't come
+  switched on". Only the player's own press does it (its switch, "Turn on", the Overview, Home and its Pinned, a pin in the
+  game's bar), never a game start, and never with one thing on already. Not Gem shop (it spends gems), Outposts (three upgrades share points that don't come
   back) and Pets (one pull a day, from one of two boxes): the player says what those may use. `automationThings.js` lists
   them all. _test (automation-turn-on)_
+- **An automation's switch does the same wherever it is pressed** (Lumi, 2026-12-27): on starts it now and with the game,
+  off takes both back. A pin in the game's bar has the menu do that part, closed or not (`switchedOutside`), and says at
+  the pin why it failed. _test (menu-ready-ping, strip-press, autostart)_
 - **What it pays with is a line of small pictures over them** ("Femur 16.5T"). Pressed, one says what is saved for with it.
 - **On the right with nothing pressed:** three of the things that are on, "All 90 vault upgrades", "90 on"; then the
   automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed

@@ -22,6 +22,8 @@ import { History } from "./views/History.js";
 import { SaveCopies } from "./views/SaveCopies.js";
 import { ConfigHistory } from "./views/ConfigHistory.js";
 import { Support } from "./views/Support.js";
+import { followCheats, switchedOutside } from "./views/account/automation.js";
+import { readStartup } from "../menu/autostart.js";
 import { startChangeLog } from "../services/changeLog.js";
 import { mountAnnouncer } from "./inPlace.js";
 import { setClosedInGame } from "../state/onScreen.js";
@@ -114,6 +116,7 @@ export const App = () => {
     });
 
     van.derive(store.saveMenuPlace);
+    followCheats(store.isCheatOn);
 
     // In the game: the menu has started, so the game page puts away its stand-in Close (overlay.js). It says so again
     // when the game page asks, after each load of the frame (#337).
@@ -126,6 +129,14 @@ export const App = () => {
             if (data === "idleon-injector:ping") sayReady();
             if (data === "idleon-injector:closed") setClosedInGame(true);
             // A pin in the game's bar that needs a value: Home's Pinned has its row, with the field.
+            // A pin switched an automation: the rest of what its own switch does. The bar says it when that fails.
+            const [, state, automation] = String(data).match(/^idleon-injector:switched:(on|off):(.+)$/) ?? [];
+            if (automation)
+                switchedOutside(automation, state === "on")
+                    .catch(({ message }) =>
+                        window.parent.postMessage(`idleon-injector:switch-failed:${automation}:${message}`, "*")
+                    )
+                    .then(readStartup);
             const [, pin] = String(data).match(/^idleon-injector:cheat:(.+)$/) ?? [];
             if (!pin) return;
             store.openMenu({ view: "HOME" });

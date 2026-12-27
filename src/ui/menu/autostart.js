@@ -24,6 +24,12 @@ export const takeStartup = (file) => {
     if (!saving) startup.val = confirmed;
 };
 
+/** Read the list again: an automation's own switch, and its pin in the game's bar, change it too. */
+export const readStartup = () =>
+    inConfigTurn(fetchConfig)
+        .then(takeStartup)
+        .catch(() => {});
+
 /** An entry as the row it belongs to and the value it starts with ("multiply damage 3": "multiply damage" with "3"). */
 const rowOf = (action) => {
     const { command, value } = startupEntry(action, store.data.cheats);
@@ -67,9 +73,7 @@ export const setAutostart = (cheat, on, action = cheat) => {
         async (error) => {
             if (--saving === 0) {
                 startup.val = confirmed;
-                await inConfigTurn(fetchConfig)
-                    .then(takeStartup)
-                    .catch(() => {});
+                await readStartup();
             }
             throw error;
         }

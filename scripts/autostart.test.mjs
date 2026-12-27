@@ -72,6 +72,37 @@ test("one that starts by itself but is off now says so in sight; one that is on,
     await until(() => !waits(off), "taken out");
 });
 
+test("a pinned automation's switch changes its Autostart as its page's does; an ordinary cheat's doesn't", async () => {
+    await hold();
+    const flip = async (row, on) => {
+        const node = find(row, ({ attributes }) => attributes?.role === "switch")[0];
+        await node.listeners.change({ target: { checked: on } });
+        await store.loadCheatStates(); // the game's own news of it
+    };
+    const vault = rowFor("automation vault");
+    await flip(vault, true);
+    await until(() => isOn(vault), "its box to show it");
+    assert.deepEqual(await startup(), ["automation vault"]);
+    press(vault);
+    await until(async () => !(await startup()).length, "taken out by hand");
+    await flip(vault, false);
+    await flip(vault, true);
+    await until(() => isOn(vault), "in again");
+    await flip(vault, false);
+    await until(() => !isOn(vault), "out with it");
+    assert.deepEqual(await startup(), []);
+
+    // It doesn't wait for the automation pages' queue either.
+    const { inTurn } = await importRepo("src/ui/components/views/account/automation.js");
+    let release;
+    const ahead = inTurn(() => new Promise((resolve) => (release = resolve)));
+    await flip(rowFor(OFF), true);
+    release();
+    await ahead;
+    assert.deepEqual(await startup(), []);
+    await flip(rowFor(OFF), false);
+});
+
 test("a cheat that takes a value starts with the one in its field, keeps it, and refuses without one", async () => {
     await hold();
     const row = rowFor("multiply damage", { hint: "number" });

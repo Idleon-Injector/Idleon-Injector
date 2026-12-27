@@ -36,6 +36,7 @@ const { VIEWS } = await importRepo("src/ui/state/constants.js");
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const { default: van } = await importRepo("src/ui/vendor/van-1.6.0.js");
 const { AUTOMATIONS } = await importRepo("src/ui/menu/automations.js");
+const { takeStartup } = await importRepo("src/ui/menu/autostart.js");
 const { HomeAutomations } = await importRepo("src/ui/components/HomeAutomations.js");
 
 const find = (node, test) => (test(node) ? [node] : (node.childNodes ?? []).flatMap((child) => find(child, test)));
@@ -110,7 +111,8 @@ const flip = (cheat, checked) => switchOf(cheat).listeners.change({ target: { ch
 const saidAt = (cheat) => text(byClass(entryOf(cheat), "home-auto__said")[0]);
 const countNow = () => text(byClass(home, "account-section__meta")[0]);
 
-test("the title says that they start with the game, but not of one that can't", async () => {
+test("the title says that they start with the game, but not of one that can't, or that Autostart left out", async () => {
+    takeStartup({ startupCheats: ["automation shops", "automation pets"] });
     const sushi = automation("w7 sushitools", { startup: false });
     await holds(automation("automation shops"), automation("automation pets"));
     assert.equal(countNow(), "2 on, start with the game");
@@ -120,6 +122,10 @@ test("the title says that they start with the game, but not of one that can't", 
     assert.equal(countNow(), "2 on, 1 starts with the game");
     await holds(sushi);
     assert.equal(countNow(), "1 on");
+    await holds(automation("automation shops"), automation("automation pets"));
+    takeStartup({ startupCheats: ["automation pets"] });
+    await until(() => countNow() === "2 on, 1 starts with the game", "the one unticked by hand to be counted out");
+    takeStartup({ startupCheats: ["automation shops", "automation pets"] });
     await holds();
     assert.equal(countNow(), "");
 });

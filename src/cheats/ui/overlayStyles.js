@@ -423,6 +423,19 @@ const BELOW = `
 .cheat-said.is-failed {
     color: #ffd9a1;
 }
+/* It came after the player went on: nothing will point it away, so it goes by itself. */
+.cheat-said.is-late {
+    animation: cheat-late 12s forwards;
+}
+@keyframes cheat-late {
+    0%,
+    96% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
 .cheat-said.is-beside {
     top: 0;
     display: flex;

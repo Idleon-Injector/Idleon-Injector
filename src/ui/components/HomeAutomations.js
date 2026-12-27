@@ -2,13 +2,14 @@
  * Home's automations: every one that is on, big, in the menu's own order: its picture, its name, its switch at the end of
  * its column, and under the name what it last did and when, or in grey what it does. One that waits says so in that same
  * line; only one that fails now is red. The name and the picture lead to its page. One switched off here stays in its
- * place until the player leaves Home, so it's easily switched on again. The title says that they start with the game: a
- * switch turns one on now and at every start, so they need no Autostart.
+ * place until the player leaves Home, so it's easily switched on again. The title says how many start with the game: a
+ * switch turns one on now and at every start, and Pinned's Autostart can take one out again.
  */
 
 import van from "../vendor/van-1.6.0.js";
 import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
+import { autostarts } from "../menu/autostart.js";
 import { AUTOMATIONS, aboutOf, inMenuOrder } from "../menu/automations.js";
 import { AutomationPicture } from "./PagePicture.js";
 import { Said, useSaid } from "./inPlace.js";
@@ -47,7 +48,9 @@ export const HomeAutomations = ({ load, settled }) => {
     const kept = new Set(); // switched off here
     const grid = div({ class: "home-grid" });
     const count = van.state(null); // how many are on; null until the game was read
-    const atStart = van.state(0); // how many of those start by themselves (Sushi Auto Play can't)
+    const onNow = van.state([]); // their cheats
+    // How many of those start by themselves (Sushi Auto Play can't).
+    const atStart = van.derive(() => onNow.val.filter(autostarts).length);
     const rows = van.state(0);
     const failed = van.state(false);
 
@@ -127,9 +130,8 @@ export const HomeAutomations = ({ load, settled }) => {
             const { node } = shown.get(automation.cheat);
             if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
         });
-        const running = list.filter(({ on }) => on);
-        count.val = running.length;
-        atStart.val = running.filter(({ startup }) => startup).length;
+        onNow.val = list.filter(({ on }) => on).map(({ cheat }) => cheat);
+        count.val = onNow.rawVal.length;
         rows.val = list.length;
     };
     const read = async () => {

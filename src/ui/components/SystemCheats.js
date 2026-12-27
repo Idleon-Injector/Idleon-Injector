@@ -9,8 +9,8 @@
  * per cheat with its short label first and its command small under it (`RowTitles`), the one on/off switch
  * (`StateSwitch`). The arrow on a cheat's name opens how strong it is (Strength.js) in the list's place, the way the
  * menu on the left opens a world: "‹ Gaming boosts". A switch runs the cheat the way the Cheats area does
- * (`store.executeCheat`), so it is on until the injector restarts; the row's Autostart turns it on at every start. A
- * command (a reset, an unlock) gets a Run button instead, with a field when it takes a value.
+ * (`store.executeCheat`), so it is on until the injector restarts; the row's Autostart turns it on at every start (an
+ * automation's switch does that too, as on its own page). A command (a reset, an unlock) gets a Run button instead, with a field when it takes a value.
  */
 
 import van from "../vendor/van-1.6.0.js";
@@ -30,13 +30,14 @@ import { AccountRow, RowMore, RowTitles } from "./views/account/components/Accou
 import { StateSwitch } from "./views/account/components/StateSwitch.js";
 import { Strength } from "./Strength.js";
 import { joinClasses } from "./views/account/accountShared.js";
-import { switchOnThings } from "./views/account/automation.js";
+import { switchedOutside } from "./views/account/automation.js";
 import { Said, clickAgain, isSecondPress, plainReason, replay, useSaid } from "./inPlace.js";
 import { PagePicture } from "./PagePicture.js";
 import { withTooltip } from "./Tooltip.js";
 import { isPinned, setPinned, takePins } from "../menu/pins.js";
 import {
     autostarts,
+    readStartup,
     setAutostart,
     startsOf,
     startsWithGroup,
@@ -259,8 +260,11 @@ export const CheatRow = (
                 }
                 const result = await store.executeCheat(asked.action, next);
                 if (!result.ok) say("failed", plainReason(result.message));
-                // A pinned automation (Home): its things go on with it, as with its own switch.
-                else if (next) await switchOnThings(cheat.cheat).catch(({ message }) => say("failed", message));
+                // A pinned automation (Home): the rest of what its own switch does; its Autostart box follows.
+                else if (cheat.cheat.startsWith("automation "))
+                    await switchedOutside(cheat.cheat, next)
+                        .catch(({ message }) => say("failed", message))
+                        .then(readStartup);
                 return { ok: result.ok };
             },
         });
