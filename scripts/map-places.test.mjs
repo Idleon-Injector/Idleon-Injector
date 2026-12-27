@@ -287,7 +287,10 @@ test("a portal's arrow at the screen's edge lets nobody through while it's locke
 
 test("the cloud save takes the changed lists of characters not in play, which the game leaves out", async (t) => {
     account(t);
-    assert.ok(!hooks.getHookFailures().some((f) => f.startsWith("map.places")), hooks.getHookFailures().join("\n"));
+    assert.ok(
+        !hooks.getHookFailures().some((f) => f.startsWith("otherCharacters")),
+        hooks.getHookFailures().join("\n")
+    );
     const save = () => {
         sent.length = 0;
         firebase.commitSave();

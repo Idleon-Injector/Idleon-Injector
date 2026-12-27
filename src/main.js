@@ -349,14 +349,12 @@ async function handleError(error) {
 async function main() {
     if (process.argv.includes("--self-check")) return runSelfCheck();
     try {
-        const customConfigPath = getRuntimePath("config.custom.js");
-
-        if (!fs.existsSync(customConfigPath)) {
-            await runSetupWizard(customConfigPath);
-        }
-
-        // From here the console window shows the board; a warning while the config loads lands under it.
+        // From here the console window shows the board; the first start's questions and a warning while the config loads
+        // land under it.
         board.start();
+        const customConfigPath = getRuntimePath("config.custom.js");
+        if (!fs.existsSync(customConfigPath)) await runSetupWizard(customConfigPath);
+
         const config = initializeConfiguration();
         target = (config.injectorConfig.target || "steam").toLowerCase();
         board.platform(target === "web");

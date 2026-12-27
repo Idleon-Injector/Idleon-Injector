@@ -503,6 +503,7 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
             const siblings = this.parentNode?.childNodes ?? [];
             const index = siblings.indexOf(this);
             if (index >= 0) siblings.splice(index, 1);
+            this.parentNode = null;
         }
     }
     class Element extends Node {

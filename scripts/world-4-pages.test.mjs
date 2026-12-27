@@ -506,6 +506,19 @@ test("Tome: record 94 shows its cap of 13, and Max writes it", async (t) => {
     await until(() => fieldOf(row).value === "13", "the row to show 13");
 });
 
+test("Tome: History shows a changed record with the record's own picture, not the Tome's book", async (t) => {
+    const before = gga.OptionsListAccount[353];
+    t.after(() => (gga.OptionsListAccount[353] = before));
+    gga.OptionsListAccount[353] = 3;
+    const root = await openPage("src/ui/pages/world-4/tome/tome.js");
+    const row = await pressField(root, MEMORY);
+    typeAndEnter(row, fieldOf(row), "8");
+    await until(() => gga.OptionsListAccount[353] === 7, "the record to be saved");
+    const entries = (await fetchChanges()).actions.flatMap((action) => action.entries);
+    const { name, picture } = entries.find(({ path, after }) => path === "OptionsListAccount[353]" && after === 7).says;
+    assert.deepEqual([name, picture], [MEMORY, "hole:POI12"]);
+});
+
 for (const answer of ["Stop at max", "Go past"])
     test(`Tome: Set all over 13 asks first; ${answer} leaves record 94 showing 13, as the game does`, async (t) => {
         // Set all writes every record with a field: each place they live is put back.

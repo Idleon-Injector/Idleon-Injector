@@ -9,11 +9,12 @@
  * The character in play has its max levels in the live SkillLevelsMAX. The others have theirs in their PlayerDATABASE
  * entry, which the game loads as the live copy when that character is played (LoadPlayerInfo) and writes there itself
  * (Tasks unlocks, account-wide books). The cloud save keeps only the character in play's SkillLevelsMAX, so another
- * character's raised books reach the cloud once that character is played; till then this raises them again each start.
+ * character's raised books are noted for it (see otherCharacters.js).
  */
 
 import { defineAutomation, logDone } from "../core/automations.js";
 import { cList, events, gga } from "../core/globals.js";
+import { noteCharacterField } from "../core/otherCharacters.js";
 import { characterInPlay } from "../helpers/wardrobe/perfect.js";
 
 // The Library's class pages: a class's path from its family's first class (the page's getLibraryClassPageIds).
@@ -61,6 +62,7 @@ defineAutomation({
                     // -1 is locked; NaN is a talent this character has no entry for.
                     if (level === -1 || !(level < cap)) continue;
                     player.SkillLevelsMAX[talent] = cap;
+                    noteCharacterField(name, "SkillLevelsMAX");
                     raised++;
                 }
             }
