@@ -218,10 +218,10 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     const press = usePress({ want: loadKeys, whose: ACCOUNT });
     const made = van.state(0); // goes up as tiles are made: a page whose groups follow the game counts them again
     const page = { press, pictures, side: null };
-    /** What `now` says, held while the player chooses: what comes and goes with a switch would move the tiles away. */
+    /** What `now` says, held while the player flips tiles: what comes and goes with a switch would move them away. */
     page.held = (now) => {
         let last;
-        return () => (press.choosing.val ? (last ??= now()) : (last = now()));
+        return () => (press.still() ? (last ??= now()) : (last = now()));
     };
     /** Every thing on the page now. */
     page.all = () => (void made.val, [...things.values()]);

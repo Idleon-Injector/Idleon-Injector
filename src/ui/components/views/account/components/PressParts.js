@@ -98,7 +98,10 @@ export const useTiles = (press) => {
         if (now === made) return false;
         made = now;
         const before = [...press.tiles];
-        const [at] = before.find(([, { node }]) => node === document.activeElement) ?? [];
+        // On a tile's circle they are on the tile it stands by.
+        const on = document.activeElement;
+        const its = on?.classList?.contains("press-tile__switch") ? on.previousSibling : on;
+        const [at] = before.find(([, { node }]) => node === its) ?? [];
         if (press.open.rawVal !== null && !ids.includes(press.open.rawVal)) press.close();
         if (each) {
             side.forget([...had.keys()].filter((id) => each.get(id) !== had.get(id)));

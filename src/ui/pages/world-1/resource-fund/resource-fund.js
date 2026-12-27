@@ -30,6 +30,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import {
@@ -134,6 +135,17 @@ const ResourceFundTab = () => {
     const activeTab = van.state(String(TABS[0]));
     const grids = new Map(TABS.map((tab) => [tab, BoxGrid({ box: BOX, atLeast: 108, className: "resfund-grid" })]));
 
+    /** Whether an upgrade is owned: its picture's circle, and its switch on the right. */
+    const switchOf = (key) => {
+        const { entry, owned, flip } = rows.get(key);
+        return {
+            thing: entry.rawVal.name,
+            checked: () => owned.val,
+            failed: flip,
+            disabled: () => !ready.val,
+            onFlip: (on) => setOwnership(on, [key]),
+        };
+    };
     const upgradeTile = (key) => {
         const { entry, owned, flip } = rows.get(key);
         return PressTile({
@@ -145,6 +157,7 @@ const ResourceFundTab = () => {
             search: entry.val.bonus,
             failed: () => notSaved(failedFlip(flip, owned.val)),
             bare: () => !owned.val,
+            ...tileSwitch(switchOf(key)),
         });
     };
 
@@ -235,7 +248,7 @@ const ResourceFundTab = () => {
 
     // ---- A pressed one ----
     const detail = (key) => {
-        const { entry, owned, flip } = rows.get(key);
+        const { entry, owned } = rows.get(key);
         const { name } = entry.val;
         return div(
             { class: "press-lines" },
@@ -245,13 +258,9 @@ const ResourceFundTab = () => {
                 lines: [() => entry.val.bonus, () => `Costs ${entry.val.cost} in the game.`],
             }),
             PressSwitch({
+                ...switchOf(key),
                 label: "Owned",
-                thing: name,
                 note: () => (owned.val ? "Off takes its bonus away." : "On costs nothing."),
-                checked: () => owned.val,
-                failed: flip,
-                disabled: () => !ready.val,
-                onFlip: (on) => setOwnership(on, [key]),
             })
         );
     };

@@ -559,6 +559,22 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   not done"), with ✓ and Undo under it like a number.
 - **Owned or not is a switch on the right** (the Event Shop): "Owned" at the left, the switch over the cheats' switches.
   In the grid an owned one is clear and the others dim, with a word only for a screen reader or without pictures. What it does, its price and a note are on the right.
+- **The circle in a picture's corner turns it on or off from the grid** (2026-12-27; Lumi looked for "Choose" there: "i
+  thought it was there when hovering over it"; her pick: "Hover and Choose", "on all pages that make sense"). It is
+  Choose's own tick: filled when on, an empty ring when off, on the tile under the pointer or the keys and nowhere else.
+  Only a press on the circle flips, with 36 px of room; anywhere else on the tile the thing opens as before. Nothing moves.
+    - It is the switch on the right, pressed from the picture (`tileSwitch` takes what `PressSwitch` takes): the same save,
+      the same words when it fails, and both show what the other asked for.
+    - A thing has it when it is only on or off and a second press takes the first one back: everything an automation can
+      buy or do, the Event Shop, the Ballot, outfit bonuses, the Resource Fund, bribes, islands, boss skins, armor sets,
+      and what `UpgradesPage` has with an `on` and no level (medallions, jewels, the Slab, trophies, wins).
+    - Never a thing with a level, a tier or an amount, nor one whose switch leaves something else behind: packs give their
+      items, bags move theirs, hats and capes leave the Slab, a star sign forgets who did it, a bribe opens the next set, an
+      island at sea loses how far it was (`takesMore`). Those are switched on the right, where that is said.
+    - It stays away while the switch can't work (no empty trophy slot), and while the cheat that gives the outfits or the
+      Ballot is off: then "Turn on", on the right, comes first.
+    - Keys: Tab goes from the picture to its circle, Enter or Space flips it, the arrows go on to the next one's. A tap
+      shows no circle: on a phone "Choose" or the thing's own switch does it. _test (tile-circle)_
 - **A code is a name** (Daily Gifts): the code first and big, what it gives small under it, its picture made of the
   things it gives. A used one is dim and says "Redeemed" there. One that gives nothing is a letter, "Just a message".
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
@@ -802,8 +818,10 @@ the automation's own switch in the same place on all of them. What an automation
     - Done and Escape end it, and so does leaving the page. From tab to tab it stays on, except on one with nothing to choose
       (Construction's Cogs).
     - Nothing opens meanwhile, and what was open is let go. What has nothing to turn on (a currency) only stands there.
-    - Nothing moves: what comes and goes with a switch (the Royal Armory's resources) waits until it ends (`page.held`).
+    - Nothing moves: what comes and goes with a switch (the Royal Armory's resources) waits until it ends,
+      or, after a press on a circle, until the pointer leaves the pictures (`page.held`, `press.still`).
     - Where the right side is a sheet, "Choose" closes it, and "Done" stands over the tiles in the lower right, at the thumb.
+    - One or two things need no "Choose": the circle in the picture's corner does it (What you press shows on the right).
     - Not on the Overview, whose rows have their switch, nor where there is no Enable all (Gem shop, Outposts, Pets, Daily Gifts).
       _test (automation-turn-on)_
 - **Turning an automation on with nothing in it on switches all of it on,** every tab's too, in one save: "On, with all 30

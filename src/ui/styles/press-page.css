@@ -258,15 +258,13 @@
         inset 0 0 0 5px var(--c-accent);
 }
 
-/* While the player chooses (usePress' `choosing`) a tick in the picture's upper right corner says what is on, at the same
-   place on every tile, and the whole tile flips it. The page's dark around it keeps it clear of a bright picture. */
+/* A circle in the picture's upper right corner says what is on, at the same place on every tile, and turns it on or off.
+   It shows on the tile that is pointed at or has the keys; while the player chooses (usePress' `choosing`) on every
+   tile, and the whole tile flips it. The page's dark around it keeps it clear of a bright picture. */
 .press-tile__tick {
-    display: none;
-}
-[data-choosing] .press-tile__tick {
     position: absolute;
     top: 8px;
-    left: min(calc(50% + 20px), calc(100% - 20px));
+    left: min(calc(50% + var(--tick-x, 20px)), calc(100% - 20px));
     display: grid;
     place-items: center;
     width: 20px;
@@ -277,8 +275,42 @@
         inset 0 0 0 1.5px var(--c-text-muted),
         0 0 0 3px var(--c-void);
     color: transparent;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-hover) var(--ease-soft);
 }
-[data-choosing] .press-tile:not(.is-bare) .press-tile__tick {
+.press-tile__tick.is-shut {
+    display: none;
+}
+/* Pictures wider than high (the islands' signs, the skins' bars): their corner is further out. */
+.is-wide-art {
+    --tick-x: calc(var(--art-w) * 0.5px - 12px);
+}
+[data-choosing] .press-tile__tick,
+.press-tile:focus-visible .press-tile__tick,
+.press-tile[data-on-circle] .press-tile__tick {
+    opacity: 1;
+}
+/* The room around it that takes the press: 36 px, less where the next tile starts. */
+.press-tile__tick::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+}
+/* `data-pointed`: by a mouse. A tap leaves no circle behind (PressSide). */
+@media (hover: hover) {
+    [data-pointed] .press-tile:hover .press-tile__tick {
+        opacity: 1;
+        pointer-events: auto;
+    }
+    [data-pointed] .press-tile__tick:not(.is-on):hover {
+        box-shadow:
+            inset 0 0 0 1.5px var(--c-text-main),
+            0 0 0 3px var(--c-void);
+    }
+}
+.press-tile__tick.is-on {
     background: var(--c-switch-on);
     box-shadow: 0 0 0 3px var(--c-void);
     color: var(--c-white);
@@ -291,16 +323,15 @@
     stroke-width: 3;
 }
 /* A name without a picture keeps its line: a smaller one stands in the air over it. */
-.no-pictures [data-choosing] .press-tile__tick,
-[data-choosing].no-pictures .press-tile__tick,
-[data-choosing] .auto-words .press-tile__tick {
+.no-pictures .press-tile__tick,
+.auto-words .press-tile__tick {
     top: -4px;
     width: 16px;
     height: 16px;
 }
 /* Nine plots to a line on a phone: the crop stays to be seen beside it. */
 @media (max-width: 480px) {
-    [data-choosing] .auto-plots .press-tile__tick {
+    .auto-plots .press-tile__tick {
         top: 3px;
         left: calc(100% - 15px);
         width: 14px;
@@ -312,11 +343,32 @@
     }
 }
 /* Beside its name a small picture has it at its own corner. */
-[data-choosing] .press-tile--small .press-tile__tick {
+.press-tile--small .press-tile__tick {
     top: -4px;
     right: -5px;
     left: auto;
     grid-area: 1 / 1 / 3 / 2;
+}
+/* The circle as a switch of its own for the keys (PressSide): only its ring is drawn, around the tile's circle. */
+.viewport .press-tile__switch {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    min-height: 0;
+    margin: -13px 0 0 -13px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    pointer-events: none;
+}
+.viewport .press-tile__switch:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--c-accent);
+}
+.viewport .press-tile__switch[hidden],
+[data-choosing] .press-tile__switch {
+    display: none;
 }
 /* Nothing to turn on or off: it stands back from the presses. */
 .viewport [data-choosing] .press-tile[aria-disabled="true"] {

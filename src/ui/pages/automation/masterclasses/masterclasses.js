@@ -160,14 +160,14 @@ const useMasterclass = ({ spec, page, tab, entry, body }) => {
     const top = page.group(`${spec.id}-currencies`, { small: true });
     const grids = new Map(); // currency ("" for all of them) -> its upgrades' grid
     const upgradesNode = div();
-    const { choosing } = page.press;
+    const { still } = page.press;
     let resources = []; // the currencies' tiles as the last read made them
-    // The Armory has 27 resources: only the ones it buys with stand there. While the player chooses they stay as they
-    // are, over the upgrades: one more would push those away under the pointer.
+    // The Armory has 27 resources: only the ones it buys with stand there. While the player flips tiles they stay as
+    // they are, over the upgrades: one more would push those away under the pointer.
     const showTop = () => {
-        if (!choosing.rawVal) top.show(spec.grouped ? resources : resources.filter(({ id }) => onWith(id)));
+        if (!still()) top.show(spec.grouped ? resources : resources.filter(({ id }) => onWith(id)));
     };
-    van.derive(() => choosing.val || void Promise.resolve().then(showTop));
+    van.derive(() => still() || void Promise.resolve().then(showTop));
     const bought = () => [...grids.values()].flatMap((grid) => grid.things());
     const tabOfIts = { ...tab, entries: [entry], switches: div() };
 

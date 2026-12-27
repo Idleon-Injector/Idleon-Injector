@@ -1,5 +1,6 @@
 /* The outfits five to a line (three on a phone), clear once their bonuses are given (PressPage.js). */
 .viewport .attire-outfits {
+    --tick-x: 56px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 18px 2px;
 }
