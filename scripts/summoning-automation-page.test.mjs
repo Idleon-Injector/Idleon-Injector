@@ -1,8 +1,7 @@
 // World 6 › Summoning › Automation (#92) on the fake game: one group per essence colour with what it owns and what it is
 // doing while the automation runs (beside its name), its saving % and its upgrades (level, next cost, a stop-at, "Save
 // for it", a switch). A
-// change saves cheatConfig.automation.summoning (a plain list) or that colour's place in summoningSaving; switching an
-// upgrade on switches Summoning on; the tab reads the game again after every save. Its Settings hold Summoning
+// change saves cheatConfig.automation.summoning (a plain list) or that colour's place in summoningSaving; the tab reads the game again after every save. Its Settings hold Summoning
 // Autoplay's switch and Endless option too.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -45,11 +44,12 @@ test("one part per essence colour, and each essence with what it owns and its sa
     );
 });
 
-test("switching an upgrade on saves it, and turns Summoning on now and at start", async () => {
+test("switching an upgrade on saves it and leaves Summoning off; its own switch starts it", async () => {
     await kit.flip(await pick("Familiar"), true);
     assert.deepEqual(sent("summoning"), [{ id: "2", on: true }]);
-    assert.equal(kit.running("automation summoning"), true);
-    assert.deepEqual(kit.fake.startup, ["automation summoning"]);
+    assert.deepEqual([kit.running("automation summoning"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(tab, "Summoning"), true);
+    assert.deepEqual([kit.running("automation summoning"), kit.fake.startup], [true, ["automation summoning"]]);
     await until(
         () => statusOf("White") === "Buying cheapest first",
         () => statusOf("White")

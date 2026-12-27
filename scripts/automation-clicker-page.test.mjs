@@ -1,7 +1,7 @@
 // Account › Clickers › Automation › Orion and Account › Clickers › Automation › Poppy (#92) on the fake game. Each upgrade row shows its
 // level, next cost or what unlocks it, a stop-at level, "Save for it" and a switch; the saving % has its own row.
 // Every change saves cheatConfig.automation.<clicker> (and <clicker>Saving) to the game and the config file;
-// switching an upgrade on switches its automation on; a save the game refuses puts the row back, says why at the row,
+// none of them starts the automation; a save the game refuses puts the row back, says why at the row,
 // and the next save that works clears it. Enable all covers every clicker on the tab; Disable all asks in the tray.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -72,10 +72,10 @@ test("the preset shows: The Great Mega Reset and Feather Restart are saved for, 
     assert.equal((await saveBox(orion("Feather Generation"))).attributes.checked, false);
 });
 
-test("switching an upgrade on keeps the preset, saves it, and switches Orion on now and at start", async () => {
+test("switching an upgrade on keeps the preset, saves it, and leaves Orion off; its own switch starts it", async () => {
     const since = commands.length;
     await (await checkbox(orion("Feather Generation"))).listeners.change({ target: { checked: true } });
-    await until(() => running("automation orion") && fileSent("orion"), "Orion to go on");
+    await until(() => fileSent("orion"), "the save");
     await kit.idle();
     assert.deepEqual(sent("orion"), [
         { id: "8", on: false, save: true },
@@ -84,6 +84,8 @@ test("switching an upgrade on keeps the preset, saves it, and switches Orion on 
     ]);
     assert.deepEqual(fileSent("orion"), sent("orion"), "the config file got the same list");
     assert.equal(sent("orionSaving"), undefined, "the saving % saves on its own, not with the list");
+    assert.deepEqual([commands.slice(since), fake.startup], [[], []]);
+    await kit.flip(kit.row(page, "Orion"), true);
     assert.deepEqual(commands.slice(since), [["automation orion", true]]);
     assert.deepEqual(fake.startup, ["automation orion"]);
 });
@@ -202,9 +204,9 @@ test("the Poppy tab has one switch, and Poppy and the Tar Pit each with a headin
     assert.match((await lines(poppy("Greatest Catch"))).join(), /Unlocks at 2\.1B fish caught/);
 });
 
-test("a Tar Pit upgrade switches Poppy on, and saves in the Tar Pit's own list", async () => {
+test("a Tar Pit upgrade saves in the Tar Pit's own list", async () => {
     await (await checkbox(poppy("Sticky Reel"))).listeners.change({ target: { checked: true } });
-    await until(() => running("automation poppy") && fake.startup.includes("automation poppy"), "Poppy to go on");
+    await until(() => sent("poppyTarpit"), "the save");
     assert.deepEqual(
         sent("poppyTarpit").map(({ id, on }) => [id, on]),
         [["1", true]]
@@ -212,9 +214,8 @@ test("a Tar Pit upgrade switches Poppy on, and saves in the Tar Pit's own list",
     assert.equal(sent("poppy"), undefined, "Poppy's own list isn't touched");
 });
 
-test("Enable all on the Poppy tab switches every upgrade of both on, and Poppy with them", async () => {
+test("Enable all on the Poppy tab switches every upgrade of both on, and leaves Poppy off", async () => {
     await button(tools(1), "Enable all").listeners.click({ preventDefault() {} });
-    await until(() => running("automation poppy"), "the automation to go on");
     await until(
         () => sent("poppyTarpit")?.length === 8 && sent("poppyTarpit").every(({ on }) => on),
         "the Tar Pit list"
@@ -222,10 +223,8 @@ test("Enable all on the Poppy tab switches every upgrade of both on, and Poppy w
     const poppy = updates.findLast((body) => body.cheatConfig.automation.poppy)?.cheatConfig.automation.poppy;
     assert.equal(poppy.length, 12);
     assert.ok(poppy.every(({ on }) => on));
-    assert.deepEqual(
-        fake.startup.filter((command) => /poppy|tarpit/.test(command)),
-        ["automation poppy"]
-    );
+    await kit.idle();
+    assert.deepEqual([running("automation poppy"), fake.startup], [false, ["automation orion"]]);
     // Enable all saves the lists only; each saving % stays as it was.
     assert.equal(sent("poppyTarpitSaving"), undefined);
     assert.equal(sent("poppySaving"), undefined);

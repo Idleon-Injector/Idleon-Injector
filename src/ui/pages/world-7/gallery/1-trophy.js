@@ -92,6 +92,7 @@ const TrophyPage = () => {
             value: slots.rawVal.includes(number),
             note: () => (slots.val.includes(number) || empty() ? emptyWords() : "No empty slot left"),
             disabled: (on) => !on && !empty(),
+            takesMore: true, // off and on again puts it in the first empty slot, not back on its podium
             write: (on) => (on ? add([number]) : remove(number)),
         },
     });

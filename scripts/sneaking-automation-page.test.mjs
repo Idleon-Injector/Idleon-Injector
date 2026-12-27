@@ -1,7 +1,6 @@
 // World 6 › Sneaking › Automation (#92) on the fake game: Sneaking's switch, the jade, the saving %, and every Ninja
 // Knowledge upgrade but the game's placeholder with its bonus or lock, level, next cost, a stop-at, "Save for it" and a
-// switch. A change saves cheatConfig.automation.sneaking (a plain list) or sneakingSaving; switching an upgrade
-// on switches Sneaking on; the tab reads the game again after every save.
+// switch. A change saves cheatConfig.automation.sneaking (a plain list) or sneakingSaving; the tab reads the game again after every save.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -48,12 +47,11 @@ test("small amounts show whole, like the game: a cost rounded up, the jade held 
     }
 });
 
-test("switching an upgrade on while Sneaking is off switches Sneaking on too, now and at start", async () => {
+test("switching an upgrade on while Sneaking is off starts nothing; its line says what does", async () => {
     await kit.flip(await row("Way of Stealth"), true);
-    assert.equal(kit.running("automation sneaking"), true);
-    assert.deepEqual(kit.fake.startup, ["automation sneaking"]);
+    assert.deepEqual([kit.running("automation sneaking"), kit.fake.startup], [false, []]);
     assert.deepEqual(sent("sneaking").at(-1), { id: String(sent("sneaking").at(-1).id), on: true });
-    await until(() => status(tab, "Sneaking") !== "Off", "the switch row to show it on");
+    assert.equal(status(tab, "Sneaking"), "Off. 1 picked, turn it on to start.");
 });
 
 test("Save for it and a stop-at save on the item; the saving % saves to its own key", async () => {
@@ -91,21 +89,6 @@ test("Enable all switches every upgrade on; Disable all asks in the tray and kee
     assert.ok(sent("sneaking").every(({ on }) => !on));
     const kept = sent("sneaking").find(({ stopAt }) => stopAt === 60);
     assert.equal(kept.save, true, "the stop-at and Save for it stay");
-});
-
-test("after Sneaking's own switch turns it on, Enable all knows it is in the startup cheats too", async () => {
-    await kit.button(tab, "Enable all").listeners.click({ preventDefault() {} });
-    await kit.idle();
-    // Sneaking goes off, now and at start, outside the tab; the tab reads that.
-    kit.switchAutomation(kit.getAutomations().find(({ cheat }) => cheat === "automation sneaking").id, false);
-    kit.fake.startup = [];
-    await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
-    await kit.idle();
-    assert.ok(kit.button(tab, "Enable all"), "Enable all has Sneaking to switch on");
-
-    await kit.flip(await row("Sneaking"), true);
-    assert.deepEqual(kit.fake.startup, ["automation sneaking"]);
-    assert.equal(kit.button(tab, "Enable all"), undefined, "nothing is left for Enable all");
 });
 
 test("typing the value a field already holds ends at once and saves nothing", async () => {

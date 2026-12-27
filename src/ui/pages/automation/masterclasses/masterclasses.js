@@ -171,9 +171,8 @@ const useMasterclass = ({ spec, page, tab, entry, body }) => {
     const bought = () => [...grids.values()].flatMap((grid) => grid.things());
     const tabOfIts = { ...tab, entries: [entry], switches: div() };
 
-    // Switching an upgrade on switches the automation on too (now and at start), in the same save; after every save
-    // the page reads the game again, so the currency lines follow.
-    const picks = createAutomationPicks(spec.id, { cheat: spec.cheat, entry, afterSave: tab.afterSave });
+    // After every save the page reads the game again, so the currency lines follow.
+    const picks = createAutomationPicks(spec.id, { entry, afterSave: tab.afterSave });
     const saving = createAutomationSetting(`${spec.id}Saving`, { afterSave: tab.afterSave });
     const things = pickThings({ picks, tab: tabOfIts, save: true });
     const statues = spec.id === "armory" ? useStatues({ page, tab: tabOfIts, entry }) : null;
@@ -236,8 +235,6 @@ const useMasterclass = ({ spec, page, tab, entry, body }) => {
             [things.picks, bought().length ? [...upgrades.keys()] : []],
             ...(statues ? [[statues.picks, statues.grid.ids.val]] : []),
         ],
-        // With every row on it still has work while the automation is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(entry.val?.on) && tab.atStart(spec.cheat),
         words: spec.words,
         waiting: tab.waiting,
         loading: () => tab.loading.val,
@@ -304,10 +301,8 @@ const useStatues = ({ page, tab, entry }) => {
     const parchments = van.state(0);
     const grid = page.group("statues");
     const picks = createAutomationPicks("statues", {
-        cheat: "automation armory",
         entry,
         afterSave: tab.afterSave,
-        item: "a statue",
     });
     const things = pickThings({ picks, tab, verb: "Roll it" });
     const rolls = page.held(() => grid.things().some(({ bare }) => !bare()));

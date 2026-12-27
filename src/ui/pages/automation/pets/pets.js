@@ -40,13 +40,10 @@ const PetsAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching it on switches Pets on too (now and at start), in the same save; after every save the page reads the
-    // game again.
+    // After every save the page reads the game again.
     const picks = createAutomationPicks("pets", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "a pull",
     });
     const things = pickThings({ picks, tab, verb: "Pull it", stopAt: null, selects: [BOX] });
     const box = picks.field("daily", BOX.field);

@@ -70,16 +70,13 @@ const useBubbaAutomation = (page) => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an upgrade on switches the Bubba automation on too (now and at start), in the same save; after every
-    // save the tab reads the game again, so its switch's line follows the picks.
-    const picks = createAutomationPicks("bubba", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
+    // After every save the tab reads the game again, so its switch's line follows the picks.
+    const picks = createAutomationPicks("bubba", { entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("bubbaSaving", { afterSave: tab.afterSave });
     const things = pickThings({ picks, tab, save: true });
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, grid.ids.val]],
-        // With every upgrade on it still has work while the automation is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,

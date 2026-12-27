@@ -217,7 +217,8 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
     const pictures = van.state(false);
     const press = usePress({ want: loadKeys, whose: ACCOUNT });
     const made = van.state(0); // goes up as tiles are made: a page whose groups follow the game counts them again
-    const page = { press, pictures, side: null };
+    // Whether its things go on and off from their pictures: AutomationPress says.
+    const page = { press, pictures, side: null, canFlip: false };
     /** What `now` says, held while the player flips tiles: what comes and goes with a switch would move them away. */
     page.held = (now) => {
         let last;
@@ -319,7 +320,7 @@ export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
                 bare: () => thing.bare?.() ?? false,
                 small,
                 onPress: thing.onPress ?? null,
-                flip: thing.flip ?? null,
+                flip: (page.canFlip && thing.flip) || null,
             });
             // A word too long for a narrow tile takes a smaller size instead of breaking.
             if (LONG_WORD.test(thing.name)) tile.setAttribute("data-long-word", "");
@@ -598,7 +599,8 @@ export const pickThings = ({
             fileBehind: picks.fileBehind,
         });
         trouble.field.val = field;
-        const turnOn = useTurnOn(tab, entry, trouble, () => item.on.val);
+        // Alone on its page (Pets) the automation's own switch stands right over it and says that it is off.
+        const turnOn = useTurnOn(tab, entry, trouble, () => item.on.val && !page.press.alone());
         // One of its writes may wait behind the thing's own save: a bulk change asked for meanwhile is newer.
         const write = (key, patch) => {
             const asks = picks.bulkAsks(id, key);
@@ -619,7 +621,7 @@ export const pickThings = ({
         const row = PressSwitch({
             label: own.verb ?? verb,
             thing: shownName,
-            note: () => lateAt(false) || turnOn.note() || (item.on.val ? waits() : ""),
+            note: () => lateAt(false) || turnOn.note() || (item.on.val && entry.val?.on ? waits() : ""),
             action: turnOn.action,
             checked: () => item.on.val,
             failed: trouble.flip,
@@ -632,7 +634,7 @@ export const pickThings = ({
         turnOn.forRow(row);
         const saved = picks.field(id, SAVE_FOR_IT);
         return div(
-            { class: () => joinClasses("press-lines", turnOn.off() && "is-paused") },
+            { class: () => joinClasses("press-lines", item.on.val && entry.val?.on === false && "is-paused") },
             PressHead({
                 art: picture ? BigPicture(page.press, picture, scale) : span(),
                 name: shownName,
@@ -922,7 +924,8 @@ const LastDone = (entries) => {
  * @param {{ id?: string, tab: object, bulk?: object, word?: (n: number) => string, title?: string | (() => string), things: () => object[],
  *   settings?: Node[], resave?: (onLate: Function) => Promise, said?: object, stack?: () => string[],
  *   where?: () => string }[]} opts.views
- *   `tab` is its useAutomationTab, `word` what its things are, or `title` where they
+ *   `tab` is its useAutomationTab, `bulk` its Enable all and Disable all (usePicksBulk; without, its pictures have no
+ *   circle either), `word` what its things are, or `title` where they
  *   aren't counted, `things` what stands on the left now, `resave` sends what the config file lacks again.
  * @param {*} [opts.body] the list, on a page without tabs
  * @param {{ id: string, label: string, body: * }[]} [opts.tabs]
@@ -949,6 +952,8 @@ export const AutomationPress = ({
     ...frame
 }) => {
     const { press } = page;
+    // Without Enable all no click spends what doesn't come back (Gem shop, Outposts): neither does one on a circle.
+    page.canFlip = views.some(({ bulk }) => bulk);
     const open = () => views.find((view) => view.id === activeId.val) ?? views[0];
     // The tiles are pressed next: what was open is let go, and a sheet leaves them.
     const choose = () => {

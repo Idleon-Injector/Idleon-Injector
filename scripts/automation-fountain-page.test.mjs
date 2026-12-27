@@ -1,8 +1,7 @@
 // Automation › Fountain (#443) on the fake game: the Fountain switch and the stacks full beside the title, then one tab
 // per water (Lumi's pick 2026-12-07); in each, a group per coin with what it holds and does, its own saving % and its
 // upgrades (level, next cost, a stop-at, "Save for it", a switch); locked ones say what unlocks them. A change saves
-// cheatConfig.automation.fountain (a plain list) or that coin's place in fountainSaving; switching an upgrade on
-// switches Fountain on, now and at start; the page reads the game again after every save.
+// cheatConfig.automation.fountain (a plain list) or that coin's place in fountainSaving; the page reads the game again after every save.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -72,12 +71,14 @@ test("the page shows the switch and the stacks, then a tab per water with a grou
     );
 });
 
-test("switching an upgrade on saves it, turns Fountain on now and at start, and its coin says what it does", async () => {
+test("switching an upgrade on saves it and leaves Fountain off; its own switch starts it, and its coin says what it does", async () => {
     await kit.flip(await row("Fountain Filling"), true);
     assert.deepEqual(sent("fountain"), [{ id: "9", on: true }]);
     assert.deepEqual(fileSent("fountain"), [{ id: "9", on: true }]);
-    assert.equal(kit.running("automation fountain"), true);
-    assert.deepEqual(kit.fake.startup, ["automation fountain"]);
+    assert.equal(statusOf("Bronze"), "", "nothing while Fountain is off");
+    assert.deepEqual([kit.running("automation fountain"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(tab, "Fountain"), true);
+    assert.deepEqual([kit.running("automation fountain"), kit.fake.startup], [true, ["automation fountain"]]);
     await until(
         () => statusOf("Bronze") === "Buying cheapest first",
         () => `the bronze line, not "${statusOf("Bronze")}"`

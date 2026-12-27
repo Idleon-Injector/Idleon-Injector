@@ -103,13 +103,10 @@ const BubblesAutomationPage = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching a bubble on switches Bubbles on too (now and at start), in the same save; after every save the tab
-    // reads the game again.
+    // After every save the tab reads the game again.
     const picks = createAutomationPicks("bubbles", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "a bubble",
     });
     const target = createAutomationSetting("bubblesTarget", { afterSave: tab.afterSave });
     const level = createAutomationSetting("bubblesLinearLevel", { afterSave: tab.afterSave });
@@ -160,8 +157,6 @@ const BubblesAutomationPage = () => {
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, page.all().map(({ id }) => id)]],
-        // With every bubble on it still has work while Bubbles is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         // All to Materials | Particles: what every shown bubble pays with.
         selects: [PAY],

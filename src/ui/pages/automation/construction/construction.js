@@ -112,20 +112,15 @@ const useBuildings = (page) => {
         },
     });
     const [automation] = tab.entries;
-    // Switching a building on switches Construction on too (now and at start), in the same save; after every save the
-    // tab reads the game again, so the queue and build lines follow.
+    // After every save the tab reads the game again, so the queue and build lines follow.
     const picks = createAutomationPicks("construction", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "a building",
     });
     const made = pickThings({ picks, tab, verb: "Build it", save: true });
 
     const bulk = usePicksBulk({
         targets: () => [[made.picks, things().map(({ id }) => id)]],
-        // With every building on it still has work while Construction is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,

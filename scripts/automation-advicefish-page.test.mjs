@@ -1,6 +1,6 @@
 // Automation › Advice Fish (#766) on the fake game: its switch, the character's coins, the saving %, and every Advice
 // Fish upgrade with its bonus or lock, level, next cost, stop-at, "Save for it" and switch. A change saves
-// cheatConfig.automation.advicefish (a plain list) or advicefishSaving; switching an upgrade on switches it on too.
+// cheatConfig.automation.advicefish (a plain list) or advicefishSaving; only its own switch starts it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -20,10 +20,8 @@ test("the page shows the switch, the coins, the saving % and every upgrade; a lo
     assert.ok(await row("Saving %"));
 });
 
-test("a switch, a stop-at and Save for it save on the item; switching one on switches Advice Fish on", async () => {
+test("a switch, a stop-at and Save for it save on the item, and don't start Advice Fish", async () => {
     await kit.flip(await row("Sleeping"), true);
-    assert.equal(kit.running("automation advicefish"), true);
-    assert.deepEqual(kit.fake.startup, ["automation advicefish"]);
     await kit.flipSave(await row("Sleeping"), true);
     await kit.type(await row("Sleeping"), "60");
     assert.deepEqual(
@@ -32,4 +30,5 @@ test("a switch, a stop-at and Save for it save on the item; switching one on swi
     );
     await kit.type(await row("Saving %"), "25");
     assert.equal(fileSent("advicefishSaving"), 25);
+    assert.deepEqual([kit.running("automation advicefish"), kit.fake.startup], [false, []]);
 });

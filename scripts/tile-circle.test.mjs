@@ -194,10 +194,17 @@ const WITHOUT = [
     "world-4/breeding/5-territory.js",
     "world-4/rift/rift.js",
     "world-7/research/observations.js",
+    "world-7/gallery/1-trophy.js", // off and on again takes it off its podium
+    // Automations without Enable all: what they spend doesn't come back, or the player says which.
+    "automation/gem-shop/gem-shop.js",
+    "automation/outposts/outposts.js",
+    "automation/daily-gifts/daily-gifts.js",
+    "automation/pets/pets.js",
 ];
 const tilesOn = async (file) => {
     const node = (await loadPage(`src/ui/pages/${file}`)).component();
-    await until(() => byClass(node, "press-tile").length > 1, `${file}'s pictures`);
+    const least = file.includes("/pets/") ? 1 : 2;
+    await until(() => byClass(node, "press-tile").length >= least, `${file}'s pictures`);
     return byClass(node, "press-tile");
 };
 for (const [file, without] of PAGES)

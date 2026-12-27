@@ -104,9 +104,8 @@ const FountainAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an upgrade on switches Fountain on too (now and at start), in the same save. What each coin saves for
-    // changes with every pick, so the page reads the game again after every save.
-    const picks = createAutomationPicks("fountain", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
+    // What each coin saves for changes with every pick, so the page reads the game again after every save.
+    const picks = createAutomationPicks("fountain", { entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("fountainSaving", { afterSave: tab.afterSave });
     const things = pickThings({ picks, tab, save: true });
 
@@ -171,8 +170,6 @@ const FountainAutomationTab = () => {
     const bulk = usePicksBulk({
         // In the game's order, not the coins'; bought() counts them again after a read.
         targets: () => [[things.picks, bought().length ? [...upgrades.keys()] : []]],
-        // With every upgrade on it still has work while Fountain is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,

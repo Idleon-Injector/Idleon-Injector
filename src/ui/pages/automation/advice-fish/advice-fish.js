@@ -72,16 +72,13 @@ const AdviceFishAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an upgrade on switches Advice Fish on too (now and at start), in the same save; after every save the tab
-    // reads the game again.
-    const picks = createAutomationPicks("advicefish", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
+    // After every save the tab reads the game again.
+    const picks = createAutomationPicks("advicefish", { entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("advicefishSaving", { afterSave: tab.afterSave });
     const things = pickThings({ picks, tab, save: true });
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, grid.ids.val]],
-        // With every upgrade on it still has work while Advice Fish is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,

@@ -23,12 +23,10 @@ import { GroupPart, SavingField, pickThings } from "./automationPress.js";
 
 const { div } = van.tags;
 
-// One list of upgrades: `key` is what the game reads it by, `list` the setting that holds its picks, `cheat` the tab's
-// automation, `currency` names what it pays with and `art` starts its pictures' names ("Orion").
-const ClickerGroup = ({ page, key, list, cheat, currency, art, lockedText, tab }) => {
+// One list of upgrades: `key` is what the game reads it by, `list` the setting that holds its picks, `currency` names what it pays with and `art` starts its pictures' names ("Orion").
+const ClickerGroup = ({ page, key, list, currency, art, lockedText, tab }) => {
     const entry = tab.entries[0];
-    // Switching an upgrade on switches the automation on too (now and at start), in the same save.
-    const picks = createAutomationPicks(list, { cheat, entry, afterSave: tab.afterSave });
+    const picks = createAutomationPicks(list, { entry, afterSave: tab.afterSave });
     const saving = createAutomationSetting(`${list}Saving`, { afterSave: tab.afterSave });
     const things = pickThings({ picks, tab, save: true });
     const data = van.state(null); // the game's read: { money, rate, upgrades }
@@ -81,15 +79,12 @@ export const useClickerAutomation = ({ page, id, label, description, words, grou
             groups.forEach((group, i) => group.apply(data[i], automation));
         },
     });
-    const [automation] = tab.entries;
     for (const spec of specs) {
         const list = spec.key === id ? id : id + spec.key[0].toUpperCase() + spec.key.slice(1);
-        groups.push(ClickerGroup({ ...spec, page, list, cheat, tab }));
+        groups.push(ClickerGroup({ ...spec, page, list, tab }));
     }
     const bulk = usePicksBulk({
         targets: () => groups.map(({ things, grid }) => [things.picks, grid.ids.val]),
-        // With every upgrade on it still has work while the automation is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(cheat),
         words,
         waiting: tab.waiting,
         loading: () => tab.loading.val,
