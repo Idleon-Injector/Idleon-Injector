@@ -85,7 +85,7 @@ const BROKE_WAIT_MS = 1000;
 const undoBroke = async (id) => {
     let timer;
     const late = new Promise((resolve) => (timer = setTimeout(resolve, BROKE_WAIT_MS, "")));
-    const words = await Promise.race([brokenBy(id, "Undo broke"), late]);
+    const words = await Promise.race([brokenBy(id, { undo: true }), late]);
     clearTimeout(timer);
     return words ? `${words} See Support.` : "";
 };

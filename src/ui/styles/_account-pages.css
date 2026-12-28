@@ -609,6 +609,11 @@
     padding-right: 14px;
 }
 
+/* Over a neighbour its gaps are smaller. */
+.undo-all--below.undo-all--over {
+    padding-right: 10px;
+}
+
 .undo-all--before .undo-all__mark {
     order: -2;
 }

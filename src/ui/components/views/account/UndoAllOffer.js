@@ -139,6 +139,36 @@ export const place = (node, anchor) => {
     return false;
 };
 
+const CONTROLS = "button, input, select, textarea, a[href], [role='button'], .number-input-wrapper, .toggle-switch";
+/** What lies right under `node` at a point of the window: on a phone's sheet, the sheet and not the page behind it. */
+const underAt = (node, x, y) => document.elementsFromPoint?.(x, y).find((at) => !node.contains(at));
+/** Whether the offer or its words lie over something to press. */
+const coversControl = (node) =>
+    [node, ...(node.querySelectorAll?.(".undo-all__status") ?? [])].some((part) => {
+        if (!part.getBoundingClientRect) return false;
+        const { left, right, top, bottom } = part.getBoundingClientRect();
+        for (let x = left + 1; x < right; x += 8)
+            for (const y of [top + 1, (top + bottom) / 2, bottom - 1])
+                if (underAt(node, x, y)?.closest(CONTROLS)) return true;
+        return false;
+    });
+/** Off the control's own line, right under it (`way` 1) or over it (-1), ending where the control ends. Whether it is free. */
+const placeOffLine = (node, anchor, way) => {
+    Object.assign(node.style, { left: "0", width: "max-content", height: "" });
+    const width = node.offsetWidth;
+    const end = Math.max(width, anchor.offsetLeft + anchor.offsetWidth);
+    node.style.setProperty("--undo-all-bg", surfaceOf(anchor.parentElement));
+    node.style.width = `${width}px`;
+    node.style.left = `${Math.max(0, Math.min(end, node.offsetParent.clientWidth) - width)}px`;
+    node.style.top = `${middle(anchor) + (way * (anchor.offsetHeight + node.offsetHeight)) / 2 + way * GAP}px`;
+    const { left, right, top, bottom } = node.getBoundingClientRect();
+    // Cut off by the list it is in, or past the window's edge, it isn't there for the player.
+    const isSeen = [left + 8, right - 8].every((x) =>
+        [top + 4, bottom - 4].every((y) => document.elementsFromPoint(x, y).some((at) => node.contains(at)))
+    );
+    return isSeen && !coversControl(node);
+};
+
 const offer = (action, anchor) => {
     const state = van.state("offer"); // "offer" | "loading" | "done" | "refused"
     const reason = van.state("");
@@ -209,6 +239,41 @@ const offer = (action, anchor) => {
      * where they would lie over the page's controls for as long as they stay.
      */
     const side = van.state("before");
+    /** Off the control's line (placeOffLine's `way`), once its line had no room free of other controls. */
+    let offLine = 0;
+    /** VanJS has drawn what changed, and the offer still stands. */
+    const drawn = async () => {
+        await new Promise((resolve) => setTimeout(resolve));
+        return self.node.isConnected !== false && isBroke();
+    };
+    const makeRoom = async (was, left) => {
+        if (!(await drawn())) return;
+        if (offLine) return void placeOffLine(self.node, anchor, offLine);
+        settle();
+        const from = side.val;
+        if (over.val) side.val = "below";
+        else if (Math.abs(left() - was) > 1) side.val = "after";
+        if (side.val !== from) {
+            if (!(await drawn())) return;
+            settle();
+        }
+        if (!coversControl(self.node)) return;
+        // It stays, so it leaves the other control free: under its own, or over it. With no room there, or the pointer on it
+        // already, it goes after its time as any offer does; Home and Support still say what is broken.
+        if (!holds.pointer) {
+            const last = side.val;
+            side.val = "before";
+            over.val = false;
+            if (!(await drawn())) return;
+            offLine = [1, -1].find((way) => placeOffLine(self.node, anchor, way)) ?? 0;
+            if (offLine) return;
+            side.val = last;
+            if (!(await drawn())) return;
+            settle();
+        }
+        stays = false;
+        if (!held()) hideIn(UNDO_MS);
+    };
     let looks = 0;
     const lookAtSave = async () => {
         if (action.id === null || self.node.isConnected === false) return;
@@ -230,15 +295,7 @@ const offer = (action, anchor) => {
         stays = true;
         clearTimeout(self.timer);
         broke.val = words;
-        // Drawn on VanJS's next turn.
-        setTimeout(() => {
-            if (self.node.isConnected === false) return;
-            settle();
-            if (over.val) side.val = "below";
-            else if (Math.abs(left() - was) > 1) side.val = "after";
-            else return;
-            setTimeout(() => self.node.isConnected !== false && settle());
-        });
+        await makeRoom(was, left);
     };
 
     self.node = span(

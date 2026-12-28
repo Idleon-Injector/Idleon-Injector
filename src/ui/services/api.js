@@ -778,8 +778,8 @@ export async function fetchSupportReport() {
     return _request("/support-report", {}, { timeoutMs: 30000 });
 }
 
-/** What the logged change `id`, or the Undo of it, broke in the save: `{ problems, more }`, as the account check's. */
-export const fetchBroken = (id) => _request(`/changes/broken?id=${id}`);
+/** What the logged change `id`, or with `undo` the newest Undo of it, broke in the save: `{ problems, more }`, as the account check's. */
+export const fetchBroken = (id, { undo = false } = {}) => _request(`/changes/broken?id=${id}${undo ? "&undo" : ""}`);
 
 /** The account check (#411): `{ check }`, what checkSave found in the save now. */
 export async function fetchAccountCheck() {

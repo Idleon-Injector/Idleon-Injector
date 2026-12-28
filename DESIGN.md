@@ -473,7 +473,8 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
 - **A change that breaks something in the save says so beside its Undo** (Lumi, 2026-12-28): "This broke 3 outposts.",
   then Undo and nothing else; Support has the details. Only what was whole right before the change counts. The words come
   after Undo is there, so Undo never moves: they stand before it, or under it where they would cover a control. The line
-  stays until Undo or until the damage is put right. A check that can't tell says nothing.
+  stays until Undo or until the damage is put right, never over another button: off a tray it moves right under its own,
+  or over it, and with no room at all it goes after its time. A check that can't tell says nothing.
 - **What belongs to a change travels with it:** the steps after its values (the character's numbers, the food that goes
   with the gear, a total the game keeps ready) go along with the write (`after` of `writeManyVerified`; the totals by
   themselves), and the server runs them, after an Undo too. A page sends no request of its own for them, so a lost

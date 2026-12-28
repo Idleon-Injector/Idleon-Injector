@@ -117,8 +117,8 @@ export const brokeWords = ({ problems, more } = { problems: [] }, start = "This 
     return `${start} ${text ?? `${count}${more ? "+" : ""} things in your save`}.`;
 };
 
-/** What the logged change `id` (or its Undo) broke, as brokeWords says it; null when nobody knows. Never rejects. */
-export const brokenBy = (id, start) =>
-    fetchBroken(id)
-        .then((found) => brokeWords(found, start))
+/** What the logged change `id` (`undo`: the newest Undo of it) broke, as brokeWords says it; null when nobody knows. Never rejects. */
+export const brokenBy = (id, { undo = false } = {}) =>
+    fetchBroken(id, { undo })
+        .then((found) => brokeWords(found, undo ? "Undo broke" : undefined))
         .catch(() => null);

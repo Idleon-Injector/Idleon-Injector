@@ -339,9 +339,10 @@ function setupChangeRoutes(app, { actions, answerTo }, gameBridge, watch) {
         res.json({ actions: [...actions].reverse() });
     });
 
-    /** { problems, more }: what the action `id`, or the Undo of it, broke in the save and is still broken; 503 when nobody knows. */
+    /** { problems, more }: what the action `id`, or with `undo` the newest Undo of it, broke in the save and is still broken; 503 when nobody knows. */
     app.get("/api/changes/broken", async (req, res) => {
-        const broken = await watch.brokenBy(new URL(req.url, "http://localhost").searchParams.get("id"));
+        const { searchParams } = new URL(req.url, "http://localhost");
+        const broken = await watch.brokenBy(searchParams.get("id"), { undo: searchParams.has("undo") });
         if (!broken) return res.status(503).json({ error: "Couldn't check the save" });
         res.json(broken);
     });

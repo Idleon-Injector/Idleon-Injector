@@ -46,7 +46,7 @@ const fakeSave = () => {
         const end = watch.start(id, options);
         save.problems = problems;
         end();
-        return watch.brokenBy(id);
+        return watch.brokenBy(id, options);
     };
     return { save, watch, change };
 };
@@ -122,6 +122,38 @@ test("an Undo isn't blamed for what was broken before its change, only for what 
     save.problems = [];
     end();
     assert.deepEqual(paths(await change("b", [outpost(1)], { undo: true })), []);
+});
+
+test("an Undo of a change nobody looked at isn't blamed: the save may have been broken before it", async () => {
+    const { save, watch, change } = fakeSave();
+    save.problems = [outpost(1)];
+    const endSmall = watch.start("a", { watched: false });
+    save.problems = [];
+    endSmall();
+    assert.deepEqual(paths(await change("a", [outpost(1)], { undo: true })), []);
+    // A small value first, then many in the same press.
+    save.problems = [outpost(1)];
+    const endFirst = watch.start("b", { watched: false });
+    save.problems = [];
+    endFirst();
+    await change("b", []);
+    assert.deepEqual(paths(await change("b", [outpost(1)], { undo: true })), []);
+});
+
+test("an Undo with another character in play isn't blamed: old problems have other paths then", async () => {
+    const { save, change } = fakeSave();
+    save.problems = [slots(3, 3)];
+    await change("a", []);
+    save.character = "Al_ice";
+    const saved = { ...slots(3, 3), path: "PlayerDATABASE.h.Bobby.h.ItemQuantity[3]" };
+    assert.deepEqual(paths(await change("a", [saved], { undo: true })), []);
+});
+
+test("a change keeps what it broke while an Undo of it is refused", async () => {
+    const { save, watch, change } = fakeSave();
+    await change("a", [outpost(1), outpost(2)]);
+    assert.deepEqual(paths(await change("a", save.problems, { undo: true })), []);
+    assert.deepEqual(paths(await watch.brokenBy("a")), ["RoyalMaps[0][8]", "RoyalMaps[1][8]"]);
 });
 
 test("put right and broken again later is another's doing, and a cut list never says put right", async () => {
@@ -318,6 +350,44 @@ test("one value from a button counts too, and an Undo that breaks something itse
     assert.equal(warning, "Undo broke 2 vials. See Support.");
 });
 
+test("a small save's Undo that brings an old problem back blames nobody", async () => {
+    gga.CauldronInfo[4] = [20, ...VIALS.slice(1)];
+    let id;
+    await withAction({ kind: "row" }, (action) => {
+        ({ id } = action);
+        return writeVerified("CauldronInfo[4][0]", 13);
+    });
+    const { warning } = await undoAction(id);
+    assert.equal(gga.CauldronInfo[4][0], 20);
+    assert.equal(warning, undefined);
+});
+
+test("the line and its Undo stay when the game refuses an Undo from History", async () => {
+    gga.CauldronInfo[4] = [...VIALS];
+    const { changesVersion } = await importRepo("src/ui/services/changeLog.js");
+    const button = control();
+    let id;
+    await withAction({ label: "Set all", anchor: button.anchor }, (action) => {
+        ({ id } = action);
+        return writeManyVerified([0, 1].map((i) => ({ path: `CauldronInfo[4][${i}]`, value: 20 })));
+    });
+    await until(() => button.line() === "This broke 2 vials.", "the line");
+    const { runtime } = game;
+    const { evaluate } = runtime;
+    runtime.evaluate = async (options) =>
+        options.expression.startsWith("writeGamePaths(")
+            ? { result: { value: { error: "Character changed. Refresh.", refused: true } } }
+            : evaluate(options);
+    await assert.rejects(undoAction(id));
+    runtime.evaluate = evaluate;
+    changesVersion.val++;
+    await settle();
+    assert.equal(button.line(), "This broke 2 vials.");
+    await undoAction(id);
+    assert.deepEqual([...gga.CauldronInfo[4]], VIALS);
+    await until(() => !button.offer(), "the line to go once it is undone");
+});
+
 test("an Undo that breaks something and leaves the totals says both", async () => {
     gga.CauldronInfo[4] = [...VIALS];
     let id;
@@ -374,4 +444,91 @@ test("an older answer never replaces a newer one", async () => {
     await answerAll(older, 4);
     assert.deepEqual(said(), ["This broke 3 outposts.", "This broke 3 outposts."]);
     router.routes.GET.set("/api/changes/broken", real);
+});
+
+// A row of its own on a page without a free line: the button's neighbour on the left, and `rows` of other buttons.
+const crowded = (rows, t) => {
+    const { document } = globalThis;
+    const button = control();
+    const { anchor } = button;
+    const parent = anchor.parentElement;
+    Object.assign(parent, { clientWidth: 400, closest: () => null });
+    const box = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+    Object.assign(anchor, { offsetParent: parent, offsetLeft: 208, offsetTop: 100, offsetWidth: 80, offsetHeight: 30 });
+    anchor.previousElementSibling = {
+        offsetParent: parent,
+        offsetLeft: 0,
+        offsetTop: 100,
+        offsetWidth: 200,
+        offsetHeight: 30,
+        classList: { contains: () => false },
+    };
+    const page = { closest: () => null };
+    const other = { closest: () => other };
+    let node = null;
+    anchor.after = (offer) => {
+        node = offer;
+        node.offsetParent = parent;
+        Object.assign(node, { offsetWidth: 180, offsetHeight: 28 });
+        node.style = { setProperty() {} };
+        // What the page draws from the styles: `top` is the offer's middle.
+        node.getBoundingClientRect = () => {
+            const [left, width] = [node.style.left, node.style.width].map(Number.parseFloat);
+            return box(left, Number.parseFloat(node.style.top) - 14, width, 28);
+        };
+        node.contains = (at) => at === node;
+        parent.append(node);
+    };
+    const { elementsFromPoint } = document;
+    const { getComputedStyle } = globalThis;
+    globalThis.getComputedStyle = () => ({ backgroundColor: "rgb(0, 0, 0)" });
+    document.elementsFromPoint = (x, y) => {
+        const { left, top, right, bottom } = node.getBoundingClientRect();
+        const mine = x >= left && x <= right && y >= top && y <= bottom ? [node] : [];
+        return [...mine, rows.some(([from, to]) => y > from && y < to) ? other : page];
+    };
+    t.after(() => {
+        document.elementsFromPoint = elementsFromPoint;
+        globalThis.getComputedStyle = getComputedStyle;
+    });
+    return { ...button, middle: () => Number.parseFloat(node.style.top) };
+};
+
+test("the line that stays never lies over a neighbouring button: under its own, or over it", async (t) => {
+    for (const [rows, at] of [
+        [[[100, 130]], 150],
+        [
+            [
+                [100, 130],
+                [134, 164],
+            ],
+            80,
+        ],
+    ]) {
+        gga.CauldronInfo[4] = [...VIALS];
+        const button = crowded(rows, t);
+        await setVials(button, [20, 20, 20, 3]);
+        await until(() => button.line() === "This broke 3 vials.", "the line");
+        await settle();
+        assert.equal(button.middle(), at);
+        assert.ok(button.offer());
+    }
+});
+
+test("with no room free of other buttons it goes after its time, as any Undo does", async (t) => {
+    gga.CauldronInfo[4] = [...VIALS];
+    const button = crowded([[0, 400]], t);
+    const { setTimeout: real } = globalThis;
+    t.after(() => (globalThis.setTimeout = real));
+    const waits = [];
+    globalThis.setTimeout = (run, ms, ...args) => {
+        if (ms === 10000) waits.push(run);
+        return real(run, ms, ...args);
+    };
+    await setVials(button, [20, 20, 20, 3]);
+    await until(() => button.line() === "This broke 3 vials.", "the line");
+    await settle();
+    assert.equal(waits.length >= 2, true, "its time runs again");
+    waits.at(-1)();
+    assert.equal(button.offer(), undefined);
 });
