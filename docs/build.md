@@ -45,6 +45,7 @@ error against the packaging configuration in `package.json`.
 2. Run **Build and Release** from `master` in the Actions tab. It runs the check, builds all four platforms,
    packs them, writes `SHA256SUMS`, and publishes the release, tagged with the version without a "v" (`3.0.0`).
    Tick **draft** to edit the notes first; publishing the draft then posts it.
+   Attach `menu.png`, the picture at the top of the README, to the draft before you publish it.
    The notes are each merged PR's release line since the last release, grouped by kind, from
    [scripts/release-notes.mjs](../scripts/release-notes.mjs). PRs without a usable line aren't in them: the run's
    summary page lists them under "Needs a line". To see the notes before a release, run
