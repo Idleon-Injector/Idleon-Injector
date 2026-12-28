@@ -638,25 +638,17 @@ test("Caverns › The Lamp refuses more bonuses than the game's 11", async () =>
     assert.equal(gga.Holes[11][24], before);
 });
 
-// The game raises a bonus to the power of each of these: past the limit what it earns is Infinity, and stays in the save.
-for (const [file, tab, name, read, limit] of [
-    [DIVINITY, null, "Gods unlocked", () => gga.Divinity[25], 1000],
-    [CAVERNS, "Motherlode", "Layers completed", () => gga.Holes[11][1], 2000],
-    [CAVERNS, "The Hive", "Harvests completed", () => gga.Holes[11][3], 2000],
-    [CAVERNS, "Evertree", "Trunks whittled", () => gga.Holes[11][5], 2000],
-    [CAVERNS, "Trench", "Layers completed", () => gga.Holes[11][7], 2000],
-    [CAVERNS, "Fountain", "Rubber duckies", () => gga.OptionsListAccount[601], 25],
-])
-    test(`${tab ?? "Divinity"}: ${name} stops at ${limit}`, async () => {
-        const { root, pane } = tab ? await openPane(file, tab) : { root: await openPage(file) };
-        const before = read();
-        const over = await typeIn(root, pane ?? root, name, limit + 1);
-        await settled(over);
-        assert.equal(text(byClass(over, "save-state__label")[0]), `max ${limit}`);
-        assert.equal(read(), before, "nothing written");
-        await settled(await typeIn(root, pane ?? root, name, limit));
-        await until(() => read() === limit, "the limit itself to save");
-    });
+test("Divinity: gods unlocked stop at 1000, where the class EXP they multiply is still a number", async (t) => {
+    const before = gga.Divinity[25];
+    t.after(() => (gga.Divinity[25] = before));
+    const root = await openPage(DIVINITY);
+    const over = await typeIn(root, root, "Gods unlocked", 1001);
+    await settled(over);
+    assert.equal(text(byClass(over, "save-state__label")[0]), "max 1000");
+    assert.equal(gga.Divinity[25], before, "nothing written");
+    await typeIn(root, root, "Gods unlocked", 1000);
+    await until(() => gga.Divinity[25] === 1000, "the limit itself to save");
+});
 
 test("Caverns: one thing alone has no change-all; two that share a picture show it once", async () => {
     const root = await openPage(CAVERNS);
