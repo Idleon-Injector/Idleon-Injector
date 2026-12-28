@@ -27,6 +27,7 @@ import {
     bonusText,
     buildNodes,
     getOrCreateState,
+    isOverLimit,
     joinClasses,
     largeFormatter,
     largeParser,
@@ -819,7 +820,8 @@ export const UpgradesPage = ({
                     : null,
                 normalize: (raw) => {
                     const next = parse(raw, true);
-                    if (next > (field.limit ?? Infinity)) throw new Error(`max ${field.limit}`);
+                    if (isOverLimit(next, field.limit, valueOf(thing, field).val))
+                        throw new Error(`max ${field.limit}`);
                     return next;
                 },
                 inputMode: field.running ? "float" : "int",

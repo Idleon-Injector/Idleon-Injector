@@ -165,19 +165,39 @@ test("orion: Feather Restart stops at 300 and the others at 1Q, typed or by Set 
     assert.equal(ola[264], shiny);
 });
 
-test("orion: a level already above the limit isn't lowered by looking at it or by its + and -", async () => {
-    ola[258] = 800;
-    const root = await open(ORION);
-    pressedRow(root, "Feather Restart");
-    await until(() => pressedRow(root, "Feather Restart"), "the upgrade on the right");
-    const row = pressedRow(root, "Feather Restart");
-    const input = elements(row).find((node) => node.nodeName === "input");
-    row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(ola[258], 800);
-    assert.equal(input.value, "800");
-    assert.doesNotMatch(text(row), /max 300/);
-    ola[258] = 5;
+test("orion: what already stands above its limit stays, and comes down by − or typed, never up", async () => {
+    for (const [name, index, held, over, typed] of [
+        ["Feather Restart", 258, 800, 900, 400],
+        ["Shiny Feathers Owned", 264, 5e15, 6e15, 2e15],
+    ]) {
+        ola[index] = held;
+        const root = await open(ORION);
+        pressedRow(root, name);
+        await until(() => pressedRow(root, name), `${name} on the right`);
+        const row = pressedRow(root, name);
+        const input = elements(row).find((node) => node.nodeName === "input");
+        const enter = () => row.listeners.keydown({ key: "Enter", target: input, preventDefault() {} });
+        const type = (value) => {
+            input.value = String(value);
+            input.listeners.input({ target: input });
+            enter();
+        };
+        enter();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.equal(ola[index], held, "looking at it changes nothing");
+        type(over);
+        await until(() => /^max /.test(text(byClass(row, "save-state__label")[0])), "why it can't go up");
+        assert.equal(ola[index], held);
+
+        pressedRow(root, name);
+        type(held);
+        press(elements(row).find((node) => node.attributes["aria-label"] === "Lower"));
+        enter();
+        await until(() => ola[index] < held, `− to bring ${name} down`);
+        type(typed);
+        await until(() => ola[index] === typed, "a lower number to save, though it is above the limit too");
+        ola[index] = 5;
+    }
 });
 
 test("the names these had before still find them on the page", async () => {

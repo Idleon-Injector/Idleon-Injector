@@ -12,6 +12,7 @@ import { formatNumber, formattedStep, noCommas } from "../../../../utils/numberF
 import { useAccountLoad } from "../accountLoadPolicy.js";
 import {
     getOrCreateState,
+    isOverLimit,
     joinClasses,
     largeFormatter,
     largeParser,
@@ -50,8 +51,7 @@ export const amountText = (raw) => {
 // The pressed one's field shows its number in full, up to one too long to read, and − and + move it by one, as on Cards.
 export const FULL_BELOW = 1e15;
 export const fullText = (raw) => (Number(raw) < FULL_BELOW ? Number(raw).toLocaleString("en-US") : largeFormatter(raw));
-const toNumber = (raw, strict, float, max) =>
-    resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, max, strict });
+const toNumber = (raw, strict, float) => resolveNumberInput(noCommas(raw), { formatted: true, float, min: 0, strict });
 
 /** The picture of what the clicker has, in its small tile. */
 const SIGN = [52, 50];
@@ -225,7 +225,12 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             rowClass: "press-values",
             more: false,
             failure: failureOf(field),
-            normalize: (raw) => toNumber(raw, true, field.float, field.limit),
+            normalize: (raw) => {
+                const next = toNumber(raw, true, field.float);
+                if (isOverLimit(next, field.limit, stateOf(field).val))
+                    throw new Error(`max ${formatNumber(field.limit)}`);
+                return next;
+            },
             adjustInput: (raw, delta, current) => {
                 const from = toNumber(raw, false, field.float) ?? current;
                 // One that stands above the limit already stays there.

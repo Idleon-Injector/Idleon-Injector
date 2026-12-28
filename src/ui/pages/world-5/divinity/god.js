@@ -14,12 +14,10 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
-import { bonusText, cleanName, linesOf, toInt } from "../../../components/views/account/accountShared.js";
+import { GODS_LIMIT, bonusText, cleanName, linesOf, toInt } from "../../../components/views/account/accountShared.js";
 
 const BLESSING_START = 28;
 const GOD_COUNT = 10;
-// Coral Kid multiplies class EXP by up to 1.2 for every god past 10: 1e78 at 1000, and Infinity in the save past 3,900.
-const COUNT_LIMIT = 1000;
 const UNLOCKED = "unlocked";
 const COUNT = "count";
 const godsOf = (rawGods) =>
@@ -57,7 +55,7 @@ const read = async ({ held }) => {
                             label: "Gods",
                             path: "Divinity[25]",
                             value: toInt(divinity[25], { min: 0 }),
-                            limit: COUNT_LIMIT,
+                            limit: GODS_LIMIT,
                         },
                     ],
                 },
