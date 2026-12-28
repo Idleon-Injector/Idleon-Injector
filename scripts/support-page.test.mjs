@@ -143,10 +143,23 @@ test("what makes the game's windows disappear reads in plain words, and Fix says
         assert.deepEqual([gga.ChestOrder[52], gga.ChestQuantity[52]], ["Blank", 0]);
         gga.PlayerDATABASE.h.Al_ice.h.CharacterClass = 0;
         gga.GetPlayersUsernames.pop();
-        for (const path of ["ChestOrder[24]", "ChestOrder[4…6]", "OptionsList[3]", "PlayerDATABASE.h.Al_ice.h.AFK"]) {
+        for (const path of ["ChestOrder[24]", "ChestOrder[4…6]", "OptionsList[3]"]) {
             await fix(page, path).listeners.click({});
             await until(() => !line(page, path), path);
         }
+        // The last one, with the server's news of the check having the page read again while it reads after the fix.
+        const read = router.routes.GET.get("/api/account-check");
+        let news = true;
+        router.get("/api/account-check", async (req, res) => {
+            if (news) store.app.saveBroken = !store.app.saveBroken;
+            news = false;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            return read(req, res);
+        });
+        const last = "PlayerDATABASE.h.Al_ice.h.AFK";
+        await fix(page, last).listeners.click({});
+        await until(() => !line(page, last), last);
+        router.get("/api/account-check", read);
         assert.equal(said(page), "Fixed. Change maps to get the windows back. Undo it in History › Backups.");
     } finally {
         Object.assign(gga, saved);

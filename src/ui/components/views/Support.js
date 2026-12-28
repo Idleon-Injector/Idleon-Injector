@@ -206,8 +206,10 @@ const SaveCheck = () => {
             const answer = await fixAccountProblem(problem.path, character);
             const cleared = await clear();
             await read();
-            // The game sets its windows up again on each map, once nothing stops that any more.
-            const windows = hidesWindows(problem) && !check.val?.problems.some(hidesWindows);
+            // The game sets its windows up again on each map, once nothing stops that any more. The fix's own check says
+            // so: the page's may still be the old one, while news of the check has it read once more.
+            const left = (answer.check ?? check.val)?.problems;
+            const windows = hidesWindows(problem) && !left?.some(hidesWindows);
             headSaid.say(
                 "done",
                 `${answer.before ? "Fixed." : "Already fixed."}${windows ? " Change maps to get the windows back." : ""}${cleared ? "" : " Totals may be off. Refresh."}${
