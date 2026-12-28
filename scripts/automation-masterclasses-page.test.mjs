@@ -1,8 +1,7 @@
 // Automation › Masterclasses on the fake game, one tab per masterclass. The Grimoire tab (first): what each bone type
 // owns beside the title, a line per bone type while the automation runs (what it is doing), the saving %, and every
 // upgrade with its level, next cost, a stop-at, "Save for it" and a switch. A change saves
-// cheatConfig.automation.grimoire (a plain list) or grimoireSaving; switching an upgrade on switches the Grimoire
-// automation on; the page reads the game again after every save. The other tabs work the same way with their own
+// cheatConfig.automation.grimoire (a plain list) or grimoireSaving; the page reads the game again after every save. The other tabs work the same way with their own
 // currencies; the Compass marks the upgrades it doesn't show yet, and the Royal Armory adds its statues.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -91,12 +90,13 @@ test("small amounts show whole, like the game: a cost rounded up, the bones held
     }
 });
 
-test("switching an upgrade on saves the list and turns the Grimoire automation on, now and at start", async () => {
+test("switching an upgrade on saves the list and leaves the Grimoire automation off; its own switch starts it", async () => {
     await kit.flip(await pick(femurUpgrade.id), true);
     assert.deepEqual(sent("grimoire"), [{ id: String(femurUpgrade.id), on: true }]);
     assert.deepEqual(fileSent("grimoire"), sent("grimoire"));
-    assert.equal(kit.running("automation grimoire"), true);
-    assert.deepEqual(kit.fake.startup, ["automation grimoire"]);
+    assert.deepEqual([kit.running("automation grimoire"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(page, "Grimoire"), true);
+    assert.deepEqual([kit.running("automation grimoire"), kit.fake.startup], [true, ["automation grimoire"]]);
     await until(
         () => doing("Femur") === "Buying cheapest first",
         () => `the femur line: ${doing("Femur")}`
@@ -185,7 +185,6 @@ test("the Compass tab marks what it doesn't show yet; those can still be switche
         sent("compass").find(({ id }) => id === String(hidden.id)),
         { id: String(hidden.id), on: true }
     );
-    assert.equal(kit.running("automation compass"), true);
     assert.equal(kit.note(pane(1), cleanUpgrade(hidden.name)), "Locked");
 });
 
@@ -225,7 +224,7 @@ test("the Royal Armory tab has the statues with their odds; Enable all covers up
         "in the game's order"
     );
     assert.equal(on("statues").length, armory.statues.length);
-    assert.equal(kit.running("automation armory"), true);
+    assert.equal(kit.running("automation armory"), false, "the Royal Armory stays off");
     assert.match(
         text(byClass(page, "automation-stats")[0]),
         /parchments/,

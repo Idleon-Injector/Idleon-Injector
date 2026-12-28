@@ -13,10 +13,10 @@
  * The plug-in API, for a system's automation tab:
  *
  *   const automation = van.state(null);                     // the system's entry from readAutomations()
- *   const picks = createAutomationPicks("sneaking", { cheat: "automation sneaking", entry: automation });
+ *   const picks = createAutomationPicks("sneaking", { entry: automation, afterSave: tab.afterSave });
  *       Its items, cheatConfig.automation.sneaking. Each save is a step: it sends the accepted list plus its own
- *       change to the game, then the file, reads back what the game holds, and, when the game now runs an item the
- *       save switched on, turns the automation on (now and at start) and reads its entry back into `entry`.
+ *       change to the game, then the file, and reads back what the game holds. It never starts the automation: only
+ *       the automation's own switch does (Lumi, 2026-12-27).
  *       Returns { get(id), sync(entries), set(id, patch, onLate), setAll(ids, on, onLate), resave(onLate),
  *       fileBehind() }.
  *   pickThings({ picks, tab })                               // the items as tiles (automationPress.js)
@@ -27,11 +27,11 @@
  *       picks.sync(config.cheatConfig.automation.sneaking);   // the accepted list; queued edits still show
  *       error.val = null;                                    // the newest read worked: an older failure goes
  *   }, waiting.onLate));   // waiting = useStillWaiting(): said on the page's line (waiting.over), not as a failure
- *   switchAutomation(cheat, on, onLate), ensureOn(cheat, onLate), switchAll(on, entryOf, onLate, only)   // for buttons
+ *   switchAutomation(cheat, on, onLate), switchAll(on, entryOf, onLate, only)   // for buttons
  *
  * Inside a step, call the game and the file directly (readAutomations, readComputed, fetchConfig, ...): never await
- * inTurn, switchAutomation, ensureOn, switchAll or a page's queued load, which would wait for the step itself and hold
- * the queue for good. A step still waiting for the game after `steps.timeoutMs` calls its `onLate(notice)`: the
+ * inTurn, switchAutomation, switchAll or a page's queued load, which would wait for the step itself and hold the queue
+ * for good. A step still waiting for the game after `steps.timeoutMs` calls its `onLate(notice)`: the
  * caller says the notice where the step's outcome will show, and the outcome replaces it when it comes.
  */
 
@@ -175,8 +175,9 @@ const changeStartup = (cheat, on) =>
     });
 
 // An automation's entry state -> what the game last said about it (`accepted`), the clicks on its switch whose step
-// hasn't ended (`clicks`), and what came with its being on (`why`: "since an upgrade was switched on" by that item's save,
-// "with all 30 switched on" by its own switch) until the player uses its own switch or a read finds it off; the entry shows the newest click over the accepted entry.
+// hasn't ended (`clicks`), and what came with its being on (`why`: "with all 30 switched on" by its own switch, "since a
+// bonus was switched on" by the Ballot's) until the player uses its own switch or a read finds it off; the entry shows
+// the newest click over the accepted entry.
 const switches = new WeakMap();
 const WITH_ALL = "with all";
 const switchesOf = (entry) => {
@@ -188,13 +189,19 @@ const redraw = (entry) => {
     entry.val = clicks.length && accepted ? { ...accepted, on: clicks[clicks.length - 1].on } : accepted;
 };
 
+// How many of its things are on, in all its lists; none while the game can't say.
+const countOf = (picks) => (picks ?? []).reduce((n, { on }) => n + on, 0);
+// The ones the player picks from: Gaming counts its settings' switches beside its upgrades.
+const pickedIn = ({ cheat, picks }) =>
+    countOf(cheat === "automation gaming" ? picks?.filter(({ what }) => what !== "switch") : picks);
+
 /** Show a read of an automation's entry; a click on its switch whose step hasn't ended still shows over it. */
 export const showAutomation = (entry, found) => {
     const known = switchesOf(entry);
     known.accepted = found;
     // How many of its things are on, against the first read after they were to go on with it (`marked`): another page may
     // have switched some since, so what was said of that no longer holds.
-    const count = (found?.picks ?? []).reduce((n, { on }) => n + on, 0);
+    const count = countOf(found?.picks);
     known.marked ??= count;
     if (!found?.on || (count < known.marked && known.why?.startsWith(WITH_ALL))) known.why = null;
     if (count > known.marked && known.onFilled) {
@@ -304,18 +311,6 @@ export const switchedOutside = (cheat, on) =>
 const findAutomation = async (cheat) =>
     (await readAutomations()).find((automation) => automation.cheat === cheat) ?? null;
 
-// `why` names what switched it on ("an upgrade"), for its row's line when this turns it on. A toggle cheat that isn't
-// an automation (wide votebonus) isn't in the list: its page's own read keeps its entry.
-const ensureNow = async (cheat, entry = null, why = null) => {
-    const found = await findAutomation(cheat);
-    if (entry && found) showAutomation(entry, found);
-    if (!found?.on) {
-        if (entry) switchesOf(entry).why = why && `since ${why} was switched on`;
-        await toggle(cheat, true, entry);
-    }
-    await changeStartup(cheat, true);
-};
-
 /**
  * Turn an automation on or off, now and at every start; `startup` as its entry says it (false: never at start). With
  * `entry` (a state, as AutomationRow's) the game's answer shows there before any read.
@@ -342,9 +337,6 @@ export const pressAutomation = (entry, on, onLate = null) => {
         });
     }, onLate);
 };
-
-/** Make sure an automation runs, now and at every start; one already running is only put in the startup cheats. */
-export const ensureOn = (cheat, onLate = null) => inTurn(() => ensureNow(cheat), onLate);
 
 /**
  * Switch every automation on or off, now and at every start: those off now or at start (a startup save that failed,
@@ -415,8 +407,13 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
     });
     const doing = () => {
         const { on, status: said, whenOff } = entry.val;
-        if (!on) return whenOff ? `Off. ${whenOff}` : "Off";
-        // Switched on by an item's save (#214), or with all its things: say so, so it isn't a surprise.
+        if (!on) {
+            // Picking things starts nothing: said here, so nobody wonders why (#412).
+            const picked = pickedIn(entry.val);
+            if (picked) return `Off. ${picked} picked, turn it on to start.`;
+            return whenOff ? `Off. ${whenOff}` : "Off";
+        }
+        // Switched on with all its things (or by a Ballot bonus): say so, so it isn't a surprise.
         const { why } = switchesOf(entry);
         if (why) return said ? `On, ${why}. ${said}` : `On, ${why}`;
         return said ?? "On";
@@ -509,11 +506,13 @@ const toConfig = (list) =>
  * last read of the list, or a list it took) is kept apart from the edits still queued; each row shows the accepted item
  * with its queued edits on top. An edit queues a step that sends the accepted list plus only that edit to the game,
  * then the file, then reads back what the game holds: a taken edit joins the accepted list, a refused one is dropped,
- * and a read that works replaces the list. With `cheat`, an edit that switches an item on first turns that automation
- * on (now and at start; the list isn't sent when that fails), and the step ends by reading its entry back into `entry`
- * (a state, for its AutomationRow; its line then says `item` switched it on). With `afterSave`, the step ends with that
+ * and a read that works replaces the list. An edit never starts the automation or puts it in the startup cheats: only its
+ * own switch does (Lumi, 2026-12-27; items clicked on to try them had Shops buying). `entry` is the automation's (a
+ * state, for its AutomationRow, which says what is picked while it is off). With `afterSave`, the step ends with that
  * read of the page (see readAfter), saves and bulk saves alike. `path` puts the list elsewhere in cheatConfig
- * (["wide", "votebonus"]); `cheat` can then be any toggle cheat, which a save switches on the same way.
+ * (["wide", "votebonus"]). `cheat` is for the Ballot, whose list belongs to a cheat that isn't an automation: an edit that
+ * switches an item on first turns that cheat on (now and at start; the list isn't sent when that fails), and its line
+ * says `item` did.
  * `fromConfig(held)` turns what the config holds into the list, on every read (a page's sync and a save's read-back):
  * Ballot & Meritocracy's "all" into each id.
  */
@@ -523,7 +522,7 @@ export const createAutomationPicks = (
         cheat = null,
         entry = null,
         afterSave = null,
-        item = "an upgrade",
+        item = "",
         path = ["automation", group],
         fromConfig = (held) => held,
     } = {}
@@ -587,10 +586,14 @@ export const createAutomationPicks = (
             let failure = null;
             const next = withEdits(accepted, patches);
             try {
-                // An item switched on switches its automation on, now and at start, before the list is saved: a step
-                // cut short then never leaves an item picked with its automation off, and the same click finishes it
-                // (#412). A switch the player clicks after the item still wins, as it queues after this step.
-                if (cheat && switched.length) await ensureNow(cheat, entry, item);
+                // The cheat goes on, now and at start, before the list is saved: a step cut short then never leaves an
+                // item picked with its cheat off, and the same click finishes it. A switch the player clicks after the
+                // item still wins, as it queues after this step.
+                if (cheat && switched.length) {
+                    if (entry && !entry.val?.on) switchesOf(entry).why = `since ${item} was switched on`;
+                    await toggle(cheat, true, entry);
+                    await changeStartup(cheat, true);
+                }
                 const list = toConfig(next);
                 // From here until the file is written, the game may hold what the file doesn't: even a failed answer
                 // can come after the game applied the list. Enter on the same value then saves it again.
@@ -624,12 +627,9 @@ export const createAutomationPicks = (
             if (held && before !== next && !read.gameRead)
                 for (const [id] of patches) before.has(id) ? accepted.set(id, before.get(id)) : accepted.delete(id);
             show();
-            if (cheat && switched.length) {
-                // The game runs none of the items: its row doesn't say an item switched it on.
-                if (entry && !switched.some((id) => accepted.get(id)?.on)) switchesOf(entry).why = null;
-                const found = await findAutomation(cheat).catch(() => undefined);
-                if (entry && found) showAutomation(entry, found); // not found: a toggle cheat (see ensureNow)
-            }
+            // The game runs none of the items: its row doesn't say an item switched it on.
+            if (cheat && entry && switched.length && !switched.some((id) => accepted.get(id)?.on))
+                switchesOf(entry).why = null;
             // Several switched one after another: the last one's step reads the page for all of them.
             if (!queued.length) await readAfter(afterSave);
             if (failure) throw failure;
@@ -932,9 +932,9 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
 
 /**
  * Enable all and Disable all for a list's picks, as one tool in its tray: Enable all runs on one press, Disable all
- * asks in the tray first. `targets()` gives the [picks, ids] pairs they cover, saved one after another (a save switches
- * the automation on with an item, and ends with the page's read when its picks have `afterSave`); while the top bar
- * searches the page, only the rows it shows. `done(on, total)` is true when Enable all has nothing left to do; `words`
+ * asks in the tray first. `targets()` gives the [picks, ids] pairs they cover, saved one after another (a save ends with
+ * the page's read when its picks have `afterSave`); while the top bar searches the page, only the rows it shows.
+ * `done(on, total)` is true when Enable all has nothing left to do: with all of them on, unless the page says; `words`
  * names one and many items (["Orion upgrade", "Orion upgrades"], or a function giving them); `afterAll()`, when given,
  * is a queued read the page runs after every bulk save. `selects` are the rows' picks (automationPress.js' pickThings): each gets an All to
  * beside them ("All to Materials | Particles"). `retry` says what saves the config file again after its save failed, on a
@@ -943,7 +943,7 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
  */
 export const usePicksBulk = ({
     targets,
-    done,
+    done = (on, total) => on === total,
     words,
     waiting,
     loading = () => false,

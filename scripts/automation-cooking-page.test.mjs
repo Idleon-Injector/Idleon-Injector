@@ -1,7 +1,6 @@
 // World 4 › Cooking › Automation (#92) on the fake game: a Kitchens sub-tab (the spices with their saving %, then each
 // kitchen's Speed, Fire and Luck with a stop-at, "Save for it" and a switch) and a Meals sub-tab. A change
-// saves cheatConfig.automation.kitchens, meals or one spice's place in kitchenSaving; switching an item on switches
-// Cooking on; the tab reads the game again after every save; Enable all / Disable all cover the open sub-tab.
+// saves cheatConfig.automation.kitchens, meals or one spice's place in kitchenSaving; the tab reads the game again after every save; Enable all / Disable all cover the open sub-tab.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -27,13 +26,14 @@ test("the tab lists each kitchen's Speed, Fire and Luck, and each meal, with wha
     assert.equal(kit.isHidden(part("Spices")), true, "no spice is in use yet");
 });
 
-test("switching an upgrade on saves it, turns Cooking on now and at start, and shows its spice's saving", async () => {
+test("switching an upgrade on saves it and leaves Cooking off; its own switch starts it, and its spice says what for", async () => {
     await kit.flip(await kitchen(2, "Speed"), true);
     assert.deepEqual(sent("kitchens"), [{ id: "3", on: true }]);
     assert.deepEqual(fileSent("kitchens"), [{ id: "3", on: true }]);
     assert.equal(sent("kitchenSaving"), undefined, "the saving list saves only when it changes");
-    assert.equal(kit.running("automation cooking"), true);
-    assert.deepEqual(kit.fake.startup, ["automation cooking"]);
+    assert.deepEqual([kit.running("automation cooking"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(tab, "Cooking"), true);
+    assert.deepEqual([kit.running("automation cooking"), kit.fake.startup], [true, ["automation cooking"]]);
     assert.equal(byClass(part("Spices"), "press-tile").length, 1, "only the spice it pays with");
     const spice = await row(SPICE);
     await until(() => /Saving for|Buying cheapest first/.test(text(spice)), "the spice's line");
@@ -69,7 +69,7 @@ test("a save the game refuses puts the switch back and says why at the row", asy
 
 test("switched off, a spice line says only what it holds", async () => {
     await kit.flip(await row("Cooking"), false);
-    await until(() => status(tab, "Cooking") === "Off", "the switch to go off");
+    await until(() => /^Off\. \d+ picked/.test(status(tab, "Cooking")), "the switch to go off");
     assert.match(text(await row(SPICE)), /owned/);
     assert.match(text(await row(SPICE)), /Cooking is off\./);
     assert.doesNotMatch(text(await row(SPICE)), /Saving for|Buying cheapest first/);
@@ -86,7 +86,7 @@ test("on the Meals tab, Enable all switches every meal on in one save; Disable a
     await kit.idle();
     assert.ok(sent("meals").length > 1 && sent("meals").every(({ on }) => on));
     assert.deepEqual(sent("kitchens"), kitchensBefore, "the kitchens stay as they were");
-    assert.equal(kit.running("automation cooking"), true);
+    assert.equal(kit.running("automation cooking"), false, "Cooking stays off");
     await kit.askAndConfirm(tab, "Disable all", `Disable ${sent("meals").length} meals?`);
     assert.ok(sent("meals").every(({ on }) => !on));
 });

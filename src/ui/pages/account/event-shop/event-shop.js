@@ -31,6 +31,7 @@ import {
     PressHead,
     PressSide,
     PressTile,
+    tileSwitch,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import { StateSwitch } from "../../../components/views/account/components/StateSwitch.js";
@@ -123,7 +124,14 @@ const EventShopTab = () => {
     const picture = (index, scale) => pictureAt(`event-shop:${index}`, SIZE * scale, SIZE * scale);
     const grid = PressGrid();
 
-    const itemTile = ({ index, name, effect }) => {
+    /** Whether an item is owned: its picture's circle, and its switch on the right. */
+    const switchOf = (index) => ({
+        checked: () => rows.get(index).owned.val,
+        failed: rows.get(index).failed,
+        disabled: () => !ready.val,
+        onFlip: (on) => setOwnership(on, [index]),
+    });
+    const itemTile = ({ index, name, effect, gives }) => {
         const { owned, failed } = rows.get(index);
         return PressTile({
             press,
@@ -136,11 +144,13 @@ const EventShopTab = () => {
             search: effect,
             failed: () => notSaved(failedFlip(failed, owned.val)),
             bare: () => !owned.val,
+            // What one gives once stays when it is off again: that is decided on the right.
+            ...(!gives && tileSwitch({ thing: name, ...switchOf(index) })),
         });
     };
 
     const itemDetail = (index) => {
-        const { entry, owned, failed } = rows.get(index);
+        const { entry, owned } = rows.get(index);
         const { name, cost, gives } = entry.val;
         // Off again after it gave its thing: said before the flip, as on again gives no more.
         const note = () =>
@@ -154,15 +164,7 @@ const EventShopTab = () => {
             }),
             controls: [
                 span({ class: "press-values__label", "aria-hidden": "true" }, "Owned"),
-                StateSwitch({
-                    checked: () => owned.val,
-                    words: ["Owned", ""],
-                    name,
-                    disabled: () => !ready.val,
-                    ownStatus: true,
-                    failed,
-                    onFlip: (on) => setOwnership(on, [index]),
-                }),
+                StateSwitch({ ...switchOf(index), words: ["Owned", ""], name, ownStatus: true }),
                 p({ class: "eventshop-note", hidden: () => !note() }, note),
             ],
         });

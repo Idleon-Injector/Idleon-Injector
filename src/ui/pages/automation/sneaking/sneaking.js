@@ -73,16 +73,13 @@ const SneakingAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an upgrade on switches Sneaking on too (now and at start), in the same save; after every save the tab
-    // reads the game again.
-    const picks = createAutomationPicks("sneaking", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
+    // After every save the tab reads the game again.
+    const picks = createAutomationPicks("sneaking", { entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("sneakingSaving", { afterSave: tab.afterSave });
     const things = pickThings({ picks, tab, save: true });
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, grid.ids.val]],
-        // With every upgrade on it still has work while Sneaking is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,

@@ -99,9 +99,8 @@ const SummoningAutomationTab = () => {
         },
     });
     const [automation, play] = tab.entries;
-    // Switching an upgrade on switches Summoning on too (now and at start), in the same save. What each colour saves
-    // for changes with every pick, so the tab reads the game again after every save.
-    const picks = createAutomationPicks("summoning", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
+    // What each colour saves for changes with every pick, so the tab reads the game again after every save.
+    const picks = createAutomationPicks("summoning", { entry: automation, afterSave: tab.afterSave });
     const saving = createAutomationSetting("summoningSaving", { afterSave: tab.afterSave });
     const placement = createAutomationSetting("summonPlayPlacement", { afterSave: tab.afterSave });
     const switches = new Map(
@@ -174,8 +173,6 @@ const SummoningAutomationTab = () => {
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, bought().map(({ id }) => id)]],
-        // With every upgrade on it still has work while Summoning is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: ["summoning upgrade", "summoning upgrades"],
         waiting: tab.waiting,
         loading: () => tab.loading.val,

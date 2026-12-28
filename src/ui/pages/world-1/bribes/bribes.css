@@ -19,6 +19,11 @@
 .viewport .letters .press-tile.is-open {
     background: none;
 }
+/* On the letter's corner, clear of its name and its seal. */
+.letters .press-tile__tick {
+    top: -4px;
+    left: calc(100% - 16px);
+}
 .letters .press-tile__art {
     display: block;
     border-radius: 3px;

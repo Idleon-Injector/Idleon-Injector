@@ -100,13 +100,10 @@ const GemShopAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an item on switches Gem shop on too (now and at start), in the same save; after every save the tab
-    // reads the game again.
+    // After every save the tab reads the game again.
     const picks = createAutomationPicks("gemshop", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "an item",
     });
     const things = pickThings({ picks, tab });
 

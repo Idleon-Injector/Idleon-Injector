@@ -30,6 +30,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import {
@@ -243,6 +244,13 @@ const SmithyTab = () => {
     const tiles = useTiles(press);
     const pictureOf = ({ helmet }) => (helmet ? `item:${helmet}` : "");
 
+    /** Whether a set is unlocked: its picture's circle, and its switch on the right. */
+    const switchOf = (set) => ({
+        thing: set.displayName,
+        checked: () => isOn(set),
+        failed: failedOf(set),
+        onFlip: (on) => flip(set, on),
+    });
     const setTile = (set) =>
         PressTile({
             press,
@@ -260,6 +268,8 @@ const SmithyTab = () => {
             search: set.bonus,
             failed: () => notSaved(failedFlip(failedOf(set), isOn(set))),
             bare: () => !isOn(set) && !set.completedNow,
+            // One the game doesn't know is gone once it is off.
+            ...(set.known && tileSwitch(switchOf(set))),
         });
     const body = div();
 
@@ -336,17 +346,14 @@ const SmithyTab = () => {
                 lines: [set.gives].filter(Boolean),
             }),
             PressSwitch({
+                ...switchOf(set),
                 label: "Unlocked",
-                thing: set.displayName,
                 note: () =>
                     set.completedNow
                         ? "You wear it in full, so it counts either way."
                         : set.known
                           ? ""
                           : "The game has no set by this name any more.",
-                checked: () => isOn(set),
-                failed: failedOf(set),
-                onFlip: (on) => flip(set, on),
             })
         );
     };

@@ -1,7 +1,6 @@
 // Automation › Refinery on the fake game: the Refinery switch, then one row per salt under the refinery's three tabs,
 // each with its rank, its bar (charge out of cap), a stop-at rank (issue #444) and a switch; locked salts say so. A
-// switch saves cheatConfig.automation.refinery (a plain list of { id, on, stopAt }, like Shops'); switching a salt on switches Refinery on,
-// now and at start. Enable all and Disable all act on every salt. The page sits in World 3's place in the Automation
+// switch saves cheatConfig.automation.refinery (a plain list of { id, on, stopAt }, like Shops'). Enable all and Disable all act on every salt. The page sits in World 3's place in the Automation
 // section, after Construction.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
@@ -36,15 +35,16 @@ test("the page shows the switch, then each salt under its tab with its rank and 
     assert.equal(kit.field(await row("Redox Salts")).attributes["aria-label"], "Redox Salts stop at rank");
 });
 
-test("switching a salt on saves the list like Shops' and switches Refinery on, now and at start", async () => {
+test("switching a salt on saves the list like Shops' and leaves Refinery off; its own switch starts it", async () => {
     await kit.flip(await row("Explosive Salts"), true);
     assert.deepEqual(sent("refinery"), [{ id: "Refinery2", on: true }]);
     assert.deepEqual(fileSent("refinery"), [{ id: "Refinery2", on: true }]);
-    assert.equal(kit.running("automation refinery"), true);
-    assert.deepEqual(kit.fake.startup, ["automation refinery"]);
+    assert.deepEqual([kit.running("automation refinery"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(tab, "Refinery"), true);
+    assert.deepEqual([kit.running("automation refinery"), kit.fake.startup], [true, ["automation refinery"]]);
     assert.equal(kit.checkbox(await row("Explosive Salts")).checked, true);
     await until(
-        () => status(tab, "Refinery") === "On, since a salt was switched on. Waiting for a full bar",
+        () => status(tab, "Refinery") === "Waiting for a full bar",
         () => `the status line, not ${status(tab, "Refinery")}`
     );
 });

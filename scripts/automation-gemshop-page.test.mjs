@@ -1,7 +1,7 @@
 // Automation › Gem shop on the fake game: the gems, and a part per group of the game's own gem shop (Cavern, Time skips,
 // Time candy, Resets, World 4 to 6), with today's or this week's buys out of the limit, the next cost, an amount and a
-// switch per item. A change saves cheatConfig.automation.gemshop (a plain list); switching an item on switches Gem shop
-// on. No Enable all or Disable all here (Lumi's pick, 2026-12-02), so no click spends a pile of gems.
+// switch per item. A change saves cheatConfig.automation.gemshop (a plain list); only Gem shop's own switch starts it.
+// No Enable all or Disable all here (Lumi's pick, 2026-12-02), so no click spends a pile of gems.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -124,12 +124,14 @@ test("the limit an empty amount shows follows the game, as Opal's shrinks near i
     }
 });
 
-test("switching an item on while Gem shop is off switches Gem shop on too, now and at start", async () => {
+test("switching an item on while Gem shop is off buys nothing; its line says what turns it on", async () => {
     await kit.flip(await thing("Just One, Please"), true);
-    assert.equal(kit.running("automation gemshop"), true);
-    assert.ok(kit.fake.startup.includes("automation gemshop"));
+    assert.deepEqual([kit.running("automation gemshop"), kit.fake.startup], [false, []]);
     assert.deepEqual(sent("gemshop"), [{ id: "JUST_ONE,_PLEASE", on: true }]);
-    await until(() => status(tab, "Gem shop") !== "Off", "the switch row to show it on");
+    assert.equal(status(tab, "Gem shop"), "Off. 1 picked, turn it on to start.");
+    await kit.flip(kit.row(tab, "Gem shop"), true);
+    assert.equal(kit.running("automation gemshop"), true);
+    assert.doesNotMatch(status(tab, "Gem shop"), /^Off/);
 });
 
 test("the amount saves as the item's stopAt, and an empty amount saves none (the game's limit)", async () => {

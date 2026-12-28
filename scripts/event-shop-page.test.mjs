@@ -87,6 +87,9 @@ for (const [name, index, gives, after] of [
     test(`${name}: on gives once, off keeps it and says so, on again gives nothing`, async () => {
         const page = await open();
         assert.equal(byClass(page.root, "account-row__warning").length, 0, "no warning: it gives what it should");
+        const circles = byClass(page.root, "press-tile").filter((tile) => byClass(tile, "press-tile__tick").length);
+        assert.ok(circles.length, "the others go on and off from their pictures");
+        assert.ok(!circles.includes(page.tileOf(name)), "this one only on the right, where what stays is said");
         assert.equal(await page.noteOf(name), "");
         await page.flip(name, true);
         assert.equal(owned(), letters[index]);

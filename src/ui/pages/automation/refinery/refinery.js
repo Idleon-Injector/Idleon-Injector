@@ -52,13 +52,10 @@ const RefineryAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching a salt on switches Refinery on too (now and at start), in the same save; after every save the page
-    // reads the game again.
+    // After every save the page reads the game again.
     const picks = createAutomationPicks("refinery", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "a salt",
     });
     const things = pickThings({ picks, tab, verb: "Claim it", stopAt: "Stop at rank" });
 
@@ -85,8 +82,6 @@ const RefineryAutomationTab = () => {
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, page.all().map(({ id }) => id)]],
-        // With every salt on it still has work while Refinery is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,
