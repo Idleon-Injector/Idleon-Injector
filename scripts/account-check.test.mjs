@@ -514,7 +514,20 @@ test("a half built outpost is one problem, and Fix leaves its kills and moves th
         collect();
         assert.equal(gga.RoyalMaps[51].length, 8);
         // Neighbours are two problems, never a run. Nobody is based on 52.
-        gga.RoyalMaps[52] = [7, null, null, 5];
+        // A tester's row, game version 146: a press on it in the game's map took off links it never had ([8] and [9]).
+        const pressed = [
+            18277.777777777745,
+            null,
+            null,
+            26226077.63,
+            1733514.71,
+            254611.52,
+            23523.24,
+            34491.62,
+            -1,
+            -1,
+        ];
+        gga.RoyalMaps[52] = [...pressed];
         const [first, second, third, ...rest] = found();
         assert.equal(rest.length, 0);
         assert.deepEqual(
@@ -522,7 +535,7 @@ test("a half built outpost is one problem, and Fix leaves its kills and moves th
             [51, 52, 101].map((map) => [`RoyalMaps[${map}]`, "is half built", 1])
         );
         assert.deepEqual(second.fix, [
-            { path: "gga.RoyalMaps[52]", value: [7], expect: [7, null, null, 5], together: true },
+            { path: "gga.RoyalMaps[52]", value: [18277.777777777745], expect: pressed, together: true },
         ]);
         // No outpost in World 3 to move its unit to: nothing to press yet, and it says what's first.
         assert.deepEqual([third.fix, third.limit], [undefined, "Build another outpost in World 3 first"]);
