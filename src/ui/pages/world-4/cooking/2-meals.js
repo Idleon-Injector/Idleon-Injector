@@ -29,6 +29,9 @@ import { usePointsLeft } from "../../../components/views/account/pointsLeft.js";
 
 const RIBBON_OFFSET = 28;
 const RIBBON_MAX = 25;
+// Overflowing Ladle multiplies cooking speed by up to 1.012 for every level of all the meals together: with 74 meals that is
+// 1e115 at level 300 and past what a number can hold at 800. A strong account's other bonuses make 1e100 more.
+const LEVEL_LIMIT = 300;
 
 const MealsTab = () => {
     const points = usePointsLeft({
@@ -68,6 +71,7 @@ const MealsTab = () => {
                             label: "Level",
                             path: `Meals[0][${index}]`,
                             value: toInt(levels[index], { min: 0 }),
+                            limit: LEVEL_LIMIT,
                         },
                         {
                             key: "amount",

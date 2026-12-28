@@ -79,7 +79,8 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Set all:** every list with a line without a max has Set all in its tray (`SetAllTool`, the one tool all pages
   use); a list where every line has a max keeps only Max all. The typed number goes to every line. When some line's
   max is lower, the tray asks first, "Stop at max" or "Go past"; when the number would lower a line, it asks first
-  too, and one question covers both. Otherwise it runs on one press and every line shows the number after; an empty
+  too, and one question covers both. Where the game can't go past a max (a vial over 13 breaks its window), "Go past" isn't
+  offered. Otherwise it runs on one press and every line shows the number after; an empty
   field is refused, never written as 0, and a number one line can't hold stops it before anything is written. A
   table's column counts as lines too: a column without a max needs Set all, a capped one counts as capped lines. A page of unrelated single numbers (Emperor) isn't a list, so it has
   no Set all. A table's Set all sets its Level column (a pet's DNA), never the quiet progress columns (EXP, Charge,

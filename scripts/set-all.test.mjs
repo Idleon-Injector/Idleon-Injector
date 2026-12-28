@@ -27,9 +27,9 @@ const settle = async () => {
     for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 2));
 };
 
-/** A list with these lines (`[value, max]`), its Set all, and every plan it wrote. */
+/** A list with these lines (`[value, max, refuse]`), its Set all, and every plan it wrote. */
 const list = (...lines) => {
-    const entries = lines.map(([value, max], i) => ({ id: i, valueState: van.state(value), max }));
+    const entries = lines.map(([value, max, refuse], i) => ({ id: i, valueState: van.state(value), max, refuse }));
     const plans = [];
     const node = ListPanel({
         body: [],
@@ -61,7 +61,8 @@ const list = (...lines) => {
     const label = byClass(tray, "tabbed-list__tools-label")[0];
     const asking = () => String(attr(label, "class")).includes("is-question");
     const answerClass = (label) => String(attr(button(label), "class"));
-    return { plans, press, answer, asking, question: () => text(label), answerClass, entries };
+    const hidden = (label) => !button(label) || Boolean(attr(button(label), "hidden"));
+    return { hidden, plans, press, answer, asking, question: () => text(label), answerClass, entries };
 };
 
 test("lines without a max, and lines whose max is the number or more, get it on one press", async () => {
@@ -91,6 +92,16 @@ test("a line with a lower max asks: Stop at max gives it its max, Go past the nu
     assert.equal(tool.question(), "2 stamps have a max under 40.");
     await tool.answer("Go past");
     assert.deepEqual(tool.plans[1], [40, 40, 40]);
+});
+
+test("a max the game can't go past offers no Go past, only Stop at max", async () => {
+    const hard = (value) => (value > 13 ? "max 13" : null);
+    const tool = list([3, 13, hard], [3, null]);
+    await tool.press(100);
+    assert.equal(tool.question(), "1 stamp has a max under 100.");
+    assert.ok(tool.hidden("Go past"), "no answer that would only be refused");
+    await tool.answer("Stop at max");
+    assert.deepEqual(tool.plans, [[13, 100]]);
 });
 
 test("a number that lowers a line asks first, as before", async () => {
