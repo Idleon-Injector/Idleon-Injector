@@ -251,21 +251,24 @@ test("a field that saves many values says it beside its own Undo", async () => {
     assert.deepEqual([...gga.CauldronInfo[4]], VIALS);
 });
 
-test("an Undo that breaks something itself says so where it was pressed", async () => {
+test("one value from a button counts too, and an Undo that breaks something itself says so where it was pressed", async () => {
     gga.CauldronInfo[4] = [...VIALS];
     let id;
-    await withAction({ label: "Max all" }, (action) => {
+    const button = control();
+    await withAction({ label: "Reset", anchor: button.anchor }, (action) => {
         ({ id } = action);
-        return writeManyVerified([{ path: "CauldronInfo[4][0]", value: 13 }]);
+        return writeManyVerified([{ path: "CauldronInfo[4][0]", value: 20 }]);
     });
-    const { actions } = await (await fetch("/api/changes")).json();
-    assert.ok(actions.some((action) => action.id === id));
-    // The old value breaks a vial the save had whole when the change was made.
-    const real = router.routes.GET.get("/api/changes/broken");
-    router.routes.GET.set("/api/changes/broken", (req, res) =>
-        res.json({ problems: [outpost(1), outpost(2)], more: false })
-    );
+    await until(() => /^This broke /.test(button.line()), "the line");
+    // The game breaks two more as the old value goes back.
+    const { runtime } = game;
+    const { evaluate } = runtime;
+    runtime.evaluate = async (options) => {
+        const answer = await evaluate(options);
+        if (options.expression.startsWith("writeGamePaths(")) gga.CauldronInfo[4].splice(1, 2, 20, 20);
+        return answer;
+    };
     const { warning } = await undoAction(id);
-    router.routes.GET.set("/api/changes/broken", real);
-    assert.equal(warning, "Undo broke 2 outposts. See Support.");
+    runtime.evaluate = evaluate;
+    assert.equal(warning, "Undo broke 2 vials. See Support.");
 });

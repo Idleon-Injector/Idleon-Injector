@@ -54,6 +54,7 @@ const EXAMPLES = {
     "/changes": ["GET"],
     // No write has been sent yet.
     "/changes/answer": ["GET", undefined, 404],
+    "/changes/broken": ["GET", undefined, 200],
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],
     // Pictures only come from the real game on the player's PC: the fake one has none.
     "/game/pet-frames": ["GET"],
