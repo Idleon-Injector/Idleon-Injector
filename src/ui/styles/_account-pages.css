@@ -617,6 +617,11 @@
     order: -1;
 }
 
+/* Never narrower than its words: the line is measured in whole pixels, and a part of one missing would wrap them. */
+.undo-all--broke .undo-all__status {
+    flex: none;
+}
+
 .undo-all--below .undo-all__mark {
     display: none;
 }
