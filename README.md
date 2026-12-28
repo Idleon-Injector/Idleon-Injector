@@ -3,7 +3,21 @@
 A cheat menu for Legends of Idleon. It runs next to the game, on Steam or in a browser, and opens its menu in your
 browser and inside the game.
 
-![The injector's menu on the Stamps page, with the stamp cheats beside it](docs/menu.png)
+<img src="docs/menu.png" alt="The menu's Cheats page: a list of cheats with a switch each" width="49%"> <img src="docs/settings.png" alt="The menu's Settings page" width="49%">
+
+In the menu, most pages show the game's own pictures. They come from your own game and aren't part of this project, so
+the two pages here have none.
+
+## What it can do
+
+- Change almost anything on your account: stamps, cards, bubbles, cooking, farming and much more, with a page for each part of the game and the game's own pictures.
+- Turn on cheats such as faster minigames, better drops or free upgrades, and set how strong they are.
+- Let automations do the daily work: buy upgrades, collect, farm, arrange your cog board and play your summoning battles.
+- Add, change and remove items in your chest and inventories, and equip a full gear set for a goal like damage or mining.
+- Open or lock any place on the world maps.
+- Pin your favorite cheats to the bar at the top of the game, one click each.
+- Undo a change on the page or in History, or go back to an earlier save when something broke.
+- The game starts faster, uses less memory and comes back by itself after a crash.
 
 ## Download
 
@@ -33,18 +47,22 @@ After that, the injector offers new versions itself.
 
 1. Start the injector: `InjectCheatsUI.exe` on Windows, `InjectCheatsUI-linux` on Linux, `InjectCheatsUI-macos-arm64`
    or `InjectCheatsUI-macos-x64` on a Mac.
-2. The first time, it asks two things in its window: Steam or web, and whether you want the menu inside the game.
+2. The first time, it asks two things in its window: where you play (Steam or browser), and whether you want the menu inside the game.
    Your answers are saved in `config.custom.js`. If you copied that file from an older version, it skips the questions
    and uses your settings.
 3. It starts the game for you, through Steam or in a browser such as Chrome, Edge or Brave.
 4. Open the menu at [http://localhost:8080](http://localhost:8080) (or the port you set as `webPort`), or with the
    Cheats button inside the game.
 
-Ctrl+K searches pages, cheats and settings. Values save when you press Enter.
+Ctrl+K searches pages, cheats and settings. Values save when you press Enter, and Undo is on the page and in
+History.
 
 Steam works on Windows, and on Linux through Proton. On a Mac, use web. More in [Platforms](docs/platforms.md).
 
 ## Questions and problems
+
+Something broke? Open **Support** in the menu. It checks your save and fixes many broken values with one click. Still
+broken? Press **Copy report** there and paste it on Discord.
 
 Ask on Discord: [https://discord.gg/ySH2Rfk7SN](https://discord.gg/ySH2Rfk7SN)
 
