@@ -390,6 +390,22 @@ test("a run whose ends changed since the page read isn't called fixed: it says t
     assert.deepEqual(gga.ItemQuantity, [1, 2, 1, 3]);
 });
 
+test("a problem that new ones pushed off the list isn't called fixed", async (t) => {
+    t.mock.method(console, "error", () => {}); // the refused request logs
+    const options = [...gga.OptionsListAccount];
+    try {
+        gga.OptionsListAccount[199] = NaN;
+        const page = await opened();
+        for (let i = 0; i < 140; i += 2) gga.OptionsListAccount[i] = NaN;
+        assert.ok(!checkSave().problems.some((p) => p.path === "OptionsListAccount[199]"));
+        await fixOf(rowOf(page, "OptionsListAccount[199]")).listeners.click({});
+        await until(() => /Couldn't fix\. Try again\./.test(headSaid(page)), "the failure");
+        assert.ok(Number.isNaN(gga.OptionsListAccount[199]));
+    } finally {
+        gga.OptionsListAccount = options;
+    }
+});
+
 test("a fix that lands but can't clear the game's totals says so; a failed fix still clears them", async (t) => {
     t.mock.method(console, "error", () => {}); // the failed requests log
     // OptionsListAccount[670] feeds the cached total DNSM.h.CelSkl_T.
