@@ -102,6 +102,11 @@ const COVE_UPGRADES = 630;
 const COVE_SHAPES = 654;
 const SHAPES = 12;
 const PER_COLOUR = 6;
+// The game gives what each of these caverns' neighbour earns 1.1 to the power of its count: 1e83 at 2000, and Infinity in the
+// save past 7,400.
+const LAYERS = { limit: 2000 };
+// Each ducky multiplies a fountain coin by 1 + its upgrade's level / 100: 1e250 at 25 with that level at 1T.
+const DUCKIES = { limit: 25 };
 const COVE_OPTIONS = [355, 601, 604, 666, 667, 668];
 
 // A number the game keeps, as a thing's field: a counter in Holes[11], or one by its own path.
@@ -211,7 +216,7 @@ const CAVERNS = [
         label: "Motherlode",
         groups: counters([
             [0, "Ore mined this layer", RUNNING],
-            [1, "Layers completed"],
+            [1, "Layers completed", LAYERS],
         ]),
     },
     { id: "den", label: "The Den", groups: counters([[8, "Highscore", RUNNING]]) },
@@ -315,7 +320,7 @@ const CAVERNS = [
         label: "The Hive",
         groups: counters([
             [2, "Bugs caught this harvest", RUNNING],
-            [3, "Harvests completed"],
+            [3, "Harvests completed", LAYERS],
         ]),
     },
     {
@@ -390,7 +395,7 @@ const CAVERNS = [
         label: "Evertree",
         groups: counters([
             [4, "Everlog chopped this trunk", RUNNING],
-            [5, "Trunks whittled"],
+            [5, "Trunks whittled", LAYERS],
         ]),
     },
     { id: "wisdom", label: "Wisdom", groups: monument(2, "Wisdom") },
@@ -496,7 +501,7 @@ const CAVERNS = [
                     {
                         id: "duckies",
                         name: "Rubber duckies",
-                        fields: [amount("OptionsListAccount[601]", option(data, 601))],
+                        fields: [amount("OptionsListAccount[601]", option(data, 601), DUCKIES)],
                     },
                 ],
             },
@@ -537,7 +542,7 @@ const CAVERNS = [
         label: "Trench",
         groups: counters([
             [6, "Fish caught this layer", RUNNING],
-            [7, "Layers completed"],
+            [7, "Layers completed", LAYERS],
         ]),
     },
     {

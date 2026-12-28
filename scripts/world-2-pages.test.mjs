@@ -493,6 +493,22 @@ test("vials: Set all with an empty field writes nothing, lowering asks first, ra
     await until(() => all(13), "the raise to land");
 });
 
+test("vials: Set all over 13 stops at 13; no way past it, where the game has no bottle to draw", async () => {
+    const levels = game.gga.CauldronInfo[4];
+    const root = await openVials();
+    const shownRows = vialNames(root).length;
+    for (let i = 0; i < shownRows; i++) levels[i] = 5;
+    await click(buttonNamed(root, "Refresh"));
+    const { input, button } = setAllOf(root);
+    await until(() => notBusy(button), "Set all to be ready");
+    typeInto(input, "100");
+    await click(button);
+    assert.match(trayLabel(root), /have a max under 100\./);
+    assert.ok(!buttonNamed(root, "Go past"), "Go past isn't offered");
+    await click(buttonNamed(root, "Stop at max"));
+    await until(() => levels.slice(0, shownRows).every((level) => level === 13), "the vials to stop at 13");
+});
+
 test("vials: a vial saved while Set all runs keeps the level it saved (Set all left it out)", async () => {
     const levels = game.gga.CauldronInfo[4];
     for (let i = 0; i < levels.length; i++) levels[i] = 2;

@@ -18,6 +18,8 @@ import { bonusText, cleanName, linesOf, toInt } from "../../../components/views/
 
 const BLESSING_START = 28;
 const GOD_COUNT = 10;
+// Coral Kid multiplies class EXP by up to 1.2 for every god past 10: 1e78 at 1000, and Infinity in the save past 3,900.
+const COUNT_LIMIT = 1000;
 const UNLOCKED = "unlocked";
 const COUNT = "count";
 const godsOf = (rawGods) =>
@@ -50,7 +52,13 @@ const read = async ({ held }) => {
                     lines: ["Past 10 it counts your God Rank."],
                     note: (count) => (count > GOD_COUNT ? `10 · Rank ${count - GOD_COUNT}` : `${count} of 10`),
                     fields: [
-                        { key: COUNT, label: "Gods", path: "Divinity[25]", value: toInt(divinity[25], { min: 0 }) },
+                        {
+                            key: COUNT,
+                            label: "Gods",
+                            path: "Divinity[25]",
+                            value: toInt(divinity[25], { min: 0 }),
+                            limit: COUNT_LIMIT,
+                        },
                     ],
                 },
             ],

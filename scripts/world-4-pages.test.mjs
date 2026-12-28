@@ -347,6 +347,28 @@ test("Meals: Set all is for the levels, and Max all for the ribbons, picked besi
     assert.deepEqual([...gga.Meals[0]], levels, "the levels stay");
 });
 
+test("Meals: a level stops at 300, typed or by Set all, and one above it stays", async (t) => {
+    const before = structuredClone(gga.Meals);
+    t.after(() => (gga.Meals = before));
+    gga.Meals[0][3] = 500;
+    const root = await openPage("src/ui/pages/world-4/cooking/2-meals.js");
+    const row = await save(root, "Salad", "Level", 301);
+    assert.equal(stateOf(row), "error");
+    assert.equal(text(byClass(row, "save-state__label")[0]), "max 300");
+    assert.equal(gga.Meals[0][2], before[0][2], "nothing written");
+    await save(root, "Salad", "Level", 300);
+    await until(() => gga.Meals[0][2] === 300, "the limit itself to save");
+
+    const levels = [...gga.Meals[0]];
+    const setAll = byClass(root, "account-setall-row")[0];
+    const field = byTag(setAll, "input")[0];
+    field.value = "1000";
+    field.listeners.input({ target: field });
+    click(buttonNamed(setAll, "Set all"));
+    await until(() => /Max 300\./.test(text(byClass(root, "press-values--all")[0])), "Set all to say why it can't");
+    assert.deepEqual([...gga.Meals[0]], levels, "nothing written to any of them");
+});
+
 test("Cape Vine never lists Lava Wings, and says which capes are on the vine", async () => {
     const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js");
     assert.equal(tileNamed(root, "Lava Wings"), undefined);

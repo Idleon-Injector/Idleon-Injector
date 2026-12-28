@@ -1011,6 +1011,10 @@
 .press-values--all .account-setall-row__input {
     width: 100%;
 }
+/* A long number scrolls inside its box: grown to its length (number-input.css) it stood over the button. */
+.press-values--all .account-setall-row__input input {
+    min-width: 0;
+}
 /* Its button always stands beside it, quiet until a number is typed. */
 .viewport .press-values--all .account-setall-row > .account-btn {
     height: 40px;
