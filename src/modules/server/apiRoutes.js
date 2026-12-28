@@ -12,6 +12,7 @@ const { setupSaveCopyRoutes } = require("./routes/saveCopies");
 const { setupConfigHistoryRoutes } = require("./routes/configHistory");
 const { createChangeLog, setupChangeRoutes } = require("./routes/changes");
 const { setupSupportRoutes } = require("./routes/support");
+const { createSaveWatch } = require("./saveWatch");
 const { lanAddress } = require("./lanAddress");
 const { gameClosed } = require("./wsServer");
 
@@ -40,12 +41,13 @@ function setupApiRoutes(app, context, client, config) {
 
     setupUpdateRoutes(app, client, config.injectorConfig);
     setupCheatRoutes(app, gameBridge, config.cheatConfig);
-    const changes = createChangeLog();
+    const watch = createSaveWatch(gameBridge);
+    const changes = createChangeLog(watch);
     setupGameRoutes(app, gameBridge, changes);
-    setupChangeRoutes(app, changes, gameBridge);
+    setupChangeRoutes(app, changes, gameBridge, watch);
     setupSearchRoutes(app, gameBridge);
     setupConfigRoutes(app, gameBridge, config);
-    const saveCopies = setupSaveCopyRoutes(app, gameBridge, config.saveCopiesDir);
+    const saveCopies = setupSaveCopyRoutes(app, gameBridge, config.saveCopiesDir, watch);
     setupConfigHistoryRoutes(app, gameBridge, config, config.configCopiesDir);
     const support = setupSupportRoutes(app, gameBridge, config, changes.actions);
 

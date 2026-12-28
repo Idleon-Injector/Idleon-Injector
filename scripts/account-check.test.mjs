@@ -294,12 +294,15 @@ test("one value says the game's own name for its place: the vial, the stamp, the
 test("Fix copies the save first, writes the fix, and the row goes; restoring the copy undoes it", async () => {
     const page = await opened();
     const before = rows(page).length;
+    const { changesVersion } = await importRepo("src/ui/services/changeLog.js");
+    const version = changesVersion.val;
     await fixOf(rowOf(page, "ItemQuantity[1…2]")).listeners.click({});
     await until(() => !rowOf(page, "ItemQuantity[1…2]"), "the row to go");
     assert.deepEqual(gga.ItemQuantity, [1, 2, 1, 3]);
     assert.equal(rows(page).length, before - 1);
     assert.equal(title(page), expectedTitle());
     assert.equal(headSaid(page), "Fixed. Undo it in History › Backups.");
+    await until(() => changesVersion.val > version, "a page's line about what a change broke to look again");
     const copy = (await listCopies(dir)).find((entry) => entry.label?.kind === "fix");
     assert.ok(copy, "a Before fix copy");
     const { labelText } = await importRepo("src/ui/components/views/SaveCopies.js");
