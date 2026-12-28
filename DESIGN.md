@@ -303,8 +303,9 @@ game's.
       Run button ends on its column's right edge and stands at the same height in each entry, so they make one straight
       line from the first automation to the last pinned cheat. A long name wraps or fades before the switch, never moves
       it.
-    - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It comes and
-      goes only while the pointer isn't on Home's lists.
+    - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It says what is
+      broken ("3 outposts are broken", one alone in Support's words), never what caused it, and looks again each time
+      the menu opens. It comes and goes only while the pointer isn't on Home's lists.
     - **No cloud save** for 10 minutes of play is the same line under it, without a button: "No cloud save for 12 min."
       and the reason in grey. It comes and goes only as Home opens.
     - **Automations** that are on, its count beside the title with "start with the game" (their switch is their
@@ -469,6 +470,10 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   tools wrap (a phone) and that line is full, it goes to the end of the tray's first line, then of another line of
   tools; only with no room anywhere does it take its old place. After a save nobody could confirm it stays until it is
   used, and after an Undo that may work on the next press the button stays beside the reason.
+- **A change that breaks something in the save says so beside its Undo** (Lumi, 2026-12-28): "This broke 3 outposts.",
+  then Undo and nothing else; Support has the details. Only what was whole right before the change counts. The words come
+  after Undo is there, so Undo never moves: they stand before it, or under it where they would cover a control. The line
+  stays until Undo or until the damage is put right. A check that can't tell says nothing.
 - **What belongs to a change travels with it:** the steps after its values (the character's numbers, the food that goes
   with the gear, a total the game keeps ready) go along with the write (`after` of `writeManyVerified`; the totals by
   themselves), and the server runs them, after an Undo too. A page sends no request of its own for them, so a lost

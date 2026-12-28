@@ -664,6 +664,9 @@
 .press-side .save-state {
     --save-state-bg: transparent;
 }
+.press-side .save-state__undo::before {
+    background: none; /* pointed at too: nothing lies under the words here */
+}
 .viewport .press-values .save-state {
     /* On a line of its own here, so nothing of the place it has in a row stays: on phones it slid onto the next line. */
     position: relative;

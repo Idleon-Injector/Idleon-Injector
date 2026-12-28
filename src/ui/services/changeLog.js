@@ -106,6 +106,10 @@ const newAction = (label, kind, anchor = null) => {
         },
         page: place.name,
         place,
+        // Offers Undo beside its button: the server looks at what it breaks in the save, however few values it is.
+        get big() {
+            return this.kind !== "row" && !undoesItself(this.anchor);
+        },
         kind,
         // The control that made it: a bulk action's Undo all sits beside it.
         anchor,

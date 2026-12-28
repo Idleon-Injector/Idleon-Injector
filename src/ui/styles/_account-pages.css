@@ -458,6 +458,45 @@
     transform: scale(0.94);
 }
 
+/*
+ * What the save broke ("This broke 3 outposts.") stands left of Undo, which stays where it is; drawn by the button, whose
+ * width it follows. The status has the same words for screen readers.
+ */
+.save-state--broke .save-state__label {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.save-state--broke .save-state__mark {
+    color: var(--c-warning);
+}
+
+.save-state--broke .save-state__undo::before {
+    content: attr(data-broke);
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 4px);
+    display: -webkit-box;
+    width: max-content;
+    max-width: 176px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--save-state-bg);
+    color: var(--c-text-body);
+    font-weight: 400;
+    line-height: 1.15;
+    text-align: right;
+    white-space: normal;
+    pointer-events: none;
+    transform: translateY(-50%);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
 .is-undo-offered > .account-row__badge,
 .is-undo-offered > .account-inline-field__head > :first-child,
 .is-undo-refused > .account-row__badge,
@@ -555,6 +594,34 @@
  * A reason (or the warning of an undo that landed) runs to two short lines at most, beside the button when that stays;
  * the title has it all.
  */
+/* What the change broke: the mark and the words before Undo, after it, or below it (UndoAllOffer.js). */
+.undo-all--broke {
+    color: var(--c-text-body);
+}
+
+.undo-all--broke .undo-all__mark {
+    color: var(--c-warning);
+}
+
+/* The mark that stood after Undo, empty, kept a gap there: the button stays put to the pixel. */
+.undo-all--before,
+.undo-all--below {
+    padding-right: 14px;
+}
+
+.undo-all--before .undo-all__mark {
+    order: -2;
+}
+
+.undo-all--before .undo-all__status {
+    order: -1;
+}
+
+.undo-all--below .undo-all__mark {
+    display: none;
+}
+
+.undo-all--broke .undo-all__status,
 .undo-all--refused .undo-all__status,
 .undo-all--said .undo-all__status {
     display: -webkit-box;
@@ -568,6 +635,14 @@
     white-space: normal;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+}
+
+/* What is under them stays free to press. */
+.undo-all--below .undo-all__status {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 14px;
+    pointer-events: none;
 }
 
 .undo-all--refused .undo-all__status {

@@ -24,6 +24,7 @@ import { listsFor, wordsOf } from "../../services/changeWords.js";
 import { SHOWN } from "./History.js";
 import { keyName, keysText, placeName } from "./saveKeyNames.js";
 import { beside, usePicked } from "./detailSide.js";
+import { brokeWords } from "./saveProblems.js";
 import {
     CompareBody,
     CopyLine,
@@ -212,9 +213,13 @@ const OpenerRow = ({ name, note, open, controls = null, rowClass = "", body }) =
 const CopyBody = (copy, onRestored) => {
     const restore = async (select, name) => {
         const what = name === "all" ? "everything" : keyName(name);
-        const { ok, results, stayed, before, afterError, cloudSaved, warning } = await restoreCopy(copy, select);
+        const { ok, results, stayed, before, afterError, cloudSaved, broken, warning } = await restoreCopy(
+            copy,
+            select
+        );
         const missed = results.filter((entry) => !entry.ok).length;
         const still = stayed.length ? ` Still different: ${keysText(stayed.map(({ key }) => key))}.` : "";
+        const broke = brokeWords(broken);
         const done = still && name === "all" ? "Restored." : `Restored ${what}.`;
         const text = !before
             ? still.trim() || "Already the same."
@@ -222,7 +227,7 @@ const CopyBody = (copy, onRestored) => {
               ? "Gems came in just now. Try again."
               : missed === results.length
                 ? "Couldn't restore. Try again."
-                : `${warning ?? done}${still} “Before restore” on top undoes it.${afterError ? " Its copy after couldn't be saved." : ""}${cloudSaved === false ? " Not saved yet: keep the game open." : ""}`;
+                : `${warning ?? done}${still}${broke && ` ${broke}`} “Before restore” on top undoes it.${afterError ? " Its copy after couldn't be saved." : ""}${cloudSaved === false ? " Not saved yet: keep the game open." : ""}`;
         return { text, refused: !ok };
     };
 

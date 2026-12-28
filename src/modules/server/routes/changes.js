@@ -81,7 +81,8 @@ const saysOf = (says) => {
     return Object.keys(kept).length ? { says: kept } : {};
 };
 
-function createChangeLog() {
+/** @param {ReturnType<typeof import("../saveWatch").createSaveWatch>|null} [watch] - looks at what bigger changes break */
+function createChangeLog(watch = null) {
     // Oldest first; each { id, page, label, place, time, after?, entries: [{ index, path, slot, before, hasBefore, after,
     // character, live, undone, still, unless, waiting?, unsure?, undo? }] }. `index` is an entry's own number, higher
     // for a later one. `waiting`: the game hasn't answered its save yet; `unsure`: it never did. `undo` ({ value,
@@ -252,6 +253,8 @@ function createChangeLog() {
 
         /**
          * Run a page's write with its entries in the log, or an Undo's with the entries it puts back marked.
+         * A bigger change (`change.action.big`: one that offers Undo beside its button; or many values at once) and an
+         * Undo are watched for what they break in the save.
          * @param {{ write?: string, change?: object, undo?: object, after?: { cheat: string } }} request - the write's
          *   id, what to log or what it undoes, and the steps that belong to the change
          * @param {Array<{ path: string, value: any }>} writes
@@ -299,11 +302,16 @@ function createChangeLog() {
                 if (after && stored) stored.after = after.cheat;
                 settle = (landed) => settlePut(entries, landed);
             } else settle = noteUnlogged(writes);
+            const id = change?.action.id ?? undo?.id;
+            const isBig = Boolean(undo) || change?.action.big === true || (change && writes.length > 1);
+            // Asked before the write is sent, so the game looks before it writes.
+            const endWatch = answer ? null : isBig ? watch?.start(id, { undo: Boolean(undo) }) : watch?.cut();
             const sent = { at: Infinity };
             answer ??= send().then(async ({ status, body, landed, wrote = !landed }) => {
                 const done = wrote ? await finish(landed, stored, add) : {};
                 settle(landed);
                 for (const one of added) settlePut(one.entries, one.landed);
+                endWatch?.();
                 return { status, body: { ...body, ...done } };
             });
             sent.answer = answer.then((given) => {
@@ -322,11 +330,19 @@ function createChangeLog() {
  * @param {object} app - TinyRouter
  * @param {ReturnType<typeof createChangeLog>} log - the log the write routes fill
  * @param {object} gameBridge
+ * @param {ReturnType<typeof import("../saveWatch").createSaveWatch>} watch
  */
-function setupChangeRoutes(app, { actions, answerTo }, gameBridge) {
+function setupChangeRoutes(app, { actions, answerTo }, gameBridge, watch) {
     /** Every action this session, newest first. */
     app.get("/api/changes", (req, res) => {
         res.json({ actions: [...actions].reverse() });
+    });
+
+    /** { problems, more }: what the action `id`, or the Undo of it, broke in the save and is still broken; 503 when nobody knows. */
+    app.get("/api/changes/broken", async (req, res) => {
+        const broken = await watch.brokenBy(new URL(req.url, "http://localhost").searchParams.get("id"));
+        if (!broken) return res.status(503).json({ error: "Couldn't check the save" });
+        res.json(broken);
     });
 
     /** The answer to a write again, once the game gave it; 404 when that write never came here. */

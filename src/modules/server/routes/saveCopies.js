@@ -41,9 +41,10 @@ const missed = (write, wrote) => {
  * @param {object} app - TinyRouter
  * @param {object} gameBridge
  * @param {string} [dir] - where the copies go; the injector's folder by default
+ * @param {ReturnType<typeof import("../saveWatch").createSaveWatch>|null} [watch] - looks at what a restore breaks
  * @returns {{ pullSaveCopy: () => Promise<void>, stop: () => Promise<void> }} stop resolves once a copy being taken is stored
  */
-function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies")) {
+function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"), watch = null) {
     // The last failure to take or store a copy, for the History page; cleared by the next copy stored.
     let warning = null;
     const warn = (message) => {
@@ -245,12 +246,15 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
 
         const before = await track(writeCopy(dir, Date.now(), both.nowJson, { kind: "before" }));
         let written;
+        const endWatch = watch?.start(before);
         try {
             // Only while the copy's character is in play, checked by the game as it writes.
             written = await writeGamePaths(gameBridge, writes, both.copy.character, { restore: true });
         } catch (error) {
             if (error.refused) return res.status(409).json({ error: error.message, before });
             throw error;
+        } finally {
+            endWatch?.();
         }
         const results = writes.map((write, i) => {
             const error = missed(write, written.results?.[i]);
@@ -285,6 +289,7 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
             afterError,
             // Closing the game before its next cloud save would lose the restore.
             cloudSaved: landed ? await saveToCloud() : null,
+            broken: (await watch?.brokenBy(before)) ?? { problems: [], more: false },
         });
     }
 
@@ -292,7 +297,7 @@ function setupSaveCopyRoutes(app, gameBridge, dir = getRuntimePath("save-copies"
      * { id, select: "all" | paths } -> { ok, results: [{ path, ok, error? }], stayed: [{ key, n }], before, after,
      * afterError }: what is still different from the copy, by save key (whatStayed), the ids of the copies taken before
      * and after (null when nothing was left to restore, or nothing landed), whether the game's cloud save got through
-     * after it (`cloudSaved`, null when nothing landed), and why the copy after is missing when
+     * after it (`cloudSaved`, null when nothing landed), what it broke in the save (`broken`: { problems, more }), and why the copy after is missing when
      * the restore landed but it couldn't be made.
      */
     let running = Promise.resolve();
