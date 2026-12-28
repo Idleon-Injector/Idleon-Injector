@@ -55,8 +55,8 @@ const FIELDS = [
     { value: "rare", label: "Rare", index: 8 },
 ];
 const ELAPSED = 2;
-const CRITTER = 3;
-const COMPLETION = 6;
+// What tells a trap from another in the same place: its map, its x position, its critter and its completion time.
+const SAME_TRAP = [0, 1, 3, 6];
 const ACROSS = [4, 3];
 
 const trapBasePath = (playerName, trapIndex) => `PlayerDATABASE.h[${playerName}].h.PldTraps[${trapIndex}]`;
@@ -142,7 +142,7 @@ const TrappingTab = () => {
         const save = (base, options) => {
             const path = `${base}[${fieldIndex}]`;
             if (!stood) return writeVerified(path, value, { ...options, says });
-            const still = [CRITTER, COMPLETION].map((part) => ({ path: `${base}[${part}]`, value: stood[part] }));
+            const still = SAME_TRAP.map((part) => ({ path: `${base}[${part}]`, value: stood[part] }));
             return writeManyVerified([{ path, value, says, runs: true, still }], options);
         };
         const playing = await readCharacterInPlay(inPlay.val);

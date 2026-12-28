@@ -411,7 +411,8 @@ switches, picking the first option each time.
   and no colour of its own. It steps aside while the row is saving and while Undo shows there.
 - **Undo never ends in a dead button.** An amount that runs on by itself (Meat Slices, feathers: `RUNS_ON` and `RUNS_ON_LISTS` in undo.js name each) has moved on by the time
   Undo is pressed: the button then asks "Put 1.2M back?" where it stands, and the next press does it. In History the
-  line says what it is now and asks for a second press. Undo all puts such amounts back with the others, unasked. Anything else that changed since is still refused, with why.
+  line says what it is now and asks for a second press. A bulk action asks once for all
+  of them ("3 went on. Put the old ones back?"); what was only saved along (a level's EXP) never asks. Anything else that changed since is still refused, with why.
 - **A choice that waits while its cheat is off is not shown as on** (Ballot, Attire Rack): it says that none is given, with
   "Turn on" on the same line, and an outfit switched on joins the ones chosen before.
 - **Sections** are a plain heading a step larger than the rows, with the rows straight under it. The heading's row can carry the section's own controls (Set all) on the right.

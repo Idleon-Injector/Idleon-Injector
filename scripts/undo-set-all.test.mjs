@@ -7,10 +7,7 @@ import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
-await loadUi(router);
-globalThis.requestAnimationFrame = () => {};
-globalThis.document.body = globalThis.document.createElement("body");
-globalThis.document.body.appendChild = (child) => globalThis.document.body.append(child);
+const { store } = await loadUi(router);
 const gga = game.gga;
 const { fetchChanges } = await importRepo("src/ui/services/api.js");
 const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
@@ -33,6 +30,17 @@ const click = (node) => node.listeners.click({ preventDefault() {}, currentTarge
 
 const newest = async () => (await fetchChanges()).actions[0];
 const copy = (value) => JSON.parse(JSON.stringify(value));
+
+/** Undo asks `question` first and writes nothing; the second press is the yes. */
+const undoAsked = async (id, question) => {
+    const before = copy(gga);
+    await assert.rejects(undoAction(id), (error) => {
+        assert.equal(error.ask, question);
+        return true;
+    });
+    assert.deepEqual(copy(gga), before, "nothing written unasked");
+    await undoAction(id, { moved: true });
+};
 
 /** Set all to `value` on the page (its question answered yes); resolves to the action it logged. */
 const setAll = async (file, value, tab = null) => {
@@ -101,7 +109,31 @@ test("Player levels: a skill lowered and levelled up by the game since goes back
     gga.Lv0[2]++;
     gga.Exp0[2] = 3;
     gga.ExpReq0[2] += 50;
-    await undoAction(id);
+    await undoAsked(id, "1 went on. Put the old ones back?");
+    assert.deepEqual(held(), before);
+});
+
+test("Player levels: one typed level asks once the level itself went on, never for its EXP", async () => {
+    const held = () => copy([gga.Lv0, gga.Exp0, gga.ExpReq0]);
+    const save = (value) =>
+        withAction({ label: "Mining" }, () =>
+            writeManyVerified([
+                { path: "Exp0[1]", value: 0, says: { beside: true } },
+                { path: "ExpReq0[1]", value: 900, says: { beside: true } },
+                { path: "Lv0[1]", value },
+            ])
+        );
+    gga.Lv0[1] = 50;
+    const before = held();
+    await save(80);
+    gga.Exp0[1] += 400;
+    await undoAction((await newest()).id);
+    assert.deepEqual(held(), before);
+
+    await save(80);
+    gga.Lv0[1] = 81;
+    gga.Exp0[1] = 5;
+    await undoAsked((await newest()).id, "Put 50 back?");
     assert.deepEqual(held(), before);
 });
 
@@ -118,7 +150,7 @@ test("Observations: the game levels them up again from their EXP, and both go ba
     exp.forEach((_, i) => entries.some(({ path }) => path === `Research[3][${i}]`) && (exp[i] += 3));
     exp[1] = 1;
     levels[1]++;
-    await undoAction(id);
+    await undoAsked(id, "1 went on. Put the old ones back?");
     assert.deepEqual(copy([levels, exp]), before);
 });
 
@@ -129,7 +161,7 @@ test("Worship: a charge that filled up since goes back", async () => {
     const { id } = await setAll("src/ui/pages/world-3/worship/worship.js", 777);
     assert.equal(gga.PlayerStuff[0], 777);
     gga.PlayerStuff[0] += 1.5;
-    await undoAction(id);
+    await undoAsked(id, "1 went on. Put the old ones back?");
     assert.deepEqual([gga.PlayerStuff[0], ...others.map(saved)], before);
 });
 
@@ -158,11 +190,21 @@ test("Traps: Finish all goes back though the time runs on, and not over another 
     id = await finish();
     const { entries } = await newest();
     const [, at] = entries[0].path.match(/^PlacedTraps\[(\d+)\]/);
-    gga.PlacedTraps[at] = [...gga.PlacedTraps[at]];
-    gga.PlacedTraps[at][2] = 4;
-    gga.PlacedTraps[at][3] = "Critter9";
-    await assert.rejects(undoAction(id), /changed since/);
-    assert.equal(gga.PlacedTraps[at][2], 4);
+    const finished = copy(gga.PlacedTraps[at]);
+    /** What stands there now, by its place in the trap. */
+    const another = async (parts) => {
+        gga.PlacedTraps[at] = Object.assign(copy(finished), parts);
+        const now = copy(gga.PlacedTraps);
+        await assert.rejects(undoAction(id), /changed since/);
+        await assert.rejects(undoAction(id, { moved: true }), /changed since/);
+        assert.deepEqual(copy(gga.PlacedTraps), now);
+    };
+    await another({ 2: finished[2] + 4, 3: "Critter9" });
+    // The same critter placed again, in the same box: only its time says so.
+    await another({ 2: 100 });
+    // Long enough there to be past the saved time, on another spot or map.
+    await another({ 1: finished[1] + 60, 2: finished[2] + 500 });
+    await another({ 0: finished[0] + 1, 2: finished[2] + 500 });
 
     // Another character comes into play: the traps are in the saved copy then, and so is what must still stand there.
     gga.PlacedTraps = copy(before);
@@ -182,18 +224,64 @@ test("Traps: Finish all goes back though the time runs on, and not over another 
     assert.deepEqual(copy(saved), before);
 });
 
-test("a bulk action's amount that runs on goes back unasked, one saved alone asks first", async () => {
+test("amounts that run on ask once, for a bulk action as for one saved alone", async () => {
     const saves = ["RoyalG[1][0]", "RoyalG[1][1]"].map((path) => ({ path, value: 5000 }));
     const before = copy(gga.RoyalG[1]);
     await withAction({ label: "all" }, () => writeManyVerified(saves));
     gga.RoyalG[1][0] += 12.5;
-    await undoAction((await newest()).id);
+    gga.RoyalG[1][1] += 1;
+    await undoAsked((await newest()).id, "2 went on. Put the old ones back?");
     assert.deepEqual(copy(gga.RoyalG[1]), before);
 
+    gga.RoyalG[1][0] = 7;
     await withAction({ label: "one" }, () => writeManyVerified([saves[0]]));
     gga.RoyalG[1][0] += 12.5;
-    await assert.rejects(undoAction((await newest()).id), (error) => Boolean(error.ask));
-    await undoAction((await newest()).id, { moved: true });
+    await undoAsked((await newest()).id, "Put 7 back?");
+    assert.equal(gga.RoyalG[1][0], 7);
+});
+
+test("the question asks for what the page shows: kills, where the game keeps the ones left", async () => {
+    gga.KillsLeft2Advance[5][0] = 70;
+    const says = { word: (left) => String(100 - left) };
+    await withAction({ label: "kills" }, () =>
+        writeManyVerified([{ path: "KillsLeft2Advance[5][0]", value: 10, says }])
+    );
+    gga.KillsLeft2Advance[5][0] = 8;
+    await undoAsked((await newest()).id, "Put 30 back?");
+    assert.equal(gga.KillsLeft2Advance[5][0], 70);
+});
+
+test("a bulk action isn't asked about when Undo refuses it anyway", async () => {
+    const saves = ["RoyalG[1][0]", "OptionsListAccount[100]"].map((path) => ({ path, value: 40 }));
+    const refused = (pattern) => (error) => !error.ask && pattern.test(error.message);
+    await withAction({ label: "all" }, () => writeManyVerified(saves));
+    const { id } = await newest();
+    gga.RoyalG[1][0] += 3;
+    gga.OptionsListAccount[100] = 41; // not one the game moves
+    await assert.rejects(undoAction(id), refused(/1 of 2 changed since/));
+    await assert.rejects(undoAction(id, { moved: true }), refused(/1 of 2 changed since/));
+    gga.OptionsListAccount[100] = 40;
+    await withAction({ label: "again" }, () => writeVerified("RoyalG[1][0]", 60));
+    await assert.rejects(undoAction(id), refused(/changed since/));
+    assert.equal(gga.RoyalG[1][0], 60);
+});
+
+test("History asks for a bulk action too, and the next press is the yes", async () => {
+    const { History } = await importRepo("src/ui/components/views/History.js");
+    const before = copy(gga.RoyalG[1]);
+    const saves = ["RoyalG[1][0]", "RoyalG[1][1]"].map((path) => ({ path, value: 9000 }));
+    await withAction({ label: "all" }, () => writeManyVerified(saves));
+    gga.RoyalG[1][0] += 5;
+    store.app.activeTab = "history-tab";
+    const root = History();
+    await until(() => byClass(root, "change-group").length, "History");
+    const [group] = byClass(root, "change-group");
+    const [undo] = byClass(group, "change-group__button");
+    undo.listeners.click({});
+    await until(() => text(group).includes("1 went on. Put the old ones back?"), "the question");
+    assert.equal(gga.RoyalG[1][0], 9005);
+    undo.listeners.click({});
+    await until(() => gga.RoyalG[1][0] === before[0], "the old ones to be back");
     assert.deepEqual(copy(gga.RoyalG[1]), before);
 });
 

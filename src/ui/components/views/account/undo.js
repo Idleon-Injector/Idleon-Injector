@@ -142,11 +142,21 @@ const runsOn = ({ path, slot }) => RUNS_ON.has(path) || RUNS_ON_LISTS.some((list
 const refusedAfterYes = new Set();
 /**
  * A number of RUNS_ON that moved on since its save: it goes back once the player says so. `ask` is that question for a button, the message says the same where Undo stays Undo.
+ * In the page's word for it, where the game keeps another number than the page shows (kills left for kills).
  */
-const movedOn = (before, now) => {
-    const back = shortValue(before);
-    return Object.assign(again(`now ${shortValue(now)}. Undo again to put ${back} back`), { ask: `Put ${back} back?` });
+const movedOn = ({ before, says }, now) => {
+    const word = says?.words?.find(([value]) => value === before)?.[1];
+    const back = word ?? shortValue(before);
+    const is = word === undefined ? `now ${shortValue(now)}` : "it went on";
+    return Object.assign(again(`${is}. Undo again to put ${back} back`), { ask: `Put ${back} back?` });
 };
+/** The same for a bulk action, once for all `n` of its numbers that moved on. */
+const allMovedOn = (n) => {
+    const ask = `${formatNumber(n)} went on. Put the old ones back?`;
+    return Object.assign(again(ask), { ask });
+};
+/** Saved along with what the player set (a level's EXP), by the name the log keeps for it (changeWords' saysOf). */
+const isBeside = ({ says }) => says?.name === "";
 /** An entry of one of the account's own maps, by its path: `FarmCrop.h[5]`, `WeeklyBoss.h.d_3`. */
 const MAP_ENTRY = /\.h(\[[^\]]+\]|\.[^.[\]]+)$/;
 /**
@@ -164,7 +174,7 @@ const isNumber = (value) =>
  * with an Error whose message is the reason, short enough to show beside a field, marked `again` when the next press may
  * work. Nothing is written when a value changed since, so a
  * refused undo leaves the game as it was (and the entry in the log). An amount that runs on by itself (RUNS_ON) is asked about first
- * (the error has `ask`), and goes back unasked with the others of a bulk action; `moved` is the player's yes. The server refuses it too when one of the values
+ * (the error has `ask`), once for all of a bulk action; `moved` is the player's yes. The server refuses it too when one of the values
  * has a newer save, even one that wrote the same (routes/changes.js); it marks what is undone, so an Undo whose answer
  * gets lost is marked as well. Once any old value is back, the page it was made on reads the game again, even when the
  * rest is refused.
@@ -229,37 +239,39 @@ const undoNow = async (id, moved) => {
         if (!first.has(entry.path)) first.set(entry.path, i);
         last.set(entry.path, i);
     });
-    // A bulk action's amounts that run on go back with the rest of it: one that moved doesn't hold up the others.
+    // A newer save of one isn't the game's doing, and the server never puts an older value over one: nothing to ask then.
+    const newer = new Map();
+    for (const { entries } of actions.filter((other) => other !== action))
+        for (const { path, index, undone } of entries)
+            if (!undone && !(newer.get(path) > index)) newer.set(path, index);
+    const isRefused = refusedAfterYes.has(id) || todo.some(({ path, index }) => newer.get(path) > index);
     const goesOn = todo.map(
         (entry, i) =>
-            entry.runs || (all.length > 1 && runsOn(entry) && isNumber(entry.before) && isNumber(now[i]?.value))
+            !entry.unsure &&
+            (entry.runs || (!isRefused && runsOn(entry) && [entry.before, entry.after, now[i]?.value].every(isNumber)))
     );
+    const hasMoved = todo.map(
+        (entry, i) => last.get(entry.path) === i && !(now[i]?.ok && matchesVerifiedValue(entry.after, now[i].value))
+    );
+    // A clock (`runs`) only goes up: under what was saved it is a new one's (the same critter's trap placed again), or
+    // under what an Undo nobody knows the end of may have put there.
+    const isSameClock = ({ after, undo }, value) => Number(value) >= Math.min(after, undo ? undo.value : after);
     const changed = todo.filter(
-        (entry, i) =>
-            last.get(entry.path) === i &&
-            (!now[i]?.ok || !((goesOn[i] && !entry.unsure) || matchesVerifiedValue(entry.after, now[i].value)))
+        (entry, i) => hasMoved[i] && !(now[i]?.ok && goesOn[i] && (!entry.runs || isSameClock(entry, now[i].value)))
     );
     // A value that moved on: the page reads the game again, so its rows show what the game holds now.
-    if (changed.length) reloadPlaceOf(action);
-    const [only] = all;
-    // A newer save of it isn't the game's doing, and the server never puts an older value over one.
-    const savedLater = actions.some(({ entries }) =>
-        entries.some((entry) => !entry.undone && entry.path === only.path && entry.index > only.index)
-    );
-    const isRunning =
-        all.length === 1 &&
-        runsOn(only) &&
-        !refusedAfterYes.has(id) &&
-        !only.unsure &&
-        !savedLater &&
-        isNumber(only.before) &&
-        isNumber(only.after);
-    const goesAnyway = moved && isRunning;
-    if (changed.length && isRunning && now[0]?.ok && isNumber(now[0].value)) {
-        if (!moved) throw movedOn(only.before, now[0].value);
-    } else if (changed.length === 1 && all.length === 1)
-        throw new Error(`changed since: now ${shortValue(now[0].value)}`);
-    else if (changed.length) throw new Error(`${changed.length} of ${all.length} changed since`);
+    if (hasMoved.includes(true)) reloadPlaceOf(action);
+    if (changed.length === 1 && all.length === 1) throw new Error(`changed since: now ${shortValue(now[0].value)}`);
+    if (changed.length) throw new Error(`${changed.length} of ${all.length} changed since`);
+    // What the player set and the game moved on, asked about once. Not a clock or what was saved beside it: a level's EXP
+    // moves all the time. The live and the saved copy of one value are one.
+    const set = new Set(targets.filter((_path, i) => !isBeside(todo[i])));
+    const wentOn = targets.filter((_path, i) => hasMoved[i] && !todo[i].runs && !isBeside(todo[i]));
+    if (wentOn.length && !moved) {
+        const [path] = wentOn;
+        const at = targets.indexOf(path);
+        throw set.size === 1 ? movedOn(todo[at], now[at].value) : allMovedOn(new Set(wentOn).size);
+    }
 
     // A thing only one place may hold (a chip) stays away while another place has it.
     const unless = todo.flatMap((entry) => entry.unless ?? []);
@@ -279,7 +291,7 @@ const undoNow = async (id, moved) => {
             writes.push({
                 path,
                 ...(wasNew(old) ? { remove: true } : { value: old.before }),
-                ...(!goesOn[i] && !goesAnyway && { expect: now[i].value }),
+                ...(!goesOn[i] && { expect: now[i].value }),
             });
         else if (todo[i].live) write.value = old.before;
     });
@@ -327,7 +339,7 @@ const undoNow = async (id, moved) => {
         const changedNow = (error.results ?? [error]).some(
             (result) => (result.error ?? result.message) === "changed since"
         );
-        if (goesAnyway && changedNow) refusedAfterYes.add(id);
+        if (moved && wentOn.length && changedNow) refusedAfterYes.add(id);
         // A value the game kept differently changed it too: the page reads it again.
         const mismatched = (error.results ?? []).some((result) => result.error === "Write mismatch");
         if (kept.size || changedNow || mismatched || (error.unsure && !error.unreachable))

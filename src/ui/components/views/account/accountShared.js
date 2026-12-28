@@ -497,7 +497,7 @@ const writeManyLogged = async (writes, change, options) => {
     logged?.entries.forEach((entry, i) => {
         // A `together` write is logged as one, so its Undo puts all of it back or none.
         if (writes[i].together) entry.together = true;
-        // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
+        // A clock that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still, only that it went up.
         if (writes[i].runs) entry.runs = true;
         // What the game must still hold for its Undo (see writeVerified's `still`).
         if (writes[i].still) entry.still = writes[i].still;
