@@ -259,8 +259,7 @@ const checkWindows = (add, playing) => {
             HIDES,
             slots < CHEST_TAB ? null : set("OptionsList[3]", 0, options[3])
         );
-    if (Math.trunc(page) < 0)
-        add("OptionsList[14]", "is no players page", HIDES, set("OptionsList[14]", 0, options[14]));
+    if (page < 0) add("OptionsList[14]", "is no players page", HIDES, set("OptionsList[14]", 0, options[14]));
 
     // Only what isn't a monster at all: in a fight the game itself sets this to bosses it has no AFK picture for.
     if (gga.AFKtarget !== "Nothing" && !monsterDefs[gga.AFKtarget]) {
