@@ -6,14 +6,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const docs = [
-    ...readdirSync(root).filter((name) => name.endsWith(".md")),
-    ...readdirSync(join(root, "docs")).map((name) => `docs/${name}`),
-];
+const docs = [...readdirSync(root), ...readdirSync(join(root, "docs")).map((name) => `docs/${name}`)].filter((name) =>
+    name.endsWith(".md")
+);
 
 test("every link in the docs to a repo file finds it", () => {
     const broken = docs.flatMap((doc) =>
-        [...readFileSync(join(root, doc), "utf8").matchAll(/\]\(([^)\s]+)\)/g)]
+        [...readFileSync(join(root, doc), "utf8").matchAll(/(?:\]\(|src=")([^)"\s]+)[)"]/g)]
             .map(([, target]) => target)
             .filter((target) => !/^(https?:|mailto:|#)/.test(target))
             .filter((target) => !existsSync(join(root, dirname(doc), decodeURIComponent(target.split("#")[0]))))
