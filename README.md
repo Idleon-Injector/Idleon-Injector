@@ -51,11 +51,15 @@ After that, the injector offers new versions itself.
 4. Open the menu at [http://localhost:8080](http://localhost:8080) (or the port you set as `webPort`), or with the
    Cheats button inside the game.
 
-Ctrl+K searches pages, cheats and settings. Values save when you press Enter.
+Ctrl+K searches pages, cheats and settings. Values save when you press Enter, and Undo is on the page and in
+History.
 
 Steam works on Windows, and on Linux through Proton. On a Mac, use web. More in [Platforms](docs/platforms.md).
 
 ## Questions and problems
+
+Something broke? Open **Support** in the menu. It checks your save and fixes many broken values with one click. Still
+broken? Press **Copy report** there and paste it on Discord.
 
 Ask on Discord: [https://discord.gg/ySH2Rfk7SN](https://discord.gg/ySH2Rfk7SN)
 
