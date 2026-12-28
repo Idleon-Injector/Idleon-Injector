@@ -59,6 +59,12 @@ const targetPath = async (entry, active) => {
     return `${live}${saved.rest}`;
 };
 
+/** The save's list a path is in, a character's saved copy apart from its live one. */
+const listOf = (path) => {
+    const saved = parseSavedPath(path);
+    return saved ? `${saved.name}.${saved.field}` : path.replace(/[.[].*$/, "");
+};
+
 // The page the action was made on shows the game's values again (Pages and the area views listen); an action from
 // before a page moved into the Automation section reloads it where it is now. `after`: how its stat update went.
 const reloadPlaceOf = (action, after) =>
@@ -280,10 +286,13 @@ const undoNow = async (id, moved) => {
     // A value of something that moves (a cog's stat, saved by its spot) goes back only while that thing is still there.
     // And only while the places just looked at hold what they did.
     const held = [];
-    // A character's: where its values are now, as the value itself.
+    // One in the value's own list (the trap a time is of) is where that list is now, as the value itself.
     for (const entry of todo)
         for (const { path, value } of entry.still ?? [])
-            held.push({ path: await targetPath({ ...entry, path }, active), value });
+            held.push({
+                path: listOf(path) === listOf(entry.path) ? await targetPath({ ...entry, path }, active) : path,
+                value,
+            });
     const still = stillWrites([
         ...held,
         ...unless.flatMap(({ path }, i) => (elsewhere[i]?.ok ? [{ path, value: elsewhere[i].value }] : [])),

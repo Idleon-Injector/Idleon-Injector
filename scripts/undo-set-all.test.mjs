@@ -163,6 +163,23 @@ test("Traps: Finish all goes back though the time runs on, and not over another 
     gga.PlacedTraps[at][3] = "Critter9";
     await assert.rejects(undoAction(id), /changed since/);
     assert.equal(gga.PlacedTraps[at][2], 4);
+
+    // Another character comes into play: the traps are in the saved copy then, and so is what must still stand there.
+    gga.PlacedTraps = copy(before);
+    saved.splice(0, saved.length, ...copy(before));
+    id = await finish();
+    const [, other] = gga.GetPlayersUsernames;
+    const live = gga.PlacedTraps;
+    saved.splice(0, saved.length, ...copy(live));
+    gga.PlacedTraps = copy(gga.PlayerDATABASE.h[other].h.PldTraps);
+    gga.UserInfo[0] = other;
+    try {
+        await undoAction(id);
+    } finally {
+        gga.UserInfo[0] = player;
+        gga.PlacedTraps = live;
+    }
+    assert.deepEqual(copy(saved), before);
 });
 
 test("a bulk action's amount that runs on goes back unasked, one saved alone asks first", async () => {
