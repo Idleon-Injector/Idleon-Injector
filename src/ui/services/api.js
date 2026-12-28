@@ -459,10 +459,10 @@ async function sendWrite(endpoint, body, writes, change) {
     );
     let logged;
     if (change) {
-        const { id, page, label, place } = change.action;
+        const { id, page, label, place, big } = change.action;
         // The entries are the last writes'; the ones before are checks (writeWhile), not values saved.
         const checks = new Array(writes.length - change.entries.length).fill(null);
-        logged = { action: { id, page, label, place }, entries: [...checks, ...change.entries] };
+        logged = { action: { id, page, label, place, big }, entries: [...checks, ...change.entries] };
     }
     try {
         return await _request(
@@ -777,6 +777,9 @@ export async function markChangesUndone(id, indexes) {
 export async function fetchSupportReport() {
     return _request("/support-report", {}, { timeoutMs: 30000 });
 }
+
+/** What the logged change `id`, or with `undo` the newest Undo of it, broke in the save: `{ problems, more }`, as the account check's. */
+export const fetchBroken = (id, { undo = false } = {}) => _request(`/changes/broken?id=${id}${undo ? "&undo" : ""}`);
 
 /** The account check (#411): `{ check }`, what checkSave found in the save now. */
 export async function fetchAccountCheck() {

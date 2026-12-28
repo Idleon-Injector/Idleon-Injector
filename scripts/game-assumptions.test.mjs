@@ -59,7 +59,7 @@ test("assumptions: save keys and gem pack slots are read from the game's code an
         "src/cheats/helpers/bundles.js":
             "export const bundleSlots = {\n    ban_p: 1,\n    bon_w: 1,\n};\nconst bundleItems = {\n    ban_p: { CardPack1: 4 },\n    bon_w: { EquipmentCape10: 1 },\n};",
     };
-    const assumptions = ASSUMPTIONS.filter((a) => /saveCopy|bundles\.js/.test(a.where));
+    const assumptions = ASSUMPTIONS.filter((a) => /SAVE_KEYS|bundles\.js/.test(a.where));
     assert.deepEqual(checkAssumptions(GAME, { assumptions, ...none, src: (file) => files[file] }), [
         "- src/cheats/core/saveCopy.js (SAVE_KEYS): save keys a save copy keeps: the injector expects [Cards, Money], the game has [Cards, ResFund]",
         "- src/cheats/helpers/bundles.js (bundleSlots): free inventory slots each gem pack needs: ban_p: the injector has 1, the game 2",

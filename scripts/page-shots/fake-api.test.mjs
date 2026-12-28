@@ -36,7 +36,7 @@ const EXAMPLES = {
     "/game/gga/read-many": ["POST", { paths: ["gga.StatueG", "gga.AnvilPAstats"] }],
     "/game/gga/write": ["POST", { path: "gga.StatueG[0]", value: 2 }],
     "/game/gga/write-many": ["POST", { writes: [{ path: "gga.StatueG[1]", value: 2 }] }],
-    "/game/gga/delete": ["POST", { path: "gga.Number2Letter" }],
+    "/game/gga/delete": ["POST", { path: "gga.DNSM.h.CelSkl_T" }],
     "/game/computed/read": ["POST", { namespace: "thingies", name: "anything" }],
     "/game/computed/read-many": ["POST", { namespace: "thingies", name: "anything", argSets: [[], [1]] }],
     // The fake game has no save copies yet.
@@ -54,6 +54,7 @@ const EXAMPLES = {
     "/changes": ["GET"],
     // No write has been sent yet.
     "/changes/answer": ["GET", undefined, 404],
+    "/changes/broken": ["GET", undefined, 200],
     "/changes/undone": ["POST", { id: "no-such-action", indexes: [0] }, 404],
     // Pictures only come from the real game on the player's PC: the fake one has none.
     "/game/pet-frames": ["GET"],

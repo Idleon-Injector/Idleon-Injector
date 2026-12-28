@@ -2,6 +2,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../assets/icons.js";
 import {
     captureGesture,
+    changesVersion,
     gestureTarget,
     labelOf,
     lastUndone,
@@ -10,6 +11,7 @@ import {
     withAction,
 } from "../../../services/changeLog.js";
 import { ignoreHeldKey, isSecondPress } from "../../inPlace.js";
+import { brokenBy } from "../saveProblems.js";
 import { undoAction } from "./undo.js";
 
 export { ANSWER_AFTER, ignoreHeldKey, isSecondPress } from "../../inPlace.js";
@@ -74,6 +76,8 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
     const status = van.state(null);
     const reason = van.state("");
     const offer = van.state(null);
+    // What the offered save broke ("This broke 3 outposts."): it stands beside Undo until that puts it back.
+    const broke = van.state("");
     const washed = van.state(false);
     const refused = van.state(false);
     // The newest thing in the row's queue while it's a save ({ again, turn }): a save asked for then joins it.
@@ -95,6 +99,7 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
     const endOffer = () => {
         clearTimeout(offerTimer);
         offer.val = null;
+        broke.val = "";
         if (status.rawVal === "success" && successMs > 0) status.val = null;
     };
     const startOffer = (action) => {
@@ -102,7 +107,22 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         clearTimeout(clearTimer);
         clearTimeout(offerTimer);
         if (!holds.pointer && !holds.focus) offerTimer = setTimeout(endOffer, UNDO_MS);
+        void lookAtSave(action);
     };
+    let looks = 0;
+    const lookAtSave = async (action) => {
+        const look = ++looks;
+        const words = await brokenBy(action.id);
+        if (look !== looks || offer.val !== action || words === null || words === broke.val) return;
+        // Put right somewhere else since (Support, the game itself).
+        if (!words) return endOffer();
+        clearTimeout(offerTimer);
+        broke.val = words;
+    };
+    van.derive(() => {
+        void changesVersion.val;
+        if (broke.rawVal) void lookAtSave(offer.rawVal);
+    });
 
     /**
      * `by`: "save" (the field's save), "button" (run(): a button writing the field's own value, like Reset), "switch"
@@ -283,7 +303,7 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
     const hold = (by, on) => {
         holds[by] = on;
         clearTimeout(offerTimer);
-        if (!holds.pointer && !holds.focus && offer.val) offerTimer = setTimeout(endOffer, UNDO_MS / 2);
+        if (!holds.pointer && !holds.focus && offer.val && !broke.val) offerTimer = setTimeout(endOffer, UNDO_MS / 2);
     };
 
     // Escape: the draft is put back, so its failure goes, even while another write says saving…, and a commit
@@ -360,7 +380,7 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         failedBefore: (why) => settle("error", why),
         handlers,
         isBusy: () => saveLoops > 0,
-        undo: { offer, washed, refused, reason, run: undo, hold },
+        undo: { offer, broke, washed, refused, reason, run: undo, hold },
     };
 };
 
@@ -399,6 +419,7 @@ export const SaveState = ({ status, reason, undo = null, className = "" }) => {
                     status.val ? `save-state--${status.val}` : "",
                     said() ? "save-state--said" : "",
                     undo?.refused.val && status.val === "error" ? "save-state--refused" : "",
+                    undo?.broke.val ? "save-state--broke" : "",
                     className,
                 ]
                     .join(" ")
@@ -406,7 +427,7 @@ export const SaveState = ({ status, reason, undo = null, className = "" }) => {
         },
         // The words are the live status; Undo sits beside them so its name isn't read out as one.
         span({ class: "save-state__label", role: "status", title: () => (said() ? reason.val : "") }, () =>
-            said() ? reason.val : (LABEL[status.val] ?? "")
+            undo?.broke.val ? undo.broke.val : said() ? reason.val : (LABEL[status.val] ?? "")
         ),
         undo
             ? button(
@@ -414,7 +435,10 @@ export const SaveState = ({ status, reason, undo = null, className = "" }) => {
                       type: "button",
                       class: "btn-quiet btn-sm save-state__undo",
                       hidden: () => !undo.offer.val || status.val === "loading" || status.val === "error",
-                      title: "Put back the value from before this save",
+                      title: () =>
+                          [undo.broke.val, "Put back the value from before this save"].filter(Boolean).join(" "),
+                      // Drawn left of the button, which stays where it is.
+                      "data-broke": () => undo.broke.val,
                       // The promise is for tests; the browser ignores it.
                       onclick: async (event) => {
                           const { currentTarget: button, detail } = event ?? {};
@@ -439,11 +463,13 @@ export const SaveState = ({ status, reason, undo = null, className = "" }) => {
               )
             : null,
         span({ class: "save-state__mark", "aria-hidden": "true" }, () =>
-            status.val === "success"
-                ? Icons.Check({ class: "save-state__icon" })
-                : status.val === "error"
-                  ? Icons.Warning({ class: "save-state__icon" })
-                  : span()
+            undo?.broke.val
+                ? Icons.Warning({ class: "save-state__icon" })
+                : status.val === "success"
+                  ? Icons.Check({ class: "save-state__icon" })
+                  : status.val === "error"
+                    ? Icons.Warning({ class: "save-state__icon" })
+                    : span()
         )
     );
 };

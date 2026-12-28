@@ -21,6 +21,7 @@ import {
 } from "../../../services/changeLog.js";
 import { MOVED_PAGES } from "../../../menu/menuModel.js";
 import { formatNumber } from "../../../utils/numberFormat.js";
+import { brokenBy } from "../saveProblems.js";
 import { NO_CHARACTER, readCharacterInPlay, stillWrites, writeManyVerified } from "./accountShared.js";
 
 const shortValue = (value) => {
@@ -79,6 +80,15 @@ export const clearCaches = (paths) =>
 /** What an undo says when it landed but the game's cached totals weren't cleared, or the stats not worked out again. */
 export const TOTALS_NOT_CLEARED = "Undone. Totals may be off. Refresh.";
 const MAYBE_UNDONE = "No answer from the game. It may be undone.";
+/** What the Undo of `id` broke in the save, for its warning. It is done by then, so it waits this long at most. */
+const BROKE_WAIT_MS = 1000;
+const undoBroke = async (id) => {
+    let timer;
+    const late = new Promise((resolve) => (timer = setTimeout(resolve, BROKE_WAIT_MS, "")));
+    const words = await Promise.race([brokenBy(id, { undo: true }), late]);
+    clearTimeout(timer);
+    return words ? `${words} See Support.` : "";
+};
 /** A refusal that says nothing about the values: pressing Undo again may work (`again`). */
 const again = (reason) => Object.assign(new Error(reason), { again: true });
 const NOT_REACHED = "Couldn't undo. Try again.";
@@ -120,7 +130,7 @@ const isNumber = (value) =>
     typeof value === "number" || (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
 
 /**
- * Undo every entry of the action not undone yet. Resolves to the action (with `warning` when the cached totals
+ * Undo every entry of the action not undone yet. Resolves to the action (with `warning` when it broke something in the save, the cached totals
  * weren't cleared or the stats not worked out again: its entries are undone, so there is nothing to try again); rejects
  * with an Error whose message is the reason, short enough to show beside a field, marked `again` when the next press may
  * work. Nothing is written when a value changed since, so a
@@ -303,6 +313,8 @@ const undoNow = async (id, moved) => {
     reloadPlaceOf(action, after);
     lastUndone.val = { id, done: true };
     changesVersion.val++;
-    if (!cleared || after?.ok === false) return { ...action, warning: TOTALS_NOT_CLEARED };
-    return action;
+    const broke = writes.length ? await undoBroke(id) : "";
+    const totals = !cleared || after?.ok === false ? TOTALS_NOT_CLEARED : "";
+    if (broke) return { ...action, warning: `${broke}${totals.replace("Undone.", "")}` };
+    return totals ? { ...action, warning: totals } : action;
 };

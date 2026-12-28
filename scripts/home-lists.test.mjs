@@ -404,28 +404,49 @@ test("an unpin that fails after the pointer left keeps its row, and the failure 
 
 test("the save line shows only while the save has problems, never under the pointer, and Fix opens Support", async () => {
     let problems = [];
-    router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems } }));
+    let total = 0;
+    router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems, total } }));
     const { Home } = await importRepo("src/ui/components/views/Home.js");
     const { VIEWS } = await importRepo("src/ui/state/constants.js");
     const connected = store.app.heartbeat;
     store.app.heartbeat = true;
     store.app.activeTab = VIEWS.HOME.id;
+    const onOpen = [];
+    const { addEventListener } = globalThis.window;
+    globalThis.window.addEventListener = (type, listener) => type === "focus" && onOpen.push(listener);
     const page = Home();
+    globalThis.window.addEventListener = addEventListener;
     const line = find(page, (node) => /home-save/.test(classOf(node)))[0];
     const lists = find(page, (node) => /\bhome-lists\b/.test(classOf(node)))[0];
     const shown = () => (line.attributes.hidden ? "" : text(line));
     const news = () => (store.app.saveBroken = !store.app.saveBroken);
     assert.equal(shown(), "");
-    problems = [{}, {}];
+    const outpost = (n) => ({
+        path: `RoyalMaps[${n - 1}][8]`,
+        place: { kind: "outpost", n, name: "Spore_Meadows" },
+        what: "is empty",
+        limit: "",
+        count: 1,
+    });
+    const research = { path: "Research[3]", place: null, what: "is NaN", limit: "", count: 1 };
+    problems = [outpost(2), research];
     lists.listeners.pointerenter();
     news();
     await new Promise((resolve) => setTimeout(resolve, 60));
     assert.equal(shown(), "", "nothing moves under the pointer");
     lists.listeners.pointerleave();
     await until(() => shown() === "Your save has 2 problemsFix", "the line");
-    problems = [{}];
-    news();
-    await until(() => shown() === "Your save has 1 problemFix", "one problem");
+    // Said again when the menu opens on Home, also with the check's own word the same: some damage comes later.
+    problems = [outpost(2), outpost(3), outpost(4)];
+    for (const listener of onOpen) listener();
+    await until(() => shown() === "3 outposts are brokenFix", "what is broken");
+    total = 9;
+    for (const listener of onOpen) listener();
+    await until(() => shown() === "3+ outposts are brokenFix", "more than the check lists");
+    total = 0;
+    problems = [research];
+    for (const listener of onOpen) listener();
+    await until(() => /^Research.*brokenFix$/.test(shown()), "one problem in Support's words");
     press(find(line, (node) => node.nodeName === "button")[0]);
     assert.equal(store.app.activeTab, VIEWS.SUPPORT.id);
     await new Promise((resolve) => setTimeout(resolve, 20)); // Home sees the player go
