@@ -115,7 +115,9 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
                 const now = run(p.path);
                 return now && now.list === asked.list && now.from <= asked.to && now.to >= asked.from;
             };
-            if (asked && check.problems.some(overlaps))
+            // Not all problems are listed: this one may only have moved past the end of the list.
+            const listed = check.problems.reduce((n, p) => n + p.count, 0);
+            if (check.total > listed || (asked && check.problems.some(overlaps)))
                 return res.status(409).json({ error: "Check changed. Try again." });
             // Gone already: the game or another window fixed it.
             return res.json({ ok: true, before: null, check });
