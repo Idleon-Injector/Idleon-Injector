@@ -186,6 +186,7 @@ test("a broken item amount is found in any shape, and fixed to 1 while its slot 
 test("the shadowban: the flag with the reasons that still hold, nothing while unban keeps it off", () => {
     const { cheatConfig } = state;
     const level = gga.Lv0[0];
+    const values = gga.PersonalValuesMap;
     try {
         cheatConfig.unban = false;
         gga.OptionsListAccount[26] = 1;
@@ -193,6 +194,12 @@ test("the shadowban: the flag with the reasons that still hold, nothing while un
         assert.deepEqual(checkSave().shadowban, { why: ["Level over 2999"] });
         gga.Lv0[0] = 10;
         assert.deepEqual(checkSave().shadowban, { why: [] });
+        // The game looks at all four stats, Strength (0) too.
+        for (let i = 0; i < 4; i++) {
+            gga.PersonalValuesMap = { h: { StatList: [0, 0, 0, 0].with(i, 2e9) } };
+            assert.deepEqual(checkSave().shadowban, { why: ["A stat over 1,000,000,000"] }, `stat ${i}`);
+        }
+        gga.PersonalValuesMap = values;
         cheatConfig.unban = true;
         assert.equal(checkSave().shadowban, null);
         cheatConfig.unban = false;
@@ -202,6 +209,7 @@ test("the shadowban: the flag with the reasons that still hold, nothing while un
         cheatConfig.unban = true;
         gga.OptionsListAccount[26] = 0;
         gga.Lv0[0] = level;
+        gga.PersonalValuesMap = values;
     }
 });
 
