@@ -24,6 +24,7 @@ import { listsFor, wordsOf } from "../../services/changeWords.js";
 import { SHOWN } from "./History.js";
 import { keyName, keysText, placeName } from "./saveKeyNames.js";
 import { beside, usePicked } from "./detailSide.js";
+import { changesVersion } from "../../services/changeLog.js";
 import { brokeWords } from "./saveProblems.js";
 import {
     CompareBody,
@@ -76,6 +77,7 @@ export const restoreCopy = async (copy, select) => {
             .filter((result) => result.ok || result.error === "Write mismatch")
             .map((result) => result.path.replace(/^gga\./, ""))
     );
+    changesVersion.val++; // a line about what a change broke looks again
     return { ...answer, warning: cleared ? null : "Restored. Totals may be off. Refresh." };
 };
 

@@ -20,11 +20,12 @@ import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 const { button, div, span } = van.tags;
 
 /** What is broken: the one problem as Support says it, several alike as "3 outposts are broken", else how many. */
-const saveLine = (problems) => {
+const saveLine = ({ problems, total }) => {
     if (!problems.length) return "";
     if (problems.length === 1) return problemWords(problems[0]).line;
-    const { text, count } = brokenThings(problems);
-    return text && count > 1 ? `${text} are broken` : `Your save has ${problems.length} problems`;
+    const more = total > problems.reduce((sum, problem) => sum + problem.count, 0);
+    const { text, count } = brokenThings(problems, more);
+    return text && count > 1 ? `${text} are broken` : `Your save has ${problems.length}${more ? "+" : ""} problems`;
 };
 
 /** One line while the account check finds something; Fix opens Support, which fixes it. `resting`: no pointer on Home. */
@@ -43,7 +44,7 @@ const SaveProblems = (resting) => {
         [asking, news] = [true, false];
         try {
             const { check } = await fetchAccountCheck();
-            if (read === reads) found.val = saveLine(check.problems);
+            if (read === reads) found.val = saveLine(check);
         } catch {
             // Support says why; Home keeps what it knew
         }

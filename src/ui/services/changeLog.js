@@ -126,7 +126,7 @@ const newAction = (label, kind, anchor = null) => {
 
 /** The newest action that saved something outside a field row ({ action }): Undo all is offered beside its control. */
 export const lastBulkAction = van.state(null);
-/** Goes up whenever the log changes (a save, an undo), so the History page knows to read it again. */
+/** Goes up whenever the log changes (a save, an undo), or a fix or a backup changed the save beside it, so the History page knows to read it again. */
 export const changesVersion = van.state(0);
 /** Goes up when a save is logged (not an undo, which asks its pages to reload): a page load that saw it go up reads again. */
 export let savesLogged = 0;

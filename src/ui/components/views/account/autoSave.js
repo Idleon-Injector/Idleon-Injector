@@ -109,9 +109,11 @@ export const useAutoSave = ({ prepare, capture = null, revert = null, successMs 
         if (!holds.pointer && !holds.focus) offerTimer = setTimeout(endOffer, UNDO_MS);
         void lookAtSave(action);
     };
+    let looks = 0;
     const lookAtSave = async (action) => {
+        const look = ++looks;
         const words = await brokenBy(action.id);
-        if (offer.val !== action || words === null || words === broke.val) return;
+        if (look !== looks || offer.val !== action || words === null || words === broke.val) return;
         // Put right somewhere else since (Support, the game itself).
         if (!words) return endOffer();
         clearTimeout(offerTimer);

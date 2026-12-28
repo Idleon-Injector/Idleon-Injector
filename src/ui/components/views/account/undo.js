@@ -314,7 +314,7 @@ const undoNow = async (id, moved) => {
     lastUndone.val = { id, done: true };
     changesVersion.val++;
     const broke = writes.length ? await undoBroke(id) : "";
-    if (broke) return { ...action, warning: broke };
-    if (!cleared || after?.ok === false) return { ...action, warning: TOTALS_NOT_CLEARED };
-    return action;
+    const totals = !cleared || after?.ok === false ? TOTALS_NOT_CLEARED : "";
+    if (broke) return { ...action, warning: `${broke}${totals.replace("Undone.", "")}` };
+    return totals ? { ...action, warning: totals } : action;
 };

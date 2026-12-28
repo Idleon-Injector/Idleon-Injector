@@ -209,10 +209,19 @@ const offer = (action, anchor) => {
      * where they would lie over the page's controls for as long as they stay.
      */
     const side = van.state("before");
+    let looks = 0;
     const lookAtSave = async () => {
         if (action.id === null || self.node.isConnected === false) return;
+        const look = ++looks;
         const words = await brokenBy(action.id);
-        if (state.val !== "offer" || self.node.isConnected === false || words === null || words === broke.val) return;
+        if (
+            look !== looks ||
+            state.val !== "offer" ||
+            self.node.isConnected === false ||
+            words === null ||
+            words === broke.val
+        )
+            return;
         // Put right somewhere else since (Support, the game itself).
         if (!words) return hide();
         const undoButton = self.node.querySelector?.("button");

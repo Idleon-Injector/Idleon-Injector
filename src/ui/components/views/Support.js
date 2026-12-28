@@ -16,6 +16,7 @@ import { copyToClipboard } from "../../utils/index.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 import { RowTitles } from "./account/components/AccountRow.js";
 import { Said, replay, useSaid } from "../inPlace.js";
+import { changesVersion } from "../../services/changeLog.js";
 import { clearCaches } from "./account/undo.js";
 import { CHARACTER_CHANGED, NO_CHARACTER } from "./account/accountShared.js";
 import { problemWords } from "./saveProblems.js";
@@ -119,6 +120,7 @@ const SaveCheck = () => {
             (still ? rowSaid(problem.path) : headSaid).say("failed", fixFailure(error));
         } finally {
             fixing.val = "";
+            changesVersion.val++; // a line about what a change broke looks again
         }
         // The re-read draws the rows again: focus goes back to the row's Fix when the row is still there (a failure),
         // or to the panel's title when it went. Focus the player moved elsewhere meanwhile stays there.

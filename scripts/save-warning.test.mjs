@@ -28,11 +28,11 @@ const slots = (from, to) => ({
 });
 /** A game whose save is `save.problems`; `save.fail` makes the check fail. */
 const fakeSave = () => {
-    const save = { problems: [], character: "Bobby", inPlay: true, extra: 0, fail: null, looks: 0 };
+    const save = { problems: [], character: "Bobby", inPlay: true, extra: 0, fail: null, hang: false };
     const gameBridge = {
         async callHelper(name) {
             assert.equal(name, "checkSave");
-            save.looks++;
+            if (save.hang) return new Promise(() => {});
             if (save.fail === "throw") throw new Error("The game closed.");
             if (save.fail) return { error: { text: "ReferenceError: checkSave is not defined" } };
             const problems = structuredClone(save.problems);
@@ -82,25 +82,70 @@ test("a second change while the first is still being looked at takes none of its
     const { save, watch } = fakeSave();
     const endA = watch.start("a");
     save.problems = [outpost(1)];
+    endA(); // its look is on the way
+    const endB = watch.start("b");
+    save.problems = [outpost(1), outpost(2)];
+    endB();
+    assert.deepEqual(paths(await watch.brokenBy("a")), ["RoyalMaps[0][8]"]);
+    assert.deepEqual(paths(await watch.brokenBy("b")), ["RoyalMaps[1][8]"]);
+});
+
+test("a change sent while another still runs gets no blame: the other's own steps may come after it", async () => {
+    const { save, watch, change } = fakeSave();
+    const endA = watch.start("a");
+    save.problems = [outpost(1)];
     const endB = watch.start("b");
     save.problems = [outpost(1), outpost(2)];
     endA();
     endB();
     assert.deepEqual(paths(await watch.brokenBy("a")), ["RoyalMaps[0][8]"]);
-    assert.deepEqual(paths(await watch.brokenBy("b")), ["RoyalMaps[1][8]"]);
+    assert.deepEqual(paths(await watch.brokenBy("b")), []);
     // A small write that isn't watched, sent before the change was over.
     const endC = watch.start("c");
-    watch.cut();
+    const endSmall = watch.start("small", { watched: false });
     save.problems = [outpost(1), outpost(2), outpost(3)];
     endC();
+    endSmall();
     assert.deepEqual(paths(await watch.brokenBy("c")), []);
+    assert.deepEqual(paths(await change("d", [outpost(1), outpost(2), outpost(3), outpost(4)])), ["RoyalMaps[3][8]"]);
 });
 
 test("an Undo isn't blamed for what was broken before its change, only for what it breaks itself", async () => {
-    const { save, change } = fakeSave();
+    const { save, watch, change } = fakeSave();
     save.problems = [outpost(1)];
     await change("a", []);
     assert.deepEqual(paths(await change("a", [outpost(1), outpost(2)], { undo: true })), ["RoyalMaps[1][8]"]);
+    // Nobody knows what was broken before this one.
+    save.fail = "missing";
+    const end = watch.start("b");
+    save.fail = null;
+    save.problems = [];
+    end();
+    assert.deepEqual(paths(await change("b", [outpost(1)], { undo: true })), []);
+});
+
+test("put right and broken again later is another's doing, and a cut list never says put right", async () => {
+    const { save, watch, change } = fakeSave();
+    await change("a", [outpost(1)]);
+    save.problems = [];
+    assert.deepEqual(paths(await watch.brokenBy("a")), []);
+    save.problems = [outpost(1)];
+    assert.deepEqual(paths(await watch.brokenBy("a")), []);
+    save.problems = [];
+    await change("b", [outpost(1)]);
+    Object.assign(save, { problems: [slots(1, 60)], extra: 1 });
+    assert.equal(await watch.brokenBy("b"), null, "the outpost may be the one that isn't listed");
+});
+
+test("a game that stops answering holds nobody up", async (t) => {
+    const { save, watch, change } = fakeSave();
+    await change("a", [outpost(1)]);
+    save.hang = true;
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const answer = watch.brokenBy("a");
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(3000);
+    assert.equal(await answer, null);
 });
 
 test("nobody is blamed when a check fails, the character changed, or the check can't list everything", async () => {
@@ -271,4 +316,62 @@ test("one value from a button counts too, and an Undo that breaks something itse
     const { warning } = await undoAction(id);
     runtime.evaluate = evaluate;
     assert.equal(warning, "Undo broke 2 vials. See Support.");
+});
+
+test("an Undo that breaks something and leaves the totals says both", async () => {
+    gga.CauldronInfo[4] = [...VIALS];
+    let id;
+    await withAction({ label: "Max all" }, (action) => {
+        ({ id } = action);
+        return writeManyVerified([{ path: "OptionsListAccount[670]", value: 13 }]);
+    });
+    const { runtime } = game;
+    const { evaluate } = runtime;
+    runtime.evaluate = async (options) => {
+        if (options.expression.startsWith("deleteGamePath(")) throw new Error("no");
+        const answer = await evaluate(options);
+        if (options.expression.startsWith("writeGamePaths(")) gga.CauldronInfo[4][1] = 20;
+        return answer;
+    };
+    const { warning } = await undoAction(id);
+    runtime.evaluate = evaluate;
+    assert.match(warning, /^Undo broke .+\. See Support\. Totals may be off\. Refresh\.$/);
+});
+
+test("an older answer never replaces a newer one", async () => {
+    gga.CauldronInfo[4] = [...VIALS];
+    const { changesVersion } = await importRepo("src/ui/services/changeLog.js");
+    const real = router.routes.GET.get("/api/changes/broken");
+    const asked = [];
+    router.routes.GET.set("/api/changes/broken", async (req, res) => {
+        const n = await new Promise((resolve) => asked.push(resolve));
+        res.json({ problems: Array.from({ length: n }, (_, i) => outpost(i + 1)), more: false });
+    });
+    const save = useAutoSave({
+        prepare: () => ({ write: () => writeVerified("CauldronInfo[4][0]", 7) }),
+    });
+    const button = control();
+    /** The looks asked for by now. */
+    const looks = async () => {
+        await settle();
+        assert.ok(asked.length);
+        return asked.splice(0);
+    };
+    const answerAll = async (list, n) => {
+        for (const answer of list) answer(n);
+        await settle();
+    };
+    const said = () => [save.undo.broke.val, button.line()];
+    await save.save({ closest: () => null });
+    await setVials(button, [8, 8, 8, 8]);
+    await answerAll(await looks(), 5);
+    assert.deepEqual(said(), ["This broke 5 outposts.", "This broke 5 outposts."]);
+    changesVersion.val++;
+    const older = await looks();
+    changesVersion.val++;
+    await answerAll(await looks(), 3);
+    assert.deepEqual(said(), ["This broke 3 outposts.", "This broke 3 outposts."]);
+    await answerAll(older, 4);
+    assert.deepEqual(said(), ["This broke 3 outposts.", "This broke 3 outposts."]);
+    router.routes.GET.set("/api/changes/broken", real);
 });

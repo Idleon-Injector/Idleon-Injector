@@ -119,7 +119,6 @@ export const brokeWords = ({ problems, more } = { problems: [] }, start = "This 
 
 /** What the logged change `id` (or its Undo) broke, as brokeWords says it; null when nobody knows. Never rejects. */
 export const brokenBy = (id, start) =>
-    fetchBroken(id).then(
-        (found) => brokeWords(found, start),
-        () => null
-    );
+    fetchBroken(id)
+        .then((found) => brokeWords(found, start))
+        .catch(() => null);

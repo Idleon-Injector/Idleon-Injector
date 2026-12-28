@@ -303,17 +303,18 @@ function createChangeLog(watch = null) {
                 settle = (landed) => settlePut(entries, landed);
             } else settle = noteUnlogged(writes);
             const id = change?.action.id ?? undo?.id;
-            const isBig = Boolean(undo) || change?.action.big === true || (change && writes.length > 1);
+            const isBig = Boolean(undo) || change?.action.big === true || (Boolean(change) && writes.length > 1);
             // Asked before the write is sent, so the game looks before it writes.
-            const endWatch = answer ? null : isBig ? watch?.start(id, { undo: Boolean(undo) }) : watch?.cut();
+            const endWatch = answer ? undefined : watch?.start(id, { undo: Boolean(undo), watched: isBig });
             const sent = { at: Infinity };
-            answer ??= send().then(async ({ status, body, landed, wrote = !landed }) => {
-                const done = wrote ? await finish(landed, stored, add) : {};
-                settle(landed);
-                for (const one of added) settlePut(one.entries, one.landed);
-                endWatch?.();
-                return { status, body: { ...body, ...done } };
-            });
+            answer ??= send()
+                .then(async ({ status, body, landed, wrote = !landed }) => {
+                    const done = wrote ? await finish(landed, stored, add) : {};
+                    settle(landed);
+                    for (const one of added) settlePut(one.entries, one.landed);
+                    return { status, body: { ...body, ...done } };
+                })
+                .finally(endWatch);
             sent.answer = answer.then((given) => {
                 sent.at = Date.now();
                 return given;

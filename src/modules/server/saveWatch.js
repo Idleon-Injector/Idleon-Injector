@@ -8,6 +8,8 @@ const { setSaveBroken } = require("./wsServer");
 
 // Changes remembered: as many as the change log keeps (routes/changes.js).
 const MAX_CHANGES = 300;
+// A game that stops answering holds nobody up: the restore of a backup waits for this answer.
+const ANSWER_MS = 3000;
 
 /** A check's problems one place each, by a name that stays the same from check to check: a run's ends move. */
 const byPlace = ({ problems }) => {
@@ -36,6 +38,7 @@ const byPlace = ({ problems }) => {
 function createSaveWatch(gameBridge) {
     // A change's id -> { had: the look before its first write, broke: the places it broke, who, compared: Promise }
     const changes = new Map();
+    let running = 0; // writes sent, or their own steps, that aren't over
     let endOpen = null; // ends the change being written now with the look it's given
 
     /** The save now: `{ who, places, cut }` (`cut`: more is broken than the check lists), or null. Never rejects. */
@@ -61,19 +64,42 @@ function createSaveWatch(gameBridge) {
 
     const compare = (change, had, before, after) => {
         // With more broken before than the check lists, a place that is listed now may be an old one.
-        if (!before || !after || before.who !== after.who || before.cut || had?.cut) return;
+        if (!had || !before || !after || before.who !== after.who || before.cut || had.cut) return;
         change.who = after.who;
         for (const [name, problem] of after.places)
-            if (!before.places.has(name) && !had?.places.has(name)) change.broke.set(name, problem);
+            if (!before.places.has(name) && !had.places.has(name)) change.broke.set(name, problem);
+    };
+
+    const stillBroken = async (change) => {
+        await change?.compared;
+        if (!change?.broke.size) return { problems: [], more: false };
+        const now = await look();
+        // Another character's values stand in the same places.
+        if (now?.who !== change.who) return null;
+        for (const name of [...change.broke.keys()]) {
+            if (now.places.has(name)) continue;
+            // Not listed isn't put right while the list is cut.
+            if (now.cut) return null;
+            // Put right: broken again later, it's something else's doing.
+            change.broke.delete(name);
+        }
+        return { problems: [...change.broke.values()], more: now.cut };
     };
 
     return {
         /**
-         * Call right before the write is sent. `undo`: it puts the change `id` back; what was broken before that change
+         * Call right before a write is sent, any write. One that isn't `watched` only ends the change before it: what it
+         * breaks isn't that one's. A change sent while another write still runs gets no blame at all, as the other's own
+         * steps (a stat update) may come after it. `undo`: it puts the change `id` back; what was broken before that change
          * isn't the Undo's doing either.
          * @returns {() => void} call once the write and its own steps are over
          */
-        start(id, { undo = false } = {}) {
+        start(id, { undo = false, watched = true } = {}) {
+            const alone = running++ === 0;
+            if (!watched) {
+                if (endOpen) end(look());
+                return () => void running--;
+            }
             const before = look();
             end(before);
             const known = changes.get(id);
@@ -84,31 +110,25 @@ function createSaveWatch(gameBridge) {
             const after = new Promise((resolve) => (endOpen = resolve));
             const mine = endOpen;
             change.compared = Promise.all([change.had, before, after, change.compared]).then(([had, was, is]) =>
-                compare(change, had, was, is)
+                alone ? compare(change, had, was, is) : null
             );
             return () => {
+                running--;
                 if (endOpen === mine) end(look());
             };
         },
 
-        /** Another write goes to the game: what it breaks isn't the running change's. */
-        cut() {
-            if (endOpen) end(look());
-        },
-
         /**
          * What the change `id` broke that is still broken: `{ problems, more }`, the check's own entries (`more`: beyond
-         * those it lists). Null when that can't be told now: the check failed, or another character is in play.
+         * those it lists). Null when that can't be told now: the check failed or lists too little, another character is in
+         * play, or the game doesn't answer in time.
          */
         async brokenBy(id) {
-            const change = changes.get(id);
-            await change?.compared;
-            if (!change?.broke.size) return { problems: [], more: false };
-            const now = await look();
-            // Another character's values stand in the same places.
-            if (now?.who !== change.who) return null;
-            const still = [...change.broke].filter(([name]) => now.places.has(name)).map(([, problem]) => problem);
-            return { problems: still, more: still.length > 0 && now.cut };
+            let timer;
+            const late = new Promise((resolve) => (timer = setTimeout(resolve, ANSWER_MS, null)));
+            const found = await Promise.race([stillBroken(changes.get(id)), late]);
+            clearTimeout(timer);
+            return found;
         },
     };
 }

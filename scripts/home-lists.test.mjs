@@ -404,7 +404,8 @@ test("an unpin that fails after the pointer left keeps its row, and the failure 
 
 test("the save line shows only while the save has problems, never under the pointer, and Fix opens Support", async () => {
     let problems = [];
-    router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems } }));
+    let total = 0;
+    router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems, total } }));
     const { Home } = await importRepo("src/ui/components/views/Home.js");
     const { VIEWS } = await importRepo("src/ui/state/constants.js");
     const connected = store.app.heartbeat;
@@ -439,6 +440,10 @@ test("the save line shows only while the save has problems, never under the poin
     problems = [outpost(2), outpost(3), outpost(4)];
     for (const listener of onOpen) listener();
     await until(() => shown() === "3 outposts are brokenFix", "what is broken");
+    total = 9;
+    for (const listener of onOpen) listener();
+    await until(() => shown() === "3+ outposts are brokenFix", "more than the check lists");
+    total = 0;
     problems = [research];
     for (const listener of onOpen) listener();
     await until(() => /^Research.*brokenFix$/.test(shown()), "one problem in Support's words");
