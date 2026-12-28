@@ -22,7 +22,8 @@ import { isFramed, isSmall } from "../../../windowSize.js";
 import { buildNodes, joinClasses, resolveValue } from "../accountShared.js";
 import { ANSWER_AFTER, ignoreHeldKey, isMaybeSaved, isMaybeUndone } from "../autoSave.js";
 import { AccountRow } from "./AccountRow.js";
-import { StateSwitch } from "./StateSwitch.js";
+import { announce } from "../../../inPlace.js";
+import { StateSwitch, useFlips } from "./StateSwitch.js";
 
 const { aside, button, div, h2, img, p, span, wbr } = van.tags;
 
@@ -234,6 +235,8 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
     const single = van.state(false);
     /** While on, a press on a tile turns its thing on or off (PressTile's `flip`) and opens nothing. */
     const choosing = van.state(false);
+    /** Once a circle was pressed, until the pointer or the keys leave the list. */
+    const flipping = van.state(false);
     /** Whether eight to a line leaves a tile too narrow for a long name in its full size. */
     const narrow = van.state(false);
     const tiles = new Map(); // id -> { node, picture, near, inView }
@@ -277,6 +280,9 @@ export const usePress = ({ want = () => {}, sideWidth = null, whose = null } = {
         sideWidth,
         single,
         choosing,
+        flipping,
+        /** While tiles are flipped one after another: what would come or go over them and move them away waits. */
+        still: () => choosing.val || flipping.val,
         /** Ends the choosing by the player's own press or key. */
         doneChoosing: () => (choosing.val = false),
         alone: () => single.val && !sheet.val,
@@ -373,8 +379,12 @@ const breakable = (name) =>
  * @param {() => boolean} [opts.hidden] while the game doesn't show it either (a dream cloud not reached yet)
  * @param {() => void} [opts.onPress] for a tile that is a switch itself, off while it is `bare` (a farm's plot, in or out): a
  *   press does this and opens nothing
- * @param {() => void} [opts.flip] turns it on or off while the player chooses (usePress' `choosing`): a tick in the
- *   picture's corner says which. One without it only stands there meanwhile
+ * @param {() => void} [opts.flip] turns it on or off: for a thing with one plain on and off that a second press takes
+ *   back, never for one with levels or whose switch leaves something else behind. A circle in the picture's corner does
+ *   it, there while the tile is pointed at or has the keys (PressSide's); while the player chooses (usePress'
+ *   `choosing`) it stands on every tile, and a press anywhere on one flips it. One without it only stands there meanwhile
+ * @param {() => boolean} [opts.on] what the circle says, where the picture's being clear isn't it (tileSwitch)
+ * @param {() => boolean} [opts.shut] whether it can't be flipped as it is now (no empty slot left): no circle then
  */
 export const PressTile = ({
     press,
@@ -392,10 +402,16 @@ export const PressTile = ({
     hidden = null,
     onPress = null,
     flip = null,
+    on = () => !bare(),
+    shut = () => false,
 }) => {
     const canChoose = Boolean(onPress || flip);
     const near = van.state(false);
     const called = () => (typeof name === "function" ? name() : name);
+    const flipHere = () => {
+        press.flipping.val = true;
+        return flip();
+    };
     // Away from the screen it keeps the picture it had, and paints what changed meanwhile when it comes near again: one
     // press on All to changes hundreds.
     let last = NOTHING;
@@ -413,7 +429,7 @@ export const PressTile = ({
                         failed() && "is-failed",
                         bare() && "is-bare"
                     ),
-                "aria-pressed": () => String(onPress || (flip && press.choosing.val) ? !bare() : press.open.val === id),
+                "aria-pressed": () => String(onPress || (flip && press.choosing.val) ? on() : press.open.val === id),
                 "aria-disabled": () => String(!canChoose && press.choosing.val),
                 "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
@@ -421,6 +437,7 @@ export const PressTile = ({
                 onclick: (e) => {
                     if (onPress) return onPress();
                     if (press.choosing.rawVal) return flip?.();
+                    if (e.target?.closest?.(".press-tile__tick")) return flipHere();
                     press.toggle(id);
                     // From the keyboard (a click no pointer made) the keys go on in what it opened.
                     if (e.detail === 0 && press.open.rawVal === id) press.enter?.();
@@ -430,7 +447,12 @@ export const PressTile = ({
                 { class: "press-tile__art", "aria-hidden": "true" },
                 drawn ?? img({ alt: "", src: () => (near.val ? (last = art()) : last) })
             ),
-            canChoose ? span({ class: "press-tile__tick" }, Icons.Check()) : null,
+            canChoose
+                ? span(
+                      { class: () => joinClasses("press-tile__tick", shut() ? "is-shut" : on() && "is-on") },
+                      Icons.Check()
+                  )
+                : null,
             span(
                 { class: "press-tile__name" },
                 () => breakable(called()),
@@ -444,12 +466,79 @@ export const PressTile = ({
     // What History calls it. One that draws itself is a mob, or says what it is ("sigil:3").
     const keyed = (own) => (own.includes(":") ? own : `mob:${own}`);
     const about = () => ({ name: called(), picture: drawn && picture ? keyed(picture) : pictureOf(art) });
-    const tile = { node, picture, near, about };
+    const tile = { node, picture, near, about, circle: flip && { called, on, shut, flip: flipHere } };
     press.tiles.set(id, tile);
     press.watch(node, tile);
     // The menu's search opens what it found.
     if (!onPress) node.addEventListener("searchfound", () => press.open.rawVal === id || press.toggle(id));
     return node;
+};
+
+/**
+ * PressTile's `flip`, `on` and `shut` for a thing whose switch stands on the right: the same `checked`, `failed`,
+ * `disabled` and `onFlip` as its PressSwitch there, so either one saves, waits and fails as the other does. `disabled`
+ * is for a moment (the page reads the game): a press does nothing then, and the circle stays where it is.
+ */
+export const tileSwitch = ({ thing, checked, failed, disabled = () => false, shut = () => false, onFlip }) => {
+    const { isOn, pending, ask } = useFlips({ checked, failed, onFlip });
+    const on = () => pending.val ?? isOn();
+    return {
+        on,
+        shut: () => pending.val === null && shut(),
+        flip: async () => {
+            if (disabled() || !(await ask(!on()))) return;
+            const reason = failedFlip(failed, isOn());
+            if (reason) announce(`${thing}: not saved, ${reason}`);
+        },
+    };
+};
+
+/**
+ * The circle of the tile that has the keys, as a switch of its own (a button holds no other): Tab goes from the tile to
+ * it, Enter and Space flip it, the arrows take it to the next tile. It lies over the circle the tile draws, which the
+ * pointer presses. `standBy(tile)` puts it there.
+ */
+const useCircle = () => {
+    let its = null; // the tile it stands by
+    let node = null;
+    const onArrow = (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || !/^(Arrow|Home$|End$)/.test(e.key)) return;
+        e.preventDefault();
+        its.node.focus();
+        its.node.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, bubbles: true, cancelable: true }));
+        // A tile without a circle keeps the keys itself.
+        if (its?.node === document.activeElement) node.focus({ preventScroll: true });
+    };
+    const circleOf = ({ node: tile, circle }) =>
+        button({
+            type: "button",
+            role: "switch",
+            class: "press-tile__switch",
+            "aria-label": circle.called,
+            "aria-checked": () => String(circle.on()),
+            hidden: circle.shut,
+            onkeydown: (e) => {
+                ignoreHeldKey(e);
+                onArrow(e);
+            },
+            onfocus: () => tile.setAttribute("data-on-circle", ""),
+            onblur: () => tile.removeAttribute("data-on-circle"),
+            onclick: circle.flip,
+        });
+    return {
+        standBy: (tile) => {
+            if (tile === its && node.isConnected) return;
+            node?.remove();
+            its = tile?.circle ? tile : null;
+            if (!its) return;
+            [node] = buildNodes(() => circleOf(tile));
+            // ponytail: placed once, so a window resized while the keys are on it leaves its ring behind until they move.
+            const drawn = tile.node.querySelector(".press-tile__tick");
+            node.style.left = `${tile.node.offsetLeft + drawn.offsetLeft + drawn.offsetWidth / 2}px`;
+            node.style.top = `${tile.node.offsetTop + drawn.offsetTop + drawn.offsetHeight / 2}px`;
+            tile.node.parentNode.insertBefore(node, tile.node.nextSibling);
+        },
+    };
 };
 
 /** The tiles' grid: arrow keys move in it, Tab reaches one of them. */
@@ -1013,10 +1102,19 @@ export const PressSide = ({ press, list, name, rest, detail, on = () => true }) 
         for (const other of press.tiles.values()) if (other.node.tabIndex === 0) other.node.tabIndex = -1;
         node.tabIndex = 0;
     };
+    const circle = useCircle();
     list.addEventListener("focusin", (e) => {
         const tile = e.target.closest?.(PRESSED);
-        if (tile) reach(tile);
+        if (!tile) return;
+        reach(tile);
+        circle.standBy([...press.tiles.values()].find(({ node }) => node === tile));
     });
+    list.addEventListener("pointerleave", () => (press.flipping.val = false));
+    list.addEventListener("focusout", (e) => {
+        if (e.relatedTarget && !list.contains(e.relatedTarget)) press.flipping.val = false;
+    });
+    // A finger points at nothing: after a tap no circle stays behind (press-page.css).
+    list.addEventListener("pointerover", (e) => list.toggleAttribute("data-pointed", e.pointerType !== "touch"));
     list.addEventListener("keydown", (e) => {
         if (e.target.closest?.(PRESSED)) moveByKeys(e, inOrder());
     });

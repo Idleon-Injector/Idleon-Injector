@@ -31,6 +31,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import {
@@ -211,6 +212,14 @@ const BribesTab = () => {
         const fits = (each) => Math.floor((room + 8) / (each + 16));
         return fits(LETTER[0]) && fits(SHORT) === fits(LETTER[0]) ? LETTER[0] : SHORT;
     };
+    /** Whether a bribe is paid: its picture's circle, and its switch on the right. */
+    const switchOf = (entry) => ({
+        thing: entry.name,
+        checked: () => owned(entry),
+        failed: states.get(entry.index).flip,
+        disabled: () => loading.val || Boolean(error.val),
+        onFlip: (on) => setBribe(entry, on),
+    });
     const letterTile = (entry) => {
         const { id, index, kind, name, bonus } = entry;
         // The mark on the letter says it is paid; without pictures, and for screen readers, words do.
@@ -224,6 +233,8 @@ const BribesTab = () => {
             search: bonus,
             failed: () => notSaved(failedFlip(states.get(index).flip, owned(entry))),
             bare: () => !owned(entry),
+            // Paying one that opens the next set, or one whose set is locked, isn't taken back by a second press.
+            ...(!entry.count && tileSwitch({ ...switchOf(entry), shut: () => statusOf(entry) === -1 })),
         });
     };
     const host = div();
@@ -262,18 +273,14 @@ const BribesTab = () => {
                 lines: [entry.bonus],
             }),
             PressSwitch({
+                ...switchOf(entry),
                 label: "Paid",
-                thing: entry.name,
                 note: () =>
                     entry.count
                         ? "Opens the next set. No coins spent."
                         : statusOf(entry) === -1
                           ? "Its set is still locked. No coins spent."
                           : "No coins spent.",
-                checked: () => owned(entry),
-                failed: states.get(entry.index).flip,
-                disabled: () => loading.val || Boolean(error.val),
-                onFlip: (on) => setBribe(entry, on),
             })
         );
     };

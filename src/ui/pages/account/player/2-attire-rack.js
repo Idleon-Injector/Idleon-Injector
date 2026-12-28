@@ -55,6 +55,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import { TabbedList, ToolsTray } from "../../../components/views/account/tabShared.js";
@@ -373,6 +374,15 @@ const AttireRackPage = () => {
         return ids.length === 1 ? outfits.val.find(({ id }) => id === ids[0]).name : `the ${ids.length} chosen`;
     };
 
+    /** Whether an outfit gives its bonuses: its picture's circle, and its switch on the right. */
+    const switchOf = ({ id, name }) => ({
+        thing: name,
+        checked: () => isGiven(id),
+        disabled: () => loading.val,
+        failed: flipOf(id),
+        onFlip: (on) => flipOutfit(id, on),
+    });
+
     // An outfit in the grid: the first thing it gives under its name.
     const renderOutfit = (outfit) => {
         const gives = [...outfit.bonuses.map(itemBonusText), ...statLines(outfit)];
@@ -391,6 +401,11 @@ const AttireRackPage = () => {
             failed: () =>
                 notSaved(failedFlip(flipOf(outfit.id), isGiven(outfit.id)), enabled.val ? "Not saved" : "Not given"),
             bare: () => !isGiven(outfit.id),
+            // While none is given and others wait, one press would give them all: Turn on, on the right, says so.
+            ...tileSwitch({
+                ...switchOf(outfit),
+                shut: () => !enabled.val && [...chosen.val].some((id) => id !== outfit.id),
+            }),
         });
     };
 
@@ -422,8 +437,8 @@ const AttireRackPage = () => {
                 ],
             }),
             PressSwitch({
+                ...switchOf(outfit),
                 label: "Give its bonuses",
-                thing: outfit.name,
                 note: () => {
                     // Worn, the game gives its bonuses itself, whatever the menu does.
                     if (wornNow() === outfit.id) return `${current.val} wears it now.`;
@@ -431,10 +446,6 @@ const AttireRackPage = () => {
                     return "As if worn. Not in dungeons.";
                 },
                 action: turn,
-                checked: () => isGiven(outfit.id),
-                disabled: () => loading.val,
-                failed: flipOf(outfit.id),
-                onFlip: (on) => flipOutfit(outfit.id, on),
             })
         );
     };

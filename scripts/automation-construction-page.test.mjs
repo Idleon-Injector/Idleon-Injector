@@ -1,7 +1,6 @@
 // World 3 › Construction › Automation (#92) on the fake game: Construction's switch, the build queue beside the title,
 // and a row per building in the menu's three rows of nine, each with its bonus, build line, level, next cost, a
-// stop-at, "Save for it" and a switch. A change saves cheatConfig.automation.construction (a plain list); switching a building on switches
-// Construction on; the tab reads the game again after every save.
+// stop-at, "Save for it" and a switch. A change saves cheatConfig.automation.construction (a plain list); the tab reads the game again after every save.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -51,12 +50,13 @@ test("a small salt cost shows whole, rounded up like the game", async () => {
     }
 });
 
-test("switching a building on saves it and turns Construction on, now and at start", async () => {
+test("switching a building on saves it and leaves Construction off; its own switch starts it", async () => {
     await kit.flip(await row("Talent Book Library"), true);
     assert.deepEqual(sent("construction"), [{ id: "1", on: true }]);
     assert.deepEqual(fileSent("construction"), [{ id: "1", on: true }]);
-    assert.equal(kit.running("automation construction"), true);
-    assert.deepEqual(kit.fake.startup, ["automation construction"]);
+    assert.deepEqual([kit.running("automation construction"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(tab, "Construction"), true);
+    assert.deepEqual([kit.running("automation construction"), kit.fake.startup], [true, ["automation construction"]]);
 });
 
 test("Save for it saves with the building, and off saves none", async () => {

@@ -30,6 +30,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     stackBox,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
@@ -194,6 +195,8 @@ const BallotMeritocracyPage = () => {
             search: bonus.text.val,
             failed: () => notSaved(failedFlip(bonus.failed, isOn(bonus))),
             bare: () => !counts(bonus),
+            // While the cheat is off none counts, on or not: the right side says so, with the way back.
+            ...tileSwitch({ ...switchOf(bonus), shut: () => main.val?.on === false }),
         });
 
     let signature = "";
@@ -309,10 +312,24 @@ const BallotMeritocracyPage = () => {
         }
     };
 
+    /** Whether a bonus counts every week: its picture's circle, and its switch on the right (`onLate`: useStillWaiting's). */
+    const switchOf = (bonus, onLate = null) => ({
+        thing: bonus.name,
+        checked: () => isOn(bonus),
+        failed: bonus.failed,
+        onFlip: async (on) => {
+            const saved = await useWriteStatus().run(() => picks.set(bonus.id, { on }, onLate));
+            bonus.fileLacks = Boolean(saved.error?.fileOnly);
+            if (saved.ok) written();
+            // Switching one on puts the cheat on too, now and at start.
+            if (saved.ok && on) bonus.refused.val = "";
+            return saved;
+        },
+    });
+
     // ---- A pressed bonus ----
     const detail = (id) => {
         const bonus = bonuses.get(id);
-        const write = useWriteStatus();
         const late = useStillWaiting();
         // While the cheat is off no bonus counts, whatever its own switch says: said here, with the way out beside it.
         const paused = () => Boolean(main.val) && main.val.on === false && !bonus.gives.val;
@@ -348,20 +365,10 @@ const BallotMeritocracyPage = () => {
                 : `${ALL} are off: nothing here counts.`;
         };
         const row = PressSwitch({
+            ...switchOf(bonus, late.onLate),
             label: COUNT,
-            thing: bonus.name,
             note,
             action: turnOn,
-            checked: () => isOn(bonus),
-            failed: bonus.failed,
-            onFlip: async (on) => {
-                const saved = await write.run(() => picks.set(id, { on }, late.onLate));
-                bonus.fileLacks = Boolean(saved.error?.fileOnly);
-                if (saved.ok) written();
-                // Switching one on puts the cheat on too, now and at start.
-                if (saved.ok && on) bonus.refused.val = "";
-                return saved;
-            },
         });
         const twin = [...bonuses.values()].find((other) => other !== bonus && other.text.val === bonus.text.val);
         return div(

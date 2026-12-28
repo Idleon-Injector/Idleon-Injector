@@ -1,7 +1,7 @@
 // Account › Clickers › Automation › Bubba (#92) on the fake game. Each upgrade row has its level, next cost, a stop-at,
 // "Save for it" and a switch; Bubba's switch row says what it is doing, and the saving % has its own row. A change saves
-// cheatConfig.automation.bubba (a plain list) or bubbaSaving to the game and the config file; switching an upgrade on
-// switches the Bubba automation on; the tab reads the game again after every save.
+// cheatConfig.automation.bubba (a plain list) or bubbaSaving to the game and the config file; the tab reads the
+// game again after every save.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -24,8 +24,6 @@ const meatLine = () => status(page, "Bubba");
 // The fake game has no character in a map, so a running automation says it waits for one (the game's own line; the
 // game-side tests cover "Saving for").
 const WAITING = "Waiting for a character to be in game";
-// Switched on by an upgrade's save, its row says so before the game's own line (#214).
-const BY_UPGRADE = `On, since an upgrade was switched on. ${WAITING}`;
 await until(() => kit.tile(pane(), "Grand Stone"), "the Bubba automation tab to load");
 // Bubba's tab open, so the title's stats are its meat.
 await byClass(page, "tabbed-list__tab")
@@ -65,14 +63,15 @@ test("small amounts show whole, like the game: a cost rounded up, the meat held 
     }
 });
 
-test("switching an upgrade on saves the list and switches Bubba on, now and at start, and its row says why", async () => {
+test("switching an upgrade on saves the list and leaves Bubba off; its own switch starts it", async () => {
     await kit.flip(await thing("Grand Stone"), true);
     assert.deepEqual(sent("bubba"), [{ id: "0", on: true }]);
     assert.deepEqual(fileSent("bubba"), [{ id: "0", on: true }]);
-    assert.equal(kit.running("automation bubba"), true);
-    assert.deepEqual(kit.fake.startup, ["automation bubba"]);
+    assert.deepEqual([kit.running("automation bubba"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(page, "Bubba"), true);
+    assert.deepEqual([kit.running("automation bubba"), kit.fake.startup], [true, ["automation bubba"]]);
     await until(
-        () => meatLine() === BY_UPGRADE,
+        () => meatLine() === WAITING,
         () => `the status to follow: ${meatLine()}`
     );
 });
@@ -85,7 +84,7 @@ test("Save for it saves on the item, and the status line follows after the save"
         { id: "1", on: true, save: true },
     ]);
     assert.equal(kit.saveSwitch(await thing("Tiny Tide")).attributes.checked, true);
-    assert.equal(meatLine(), BY_UPGRADE, "the switch row keeps the game's own line");
+    assert.equal(meatLine(), WAITING, "the switch row keeps the game's own line");
     await kit.flipSave(await thing("Tiny Tide"), false);
     assert.deepEqual(sent("bubba")[1], { id: "1", on: true }, "off leaves no save in the list");
     assert.equal(kit.saveSwitch(await thing("Tiny Tide")).attributes.checked, false);
@@ -108,9 +107,9 @@ test("a save the game refuses puts the switch back and says why at the row", asy
     assert.match(text(await thing("Royal Crown")), /the game is busy/);
 });
 
-test("switched off, the switch row says Off", async () => {
+test("switched off, the switch row says so and what is picked", async () => {
     await kit.flip(kit.row(page, "Bubba"), false);
-    await until(() => status(page, "Bubba") === "Off", "the switch row to say Off");
+    await until(() => meatLine() === "Off. 2 picked, turn it on to start.", meatLine);
 });
 
 test("Enable all switches every upgrade on in one save; Disable all asks in the tray and keeps Save for it", async () => {
@@ -118,7 +117,7 @@ test("Enable all switches every upgrade on in one save; Disable all asks in the 
     await kit.button(bubbaTools(), "Enable all").listeners.click({ preventDefault() {} });
     await kit.idle();
     assert.equal(sent("bubba").filter(({ on }) => on).length, 28);
-    assert.equal(kit.running("automation bubba"), true, "and Bubba with them");
+    assert.equal(kit.running("automation bubba"), false, "Bubba stays off");
     await kit.askAndConfirm(bubbaTools(), "Disable all", "Disable 28 Bubba upgrades?");
     assert.ok(sent("bubba").every(({ on }) => !on));
     assert.equal(sent("bubba").find(({ id }) => id === "1").save, true, "Save for it stays");

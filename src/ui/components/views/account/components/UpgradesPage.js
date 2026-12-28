@@ -59,6 +59,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     usePress,
 } from "./PressPage.js";
 import {
@@ -159,6 +160,7 @@ export const openedBy = ({ held, hold }, { id, path, label = "Unlocked", off = "
             off,
             is: () => now() >= need,
             note: () => (now() >= need ? "The ones after it go with it." : "The ones before it come with it."),
+            takesMore: true,
             write: (on) => (on ? upTo(need) : under(need)),
         }),
         flip: {
@@ -257,6 +259,7 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  *   `note(value, max)`: the tile's quiet line in place of its level; `mark()`: a word after the level ("×2");
  *   `on`: { label: "Unlocked", off: "Locked", path, value: boolean, held?: [off, on], note?, disabled?, write?(on) }; `is()`
  *     in `value`'s place where a number or a list says it (the 12th territory is open once 12 are): `write` moves that;
+ *     `takesMore`: a flip changes more than the same one back puts right, so its picture has no circle (PressTile's `flip`);
  *   `switches`: more switches, as PressSwitch takes them (without `thing`);
  *   `more()`: what only this page has, as nodes under its fields; `sideClass`: a class for what shows of it when pressed;
  *   `remove`: { label: "Remove", question, yes, write() } for one that can be taken away: a button that asks in its place.
@@ -487,6 +490,8 @@ export const UpgradesPage = ({
                     : thing.on
                       ? !onOf(thing).val
                       : !group.small && !(has(thing) && isUp(thing)),
+            // A level is changed on the right: only what is nothing but on or off has the circle.
+            ...(thing.on && !has(thing) && !thing.on.takesMore && tileSwitch(switchOf(thing))),
         });
         if (alive) {
             node.addEventListener("mouseenter", alive.play);
@@ -841,16 +846,22 @@ export const UpgradesPage = ({
         onOf(thing).val = on;
         void readGives();
     };
+    /** A thing's switch, for its picture's circle and its line on the right. */
+    const switchOf = (thing) => ({
+        thing: thing.full ?? thing.name,
+        disabled: () => Boolean(error.val),
+        shut: () => Boolean(thing.on.disabled?.(onOf(thing).val)),
+        checked: () => onOf(thing).val,
+        failed: flipOf(thing),
+        onFlip: (on) => useWriteStatus().run(() => writeOn(thing, on)),
+    });
     const onSwitch = (thing) => {
-        const write = useWriteStatus();
+        const { shut, ...own } = switchOf(thing);
         return PressSwitch({
+            ...own,
             label: thing.on.label,
-            thing: thing.full ?? thing.name,
             note: thing.on.note,
-            disabled: () => Boolean(error.val) || Boolean(thing.on.disabled?.(onOf(thing).val)),
-            checked: () => onOf(thing).val,
-            failed: flipOf(thing),
-            onFlip: (on) => write.run(() => writeOn(thing, on)),
+            disabled: () => own.disabled() || shut(),
         });
     };
     const removeOf = ({ remove }) => {

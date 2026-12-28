@@ -96,9 +96,8 @@ const GamingAutomationTab = () => {
         },
     });
     const [automation, loop] = tab.entries;
-    // Switching an upgrade on switches Gaming on too (now and at start), in the same save; after every save the tab
-    // reads the game again.
-    const picks = createAutomationPicks("gaming", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave });
+    // After every save the tab reads the game again.
+    const picks = createAutomationPicks("gaming", { entry: automation, afterSave: tab.afterSave });
     const settingOf = ([key]) => [key, createAutomationSetting(key, { afterSave: tab.afterSave })];
     const saving = createAutomationSetting("gamingSaving", { afterSave: tab.afterSave });
     const switches = new Map(SWITCHES.map(settingOf));
@@ -127,8 +126,6 @@ const GamingAutomationTab = () => {
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, bought().map(({ id }) => id)]],
-        // With every upgrade on it still has work while Gaming is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: WORDS,
         waiting: tab.waiting,
         loading: () => tab.loading.val,

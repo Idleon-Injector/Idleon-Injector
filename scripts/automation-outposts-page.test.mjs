@@ -1,6 +1,6 @@
 // Automation › Outposts (#767) on the fake game: the resource nodes, on from the start, with what is left of each world's,
 // and the three outpost upgrades with their levels across the outposts, a stop-at, "Save for it" and a switch. A change
-// saves cheatConfig.automation.outposts (a plain list) and switches Outposts on.
+// saves cheatConfig.automation.outposts (a plain list).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -14,7 +14,7 @@ const row = (name) => kit.thing(tab, name);
 await until(() => kit.tile(tab, "Resource nodes"), "the page to load");
 
 test("the page shows the outposts, their points, the nodes left and each upgrade's levels", async () => {
-    assert.equal(status(tab, "Outposts"), "Off");
+    assert.equal(status(tab, "Outposts"), "Off. 1 picked, turn it on to start.");
     assert.match(text(tab), /4\s*outposts/);
     assert.match(text(tab), /4\s*points left/);
     assert.match(
@@ -27,10 +27,8 @@ test("the page shows the outposts, their points, the nodes left and each upgrade
     assert.equal(note(tab, "Expanded Barracks"), "Off", "points are only spent when asked");
 });
 
-test("a switch, a stop-at and Save for it save on the upgrade, and the first one switches Outposts on", async () => {
+test("a switch, a stop-at and Save for it save on the upgrade, and spend nothing while Outposts is off", async () => {
     await kit.flip(await row("Expanded Barracks"), true);
-    assert.equal(kit.running("automation outposts"), true);
-    assert.deepEqual(kit.fake.startup, ["automation outposts"]);
     await kit.type(await row("Expanded Barracks"), "6");
     await kit.flipSave(await row("Expanded Barracks"), true);
     assert.deepEqual(
@@ -39,6 +37,7 @@ test("a switch, a stop-at and Save for it save on the upgrade, and the first one
     );
     assert.equal(sent("outposts").find(({ id }) => id === "collect").on, true, "the nodes stay on");
     await until(() => note(tab, "Expanded Barracks") === "Lv 2 to 3", "the tile to say its levels");
+    assert.deepEqual([kit.running("automation outposts"), kit.fake.startup], [false, []]);
 });
 
 // Live test of the new pages: "Settings" opened an empty sheet where the page is narrow.

@@ -61,13 +61,10 @@ const ShopsPage = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an item on switches Shops on too (now and at start), in the item's own save step, so buying starts
-    // at once; after every save the page reads the game again.
+    // After every save the page reads the game again.
     const picks = createAutomationPicks("shops", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "an item",
     });
     const things = pickThings({ picks, tab, stopAt: "Stop at" });
 
@@ -103,8 +100,6 @@ const ShopsPage = () => {
     // Enable all and Disable all cover the open world's items (Lumi's pick, like every other page's tools).
     const bulk = usePicksBulk({
         targets: () => [[things.picks, shown().map(({ id }) => id)]],
-        // With every item on it still has work while Shops is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: () => [`shop item in World ${activeWorld.val}`, `shop items in World ${activeWorld.val}`],
         waiting: tab.waiting,
         loading: () => tab.loading.val,

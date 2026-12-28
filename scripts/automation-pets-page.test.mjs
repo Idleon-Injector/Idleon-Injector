@@ -1,5 +1,5 @@
 // Automation › Pets on the fake game: the automation's switch, whose line says what it is doing as the Overview does
-// (Off while off, the next free pull while it waits for the timer); then the free pet's switch and its box (the current
+// (what is picked while off, the next free pull while it waits for the timer); then the free pet's switch and its box (the current
 // set or Legacy), saved in cheatConfig.automation.pets. An old config's event wish entry is neither shown nor in the way.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -41,7 +41,7 @@ test("the automation's switch, off at first and saying Off; then the free pet, a
     assert.equal(byClass(await freePet(), "step-picker").length, 1, "the free pet has the box pick");
     assert.equal(byClass(tab, "number-input").length, 0, "no stop-at");
     assert.equal(kit.running("automation pets"), false);
-    assert.equal(status(tab, "Pets"), "Off");
+    assert.equal(status(tab, "Pets"), "Off. 1 picked, turn it on to start.");
     assert.equal(kit.button(tab, "Enable all"), undefined, "nothing to enable but the switch");
 });
 
@@ -53,7 +53,7 @@ test("switching it on runs the automation and shows its status; off stops it", a
     await kit.flip(kit.row(tab, "Pets"), false);
     assert.deepEqual(kit.commands.at(-1), ["automation pets", false]);
     assert.equal(kit.running("automation pets"), false);
-    await until(() => status(tab, "Pets") === "Off", "Off again");
+    await until(() => /^Off\./.test(status(tab, "Pets")), "Off again");
 });
 
 test("it's in the Automation section in World 1's place, and on the Overview", async () => {
@@ -97,7 +97,7 @@ test("a box pick the game keeps waiting says so at the pick, though the free pet
     await kit.choose(await freePet(), "box", 0);
 });
 
-test("the free pet has its own switch; switching it on switches Pets on too", async () => {
+test("the free pet has its own switch; switching it on leaves Pets off, which is said once", async () => {
     assert.equal(kit.running("automation pets"), false);
     await kit.flip(await pullIt(), false);
     // Off is left out of the list, as on the other automation pages; the old wish entry rides along untouched.
@@ -107,5 +107,7 @@ test("the free pet has its own switch; switching it on switches Pets on too", as
     );
     await kit.flip(await pullIt(), true);
     assert.equal(kit.sent("pets").find(({ id }) => id === "daily").on, true);
-    assert.equal(kit.running("automation pets"), true);
+    assert.deepEqual([kit.running("automation pets"), kit.fake.startup], [false, []]);
+    assert.equal(status(tab, "Pets"), "Off. 1 picked, turn it on to start.");
+    assert.doesNotMatch(text(await pullIt()), /is off/, "Pets' own switch stands right over it");
 });
