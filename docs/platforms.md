@@ -1,7 +1,7 @@
 # Platform setup
 
-Choose Steam or Web during first-run setup. Use the Config editor or your personal override file to change
-the target later, then restart the injector.
+Choose Steam or Web during first-run setup. To change the target later, use Settings › Where you play in
+the menu or `config.custom.js`, then restart the injector.
 
 | Platform | Target                       |
 | -------- | ---------------------------- |
@@ -11,12 +11,12 @@ the target later, then restart the injector.
 
 ## Steam
 
-Install Idleon and keep Steam running. If the Windows game location is not detected, set its executable path in your personal override file. On Linux, follow the terminal's manual launch instructions when automatic launch fails.
+Install Idleon and keep Steam running. If the Windows game location is not detected, set `gameExePath` in `config.custom.js`. On Linux, follow the terminal's manual launch instructions when automatic launch fails.
 
 ## Web
 
-Install a Chromium-based browser and configure the Idleon web URL. If browser detection fails, set the browser
-executable path explicitly. A dedicated profile keeps this session separate from ordinary browsing.
+Install a Chromium-based browser and configure the Idleon web URL. If browser detection fails, pick the browser
+in the menu under Settings › More › Which browser. A dedicated profile keeps this session separate from ordinary browsing.
 
 ## Troubleshooting
 
