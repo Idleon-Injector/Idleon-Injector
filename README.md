@@ -8,6 +8,9 @@ browser and inside the game.
 In the menu, most pages show the game's own pictures. They come from your own game and aren't part of this project, so
 the two pages here have none.
 
+On a phone, or without installing anything? The [Idleon Editor](https://idleon-editor.com) changes your save in the
+browser ([its code](https://github.com/Idleon-Injector/idleon-editor)).
+
 ## What it can do
 
 - Change almost anything on your account: stamps, cards, bubbles, cooking, farming and much more, with a page for each part of the game and the game's own pictures.
@@ -62,11 +65,9 @@ Steam works on Windows, and on Linux through Proton. On a Mac, use web. More in 
 ## Questions and problems
 
 Something broke? Open **Support** in the menu. It checks your save and fixes many broken values with one click. Still
-broken? Press **Copy report** there and paste it on Discord.
+broken? Press **Copy report** there and paste it on [Discord](https://discord.gg/ySH2Rfk7SN), or [open an issue](https://github.com/Idleon-Injector/Idleon-Injector/issues/new/choose).
 
-Ask on Discord: [https://discord.gg/ySH2Rfk7SN](https://discord.gg/ySH2Rfk7SN)
-
-Something broke? Tell us on Discord or [open an issue](https://github.com/Idleon-Injector/Idleon-Injector/issues/new/choose).
+Questions go on Discord too.
 
 ## Helping out
 
