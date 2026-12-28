@@ -14,7 +14,7 @@ import { definePage } from "../../../menu/menuModel.js";
 import { gga, readCList, readComputed, readComputedMany } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
-import { bonusText, cleanName, linesOf, toInt } from "../../../components/views/account/accountShared.js";
+import { GODS_LIMIT, bonusText, cleanName, linesOf, toInt } from "../../../components/views/account/accountShared.js";
 
 const BLESSING_START = 28;
 const GOD_COUNT = 10;
@@ -50,7 +50,13 @@ const read = async ({ held }) => {
                     lines: ["Past 10 it counts your God Rank."],
                     note: (count) => (count > GOD_COUNT ? `10 · Rank ${count - GOD_COUNT}` : `${count} of 10`),
                     fields: [
-                        { key: COUNT, label: "Gods", path: "Divinity[25]", value: toInt(divinity[25], { min: 0 }) },
+                        {
+                            key: COUNT,
+                            label: "Gods",
+                            path: "Divinity[25]",
+                            value: toInt(divinity[25], { min: 0 }),
+                            limit: GODS_LIMIT,
+                        },
                     ],
                 },
             ],

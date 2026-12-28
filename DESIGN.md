@@ -79,7 +79,8 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Set all:** every list with a line without a max has Set all in its tray (`SetAllTool`, the one tool all pages
   use); a list where every line has a max keeps only Max all. The typed number goes to every line. When some line's
   max is lower, the tray asks first, "Stop at max" or "Go past"; when the number would lower a line, it asks first
-  too, and one question covers both. Otherwise it runs on one press and every line shows the number after; an empty
+  too, and one question covers both. Where the game can't go past a max (a vial over 13 breaks its window), "Go past" isn't
+  offered. Otherwise it runs on one press and every line shows the number after; an empty
   field is refused, never written as 0, and a number one line can't hold stops it before anything is written. A
   table's column counts as lines too: a column without a max needs Set all, a capped one counts as capped lines. A page of unrelated single numbers (Emperor) isn't a list, so it has
   no Set all. A table's Set all sets its Level column (a pet's DNA), never the quiet progress columns (EXP, Charge,
@@ -409,9 +410,10 @@ switches, picking the first option each time.
   rises as it is levelled, so Stamps shows the level alone, with no note.
 - **A state is a plain word before the field:** Equipped, Locked, Complete, Owned, in normal case, muted, with no box
   and no colour of its own. It steps aside while the row is saving and while Undo shows there.
-- **Undo never ends in a dead button.** An amount that runs on by itself (Meat Slices, feathers: `RUNS_ON` in undo.js names each) has moved on by the time
+- **Undo never ends in a dead button.** An amount that runs on by itself (Meat Slices, feathers: `RUNS_ON` and `RUNS_ON_LISTS` in undo.js name each) has moved on by the time
   Undo is pressed: the button then asks "Put 1.2M back?" where it stands, and the next press does it. In History the
-  line says what it is now and asks for a second press. Anything else that changed since is still refused, with why.
+  line says what it is now and asks for a second press. A bulk action asks once for all
+  of them ("3 went on. Put the old ones back?"); what was only saved along (a level's EXP) never asks. Anything else that changed since is still refused, with why.
 - **A choice that waits while its cheat is off is not shown as on** (Ballot, Attire Rack): it says that none is given, with
   "Turn on" on the same line, and an outfit switched on joins the ones chosen before.
 - **Sections** are a plain heading a step larger than the rows, with the rows straight under it. The heading's row can carry the section's own controls (Set all) on the right.

@@ -19,6 +19,7 @@
 import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { gga, readGgaMany } from "../../../../services/api.js";
+import { captureGesture } from "../../../../services/changeLog.js";
 import { countWord, tellPath } from "../../../../services/changeWords.js";
 import { art, artReady, loadArt, NOTHING } from "../../../../services/gamePictures.js";
 import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
@@ -27,6 +28,7 @@ import {
     bonusText,
     buildNodes,
     getOrCreateState,
+    isOverLimit,
     joinClasses,
     largeFormatter,
     largeParser,
@@ -273,7 +275,8 @@ const choiceBox = (n) => (n < 3 ? [96, 66] : n === 3 ? [84, 66] : n === 4 ? [66,
  * what it counts as while the game has no place for it yet (a crop never held: 0), so Undo can put it back, `steps`
  * ([{ value, label }]) for a pick out of a few in a number's place, `write` saves it when it takes more than its path (it
  * runs in turn with the page's other saves, and resolves to the value). A `max` or `min` that depends on what the page holds
- * is a function. `still`: what the game must still hold for it to save ([{ path, value }], the item in a slot).
+ * is a function. `spends`: the key of the thing's number the game raises this one from by itself (a level from its EXP).
+ * `still`: what the game must still hold for it to save ([{ path, value }], the item in a slot).
  */
 export const UpgradesPage = ({
     title,
@@ -739,10 +742,32 @@ export const UpgradesPage = ({
           });
 
     // ---- A pressed one ----
+    // A level that goes down goes up again by itself as long as its EXP is enough: that EXP is saved along as the game has
+    // it, so Undo puts back what the game spent. `write` gets those writes by the level's path, and starts at once with none.
+    const withSpent = async (steps, write) => {
+        const lowered = steps.filter(({ thing, field, value }) => field.spends && value < valueOf(thing, field).val);
+        if (!lowered.length) return write(new Map());
+        const inGesture = captureGesture();
+        const paths = lowered.map(({ thing, field }) => thing.fields.find(({ key }) => key === field.spends).path);
+        const reads = await readGgaMany(paths);
+        const spent = new Map(
+            lowered.flatMap(({ field }, i) => {
+                const { ok, value } = reads[i];
+                return ok && typeof value === "number"
+                    ? [[field.path, { path: paths[i], value, says: { beside: true } }]]
+                    : [];
+            })
+        );
+        return inGesture(() => write(spent));
+    };
     // In turn with the page's other saves: the game ends on the last one, and a tool for all starts from what this one left.
     const save = async (thing, field, next) => {
         const saved = await inTurn(async () => {
-            const write = async () => {
+            const write = async (spent) => {
+                if (spent.size) {
+                    await writeManyVerified([{ path: field.path, value: next }, ...spent.values()]);
+                    return next;
+                }
                 if (field.missing === undefined)
                     return writeVerified(field.path, next, { still: field.still }).catch((error) => {
                         throw error.changedSince ? new Error("It changed in the game. Refresh.") : error;
@@ -750,7 +775,7 @@ export const UpgradesPage = ({
                 await writeManyVerified([{ path: field.path, value: next, missing: field.missing }]);
                 return next;
             };
-            const value = await (field.write ? field.write(next) : write());
+            const value = await (field.write ? field.write(next) : withSpent([{ thing, field, value: next }], write));
             if (!value?.cancelled) valueOf(thing, field).val = value;
             return value;
         });
@@ -819,7 +844,8 @@ export const UpgradesPage = ({
                     : null,
                 normalize: (raw) => {
                     const next = parse(raw, true);
-                    if (next > (field.limit ?? Infinity)) throw new Error(`max ${field.limit}`);
+                    if (isOverLimit(next, field.limit, valueOf(thing, field).val))
+                        throw new Error(`max ${field.limit}`);
                     return next;
                 },
                 inputMode: field.running ? "float" : "int",
@@ -952,16 +978,19 @@ export const UpgradesPage = ({
     // after another; the others in one write. `planned()` is asked once its turn comes.
     const writeInTurn = (planned) => inTurn(() => writeLines(planned()));
     const writeLines = async (plan) => {
-        await runBulkSet({
-            entries: plan.filter(({ line }) => line.path),
-            getTargetValue: ({ value }) => value,
-            getValueState: ({ line }) => line.valueState,
-            // `missing`: what a value the game has no place for yet counts as, so Undo knows what to put back.
-            getWrites: ({ entry: { line }, currentValue, targetValue }) =>
-                Number(currentValue) === targetValue
-                    ? []
-                    : { path: line.path, value: targetValue, missing: line.field.missing },
-        });
+        const steps = plan.map(({ line: { thing, field }, value }) => ({ thing, field, value }));
+        await withSpent(steps, (spent) =>
+            runBulkSet({
+                entries: plan.filter(({ line }) => line.path),
+                getTargetValue: ({ value }) => value,
+                getValueState: ({ line }) => line.valueState,
+                // `missing`: what a value the game has no place for yet counts as, so Undo knows what to put back.
+                getWrites: ({ entry: { line }, currentValue, targetValue }) =>
+                    Number(currentValue) === targetValue
+                        ? []
+                        : [{ path: line.path, value: targetValue, missing: line.field.missing }, spent.get(line.path)],
+            })
+        );
         let failed = null;
         for (const { line, value } of plan.filter(({ line }) => !line.path)) {
             const before = line.valueState.val;

@@ -18,6 +18,7 @@ import { gga, readCList, readGgaMany } from "../../../services/api.js";
 import { art, loadArt } from "../../../services/gamePictures.js";
 import { PagePicture } from "../../../components/PagePicture.js";
 import { toIndexedArray } from "../../../utils/index.js";
+import { formatNumber } from "../../../utils/numberFormat.js";
 import { EditableNumberRow } from "../../../components/views/account/EditableNumberRow.js";
 import { useAccountLoad } from "../../../components/views/account/accountLoadPolicy.js";
 import {
@@ -40,9 +41,12 @@ import {
 } from "../../../components/views/account/components/PressParts.js";
 import { shownBySearch } from "../../../menu/pageSearch.js";
 import {
+    GODS_LIMIT,
+    ORION_LIMIT,
     adjustFormattedIntInput,
     cleanName,
     getOrCreateState,
+    isOverLimit,
     largeFormatter,
     largeParser,
     resolveNumberInput,
@@ -90,6 +94,7 @@ const roundedOption = (index) => ({
 });
 const divinityMinusTenOption = () => ({
     path: "Divinity[25]",
+    limit: GODS_LIMIT - 10,
     shown: (kept) => Math.max(0, kept - 10),
     normalize: (value) => Math.max(0, value),
     toWrite: (value) => value + 10,
@@ -130,7 +135,7 @@ const TOME_EDITORS = new Map([
     [67, powerOfTwoOption(219)],
     [78, directOption(221)],
     [79, directOption(222)],
-    [85, directOption(262)],
+    [85, { ...directOption(262), limit: ORION_LIMIT }],
     [86, directOption(279)],
     [90, directOption(356)],
     [94, roundedClampedPlusOneOption(353)],
@@ -247,7 +252,7 @@ const buildTomeEntries = (rawValues, rawTomeRows, rawOrder, kept = new Map()) =>
     });
 };
 
-const normalizeEditableValue = (rawValue, editor) => {
+const normalizeEditableValue = (rawValue, editor, held) => {
     const normalized = resolveNumberInput(rawValue, {
         formatted: true,
         float: true,
@@ -255,6 +260,7 @@ const normalizeEditableValue = (rawValue, editor) => {
         fallback: null,
     });
     if (normalized === null || normalized === undefined || Number.isNaN(normalized)) return null;
+    if (isOverLimit(normalized, editor.limit, held)) throw new Error(`max ${formatNumber(editor.limit)}`);
     return typeof editor.normalize === "function" ? editor.normalize(normalized) : normalized;
 };
 
@@ -321,12 +327,15 @@ const TomeTab = () => {
         const row = EditableNumberRow({
             valueState: stateOf(entry),
             failure: failures.of(key),
-            normalize: (rawValue) => normalizeEditableValue(rawValue, editor),
+            normalize: (rawValue) => normalizeEditableValue(rawValue, editor, stateOf(entry).val),
             write: (nextValue) => writeEditableValue(entry, nextValue),
             renderInfo: () => span({ class: "press-field__word" }, "Record"),
             rowClass: "press-values press-field",
             more: false,
-            adjustInput: (rawValue, delta, currentValue) => adjustFormattedIntInput(rawValue, delta, currentValue ?? 0),
+            adjustInput: (rawValue, delta, currentValue) =>
+                adjustFormattedIntInput(rawValue, delta, currentValue ?? 0, {
+                    max: Math.max(editor.limit ?? Infinity, Number(currentValue ?? 0)),
+                }),
             inputMode: "float",
             inputProps: { formatter: largeFormatter, parser: largeParser, "aria-label": name },
             cap: editor.cap ?? null,
@@ -377,11 +386,14 @@ const TomeTab = () => {
                 row: entry.key,
                 id: entry.key,
                 valueState: stateOf(entry),
-                max: entry.editor.cap ?? null,
+                max: entry.editor.cap ?? entry.editor.limit ?? null,
                 min: entry.editor.min ?? 0,
                 write: (value) => writeEditableValue(entry, value),
-                refuse: (value) =>
-                    gameValueOf(entry.editor, value) === null ? `${entry.name} can't be ${value}.` : null,
+                refuse: (value) => {
+                    const { editor, name } = entry;
+                    if (value > (editor.limit ?? Infinity)) return `max ${formatNumber(editor.limit)}`;
+                    return gameValueOf(editor, value) === null ? `${name} can't be ${value}.` : null;
+                },
             }));
     const rest = PressRest({
         press,

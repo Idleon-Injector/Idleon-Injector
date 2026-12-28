@@ -638,6 +638,18 @@ test("Caverns › The Lamp refuses more bonuses than the game's 11", async () =>
     assert.equal(gga.Holes[11][24], before);
 });
 
+test("Divinity: gods unlocked stop at 1000, where the class EXP they multiply is still a number", async (t) => {
+    const before = gga.Divinity[25];
+    t.after(() => (gga.Divinity[25] = before));
+    const root = await openPage(DIVINITY);
+    const over = await typeIn(root, root, "Gods unlocked", 1001);
+    await settled(over);
+    assert.equal(text(byClass(over, "save-state__label")[0]), "max 1000");
+    assert.equal(gga.Divinity[25], before, "nothing written");
+    await typeIn(root, root, "Gods unlocked", 1000);
+    await until(() => gga.Divinity[25] === 1000, "the limit itself to save");
+});
+
 test("Caverns: one thing alone has no change-all; two that share a picture show it once", async () => {
     const root = await openPage(CAVERNS);
     openTab(root, "The Den");

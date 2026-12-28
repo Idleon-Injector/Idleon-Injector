@@ -42,6 +42,7 @@ import {
     toInt,
     unwrapH,
     useWriteStatus,
+    writeManyVerified,
     writeVerified,
 } from "../../../components/views/account/accountShared.js";
 
@@ -54,6 +55,8 @@ const FIELDS = [
     { value: "rare", label: "Rare", index: 8 },
 ];
 const ELAPSED = 2;
+// What tells a trap from another in the same place: its map, its x position, its critter and its completion time.
+const SAME_TRAP = [0, 1, 3, 6];
 const ACROSS = [4, 3];
 
 const trapBasePath = (playerName, trapIndex) => `PlayerDATABASE.h[${playerName}].h.PldTraps[${trapIndex}]`;
@@ -128,18 +131,27 @@ const TrappingTab = () => {
     });
 
     // PlacedTraps holds the traps of the character in play now, so a save asks the game who that is first.
-    const writeField = async ({ player, trapIndex, name, picture }, fieldIndex, value) => {
+    // `stood`: the trap as the game has it, for its time: that runs on, so its Undo puts it back while the same trap is
+    // there.
+    const writeField = async ({ player, trapIndex, name, picture }, fieldIndex, value, stood = null) => {
         const number = FIELDS.find(({ index }) => index === fieldIndex);
         // Finishing sets the time gone by to all it takes: History says how far it was.
         const says = number
             ? { name: `${name} · ${number.label}`, picture }
             : { name, picture, word: (gone) => (gone >= value ? "Done" : `${Math.floor((gone / value) * 100)}%`) };
+        const save = (base, options) => {
+            const path = `${base}[${fieldIndex}]`;
+            if (!stood) return writeVerified(path, value, { ...options, says });
+            const still = SAME_TRAP.map((part) => ({ path: `${base}[${part}]`, value: stood[part] }));
+            return writeManyVerified([{ path, value, says, runs: true, still }], options);
+        };
         const playing = await readCharacterInPlay(inPlay.val);
         if (player === playing) {
             // The game refuses it if another character is in play by the time it writes.
-            await writeVerified(`PlacedTraps[${trapIndex}][${fieldIndex}]`, value, { character: playing, says });
+            await save(`PlacedTraps[${trapIndex}]`, { character: playing });
         }
-        return writeVerified(`${trapBasePath(player, trapIndex)}[${fieldIndex}]`, value, { says });
+        await save(trapBasePath(player, trapIndex));
+        return value;
     };
 
     const isDone = ({ index }) => valueOf(index, "elapsed").val >= valueOf(index, "completion").val;
@@ -157,13 +169,14 @@ const TrappingTab = () => {
     const finishTrap = async (trap) => {
         const { player, trapIndex } = trap;
         const isLive = player === (await readCharacterInPlay(inPlay.val));
-        const [now] = parseTrapRows([
-            await gga(isLive ? `PlacedTraps[${trapIndex}]` : trapBasePath(player, trapIndex)),
-        ]);
+        const stood = toIndexedArray(
+            (await gga(isLive ? `PlacedTraps[${trapIndex}]` : trapBasePath(player, trapIndex))) ?? []
+        );
+        const [now] = parseTrapRows([stood]);
         if (!now) throw new Error("No trap there now. Refresh.");
         const isAnother =
             String(now.critterId ?? "") !== trap.critter || now.completion !== valueOf(trap.index, "completion").val;
-        const elapsed = await writeField(trap, ELAPSED, now.completion);
+        const elapsed = await writeField(trap, ELAPSED, now.completion, stood);
         valueOf(trap.index, "completion").val = now.completion;
         valueOf(trap.index, "elapsed").val = elapsed;
         traps.failures.of(trap.index, "finish").val = "";

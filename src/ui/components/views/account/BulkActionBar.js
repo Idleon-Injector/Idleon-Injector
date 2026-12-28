@@ -145,7 +145,7 @@ export const setAllLines = (container) => linesIn(container, shownBySearch);
  * Set all (DESIGN.md's Page standards), the one tool every list with a line without a max has: the number typed in its
  * field goes to every line. A line without a max gets it, and so does a line whose max is that number or more. When a
  * line's max is lower, the tray asks first: "Stop at max" (those lines get their max) or "Go past" (they get the
- * number too). When the number would lower a line, it asks first too; both in one question. Otherwise it runs on one
+ * number too; not offered when one of them can't take it, its `refuse`). When the number would lower a line, it asks first too; both in one question. Otherwise it runs on one
  * press. An empty field is refused, never written as 0.
  *
  * @param {object} opts
@@ -270,7 +270,7 @@ export const SetAllTool = ({
             }`,
             confirmLabel: "Stop at max",
             onConfirm: run(all, n, true),
-            other: { label: "Go past", onConfirm: run(all, n, false) },
+            other: over().some((line) => line.refuse?.(n)) ? null : { label: "Go past", onConfirm: run(all, n, false) },
             quiet: !l,
         });
     };

@@ -573,7 +573,8 @@ test("cards: a bulk change with a card the account never had can be undone", asy
         return action.entries.length === 2 && action.entries[0].after === 46;
     }, "the change in History");
     await undoAction(action.id);
-    assert.deepEqual([cards.mob0, cards.mob1], [7, 0], "none is what the game keeps for a card nobody has");
+    assert.equal(cards.mob0, 7);
+    assert.equal("mob1" in cards, false, "a card nobody has isn't in the game's list");
 });
 
 test("cards: the right side keeps the last cards pressed, not every one there was", async () => {

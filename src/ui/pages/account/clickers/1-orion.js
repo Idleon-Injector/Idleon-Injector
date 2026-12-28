@@ -8,7 +8,13 @@
 
 import { definePage } from "../../../menu/menuModel.js";
 import { readComputed } from "../../../services/api.js";
+import { ORION_LIMIT } from "../../../components/views/account/accountShared.js";
 import { ClickerPage } from "../../../components/views/account/components/ClickerPage.js";
+
+// Feathers a second are, among the rest, 5 (3 before the seventh Megafeather) to the power of Feather Restart's level: past
+// about 440 that alone is Infinity, which the save then keeps. At 300 it is 5e209, and the others only multiply: all of
+// them at 1e15, the other bonuses of a strong account (under 1e5) and thirty years of seconds stay under 1e285.
+const RESTART_LIMIT = 300;
 
 const VALUES = [
     { index: 253, label: "Feathers", picture: "clicker:Feathers", live: true, formatted: true },
@@ -27,6 +33,7 @@ const VALUES = [
         search: "Shiny Feathers (count)",
         picture: "clicker:ShinyFeathers",
         formatted: true,
+        limit: ORION_LIMIT,
     },
 ];
 
@@ -35,12 +42,12 @@ const UPGRADES = [
     { index: 255, label: "Bonuses of Orion" },
     { index: 256, label: "Feather Multiplier" },
     { index: 257, label: "Feather Cheapener" },
-    { index: 258, label: "Feather Restart" },
+    { index: 258, label: "Feather Restart", limit: RESTART_LIMIT },
     { index: 259, label: "Super Feather Production" },
     { index: 260, label: "Shiny Feathers" },
     { index: 261, label: "Super Feather Cheapener" },
     { index: 262, label: "The Great Mega Reset" },
-].map((field, i) => ({ ...field, picture: `clicker:Orion${i}` }));
+].map((field, i) => ({ limit: ORION_LIMIT, ...field, picture: `clicker:Orion${i}` }));
 
 const OrionTab = () =>
     ClickerPage({

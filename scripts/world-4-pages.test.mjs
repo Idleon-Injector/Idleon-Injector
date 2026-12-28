@@ -347,6 +347,39 @@ test("Meals: Set all is for the levels, and Max all for the ribbons, picked besi
     assert.deepEqual([...gga.Meals[0]], levels, "the levels stay");
 });
 
+test("Meals: a level stops at 300, typed or by Set all, and one above it stays", async (t) => {
+    const before = structuredClone(gga.Meals);
+    t.after(() => (gga.Meals = before));
+    gga.Meals[0][3] = 500;
+    const root = await openPage("src/ui/pages/world-4/cooking/2-meals.js");
+    const row = await save(root, "Salad", "Level", 301);
+    assert.equal(stateOf(row), "error");
+    assert.equal(text(byClass(row, "save-state__label")[0]), "max 300");
+    assert.equal(gga.Meals[0][2], before[0][2], "nothing written");
+    await save(root, "Salad", "Level", 300);
+    await until(() => gga.Meals[0][2] === 300, "the limit itself to save");
+
+    const above = tileNamed(root, byClass(root, "press-tile__name").map(text)[3]);
+    const name = text(byClass(above, "press-tile__name")[0]);
+    const high = await pressField(root, name, "Level");
+    click(elements(high).find((node) => node.attributes["aria-label"] === "Lower"));
+    high.listeners.keydown({ key: "Enter", target: byTag(high, "input")[0], preventDefault() {} });
+    await until(() => gga.Meals[0][3] === 499, "− to bring down one above the limit");
+    await save(root, name, "Level", 400);
+    await until(() => gga.Meals[0][3] === 400, "a lower number to save, though it is above the limit too");
+    await save(root, name, "Level", 401);
+    assert.equal(gga.Meals[0][3], 400, "never up");
+
+    const levels = [...gga.Meals[0]];
+    const setAll = byClass(root, "account-setall-row")[0];
+    const field = byTag(setAll, "input")[0];
+    field.value = "1000";
+    field.listeners.input({ target: field });
+    click(buttonNamed(setAll, "Set all"));
+    await until(() => /Max 300\./.test(text(byClass(root, "press-values--all")[0])), "Set all to say why it can't");
+    assert.deepEqual([...gga.Meals[0]], levels, "nothing written to any of them");
+});
+
 test("Cape Vine never lists Lava Wings, and says which capes are on the vine", async () => {
     const root = await openPage("src/ui/pages/world-4/cape-vine/cape-vine.js");
     assert.equal(tileNamed(root, "Lava Wings"), undefined);
@@ -519,7 +552,11 @@ test("Tome: History shows a changed record with the record's own picture, not th
     assert.deepEqual([name, picture], [MEMORY, "hole:POI12"]);
 });
 
-for (const answer of ["Stop at max", "Go past"])
+// Over 990 the gods past 10 have a max too, and no way past it.
+for (const [answer, number, question] of [
+    ["Stop at max", 1000000000, /^2 records have a max under 1B\./],
+    ["Go past", 900, /^1 record has a max under 900\./],
+])
     test(`Tome: Set all over 13 asks first; ${answer} leaves record 94 showing 13, as the game does`, async (t) => {
         // Set all writes every record with a field: each place they live is put back.
         const places = [
@@ -540,14 +577,36 @@ for (const answer of ["Stop at max", "Go past"])
         const root = await openPage("src/ui/pages/world-4/tome/tome.js");
         const setAll = byClass(root, "account-setall-row")[0];
         const field = byTag(setAll, "input")[0];
-        field.value = "1000000000";
+        field.value = String(number);
         field.listeners.input({ target: field });
         click(buttonNamed(setAll, "Set all"));
-        await until(() => /^1 record has a max under 1B\./.test(trayLine(root)), "the question");
+        await until(() => question.test(trayLine(root)), "the question");
         click(buttonNamed(root, answer));
         await until(() => gga.OptionsListAccount[353] === 12, "record 94 to get 12 (13 shown)");
         await until(() => noteOf(root, MEMORY) === "13", "the record to show 13");
     });
+
+test("Tome: gods past 10 stop at 990 (1000 gods), as on the Divinity page, and one above it comes down", async (t) => {
+    const before = gga.Divinity[25];
+    t.after(() => (gga.Divinity[25] = before));
+    gga.Divinity[25] = 19;
+    const root = await openPage("src/ui/pages/world-4/tome/tome.js");
+    const name = byClass(root, "press-tile__name")
+        .map(text)
+        .find((each) => /God/.test(each));
+    const row = await pressField(root, name);
+    const type = (value) => typeAndEnter(row, fieldOf(row), value);
+    type(991);
+    await until(() => text(byClass(row, "save-state__label")[0]) === "max 990", "why it can't");
+    assert.equal(gga.Divinity[25], 19, "nothing written");
+    type(990);
+    await until(() => gga.Divinity[25] === 1000, "the limit itself to save");
+    gga.Divinity[25] = 5010;
+    click(buttonNamed(root, "Refresh"));
+    await until(() => noteOf(root, name) === "5K", "the page to read it again");
+    type(2000);
+    await until(() => gga.Divinity[25] === 2010, "a lower number to save");
+});
 
 test("Tome: a saved record keeps its value after Refresh, before the game's own Tome was opened again", async (t) => {
     const before = gga.OptionsListAccount[353];

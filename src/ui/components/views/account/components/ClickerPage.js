@@ -8,10 +8,11 @@ import van from "../../../../vendor/van-1.6.0.js";
 import { isSearching, shownBySearch } from "../../../../menu/pageSearch.js";
 import { readGgaEntries } from "../../../../services/api.js";
 import { art, loadArt, NOTHING } from "../../../../services/gamePictures.js";
-import { formattedStep, noCommas } from "../../../../utils/numberFormat.js";
+import { formatNumber, formattedStep, noCommas } from "../../../../utils/numberFormat.js";
 import { useAccountLoad } from "../accountLoadPolicy.js";
 import {
     getOrCreateState,
+    isOverLimit,
     joinClasses,
     largeFormatter,
     largeParser,
@@ -79,7 +80,8 @@ const fitTiles = ({ width, height }, { columns, narrow = columns, size, wide = n
  *   (`amount`: its number's word, "Count" when not given). `parts`: its
  *   groups, each { id, label, word(n), fields, amount ("Level"), columns, narrow?, size: [w, h] of its biggest picture in
  *   the game's pixels, tall?: the most px a picture takes, wide?: the most px a tile takes }. A value or field is
- *   { index (OptionsListAccount), label, picture: "kind:name", formatted?, float?, search? }
+ *   { index (OptionsListAccount), label, picture: "kind:name", formatted?, float?, search?, limit? }; `limit`: the most the
+ *   save can take, where the game has no max (it only refuses more, as UpgradesPage's)
  * @param {() => Promise<Array<[number, string]>>} opts.gives what each field gives now, in the game's words, by index;
  *   read again after every save
  */
@@ -223,13 +225,20 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
             rowClass: "press-values",
             more: false,
             failure: failureOf(field),
-            normalize: (raw) => toNumber(raw, true, field.float),
+            normalize: (raw) => {
+                const next = toNumber(raw, true, field.float);
+                if (isOverLimit(next, field.limit, stateOf(field).val))
+                    throw new Error(`max ${formatNumber(field.limit)}`);
+                return next;
+            },
             adjustInput: (raw, delta, current) => {
                 const from = toNumber(raw, false, field.float) ?? current;
+                // One that stands above the limit already stays there.
+                const within = (next) => Math.min(Math.max(field.limit ?? Infinity, from), Math.max(0, next));
                 // Trillions of feathers go up by what their tile shows (1.69T to 1.7T), a bar by a tenth.
                 if (!partOf(field))
-                    return Math.max(0, from + delta * (field.float && from < 1000 ? 0.1 : formattedStep(from)));
-                return Math.max(0, from < FULL_BELOW ? from + delta : from * (1 + delta / 100));
+                    return within(from + delta * (field.float && from < 1000 ? 0.1 : formattedStep(from)));
+                return within(from < FULL_BELOW ? from + delta : from * (1 + delta / 100));
             },
             inputMode: field.float ? "float" : "int",
             inputProps: {
@@ -263,6 +272,7 @@ export const ClickerPage = ({ title, name, description, automation, tabs, gives 
                 valueState: stateOf(field),
                 max: null,
                 min: 0,
+                refuse: (value) => (value > (field.limit ?? Infinity) ? `max ${formatNumber(field.limit)}` : null),
                 path: pathOf(field),
             },
         ])
