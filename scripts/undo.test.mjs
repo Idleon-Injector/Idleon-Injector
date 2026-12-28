@@ -945,10 +945,10 @@ test("with room, History shows the picked line's values beside the list, the new
 
 test("an undo that puts back only some values still has the page read the game again", async () => {
     const { reloadPlace } = await importRepo("src/ui/services/changeLog.js");
-    const old = [ola[253], ola[254]];
+    const old = [ola[255], ola[254]];
     await withAction({ label: "two" }, () =>
         writeManyVerified([
-            { path: "OptionsListAccount[253]", value: old[0] + 1 },
+            { path: "OptionsListAccount[255]", value: old[0] + 1 },
             { path: "OptionsListAccount[254]", value: old[1] + 1 },
         ])
     );
@@ -964,9 +964,9 @@ test("an undo that puts back only some values still has the page read the game a
     } finally {
         globalThis.fetch = realFetch;
     }
-    assert.equal(ola[253], old[0], "the first value is back");
+    assert.equal(ola[255], old[0], "the first value is back");
     assert.notEqual(reloadPlace.val, asked, "so the page reads the game again");
-    [ola[253], ola[254]] = old;
+    [ola[255], ola[254]] = old;
 });
 
 test("an undo is marked with its write: History knows it though nothing else gets through, and the page reads again", async () => {

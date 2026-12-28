@@ -1522,7 +1522,7 @@ test("Equinox: the Pingy penguins save the count the game reads", async (t) => {
     assert.equal(gga.OptionsListAccount[320], 7);
 });
 
-test("Equinox: Undo of a completed cloud the save held nothing for puts its progress back to 0", async (t) => {
+test("Equinox: Undo of a completed cloud the save held nothing for leaves nothing there again", async (t) => {
     const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
     const { fetchChanges } = await importRepo("src/ui/services/api.js");
     const before = gga.WeeklyBoss.h.d_0;
@@ -1537,7 +1537,7 @@ test("Equinox: Undo of a completed cloud the save held nothing for puts its prog
     let done;
     await until(async () => (done = (await fetchChanges()).actions[0])?.entries[0].path.includes("d_0"), "the log");
     await undoAction(done.id);
-    assert.equal(gga.WeeklyBoss.h.d_0, 0);
+    assert.equal("d_0" in gga.WeeklyBoss.h, false);
 });
 
 // CodeRabbit on #226: a count saved while the fill rate couldn't be read again said nothing, and the bar kept its old

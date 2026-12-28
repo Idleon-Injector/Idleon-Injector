@@ -117,6 +117,21 @@ const RUNS_ON = new Set([
     "CauldronInfo[6][3]", // Cauldrons: Toxic Mercury
     "Dream[0]", // Equinox: the dream bar
 ]);
+/** The same in lists, by their slot: a character's saved copy counts as its live one. */
+const RUNS_ON_LISTS = [
+    /^PlayerStuff\[0\]$/, // Worship: a character's charge
+    /^(Lv|Exp|ExpReq)0\[\d+\]$/, // Player: a skill's EXP, and the level the game raises from it
+    /^Research\[[34]\]\[\d+\]$/, // Observations: insight EXP, and the level the game raises from it
+    /^Holes\[[89]\]\[\d\]$/, // The Well: sediment, and the bars it fills
+    /^Holes\[19\]\[\d+\]$/, // The Harp: a string's EXP, and the level the game raises from it
+    /^Holes\[9\]\[3\d\]$/, // Fountain: coins
+    /^Holes\[33\]\[\d\]$/, // Fountain: the waters' fill bars
+    /^KillsLeft2Advance\[\d+\]\[\d+\]$/, // Death Note: the kills left on a map
+    /^MapBon\[\d+\]\[\d+\]$/, // Tesseract: the kills on a map
+    /^OptionsListAccount\[(329|33[0-3]|35[7-9]|36[0-2]|38[89]|39[0-4])\]$/, // Bones, dust and tachyons, as they drop
+    /^RoyalG\[[14]\]\[\d+\]$/, // Royal Guardian: what the outposts collect
+];
+const runsOn = ({ path, slot }) => RUNS_ON.has(path) || RUNS_ON_LISTS.some((list) => list.test(slot));
 /** Actions the server refused after the player's yes: a write that isn't in History (Search) came later. Asked no more. */
 const refusedAfterYes = new Set();
 /**
@@ -126,6 +141,14 @@ const movedOn = (before, now) => {
     const back = shortValue(before);
     return Object.assign(again(`now ${shortValue(now)}. Undo again to put ${back} back`), { ask: `Put ${back} back?` });
 };
+/** An entry of one of the account's own maps, by its path: `FarmCrop.h[5]`, `WeeklyBoss.h.d_3`. */
+const MAP_ENTRY = /\.h(\[[^\]]+\]|\.[^.[\]]+)$/;
+/**
+ * The save put in an entry that wasn't there (a crop never grown): its Undo takes it out again, as the game counts some
+ * maps' entries. ponytail: the account's maps only; a character's entry may have moved to the live copy.
+ */
+const wasNew = (entry) => entry.absent && entry.character === null && MAP_ENTRY.test(entry.path);
+const oldValue = (entry) => (wasNew(entry) ? undefined : entry.before);
 const isNumber = (value) =>
     typeof value === "number" || (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
 
@@ -135,7 +158,7 @@ const isNumber = (value) =>
  * with an Error whose message is the reason, short enough to show beside a field, marked `again` when the next press may
  * work. Nothing is written when a value changed since, so a
  * refused undo leaves the game as it was (and the entry in the log). An amount that runs on by itself (RUNS_ON) is asked about first
- * (the error has `ask`); `moved` is the player's yes. The server refuses it too when one of the values
+ * (the error has `ask`), and goes back unasked with the others of a bulk action; `moved` is the player's yes. The server refuses it too when one of the values
  * has a newer save, even one that wrote the same (routes/changes.js); it marks what is undone, so an Undo whose answer
  * gets lost is marked as well. Once any old value is back, the page it was made on reads the game again, even when the
  * rest is refused.
@@ -163,7 +186,7 @@ const undoNow = async (id, moved) => {
     if (all.some((entry) => entry.waiting)) throw again("still saving");
     if (all.some((entry) => entry.undo?.waiting)) throw again("still undoing");
     let todo = all;
-    if (todo.some((entry) => !entry.hasBefore)) throw new Error("old value unknown");
+    if (todo.some((entry) => !entry.hasBefore && !wasNew(entry))) throw new Error("old value unknown");
 
     // At character select no one is in play: a character's live values there are placeholders the game drops.
     const active = await readCharacterInPlay().catch((error) => {
@@ -182,11 +205,11 @@ const undoNow = async (id, moved) => {
     const open = todo.map(() => true);
     for (let i = todo.length - 1; i >= 0; i--) {
         if (!now[i]?.ok) continue;
-        const { unsure, undo, before, after } = todo[i];
+        const { unsure, undo, after } = todo[i];
         const holds = (value) => matchesVerifiedValue(value, now[i].value);
         const later = targets.some((path, j) => j > i && open[j] && path === targets[i]);
         if (undo && holds(undo.value)) open[i] = false;
-        else if (unsure && !later) open[i] = !holds(before) || holds(after);
+        else if (unsure && !later) open[i] = !holds(oldValue(todo[i])) || holds(after);
     }
     const back = todo.filter((_entry, i) => !open[i]).map((entry) => entry.index);
     const allTargets = targets;
@@ -200,10 +223,15 @@ const undoNow = async (id, moved) => {
         if (!first.has(entry.path)) first.set(entry.path, i);
         last.set(entry.path, i);
     });
+    // A bulk action's amounts that run on go back with the rest of it: one that moved doesn't hold up the others.
+    const goesOn = todo.map(
+        (entry, i) =>
+            entry.runs || (all.length > 1 && runsOn(entry) && isNumber(entry.before) && isNumber(now[i]?.value))
+    );
     const changed = todo.filter(
         (entry, i) =>
             last.get(entry.path) === i &&
-            (!now[i]?.ok || !((entry.runs && !entry.unsure) || matchesVerifiedValue(entry.after, now[i].value)))
+            (!now[i]?.ok || !((goesOn[i] && !entry.unsure) || matchesVerifiedValue(entry.after, now[i].value)))
     );
     // A value that moved on: the page reads the game again, so its rows show what the game holds now.
     if (changed.length) reloadPlaceOf(action);
@@ -214,7 +242,7 @@ const undoNow = async (id, moved) => {
     );
     const isRunning =
         all.length === 1 &&
-        RUNS_ON.has(only.path) &&
+        runsOn(only) &&
         !refusedAfterYes.has(id) &&
         !only.unsure &&
         !savedLater &&
@@ -239,15 +267,25 @@ const undoNow = async (id, moved) => {
     const writes = [];
     targets.forEach((path, i) => {
         if (last.get(todo[i].path) !== i) return;
-        const { before } = todo[first.get(todo[i].path)];
+        const old = todo[first.get(todo[i].path)];
         const write = writes.find((entry) => entry.path === path);
-        if (!write) writes.push({ path, value: before, ...(!todo[i].runs && !goesAnyway && { expect: now[i].value }) });
-        else if (todo[i].live) write.value = before;
+        if (!write)
+            writes.push({
+                path,
+                ...(wasNew(old) ? { remove: true } : { value: old.before }),
+                ...(!goesOn[i] && !goesAnyway && { expect: now[i].value }),
+            });
+        else if (todo[i].live) write.value = old.before;
     });
     // A value of something that moves (a cog's stat, saved by its spot) goes back only while that thing is still there.
     // And only while the places just looked at hold what they did.
+    const held = [];
+    // A character's: where its values are now, as the value itself.
+    for (const entry of todo)
+        for (const { path, value } of entry.still ?? [])
+            held.push({ path: await targetPath({ ...entry, path }, active), value });
     const still = stillWrites([
-        ...todo.flatMap((entry) => entry.still ?? []),
+        ...held,
         ...unless.flatMap(({ path }, i) => (elsewhere[i]?.ok ? [{ path, value: elsewhere[i].value }] : [])),
     ]);
     // Values saved as one (a mob and the storage slot it left) go back as one too.

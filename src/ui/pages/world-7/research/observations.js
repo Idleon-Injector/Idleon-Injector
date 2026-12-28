@@ -90,6 +90,7 @@ const read = async ({ held }) => {
                         label: "Insight Lv",
                         path: `Research[4][${index}]`,
                         value: Number(levels[index]) || 0,
+                        spends: "exp",
                     },
                     {
                         key: "exp",

@@ -128,6 +128,8 @@ function createChangeLog(watch = null) {
                 ...(entry.together === true && { together: true }),
                 // Runs on by itself (a plant's growth): Undo puts it back though it moved.
                 ...(entry.runs === true && { runs: true }),
+                // The game had nothing there: Undo takes a map's entry out again.
+                ...(entry.absent === true && { absent: true }),
                 // What the page knew of it, for History to say: its thing's name and picture, a value's word ({ name,
                 // picture, words: [[value, word]] }).
                 ...saysOf(entry.says),
