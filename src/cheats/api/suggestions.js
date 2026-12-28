@@ -9,6 +9,7 @@ import { cheats } from "../core/registration.js";
 import { bulkTypeBlacklist, HIDE_BARE_COMMANDS } from "../constants.js";
 import { itemDefs, monsterDefs, itemTypes, gga } from "../core/globals.js";
 import { getAllBundles } from "../helpers/bundles.js";
+import { canDrop } from "../helpers/dropOnChar.js";
 
 /**
  * Helper to add choices from an object's keys.
@@ -81,7 +82,7 @@ export function getAutoCompleteSuggestions() {
         if (code !== "Quest66" && name === "Strung Jewels") return null;
 
         return [
-            { value: `drop ${code}`, message: name, needsParam: true },
+            ...(canDrop(code) ? [{ value: `drop ${code}`, message: name, needsParam: true }] : []),
             { value: `nomore ${code}`, message: name },
             { value: `multiplestacks ${code}`, message: name, needsParam: true },
         ];

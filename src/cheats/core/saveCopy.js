@@ -6,7 +6,7 @@
  * writes it to disk (src/modules/saveCopies.js). readSave() gives the server the save as it is now, for a compare.
  */
 
-import { behavior, cList, events, gga, itemDefs } from "./globals.js";
+import { behavior, cList, events, gameContext, gga, itemDefs, monsterDefs } from "./globals.js";
 import { cheatConfig } from "./state.js";
 import { buildPath } from "../utils/traverse.js";
 
@@ -86,7 +86,7 @@ const NO_PLAYER_SCENES = new Set(["PlayerSelect", "PlayerSwap"]);
 const DEV_ITEMS = ["EquipmentCape1", "EquipmentWeapons2", "Trophy4", "TestObj5", "TestObj16"];
 
 // The kind of slot an amount sits in, by the list it's in.
-const SLOTS = { ItemQuantity: "inventory", ChestQuantity: "chest" };
+const SLOTS = { ItemQuantity: "inventory", ChestQuantity: "chest", ChestOrder: "chest" };
 const EQUIPMENT_ROWS = ["equipment", "tool", "food"];
 const STAMP_LETTERS = "ABC";
 
@@ -153,8 +153,8 @@ const placeOf = (path) => {
     const item = (code, last) => (!last && code && !NO_ITEM.has(code) ? { name: itemDefs[code]?.h.displayName } : {});
     let place = null;
     let found;
-    if ((found = at(/^(ItemQuantity|ChestQuantity)\[(\d+)(?:…(\d+))?\]$/))) {
-        const code = from?.[ORDER_OF.get(found[0])]?.[found[1]];
+    if ((found = at(/^(ItemQuantity|ChestQuantity|ChestOrder)\[(\d+)(?:…(\d+))?\]$/))) {
+        const code = from?.[ORDER_OF.get(found[0]) ?? found[0]]?.[found[1]];
         place = { kind: SLOTS[found[0]], ...run(found[1], found[2]), ...item(code, found[2]) };
     } else if ((found = at(/^EquipmentQuantity\[(\d)\]\[(\d+)(?:…(\d+))?\]$/)) && EQUIPMENT_ROWS[found[0]]) {
         const code = from?.EquipmentOrder?.[found[0]]?.[found[1]];
@@ -168,7 +168,150 @@ const placeOf = (path) => {
     } else if ((found = at(/^RoyalMaps\[(\d+)\](?:\[|$)/)))
         place = { kind: "outpost", n: Number(found[0]) + 1, name: cList.MapDispName[found[0]] };
     else if ((found = at(/^OptionsListAccount\[(\d+)\]$/))) place = { kind: "option", n: Number(found[0]) };
+    else if ((found = at(/^GetPlayersUsernames\[(\d+)(?:…(\d+))?\]$/)))
+        place = { kind: "character", ...run(...found), ...(!found[1] && { name: gga.GetPlayersUsernames[found[0]] }) };
     return place && { ...place, ...(owner && { owner }) };
+};
+
+const HIDES = "Makes the game's windows disappear";
+const CHEST_TAB = 24;
+const PLAYERS_PAGE = 6;
+
+/**
+ * What makes the game's Codex, Players, Menu and Storage windows disappear, without the injector too. One script draws
+ * them all, and its start on each map (N.js: ActorEvents_116's init, game version 146) ends without a word at the first
+ * picture or monster that isn't there: nothing of it listens then. Each value is read here the way the init reads it, and
+ * only what is sure to end it is listed. An item in another storage tab, or a character on another Players page, ends it
+ * once that tab or page was opened, so those count too.
+ * The amounts in storage end it as well when they aren't whole: checkAmount lists those.
+ * @param {(path: string, what: string, limit?: string, fix?: object | object[] | null) => void} add - checkSave's
+ * @param {boolean} playing - Whether a character is in play: before that its own values aren't there yet
+ */
+const checkWindows = (add, playing) => {
+    const files = gameContext["lime.utils.Assets"];
+    const known = new Map();
+    // The game's own list of its files: nothing is loaded. What isn't there reads as "null", as the game writes it.
+    const drawn = (name) =>
+        known.get(name) ?? known.set(name, files.exists(`assets/data/${name ?? null}.png`)).get(name);
+    const number = (value) => Number(value) || 0;
+    const only = (path, value, expect) => ({ path: `gga.${path}`, value, expect: expect ?? null, together: true });
+
+    (gga.ChestOrder ?? []).forEach((item, i) => {
+        if (drawn(item)) return;
+        const stats = gga.ChestMap?.[i];
+        add(
+            `ChestOrder[${i}]`,
+            itemDefs[item] ? "holds an item without a picture" : "holds an item that doesn't exist",
+            `${HIDES}. Fix empties the slot`,
+            // As the game empties a slot.
+            [
+                only(`ChestOrder[${i}]`, "Blank", item),
+                only(`ChestQuantity[${i}]`, 0, gga.ChestQuantity?.[i]),
+                ...(Object.keys(stats?.h ?? {}).length ? [only(`ChestMap[${i}]`, { h: {} }, stats)] : []),
+            ]
+        );
+    });
+
+    const inPlay = gga.UserInfo[0];
+    const options = gga.OptionsList ?? [];
+    const page = PLAYERS_PAGE * number(options[14]);
+    // An AFK target the init can draw: its kind's icon and its face.
+    const canFight = (target) => {
+        const monster = monsterDefs[target]?.h;
+        if (target === "Nothing") return true;
+        const face = monster?.MonsterFace;
+        return (
+            Boolean(monster) &&
+            drawn(gga.CustomMaps.h.AFKicons.h[monster.AFKtype]) &&
+            drawn(Number(face) === 0 ? `${target}_x1` : `Mface${face ?? null}`)
+        );
+    };
+    gga.GetPlayersUsernames.forEach((name, i) => {
+        if (name === inPlay) return;
+        const record = gga.PlayerDATABASE.h[name]?.h;
+        if (!record) {
+            if (playing && i >= page && i < page + PLAYERS_PAGE)
+                add(`GetPlayersUsernames[${i}]`, "has nothing saved", HIDES);
+            return;
+        }
+        const at = (key) => buildPath(["PlayerDATABASE", "h", name, "h", key]);
+        if (!drawn(`ClassIcons${Math.round(number(record.CharacterClass))}`))
+            add(at("CharacterClass"), "is no class", HIDES);
+        // The game itself puts mushG where none is saved ("_"), so that is the right one here too. The save hook sends
+        // it to the cloud (otherCharacters.js).
+        const target = record.AFKtarget ?? "_";
+        if (target !== "_" && !canFight(target))
+            add(at("AFKtarget"), "is no monster", `${HIDES}. Fix sets it to Green Mushrooms`, [
+                only(at("AFKtarget"), "mushG", target),
+            ]);
+    });
+    if (!playing) return;
+
+    const account = gga.OptionsListAccount;
+    const family = gga.FamilyValuesMap?.h ?? {};
+    const set = (path, value, expect) => [only(path, value, expect)];
+    const slots = gga.ChestQuantity?.length ?? 0;
+    const first = Math.trunc(CHEST_TAB * number(options[3]));
+    if (first < 0 || first + CHEST_TAB > slots)
+        add(
+            "OptionsList[3]",
+            "is no storage tab",
+            HIDES,
+            slots < CHEST_TAB ? null : set("OptionsList[3]", 0, options[3])
+        );
+    if (Math.trunc(page) < 0)
+        add("OptionsList[14]", "is no players page", HIDES, set("OptionsList[14]", 0, options[14]));
+
+    // Only what isn't a monster at all: in a fight the game itself sets this to bosses it has no AFK picture for.
+    if (gga.AFKtarget !== "Nothing" && !monsterDefs[gga.AFKtarget]) {
+        const record = gga.PlayerDATABASE.h[inPlay]?.h;
+        const own = buildPath(["PlayerDATABASE", "h", inPlay, "h", "AFKtarget"]);
+        add("AFKtarget", "is no monster", `${HIDES}. Fix clears it`, [
+            only("AFKtarget", "Nothing", gga.AFKtarget),
+            ...(record && !canFight(record.AFKtarget) ? [only(own, "Nothing", record.AFKtarget)] : []),
+        ]);
+    }
+    if (!drawn(`ClassIcons${Math.round(number(gga.CharacterClass))}`)) add("CharacterClass", "is no class", HIDES);
+    const canAttack = (row) => [0, 1, 2, 3, 4, 5].every((i) => row && drawn(`UISkillIcon${row[i] ?? null}`));
+    if (!canAttack(gga.AttackLoadout?.[Math.max(0, Math.trunc(number(options[1])))]))
+        add(
+            "OptionsList[1]",
+            "is no attack page",
+            HIDES,
+            canAttack(gga.AttackLoadout?.[0]) ? set("OptionsList[1]", 0, options[1]) : null
+        );
+
+    // The score is drawn sign by sign. What is no number at all is a problem of its own already.
+    const score = family.MinigameHiscores?.[0];
+    if (
+        (Number.isFinite(score) || typeof score === "string") &&
+        ![...String(score)].every((sign) => drawn(`${sign}_s`))
+    ) {
+        const path = "FamilyValuesMap.h.MinigameHiscores[0]";
+        const whole = Math.floor(number(score));
+        add(path, "is no whole number", HIDES, set(path, /^\d+$/.test(whole) ? whole : 0, score));
+    }
+    // 160 servers a page of tabs. The one picked for the next start is saved as its number plus 1.
+    const hasServer = (server) => drawn(`menuservertab${8 + 8 * Math.floor(number(server) / 160)}`);
+    if (!hasServer(family.WorldSelected))
+        add("FamilyValuesMap.h.WorldSelected", "is no server", HIDES, [
+            only("FamilyValuesMap.h.WorldSelected", 1, family.WorldSelected),
+            ...(account[61] && !hasServer(account[61] - 1) ? [only("OptionsListAccount[61]", 0, account[61])] : []),
+        ]);
+    const language = number(account[153]);
+    if (language >= 3 && !drawn(`uiqT${gga.Number2Letter[Math.round(language - 3)] ?? null}1`))
+        add("OptionsListAccount[153]", "is no language", HIDES, set("OptionsListAccount[153]", 0, account[153]));
+    for (const [index, button] of [
+        [1, 1],
+        [18, 6],
+    ])
+        if (!drawn(`ChestB${Math.round(number(account[index]) + button)}`))
+            add(
+                `OptionsListAccount[${index}]`,
+                "is no storage button",
+                HIDES,
+                set(`OptionsListAccount[${index}]`, 0, account[index])
+            );
 };
 
 /**
@@ -196,10 +339,11 @@ const shadowban = () => {
  * swaps the names for "Character N" in the report. A run of neighbours with the same problem (every vial at 20, a row of
  * NaNs) is one problem: "CauldronInfo[4][0…86]", with its `count`.
  * A problem the page can fix by itself carries `fix`: the writes for writeGamePaths, each guarded by the broken value
- * (`expect`). Only single values of the character in play or the account: NaN and Infinity become 0, a vial over 13
+ * (`expect`). Mostly single values of the character in play or the account: NaN and Infinity become 0, a vial over 13
  * becomes 13, an outpost's link to nothing is taken off, a half built one goes back to its kills. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
- * any item amount becomes 1 at least while its slot still holds an item. Another
- * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here.
+ * any item amount becomes 1 at least while its slot still holds an item. What hides the game's windows is checkWindows'. Another
+ * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here, but for the
+ * AFK target, which the save hook sends.
  * @returns {{ gameVersion: any, character: string, players: string[], guild: any, inPlay: boolean, shadowban: { why: string[] } | null, problems: Array<{ path: string, what: string, limit: string, count: number, fix?: Array<{ path: string, value: any, expect: any, together?: boolean }> }>, total: number }}
  */
 export function checkSave() {
@@ -208,9 +352,9 @@ export function checkSave() {
     const add = (path, what, limit = "", fix = null) => {
         total++;
         // A plain path (words and indexes) outside PlayerDATABASE is one the game's path writer reaches and saves.
-        const write = fix && !path.startsWith("PlayerDATABASE") && /^\w+(\.\w+|\[\d+\])*$/.test(path);
-        const entry = write && (Array.isArray(fix) ? fix : [{ path: `gga.${path}`, ...fix }]);
-        // Two whole outposts are two places, never a run.
+        const plain = !path.startsWith("PlayerDATABASE") && /^\w+(\.\w+|\[\d+\])*$/.test(path);
+        const entry = Array.isArray(fix) ? fix : fix && plain && [{ path: `gga.${path}`, ...fix }];
+        // Two whole outposts are two places, never a run, and a run of stored items ends with its tab.
         const [, list, index] = /^(?!RoyalMaps\[\d+\]$)(.*)\[(\d+)\]$/.exec(path) ?? [];
         const last = problems[problems.length - 1];
         if (
@@ -219,6 +363,7 @@ export function checkSave() {
             last.what === what &&
             last.limit === limit &&
             last.to === index - 1 &&
+            !(list === "ChestOrder" && index % CHEST_TAB === 0) &&
             !last.fix === !entry
         ) {
             last.to++;
@@ -240,6 +385,8 @@ export function checkSave() {
     // The character in play's own entry in PlayerDATABASE holds its live keys, which are checked as they are: walking
     // it too would name every problem twice.
     const inPlay = gga.UserInfo[0];
+    const playing = gga.GetPlayersUsernames.includes(inPlay) && !NO_PLAYER_SCENES.has(behavior.getCurrentSceneName());
+    checkWindows(add, playing);
     const visited = new Set();
     /** An item amount: whole and 0 or more is healthy, also as text, which the game reads as the number. */
     const checkAmount = (node, keys) => {
@@ -367,7 +514,7 @@ export function checkSave() {
         character: gga.UserInfo[0],
         players: [...gga.GetPlayersUsernames],
         guild: gga.OptionsListAccount[37],
-        inPlay: gga.GetPlayersUsernames.includes(inPlay) && !NO_PLAYER_SCENES.has(behavior.getCurrentSceneName()),
+        inPlay: playing,
         shadowban: shadowban(),
         problems: problems.map(({ path, what, limit, count, fix, switchTo }) => ({
             path,

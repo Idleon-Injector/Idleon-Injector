@@ -36,7 +36,7 @@ const EXAMPLES = {
     "/game/gga/read-many": ["POST", { paths: ["gga.StatueG", "gga.AnvilPAstats"] }],
     "/game/gga/write": ["POST", { path: "gga.StatueG[0]", value: 2 }],
     "/game/gga/write-many": ["POST", { writes: [{ path: "gga.StatueG[1]", value: 2 }] }],
-    "/game/gga/delete": ["POST", { path: "gga.Number2Letter" }],
+    "/game/gga/delete": ["POST", { path: "gga.DNSM.h.CelSkl_T" }],
     "/game/computed/read": ["POST", { namespace: "thingies", name: "anything" }],
     "/game/computed/read-many": ["POST", { namespace: "thingies", name: "anything", argSets: [[], [1]] }],
     // The fake game has no save copies yet.

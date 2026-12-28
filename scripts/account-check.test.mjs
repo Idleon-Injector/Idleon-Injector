@@ -664,6 +664,239 @@ test("a map with nothing saved gets the game's row back: no kills where an outpo
     }
 });
 
+/** The save as it is when a run of checks starts, with the game's files short of `missing`; everything goes back after. */
+const withoutPictures = async (missing, run) => {
+    const { monsterDefs, gameContext } = globals;
+    const files = gameContext["lime.utils.Assets"];
+    const names = [
+        "ChestOrder",
+        "ChestQuantity",
+        "ChestMap",
+        "OptionsList",
+        "OptionsListAccount",
+        "AFKtarget",
+        "CharacterClass",
+        "AttackLoadout",
+        "FamilyValuesMap",
+        "GetPlayersUsernames",
+        "PlayerDATABASE",
+        "CustomMaps",
+    ];
+    const saved = Object.fromEntries(names.map((name) => [name, gga[name]]));
+    const { exists } = files;
+    const monsters = { ...monsterDefs };
+    files.exists = (file) => !missing.test(/^assets\/data\/(.*)\.png$/.exec(file)[1]);
+    monsterDefs.mushG = { h: { AFKtype: "FIGHTING", MonsterFace: 2 } };
+    monsterDefs.EfauntArm = { h: { AFKtype: "FIGHTING", MonsterFace: 0 } };
+    monsterDefs.w7a12 = { h: { AFKtype: "FIGHTING", MonsterFace: 0 } };
+    Object.assign(gga, {
+        ChestOrder: Array(72).fill("Copper"),
+        ChestQuantity: Array(72).fill(5),
+        ChestMap: Array.from({ length: 72 }, () => ({ h: {} })),
+        OptionsList: Array(20).fill(0),
+        OptionsListAccount: [...gga.OptionsListAccount],
+        AttackLoadout: [
+            [1, 2, 3, 4, "Null", "Null"],
+            [1, "Null", "Null", "Null", "Null", "Null"],
+        ],
+        FamilyValuesMap: { h: { MinigameHiscores: [120], WorldSelected: 381 } },
+        GetPlayersUsernames: ["Bobby", "Al_ice"],
+        PlayerDATABASE: { h: { Bobby: { h: {} }, Al_ice: { h: { AFKtarget: "mushG", CharacterClass: 34 } } } },
+        CustomMaps: { ...gga.CustomMaps, h: { ...gga.CustomMaps.h, AFKicons: { h: { FIGHTING: "AFKfight" } } } },
+    });
+    // The healthy account's own values: no language, no storage button pressed, no server picked.
+    Object.assign(gga.OptionsListAccount, { 1: 0, 18: 0, 61: 0, 153: 0 });
+    const others = new Set(checkSave().problems.map((p) => p.path));
+    const found = () => checkSave().problems.filter((p) => !others.has(p.path));
+    try {
+        assert.ok(
+            [...others].every((path) => !/^(Chest|OptionsList|AFK|Attack|Family|Player)/.test(path)),
+            [...others].join()
+        );
+        await run(found);
+    } finally {
+        Object.assign(gga, saved);
+        files.exists = exists;
+        for (const name of Object.keys(monsterDefs)) delete monsterDefs[name];
+        Object.assign(monsterDefs, monsters);
+    }
+};
+const write = async (fix) => (await importRepo("src/cheats/utils/pathResolver.js")).writePaths(fix);
+
+test("an item that can't be drawn is found in every storage tab, and Fix empties its slot, all or nothing", async () => {
+    await withoutPictures(/^(Nope|Dust0)$/, async (found) => {
+        const { itemDefs } = globals;
+        const dust = itemDefs.Dust0;
+        itemDefs.Dust0 = { h: { displayName: "Stardust" } };
+        try {
+            gga.ChestOrder[52] = "Nope"; // tab 3, slot 5; tab 1 is the open one
+            gga.ChestQuantity[52] = 7;
+            gga.ChestMap[52] = { h: { Defence: 3 } };
+            gga.ChestOrder[0] = "Dust0";
+            const [stored, nope, ...rest] = found();
+            assert.equal(rest.length, 0);
+            assert.deepEqual(
+                [stored.path, stored.what, stored.place],
+                ["ChestOrder[0]", "holds an item without a picture", { kind: "chest", n: 1, name: "Stardust" }]
+            );
+            assert.deepEqual(
+                [nope.path, nope.what, nope.limit, nope.place],
+                [
+                    "ChestOrder[52]",
+                    "holds an item that doesn't exist",
+                    "Makes the game's windows disappear. Fix empties the slot",
+                    { kind: "chest", n: 53, name: undefined },
+                ]
+            );
+            // The player took it out meanwhile: nothing of the slot is written.
+            gga.ChestQuantity[52] = 8;
+            assert.equal((await write(nope.fix)).ok, false);
+            assert.deepEqual([gga.ChestOrder[52], gga.ChestQuantity[52]], ["Nope", 8]);
+            gga.ChestQuantity[52] = 7;
+            assert.equal((await write(nope.fix)).ok, true);
+            assert.deepEqual([gga.ChestOrder[52], gga.ChestQuantity[52]], ["Blank", 0]);
+            assert.deepEqual({ ...gga.ChestMap[52].h }, {});
+            // An amount that is broken too doesn't keep the item in.
+            gga.ChestQuantity[0] = NaN;
+            const [both] = found();
+            assert.equal((await write(JSON.parse(JSON.stringify(both.fix)))).ok, true);
+            assert.deepEqual(found(), []);
+            // Neighbours are one problem, up to the end of their tab.
+            gga.ChestOrder.fill("Nope", 22, 26);
+            assert.deepEqual(
+                found().map(({ path, count, fix }) => [path, count, fix.length]),
+                [
+                    ["ChestOrder[22…23]", 2, 4],
+                    ["ChestOrder[24…25]", 2, 4],
+                ]
+            );
+        } finally {
+            if (dust) itemDefs.Dust0 = dust;
+            else delete itemDefs.Dust0;
+        }
+    });
+});
+
+test("another character's AFK target or class that doesn't exist is found; the target's Fix goes to the cloud save", async () => {
+    await withoutPictures(/^(EfauntArm_x1|ClassIcons99)$/, async (found) => {
+        const { saveOtherCharacters } = await importRepo("src/cheats/core/otherCharacters.js");
+        const { FirebaseStorage } = globals.gameContext;
+        const other = gga.PlayerDATABASE.h.Al_ice.h;
+        // The game puts its own value where none is saved.
+        for (const fine of ["Nothing", "_", null, undefined, "mushG", "w7a12"]) {
+            other.AFKtarget = fine;
+            assert.deepEqual(found(), [], String(fine));
+        }
+        const sent = [];
+        FirebaseStorage.addSaveEntryString = (key, value) => sent.push([key, value]);
+        try {
+            for (const broken of ["", "null", "Nope", "EfauntArm"]) {
+                other.AFKtarget = broken;
+                const [{ path, what, fix, switchTo }, ...rest] = found();
+                assert.deepEqual(
+                    [path, what, fix[0].value, switchTo, rest.length],
+                    ["PlayerDATABASE.h.Al_ice.h.AFKtarget", "is no monster", "mushG", undefined, 0],
+                    broken
+                );
+                assert.equal((await write(fix)).ok, true);
+                assert.deepEqual(found(), []);
+            }
+            saveOtherCharacters();
+            assert.deepEqual(sent, [["AFKtarget_1", "mushG"]]);
+        } finally {
+            delete FirebaseStorage.addSaveEntryString;
+        }
+        other.CharacterClass = 99;
+        assert.deepEqual(
+            found().map(({ path, fix }) => [path, fix]),
+            [["PlayerDATABASE.h.Al_ice.h.CharacterClass", undefined]]
+        );
+        // One that isn't saved at all: only on the open Players page, and nothing to put there.
+        delete gga.PlayerDATABASE.h.Al_ice;
+        assert.deepEqual(
+            found().map(({ path, what, fix, place }) => [path, what, fix, place.name]),
+            [["GetPlayersUsernames[1]", "has nothing saved", undefined, "Al_ice"]]
+        );
+        gga.OptionsList[14] = 1;
+        assert.deepEqual(found(), []);
+        // The report never says whose it is.
+        gga.PlayerDATABASE.h.Al_ice = { h: { AFKtarget: "Nope" } };
+        let report;
+        await router.routes.GET.get("/api/support-report")({}, { json: (value) => (report = value.text) });
+        assert.match(report, /! PlayerDATABASE\.h\.Character 2\.h\.AFKtarget is no monster/);
+        assert.doesNotMatch(report, /Al_ice/);
+    });
+});
+
+test("the values that end the start of the game's windows are found one by one, with a fix that is sure", async () => {
+    const missing =
+        /^(ClassIcons99|UISkillIconnull|UISkillIcon9999|[.e+n-]_s|menuservertab(0|-8|32)|uiqT[e-z]1|ChestB(0|5|12))$/;
+    const family = "FamilyValuesMap.h.";
+    await withoutPictures(missing, async (found) => {
+        const cases = [
+            [() => (gga.OptionsList[3] = 40), "OptionsList[3]", 0],
+            [() => (gga.OptionsList[3] = -1), "OptionsList[3]", 0],
+            [() => (gga.OptionsList[14] = -1), "OptionsList[14]", 0],
+            [() => (gga.OptionsList[1] = 99), "OptionsList[1]", 0],
+            [() => (gga.AttackLoadout[0] = []), "OptionsList[1]", undefined],
+            [() => (gga.AFKtarget = "null"), "AFKtarget", "Nothing"],
+            [() => (gga.CharacterClass = 99), "CharacterClass", undefined],
+            [() => (gga.FamilyValuesMap.h.MinigameHiscores[0] = 1.5), `${family}MinigameHiscores[0]`, 1],
+            [() => (gga.FamilyValuesMap.h.MinigameHiscores[0] = 1e25), `${family}MinigameHiscores[0]`, 0],
+            [() => (gga.FamilyValuesMap.h.MinigameHiscores[0] = -3), `${family}MinigameHiscores[0]`, 0],
+            [() => (gga.FamilyValuesMap.h.WorldSelected = 481), `${family}WorldSelected`, 1],
+            [() => (gga.OptionsListAccount[153] = 9), "OptionsListAccount[153]", 0],
+            [() => (gga.OptionsListAccount[1] = 4), "OptionsListAccount[1]", 0],
+            [() => (gga.OptionsListAccount[18] = -1), "OptionsListAccount[18]", 0],
+        ];
+        const healthy = structuredClone({
+            OptionsList: gga.OptionsList,
+            AttackLoadout: gga.AttackLoadout,
+            FamilyValuesMap: gga.FamilyValuesMap,
+            OptionsListAccount: gga.OptionsListAccount,
+        });
+        const reset = () =>
+            Object.assign(gga, structuredClone(healthy), { AFKtarget: "Nothing", CharacterClass: undefined });
+        for (const [breakIt, path, value] of cases) {
+            reset();
+            breakIt();
+            const problems = found();
+            assert.deepEqual(
+                problems.map((p) => [p.path, p.fix?.[0].value]),
+                [[path, value]],
+                breakIt.toString()
+            );
+            assert.match(problems[0].limit, /^Makes the game's windows disappear/);
+            // Not while no character is in play: these aren't there yet.
+            globals.bEngine.scene.name = "PlayerSelect";
+            assert.deepEqual(found(), [], path);
+            globals.bEngine.scene.name = "";
+            if (value === undefined) continue;
+            assert.equal((await write(problems[0].fix)).ok, true, path);
+            assert.deepEqual(found(), [], path);
+        }
+        reset();
+        // What a healthy account has.
+        for (const fine of [
+            () => (gga.OptionsList[3] = 2),
+            () => (gga.OptionsList[1] = 1),
+            () => (gga.OptionsList[14] = 5),
+            () => (gga.FamilyValuesMap.h.WorldSelected = 479),
+            () => (gga.OptionsListAccount[153] = 6),
+            () => (gga.OptionsListAccount[1] = 1),
+            () => (gga.OptionsListAccount[18] = 1),
+        ]) {
+            fine();
+            assert.deepEqual(found(), [], fine.toString());
+        }
+        // The server picked for the next start is as broken: both go.
+        gga.FamilyValuesMap.h.WorldSelected = 481;
+        gga.OptionsListAccount[61] = 482;
+        assert.equal((await write(found()[0].fix)).ok, true);
+        assert.deepEqual([gga.FamilyValuesMap.h.WorldSelected, gga.OptionsListAccount[61]], [1, 0]);
+    });
+});
+
 test("a clean save says no problems; the shadowban alone is a quiet line and leaves the sidebar unmarked", async () => {
     const saved = { ...structuredClone(BROKEN), ItemQuantity: [...gga.ItemQuantity] };
     gga.ItemQuantity = [1, 2, 3, 4];
@@ -761,6 +994,36 @@ test("list nans finds Infinity too, and drop refuses Bits", async (t) => {
     assert.deepEqual(runCheat("drop Bits 5", {}), {
         ok: false,
         message: "Bits can't be dropped. They only exist in the menu.",
+    });
+});
+
+test("drop refuses what lies in the bag without a picture, and keeps what turns into something at pick-up", async (t) => {
+    t.mock.method(console, "error", () => {}); // the refused drops log
+    const { runCheat } = await importRepo("src/cheats/core/registration.js");
+    const { canDrop } = await importRepo("src/cheats/helpers/dropOnChar.js");
+    const { itemDefs } = globals;
+    // Kinds as in the game (version 146): what each does when picked up, seen on a real account.
+    const types = {
+        W6item1: "SAIL_TREASURE",
+        EXP: "FISTICUFF",
+        COIN: "FISTICUFF",
+        MotherlodeTREE: "CURRENCY",
+        Dust0: "DUNGEON_EVAPORATE",
+        DungWeaponBow1: "SPEAR",
+        CopperTest: "ORE",
+    };
+    await withoutPictures(/^(W6item1|EXP|COIN|MotherlodeTREE|Dust0|DungWeaponBow1)$/, async () => {
+        for (const [item, Type] of Object.entries(types)) itemDefs[item] = { h: { displayName: item, Type } };
+        try {
+            assert.deepEqual(
+                Object.keys(types).filter((item) => !canDrop(item)),
+                ["W6item1", "EXP"]
+            );
+            for (const item of ["W6item1", "EXP", "Nope"])
+                assert.deepEqual(runCheat(`drop ${item} 5`, {}), { ok: false, message: `No item found for '${item}'` });
+        } finally {
+            for (const item of Object.keys(types)) delete itemDefs[item];
+        }
     });
 });
 

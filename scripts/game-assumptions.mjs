@@ -504,6 +504,31 @@ export const ASSUMPTIONS = [
         expected: 27,
     },
     {
+        where: "src/cheats/core/saveCopy.js (checkWindows, CHEST_TAB, PLAYERS_PAGE)",
+        what: "the start of the script that draws the Codex, Players, Menu and Storage windows: a storage tab, a Players page, a page of servers, and the pictures it names from the save",
+        actual: (game) => {
+            const code = game.replace(/\n/g, "");
+            const servers = code.indexOf('"menuservertab"+');
+            const start = code.lastIndexOf('"UISkillIcon"+', servers);
+            const init = code.slice(start, code.indexOf(".addListener(", servers));
+            const first = (pattern) => init.match(pattern)?.[1];
+            return [
+                first(/"ChestOrder"\)\[\w+\+(\d+)\*/),
+                first(
+                    /for\(\w+=0;(\d+)>\w+;\)\w+=\w+\+\+,this\._DummyList\.push\(\w+\._customBlock_addImgInst\("playerselect"/
+                ),
+                code.match(/WorldSelected\)\/(\d+)\)\);this\._GeneralINFO\.push/)?.[1],
+                [...new Set([...init.matchAll(/addImgInst\("(\w+)"\+/g)].map((m) => m[1]))].sort().join(" "),
+            ];
+        },
+        expected: [
+            "24",
+            "6",
+            "160",
+            "BribeEye BribeO ChestB ClassIcons Coins Mface RF_Rect RF_RectC RF_Title Stamp UIAnvilArrows UIAnvilArrowsT UIChestTabs UISkillIcon UIchopArrows UIstampTAB menubut menuserver menuservertab playerselect uiqT",
+        ],
+    },
+    {
         where: "src/cheats/helpers/cogBoard.js (WIDTH, BOARD, SHELF, MATRIX, GOALS, gameMade), src/ui/pages/world-3/construction/1-buildings.js (REACH)",
         what: "the cog board: its row, its spots, the shelf's start and page, each pattern's row in cList.CogMatrices, a complete four-part cog's boosts, and the boosts an \"around\" cog gets again",
         actual: (game) => {
