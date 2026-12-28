@@ -3,7 +3,10 @@
 A cheat menu for Legends of Idleon. It runs next to the game, on Steam or in a browser, and opens its menu in your
 browser and inside the game.
 
-![The injector's menu on the Cards page, with the game's own pictures](https://github.com/Idleon-Injector/Idleon-Injector/releases/download/3.1.0/menu.png)
+<img src="docs/menu.png" alt="The menu's Cheats page: a list of cheats with a switch each" width="49%"> <img src="docs/settings.png" alt="The menu's Settings page" width="49%">
+
+In the menu, most pages show the game's own pictures. They come from your own game and aren't part of this project, so
+the two pages here have none.
 
 ## What it can do
 
