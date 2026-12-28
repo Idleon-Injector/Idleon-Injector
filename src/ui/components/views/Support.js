@@ -1,7 +1,8 @@
 /**
  * Support (#411): what the account check finds in the save, then three steps to get help from lumbot. The check is
  * read fresh each time the page opens and after each Fix; the help report reads the same check, so the two match.
- * Fix is offered only where the check says how (a single value: NaN, Infinity, an amount's fraction, a vial over 13),
+ * Fix is offered only where the check says how (NaN, Infinity, an amount's fraction, a vial over 13, a stored item that
+ * doesn't exist),
  * and the server copies the save first ("Before fix"), so History > Backups takes it back. Copy report builds the help report fresh on each press (the
  * server's /api/support-report) and puts it on the clipboard; Open Discord goes to #ask-lumbot; the player pastes it in
  * their thread. The report itself stays folded away under "See what's in it" (Lumi: shown in full it "makes the page
@@ -19,7 +20,7 @@ import { Said, replay, useSaid } from "../inPlace.js";
 import { changesVersion } from "../../services/changeLog.js";
 import { clearCaches } from "./account/undo.js";
 import { CHARACTER_CHANGED, NO_CHARACTER } from "./account/accountShared.js";
-import { problemWords } from "./saveProblems.js";
+import { hidesWindows, problemWords } from "./saveProblems.js";
 
 const { div, span, button, a, kbd, pre, h4, dl, dt, dd } = van.tags;
 
@@ -107,9 +108,13 @@ const SaveCheck = () => {
             const answer = await fixAccountProblem(problem.path, character);
             const cleared = await clear();
             await read();
+            // The game sets its windows up again on each map, once nothing stops that any more. The fix's own check says
+            // so: the page's may still be the old one, while news of the check has it read once more.
+            const left = (answer.check ?? check.val)?.problems;
+            const windows = hidesWindows(problem) && !left?.some(hidesWindows);
             headSaid.say(
                 "done",
-                `${answer.before ? "Fixed." : "Already fixed."}${cleared ? "" : " Totals may be off. Refresh."}${
+                `${answer.before ? "Fixed." : "Already fixed."}${windows ? " Change maps to get the windows back." : ""}${cleared ? "" : " Totals may be off. Refresh."}${
                     answer.before ? " Undo it in History › Backups." : ""
                 }`
             );

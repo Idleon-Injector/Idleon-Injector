@@ -225,6 +225,13 @@ test("the line names what broke, short", () => {
     assert.equal(brokeWords({ problems: [slots(3, 3), slots(5, 5)], more: true }), "This broke 2+ inventory slots.");
     assert.equal(say(), "");
     assert.equal(brokeWords(undefined), "", "an older answer without it");
+    const hides = {
+        path: "OptionsList[3]",
+        what: "is no storage tab",
+        limit: "Makes the game's windows disappear",
+        count: 1,
+    };
+    assert.equal(say(hides), "This broke the game's windows.");
 });
 
 // ---- from the press to the line, on the real routes ----

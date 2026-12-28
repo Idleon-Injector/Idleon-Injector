@@ -8,15 +8,38 @@ import { keyName } from "./saveKeyNames.js";
 
 const SLOT_WORDS = {
     inventory: "Inventory slot",
-    chest: "Chest slot",
+    chest: "Storage tab",
     equipment: "Equipment slot",
     tool: "Tool slot",
     food: "Food slot",
 };
 const STAMP_TABS = ["Combat", "Skills", "Misc"];
+// What makes the game's windows disappear, by what the check says is wrong with it.
+const WINDOW_LINES = {
+    "is no monster": (whose) => `${whose} AFK target is broken`,
+    "is no class": (whose) => `${whose} class is broken`,
+    "is no storage tab": () => "The open storage tab doesn't exist",
+    "is no players page": () => "The open Players page doesn't exist",
+    "is no attack page": () => "The open attack page is broken",
+    "is no whole number": () => "The minigame high score is broken",
+    "is no server": () => "The server you play on doesn't exist",
+    "is no language": () => "The game's language doesn't exist",
+    "is no storage button": () => "A storage button is broken",
+};
 const LEVELS = new Set(["vial", "stamp"]);
 // The check's limits in the page's words; a limit that only lumbot reads (a row's shape) isn't shown.
 const HINTS = { "Item amounts are whole": "Amounts are whole numbers", "Should be a map": "" };
+
+/** Where storage shows a slot: "Storage tab 3, slot 5", "Storage tab 3, slots 5 to 7". A tab holds 24. */
+const storageSlot = (n, to) => {
+    const at = (slot) => [Math.ceil(slot / 24), ((slot - 1) % 24) + 1];
+    const [tab, first] = at(n);
+    if (!to) return `Storage tab ${tab}, slot ${first}`;
+    const [lastTab, last] = at(to);
+    return tab === lastTab
+        ? `Storage tab ${tab}, slots ${first} to ${last}`
+        : `Storage tab ${tab}, slot ${first} to tab ${lastTab}, slot ${last}`;
+};
 
 /**
  * Where a problem is, in the player's words: the game's place for it when the check knows one ("Inventory slot 4
@@ -34,11 +57,14 @@ const placeWords = ({ path, place }) => {
     const many = place.to ? "s" : "";
     let text;
     if (SLOT_WORDS[place.kind]) {
-        text = `${SLOT_WORDS[place.kind]}${many} ${numbers}${place.name ? ` (${cleanName(place.name)})` : ""}`;
+        const slots =
+            place.kind === "chest" ? storageSlot(place.n, place.to) : `${SLOT_WORDS[place.kind]}${many} ${numbers}`;
+        text = `${slots}${place.name ? ` (${cleanName(place.name)})` : ""}`;
         if (owner) text = `${owner}'s ${text[0].toLowerCase()}${text.slice(1)}`;
     } else if (place.kind === "vial") text = place.name ? normalCase(place.name) : `Vial${many} ${numbers}`;
     else if (place.kind === "stamp")
         text = place.name ? cleanName(place.name) : `Stamp${many} ${numbers} in ${STAMP_TABS[place.tab]}`;
+    else if (place.kind === "character") text = place.name ?? `Characters ${numbers}`;
     else if (place.kind === "outpost") text = `The outpost on ${cleanName(place.name, `map ${place.n}`)}`;
     else text = `Account option ${numbers}`;
     return { text, kind: place.kind };
@@ -51,7 +77,13 @@ export const problemWords = (problem) => {
     const { what } = problem;
     const slot = Boolean(SLOT_WORDS[kind]);
     let line = `${text} ${what}`;
-    if (/^is (NaN|-?Infinity|not a number)$/.test(what)) {
+    if (WINDOW_LINES[what]) {
+        const owner = /^PlayerDATABASE\.h\.([^.]+)\./.exec(problem.path)?.[1];
+        line = WINDOW_LINES[what](owner ? `${owner}'s` : "Your");
+    } else if (/^holds an item /.test(what))
+        line = `${text}: ${many ? what.replace("holds an item", "items").replace("doesn't", "don't").replace("a picture", "pictures") : what.slice(6)}`;
+    else if (many && what === "has nothing saved") line = `${text} have nothing saved`;
+    else if (/^is (NaN|-?Infinity|not a number)$/.test(what)) {
         if (slot) line = `${text}: the amount${many ? "s are" : " is"} broken`;
         else if (LEVELS.has(kind)) line = `${text}: the level${many ? "s are" : " is"} broken`;
         else if (kind) line = `${text} is broken`;
@@ -73,7 +105,7 @@ export const problemWords = (problem) => {
 
 const THINGS = {
     inventory: "inventory slot",
-    chest: "chest slot",
+    chest: "storage slot",
     equipment: "equipment slot",
     tool: "tool slot",
     food: "food slot",
@@ -81,6 +113,7 @@ const THINGS = {
     stamp: "stamp",
     outpost: "outpost",
     option: "account option",
+    character: "character",
 };
 
 /**
@@ -110,9 +143,14 @@ export const brokenThings = (problems, more = false) => {
     return { text: isName ? text : `${text[0].toLowerCase()}${text.slice(1)}`, count };
 };
 
+/** Whether a problem makes the game's own windows disappear. */
+export const hidesWindows = ({ limit }) => Boolean(limit?.startsWith("Makes the game's windows disappear"));
+
 /** `{ problems, more }` as "3 outposts." after `start` ("This broke"), or "" when nothing broke. */
 export const brokeWords = ({ problems, more } = { problems: [] }, start = "This broke") => {
     if (!problems.length) return "";
+    // What the player sees of it, whichever value it is.
+    if (problems.every(hidesWindows)) return `${start} the game's windows.`;
     const { text, count } = brokenThings(problems, more);
     return `${start} ${text ?? `${count}${more ? "+" : ""} things in your save`}.`;
 };
