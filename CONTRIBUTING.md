@@ -2,7 +2,7 @@
 
 Questions go to Discord: [https://discord.gg/ySH2Rfk7SN](https://discord.gg/ySH2Rfk7SN)
 
-This guide is for Idleon Injector 3.0. A contribution is a mod: a file that uses what the core provides. The core
+This guide is for Idleon Injector 3.0 and newer. A contribution is a mod: a file that uses what the core provides. The core
 itself is the maintainer's.
 
 ## The four kinds of mod

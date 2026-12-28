@@ -8,5 +8,5 @@ Read its description before running it. Use Ctrl+Up and Ctrl+Down to revisit com
 Run `chromedebug` to open the attached game's DevTools. If commands are unavailable, check the terminal for
 attachment or injection errors.
 
-For automatic commands, use Startup Cheats in [configuration](config.md).
+For automatic commands, turn on Autostart at the cheat in the menu (`startupCheats` in the [config file](config.md)).
 The [CLI implementation](../src/modules/cli/cliInterface.js) owns completion and execution details.
