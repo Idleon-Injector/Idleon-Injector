@@ -12,7 +12,7 @@
 
 import { defineCheat } from "../core/registration.js";
 import { itemDefs, cList, itemTypes, gga, events } from "../core/globals.js";
-import { dropAmount, dropOnChar } from "../helpers/dropOnChar.js";
+import { canDrop, dropAmount, dropOnChar } from "../helpers/dropOnChar.js";
 import { alchemyTypes } from "../constants.js";
 import { cheatConfig, cheatState } from "../core/state.js";
 
@@ -299,7 +299,7 @@ defineCheat({
         let droppedCount = 0;
 
         for (const [code, entry] of Object.entries(itemDefs)) {
-            if (entry.h.Type === type && !blackList.has(code) && !itemBlacklist.has(code)) {
+            if (entry.h.Type === type && !blackList.has(code) && !itemBlacklist.has(code) && canDrop(code)) {
                 dropOnChar(code, amount);
                 droppedCount++;
             }

@@ -4,7 +4,7 @@
  * Drops items directly onto the current character.
  */
 
-import { itemDefs, events, gga, behavior } from "../core/globals.js";
+import { itemDefs, events, gameContext, gga, behavior } from "../core/globals.js";
 import { cheatConfig } from "../core/state.js";
 
 /**
@@ -38,6 +38,24 @@ export function dropAmount(text, item) {
     return amount;
 }
 
+// Picked up, these turn into something else and never lie in a bag: the caverns' logs, and dust, bones and tachyons.
+const TURNS_INTO = new Set(["CURRENCY", "DUNGEON_EVAPORATE"]);
+
+/**
+ * Whether an item can be dropped. One without a picture ends in the bag, where nothing after it is drawn any more; in
+ * storage it would hide the game's own windows (checkWindows in core/saveCopy.js). Coins, what TURNS_INTO something, and
+ * what a dungeon keeps for itself (Dung…) have no picture either, but never get there.
+ *
+ * @param {string} item - The item ID
+ * @returns {boolean} Whether it can
+ */
+export const canDrop = (item) =>
+    Boolean(itemDefs[item]) &&
+    (gameContext["lime.utils.Assets"].exists(`assets/data/${item}.png`) ||
+        item === "COIN" ||
+        item.startsWith("Dung") ||
+        TURNS_INTO.has(itemDefs[item].h.Type));
+
 /**
  * Drop an item on the current character, bypassing the 2E9 cap.
  *
@@ -48,7 +66,7 @@ export function dropAmount(text, item) {
 export function dropOnChar(item, amount) {
     const itemDefinition = itemDefs[item];
 
-    if (itemDefinition) {
+    if (canDrop(item)) {
         // Temporarily disable autoloot to chest
         const toChest = cheatConfig.wide.autoloot.itemstochest;
         if (cheatConfig.wide.autoloot) {
@@ -104,5 +122,5 @@ export function dropOnChar(item, amount) {
         }
 
         return `Dropped ${itemDefinition.h.displayName.replace(/_/g, " ")}. (x${amount})`;
-    } else return `No item found for '${item}'`;
+    } else throw new Error(`No item found for '${item}'`);
 }
