@@ -5,15 +5,17 @@
  * It lies over the space beside that control, out of the layout, so nothing moves; it stays for UNDO_MS (longer
  * while the pointer or focus is on it), then goes. Undoing shows "saving…", then confirms in place (an accent wash
  * and ✓); a refusal says why there and pulses twice.
+ * A change that broke something in the save says so beside it ("This broke 3 outposts."), and then it stays until used.
  * A page's own change that isn't in the change log (a setting) offers it with `offerUndo`, which takes how to undo it.
  * Undo of a save nobody knows the end of stays until it is used, and so does one that got no answer itself: its button
  * stands beside the reason, for the next press.
  */
 import van from "../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../assets/icons.js";
-import { lastBulkAction, lastUndone, undoesItself } from "../../../services/changeLog.js";
+import { changesVersion, lastBulkAction, lastUndone, undoesItself } from "../../../services/changeLog.js";
 import { ignoreHeldKey, isSecondPress, UNDO_MS } from "./autoSave.js";
 import { undoAction } from "./undo.js";
+import { brokenBy } from "../saveProblems.js";
 
 const { span, button } = van.tags;
 
@@ -137,9 +139,42 @@ export const place = (node, anchor) => {
     return false;
 };
 
+const CONTROLS = "button, input, select, textarea, a[href], [role='button'], .number-input-wrapper, .toggle-switch";
+/** What lies right under `node` at a point of the window: on a phone's sheet, the sheet and not the page behind it. */
+const underAt = (node, x, y) => document.elementsFromPoint?.(x, y).find((at) => !node.contains(at));
+/** Whether the offer or its words lie over something to press. */
+const coversControl = (node) =>
+    [node, ...(node.querySelectorAll?.(".undo-all__status") ?? [])].some((part) => {
+        if (!part.getBoundingClientRect) return false;
+        const { left, right, top, bottom } = part.getBoundingClientRect();
+        for (let x = left + 1; x < right; x += 8)
+            for (const y of [top + 1, (top + bottom) / 2, bottom - 1])
+                if (underAt(node, x, y)?.closest(CONTROLS)) return true;
+        return false;
+    });
+/** Off the control's own line, right under it (`way` 1) or over it (-1), ending where the control ends. Whether it is free. */
+const placeOffLine = (node, anchor, way) => {
+    Object.assign(node.style, { left: "0", width: "max-content", height: "" });
+    const width = node.offsetWidth;
+    const end = Math.max(width, anchor.offsetLeft + anchor.offsetWidth);
+    node.style.setProperty("--undo-all-bg", surfaceOf(anchor.parentElement));
+    node.style.width = `${width}px`;
+    node.style.left = `${Math.max(0, Math.min(end, node.offsetParent.clientWidth) - width)}px`;
+    node.style.top = `${middle(anchor) + (way * (anchor.offsetHeight + node.offsetHeight)) / 2 + way * GAP}px`;
+    const { left, right, top, bottom } = node.getBoundingClientRect();
+    // Cut off by the list it is in, or past the window's edge, it isn't there for the player.
+    const isSeen = [left + 8, right - 8].every((x) =>
+        [top + 4, bottom - 4].every((y) => document.elementsFromPoint(x, y).some((at) => node.contains(at)))
+    );
+    return isSeen && !coversControl(node);
+};
+
 const offer = (action, anchor) => {
     const state = van.state("offer"); // "offer" | "loading" | "done" | "refused"
     const reason = van.state("");
+    /** "This broke 3 outposts.": what the change broke in the save. It stands beside Undo until that puts it back. */
+    const broke = van.state("");
+    const isBroke = () => Boolean(broke.val) && state.val === "offer";
     const count = action.entries;
     const over = van.state(false);
     /** The next press may work, though this one was refused. */
@@ -199,11 +234,74 @@ const offer = (action, anchor) => {
         Object.assign(self.node.style, { left: "0", width: "max-content", height: "" });
         over.val = place(self.node, anchor);
     };
+    /**
+     * Where the words stand: before the button, "after" it where that would move it from under the pointer, or "below" it
+     * where they would lie over the page's controls for as long as they stay.
+     */
+    const side = van.state("before");
+    /** Off the control's line (placeOffLine's `way`), once its line had no room free of other controls. */
+    let offLine = 0;
+    /** VanJS has drawn what changed, and the offer still stands. */
+    const drawn = async () => {
+        await new Promise((resolve) => setTimeout(resolve));
+        return self.node.isConnected !== false && isBroke();
+    };
+    const makeRoom = async (was, left) => {
+        if (!(await drawn())) return;
+        if (offLine) return void placeOffLine(self.node, anchor, offLine);
+        settle();
+        const from = side.val;
+        if (over.val) side.val = "below";
+        else if (Math.abs(left() - was) > 1) side.val = "after";
+        if (side.val !== from) {
+            if (!(await drawn())) return;
+            settle();
+        }
+        if (!coversControl(self.node)) return;
+        // It stays, so it leaves the other control free: under its own, or over it. With no room there, or the pointer on it
+        // already, it goes after its time as any offer does; Home and Support still say what is broken.
+        if (!holds.pointer) {
+            const last = side.val;
+            side.val = "before";
+            over.val = false;
+            if (!(await drawn())) return;
+            offLine = [1, -1].find((way) => placeOffLine(self.node, anchor, way)) ?? 0;
+            if (offLine) return;
+            side.val = last;
+            if (!(await drawn())) return;
+            settle();
+        }
+        stays = false;
+        if (!held()) hideIn(UNDO_MS);
+    };
+    let looks = 0;
+    const lookAtSave = async () => {
+        if (action.id === null || self.node.isConnected === false) return;
+        const look = ++looks;
+        const words = await brokenBy(action.id);
+        if (
+            look !== looks ||
+            state.val !== "offer" ||
+            self.node.isConnected === false ||
+            words === null ||
+            words === broke.val
+        )
+            return;
+        // Put right somewhere else since (Support, the game itself).
+        if (!words) return hide();
+        const undoButton = self.node.querySelector?.("button");
+        const left = () => Math.round(undoButton?.getBoundingClientRect?.().left ?? 0);
+        const was = left();
+        stays = true;
+        clearTimeout(self.timer);
+        broke.val = words;
+        await makeRoom(was, left);
+    };
 
     self.node = span(
         {
             class: () =>
-                `undo-all undo-all--${state.val} ${reason.val && state.val === "done" ? "undo-all--said" : ""} ${over.val ? "undo-all--over" : ""}`,
+                `undo-all undo-all--${state.val} ${reason.val && state.val === "done" ? "undo-all--said" : ""} ${over.val ? "undo-all--over" : ""} ${isBroke() ? `undo-all--broke undo-all--${side.val}` : ""}`,
             onmouseenter: () => hold("pointer", true),
             onmouseleave: () => hold("pointer", false),
             onfocusin: () => hold("focus", true),
@@ -222,21 +320,34 @@ const offer = (action, anchor) => {
             span({ class: "undo-all__offer" }, count === 1 ? "Undo" : "Undo all"),
             span({ class: "undo-all__saving" }, "saving…")
         ),
-        span({ class: "undo-all__status", role: "status", title: () => reason.val }, () =>
-            state.val === "refused" ? reason.val : state.val === "done" ? reason.val || "undone" : ""
+        span({ class: "undo-all__status", role: "status", title: () => reason.val || broke.val }, () =>
+            isBroke()
+                ? broke.val
+                : state.val === "refused"
+                  ? reason.val
+                  : state.val === "done"
+                    ? reason.val || "undone"
+                    : ""
         ),
         span({ class: "undo-all__mark", "aria-hidden": "true" }, () =>
-            state.val === "done"
-                ? Icons.Check({ class: "undo-all__icon" })
-                : state.val === "refused"
-                  ? Icons.Warning({ class: "undo-all__icon" })
-                  : span()
+            isBroke()
+                ? Icons.Warning({ class: "undo-all__icon" })
+                : state.val === "done"
+                  ? Icons.Check({ class: "undo-all__icon" })
+                  : state.val === "refused"
+                    ? Icons.Warning({ class: "undo-all__icon" })
+                    : span()
         )
     );
     // In the page before VanJS next draws, so it keeps its bindings (VanJS drops those of detached nodes).
     anchor.after(self.node);
     over.val = place(self.node, anchor);
     hideIn(UNDO_MS);
+    // What it broke, now and after each later change: a line whose damage is gone goes.
+    van.derive(() => {
+        void changesVersion.val;
+        void lookAtSave();
+    });
     // Undone from History: there is nothing left to offer.
     van.derive(() => {
         const undone = lastUndone.val;
