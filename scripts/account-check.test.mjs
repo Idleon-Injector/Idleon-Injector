@@ -572,10 +572,13 @@ test("a half built outpost is one problem, and Fix leaves its kills and moves th
         assert.notDeepEqual(gga.RoyalMaps[60], outpost);
         // Built, all of it: a value that is missing there is reported, never cleared away.
         gga.RoyalMaps[60][3] = null;
-        gga.RoyalMaps[52] = built.slice(0, 12);
+        gga.RoyalMaps[2] = built.slice(0, 12);
+        // Without the newest value and one more lost: still an outpost, with its levels.
+        gga.RoyalMaps[52] = [3, 2, 1, null, 20, 30, 40, 50, -1, -1, 0, 211111111];
         assert.deepEqual(
             found().map(({ path, what, fix }) => [path, what, fix]),
             [
+                ["RoyalMaps[52][3]", "is empty", undefined],
                 ["RoyalMaps[60][3]", "is empty", undefined],
                 ["RoyalMaps[101]", "is half built", undefined],
             ]
@@ -585,9 +588,40 @@ test("a half built outpost is one problem, and Fix leaves its kills and moves th
     }
 });
 
+test("an outpost that stops half built is one problem from its first value on, on the page and in the report", async () => {
+    const saved = [structuredClone(gga.RoyalMaps), structuredClone(gga.RoyalG)];
+    const heading = async () => {
+        let report;
+        await router.routes.GET.get("/api/support-report")({}, { json: (value) => (report = value.text) });
+        return { n: Number(/Problems in the save[^\d\n]*(\d+)/.exec(report)[1]), report };
+    };
+    try {
+        gga.RoyalMaps[60] = [0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 211111111, 0];
+        const before = { problems: checkSave().problems.length, n: (await heading()).n };
+        // The first unit's EXP ([5]) with [1] to [4] still empty, and a later stage with [3] to [7] filled.
+        const stages = { 101: [0, null, null, null, null, 17.3], 151: [0, null, null, 5, 5, 5, 5, 5] };
+        const fixes = Object.entries(stages).map(([map, row]) => {
+            gga.RoyalMaps[map] = row;
+            const problem = checkSave().problems.find(({ path }) => path === `RoyalMaps[${map}]`);
+            return [problem.what, problem.count, problem.fix[0].value];
+        });
+        assert.deepEqual(fixes, [
+            ["is half built", 1, [0]],
+            ["is half built", 1, [0]],
+        ]);
+        assert.equal(checkSave().problems.length, before.problems + 2);
+        const { n, report } = await heading();
+        assert.equal(n, before.n + 2);
+        assert.match(report, /^! RoyalMaps\[101\] is half built/m);
+    } finally {
+        [gga.RoyalMaps, gga.RoyalG] = saved;
+    }
+});
+
 test("a map with nothing saved gets the game's row back: no kills where an outpost can be, empty elsewhere", async () => {
     const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
     const saved = gga.RoyalMaps;
+    const units = structuredClone(gga.RoyalG);
     const found = () => checkSave().problems.filter(({ path }) => path.startsWith("RoyalMaps"));
     try {
         gga.RoyalMaps = Array.from(saved);
@@ -606,8 +640,27 @@ test("a map with nothing saved gets the game's row back: no kills where an outpo
         assert.equal(writePaths(problems.flatMap(({ fix }) => fix)).ok, true);
         assert.deepEqual([gga.RoyalMaps[50], gga.RoyalMaps[51], gga.RoyalMaps[53]], [[], [0], []]);
         assert.deepEqual(found(), []);
+
+        // A unit based there would leave it half built on the next collecting: it moves too. With nowhere to go the row
+        // still comes back, as the game can't start play without it.
+        gga.RoyalMaps[51] = null;
+        [gga.RoyalG[8], gga.RoyalG[9]] = [
+            [4, 5],
+            [51, 51],
+        ];
+        const [based] = found();
+        assert.equal(based.limit, "Fix moves its units");
+        assert.equal(writePaths(based.fix).ok, true);
+        assert.deepEqual([[...gga.RoyalMaps[51]], [...gga.RoyalG[9]]], [[0], [51, 52]]);
+        gga.RoyalMaps[101] = null;
+        gga.RoyalMaps[102] = [];
+        [gga.RoyalG[10], gga.RoyalG[11]] = [[5], [101]];
+        assert.deepEqual(
+            found().map(({ fix }) => fix.length),
+            [1]
+        );
     } finally {
-        gga.RoyalMaps = saved;
+        [gga.RoyalMaps, gga.RoyalG] = [saved, units];
     }
 });
 

@@ -95,16 +95,18 @@ const isMissing = (value) => value === null || value === undefined;
 /**
  * A row of RoyalMaps that stopped halfway: it is [kills] until an outpost is built and 13 values from then on, but the
  * game gives units 5 and up their rank EXP without checking that their outpost is built (N.js: _customEvent_CollectAll):
- * [kills, null, null, x, y, z]. It takes such a row for built, so kills there stop counting and nothing can be built. A
- * full row is an outpost, also when only its last value (glorified) isn't there.
+ * [kills, null, null, x, y, z]. It takes such a row for built, so kills there stop counting and nothing can be built.
+ * Building writes a row whole, so a shorter one was never built. With 12 values only one without both levels ([1], [2])
+ * counts, so an outpost that merely lost a value is never taken for one of these.
  */
 const isHalfBuilt = (row) =>
-    row?.length > 1 && row.length < 13 && Array.from({ length: 12 }, (_, i) => row[i]).some(isMissing);
+    row?.length > 1 && (row.length < 12 || (row.length === 12 && isMissing(row[1]) && isMissing(row[2])));
 
 /**
- * What puts a half built outpost right: back to its kills, never a free outpost. Units based there would break it again
- * the next time the game's map opens, so they move to the first built outpost of the same world, as the game moved the
- * units off the maps it cleared itself (its DoOnceREAL 412 step). Without one there is no fix yet.
+ * What puts a half built outpost right, or a row that isn't there: back to its kills, never a free outpost. Units based
+ * there would break it again the next time the game's map opens, so they move to the first built outpost of the same
+ * world, as the game moved the units off the maps it cleared itself (its DoOnceREAL 412 step). Without one a half built
+ * outpost has no fix yet; a missing row still gets its own, as the game's play start stops on it.
  */
 const outpostFix = (rows, map) => {
     const row = rows[map];
@@ -119,19 +121,21 @@ const outpostFix = (rows, map) => {
                 : []
         )
     );
+    const moves = built < 0 ? [] : units;
+    const write = (value, expect) => [{ path: `gga.RoyalMaps[${map}]`, value, expect, together: true }, ...moves];
+    if (isMissing(row)) {
+        // Where an outpost can be, kills count from [0] only.
+        const canBuild = Number(events(579)._customBlock_RoyalG("HasOutpost", map, 0)) === 1;
+        return { limit: moves.length ? "Fix moves its units" : "", fix: write(canBuild ? [0] : [], null) };
+    }
     if (units.length && built < 0) return { limit: `Build another outpost in World ${world + 1} first`, fix: null };
     const kills = Number(row[0]);
     return {
-        limit: `Fix keeps its kills${units.length ? " and moves its units" : ""}`,
-        fix: [
-            {
-                path: `gga.RoyalMaps[${map}]`,
-                value: [Number.isFinite(kills) && kills > 0 ? kills : 0],
-                expect: Array.from(row, (value) => value ?? null),
-                together: true,
-            },
-            ...units,
-        ],
+        limit: `Fix keeps its kills${moves.length ? " and moves its units" : ""}`,
+        fix: write(
+            [Number.isFinite(kills) && kills > 0 ? kills : 0],
+            Array.from(row, (value) => value ?? null)
+        ),
     };
 };
 
@@ -329,17 +333,11 @@ export function checkSave() {
                     level > 13 &&
                     add(`${key}[4][${i}]`, `is ${level}`, "Vials go up to 13", { value: 13, expect: level })
             );
-        // The game stops at play start on a row that isn't there. Where an outpost can be, kills count from [0] only.
-        // Array.from: a gap counts too.
+        // Array.from: a gap counts as a row that isn't there too.
         Array.from(outposts ?? []).forEach((row, map) => {
-            const path = `${key}[${map}]`;
-            if (isMissing(row)) {
-                const canBuild = Number(events(579)._customBlock_RoyalG("HasOutpost", map, 0)) === 1;
-                add(path, "has nothing saved", "", { value: canBuild ? [0] : [], expect: null });
-            } else if (isHalfBuilt(row)) {
-                const { limit, fix } = outpostFix(outposts, map);
-                add(path, "is half built", limit, fix);
-            }
+            if (!isMissing(row) && !isHalfBuilt(row)) return;
+            const { limit, fix } = outpostFix(outposts, map);
+            add(`${key}[${map}]`, isMissing(row) ? "has nothing saved" : "is half built", limit, fix);
         });
         // An outpost's two links ([8], [9], -1 for none): a depot or a savage ([10] is 0 or 2) links to a resource node, a
         // support camp (1) to an outpost, as 1000 + its map. A depot left on 1015 stops the game's collecting from then on.
