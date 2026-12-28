@@ -325,7 +325,7 @@ const shadowban = () => {
     const why = [
         gga.Lv0?.[0] > 2999 && "Level over 2999",
         gga.GemsOwned > 1e6 && "Over 1,000,000 gems",
-        [1, 2, 3].some((i) => stats[i] > 1e9) && "A stat over 1,000,000,000",
+        [0, 1, 2, 3].some((i) => stats[i] > 1e9) && "A stat over 1,000,000,000",
         DEV_ITEMS.some((item) => worn.includes(item)) && "A dev item worn",
     ].filter(Boolean);
     return { why };
