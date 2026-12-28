@@ -111,7 +111,7 @@ const problemWords = (problem) => {
     else if (what === "is empty")
         line = slot
             ? `${text}: the amount${many ? "s are" : " is"} missing`
-            : kind
+            : kind && kind !== "outpost" // one outpost, many values
               ? `${text} ${many ? "are" : "is"} empty`
               : `${text}: ${many ? `${problem.count} parts are` : "a part is"} empty`;
     else if (/^has \d+ rows$/.test(what)) line = `${text}: ${what.split(" ")[1]} saved`;

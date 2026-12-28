@@ -21,6 +21,8 @@ fixture.gga.OptionsListAccount[199] = Infinity;
 const { router } = await createFakeApi(fixture);
 await loadUi(router);
 const { Support } = await importRepo("src/ui/components/views/Support.js");
+const store = (await importRepo("src/ui/state/store.js")).default;
+const { VIEWS } = await importRepo("src/ui/state/constants.js");
 
 const clipboard = { text: null, refuse: false };
 Object.defineProperty(globalThis, "navigator", {
@@ -42,6 +44,32 @@ const byClass = (root, name) => find(root, (node) => classOf(node).split(/\s+/).
 const text = (node) =>
     typeof node === "string" ? node : node.nodeType === 3 ? node.data : (node.childNodes ?? []).map(text).join("");
 const has = (node, name) => new RegExp(`\\b${name}\\b`).test(classOf(node));
+
+test("empty values in one outpost read as parts of it, not as many outposts", async () => {
+    const saved = fixture.gga.RoyalMaps[1];
+    const tab = store.app.activeTab;
+    store.app.activeTab = VIEWS.SUPPORT.id; // the check is read while the page is open
+    const line = async (row) => {
+        fixture.gga.RoyalMaps[1] = row;
+        const page = Support();
+        const problem = () => find(page, (node) => /^RoyalMaps\[1\]/.test(node.attributes?.["data-path"]))[0];
+        await until(problem, "the outpost's line");
+        return text(byClass(problem(), "account-row__bonus"));
+    };
+    try {
+        assert.match(
+            await line([0, null, null, 0, 0, 0, 0, 0, -1, -1, 0, 211111111, 0]),
+            /^The outpost on .+: 2 parts are empty$/
+        );
+        assert.match(
+            await line([0, 0, 0, null, 0, 0, 0, 0, -1, -1, 0, 211111111, 0]),
+            /^The outpost on .+: a part is empty$/
+        );
+    } finally {
+        fixture.gga.RoyalMaps[1] = saved;
+        store.app.activeTab = tab;
+    }
+});
 
 test("Copy report copies a fresh report, problems first and nothing private, and reads Copied in place", async () => {
     const page = Support();
