@@ -236,7 +236,7 @@ test("Crop Depot: crops sit under their seed's group, and an amount saves to the
     assert.equal(gga.FarmCrop.h[21], 4321, "Earthy's first crop is crop 21");
 });
 
-test("Crop Depot: Undo of a crop the depot never held, typed or by Set all, puts it back to 0", async (t) => {
+test("Crop Depot: Undo of a crop the depot never held, typed or by Set all, takes it out again", async (t) => {
     const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
     const { fetchChanges } = await importRepo("src/ui/services/api.js");
     const held = { ...gga.FarmCrop.h };
@@ -249,13 +249,13 @@ test("Crop Depot: Undo of a crop the depot never held, typed or by Set all, puts
     typeAndEnter(rows[0], 12);
     await until(async () => (await latest())?.id !== known && gga.FarmCrop.h[21] === 12, "the crop saved");
     await undoAction((await latest()).id);
-    assert.equal(gga.FarmCrop.h[21], 0, "typed");
+    assert.deepEqual({ ...gga.FarmCrop.h }, { 1: 3 }, "typed");
     const rest = restOf((await openPane(FARMING, "Crop Depot")).root);
     type(byTag(rest, "input")[0], 20); // raises all, so nothing asks
     click(buttonNamed(rest, "Set all"));
     await until(() => gga.FarmCrop.h[0] === 20, "all set");
     await undoAction((await latest()).id);
-    assert.deepEqual([gga.FarmCrop.h[0], gga.FarmCrop.h[1]], [0, 3], "Set all");
+    assert.deepEqual({ ...gga.FarmCrop.h }, { 1: 3 }, "Set all: the game counts the crops in it");
 });
 
 test("Market: the Day and Night Market are groups; a pressed upgrade says the game's bonus", async () => {

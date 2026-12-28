@@ -47,13 +47,10 @@ const DailyGiftsAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching one on switches Daily Gifts on too (now and at start), in the same save; after every save the page reads
-    // the game again.
+    // After every save the page reads the game again.
     const picks = createAutomationPicks("dailygifts", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "a gift switch",
     });
     const things = pickThings({ picks, tab, stopAt: null });
     const giftThing = (gift) => things.thing({ ...gift, note: () => span("On") });

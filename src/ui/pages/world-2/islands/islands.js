@@ -26,6 +26,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
 import {
@@ -168,6 +169,13 @@ const IslandsTab = () => {
         );
 
     // ---- The tiles ----
+    /** Whether an island is unlocked: its picture's circle, and its switch on the right. */
+    const switchOf = (island) => ({
+        thing: island.label,
+        checked: () => isUnlocked(island),
+        failed: island.flip,
+        onFlip: (on) => useWriteStatus().run(() => setUnlocked([island], on)),
+    });
     const box = () => (press.narrow.val ? SMALL_SIGN : SIGN);
     const tile = (island) =>
         PressTile({
@@ -182,6 +190,7 @@ const IslandsTab = () => {
                 notSaved(failedFlip(island.flip, isUnlocked(island))) ||
                 (island.token === "_" ? notSaved(failedFlip(bribeFlip, bribe.val)) : ""),
             bare: () => !isUnlocked(island),
+            ...tileSwitch(switchOf(island)),
         });
     const numberTile = (number) =>
         PressTile({
@@ -202,7 +211,7 @@ const IslandsTab = () => {
     const list = PressList({
         line: PressAllLine(press, () => "Change all"),
         body: [
-            BoxGrid({ box, per: 3 }, ...islands.map(tile)),
+            BoxGrid({ box, per: 3, className: "is-wide-art" }, ...islands.map(tile)),
             ...islands
                 .filter((island) => island.numbers.length)
                 .map((island) =>
@@ -237,18 +246,11 @@ const IslandsTab = () => {
                 })
             );
         const island = islands.find((each) => each.id === id);
-        const { run: runFlip } = useWriteStatus();
         const { run: runBribe } = useWriteStatus();
         return div(
             { class: "press-lines" },
             PressHead({ art: BigPicture(press, island.picture), name: island.label }),
-            PressSwitch({
-                label: "Unlocked",
-                thing: island.label,
-                checked: () => isUnlocked(island),
-                failed: island.flip,
-                onFlip: (on) => runFlip(() => setUnlocked([island], on)),
-            }),
+            PressSwitch({ ...switchOf(island), label: "Unlocked" }),
             // The Emporium's bribe is Trash Island's.
             island.token === "_"
                 ? PressSwitch({

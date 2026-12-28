@@ -48,6 +48,18 @@ test("commands that change the save answer as before and change the same values"
     assert.equal(gga.PlayerHP, 0);
 });
 
+test("lvl vials stops at 13, the last bottle the game can draw, and says the level it set", async () => {
+    gga.CauldronInfo = [[], [], [], [], [1, 0, 20]];
+    gga.CustomLists.h.AlchemyVialItems = ["CopperBar", "OakTree", "Bug1"];
+    assert.deepEqual(await run("lvl vials 100"), {
+        ok: true,
+        message: "All vials have changed to lvl 13, the highest the game has.",
+    });
+    assert.deepEqual(gga.CauldronInfo[4], [13, 13, 13]);
+    assert.deepEqual(await run("lvl vials 5"), { ok: true, message: "All vials have changed to lvl 5." });
+    assert.deepEqual(gga.CauldronInfo[4], [5, 5, 5]);
+});
+
 test("toggles, groups and value cheats set the same state and config", async () => {
     // One switch for the whole family is gone (#23): it says where the cheats are and turns nothing on.
     assert.deepEqual(await run("godlike", true), {

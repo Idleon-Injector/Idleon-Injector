@@ -28,15 +28,18 @@ import { amountText } from "./components/UpgradesPage.js";
 import { WORLD_PORTALS } from "./masterclassParts.js";
 import {
     BUILT_OUTPOST_LENGTH,
+    DEFAULT_OUTPOST,
     MAP_UNIT_ARRAYS,
     MAP_UNIT_ORDER,
     buildDistributedUnitArrays,
+    buildVanillaUnitArrays,
     decodeSlots,
     encodeSlots,
     normalizeSlotsForCapacity,
     refreshRoyalGuardUnitCaches,
     resetRoyalGuardUnitsToVanilla,
     unlockedSlotCount,
+    vanillaOutpostsToBuild,
     vanillaUnitsRemoved,
 } from "./royalGuardDomain.js";
 
@@ -61,7 +64,6 @@ const SLOTS = 6;
 const NO_SLOTS = 111111111;
 const UNIT_NAMES = { 5: "Commander", 6: "Knight", 4: "Militia", 7: "Priest" };
 const unitName = (type) => UNIT_NAMES[type] ?? `Unit ${type}`;
-const DEFAULT_OUTPOST = [0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 211111111, 0];
 const DEFAULT_UNITS = { 5: 1, 6: 4, 4: 5, 7: 1 };
 // The most units of one kind on an outpost: more would make the lists, and the save, huge.
 const MAX_UNITS_EACH = 100;
@@ -258,7 +260,7 @@ export const useOutposts = () => {
     const slotsOf = new Map(); // mapId -> the slot value, a digit each
     const needsOf = new Map(); // mapId -> the kills it asks for
     // What the page read last, for what Populate and Reset take away.
-    let last = { royalG: [], order: [], builtByWorld: {} };
+    let last = { royalG: [], order: [], maps: [], builtByWorld: {} };
     let ctx = null;
     const built = van.state(0);
 
@@ -496,8 +498,14 @@ export const useOutposts = () => {
                 e.preventDefault();
                 // What it takes away; more by the time it runs, and it stops.
                 const removed = vanillaUnitsRemoved(last.royalG, last.order);
+                const built = vanillaOutpostsToBuild(
+                    last.maps,
+                    buildVanillaUnitArrays(last.royalG, last.order).rebuilt
+                ).length;
                 ask({
-                    question: `Reset map units to the game's?${removed ? ` ${plural(removed, "unit")} will be removed.` : ""}`,
+                    question: `Reset map units to the game's?${removed ? ` ${plural(removed, "unit")} will be removed.` : ""}${
+                        built ? ` ${plural(built, "outpost")} will be built.` : ""
+                    }`,
                     confirmLabel: "Reset them",
                     from: reset,
                     onConfirm: () => run(() => resetRoyalGuardUnitsToVanilla({ removesAtMost: removed })),
@@ -527,7 +535,7 @@ export const useOutposts = () => {
             readCList("MapAFKtarget"),
         ]);
         const [royalG, names, targets] = [rawRoyalG, rawNames, rawTargets].map((raw) => toIndexedArray(raw ?? []));
-        last = { royalG, order, builtByWorld: builtByWorldOf(rawMaps) };
+        last = { royalG, order, maps: toIndexedArray(rawMaps ?? []), builtByWorld: builtByWorldOf(rawMaps) };
         const unitsOn = (mapId) => {
             const arrays = MAP_UNIT_ARRAYS[worldOfMap(mapId)];
             const [types, maps] = arrays

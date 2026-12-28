@@ -94,20 +94,15 @@ const VaultAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an upgrade on switches Upgrade Vault on too (now and at start), in the same save; after every save the
-    // page reads the game again.
+    // After every save the page reads the game again.
     const picks = createAutomationPicks("vault", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "an upgrade",
     });
     const things = pickThings({ picks, tab });
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, page.all().map(({ id }) => id)]],
-        // With every upgrade on it still has work while Upgrade Vault is off now or at start: switching it on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: ["vault upgrade", "vault upgrades"],
         waiting: tab.waiting,
         loading: () => tab.loading.val,

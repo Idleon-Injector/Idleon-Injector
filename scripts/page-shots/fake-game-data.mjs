@@ -61,6 +61,9 @@ const base = () => ({
         RoyalG: list(24, () => []),
         Compass: list(5, () => []),
         Number2Letter: "_abcdefghijklmnopqrstuvwxyz".split(""),
+        // A character in town with nothing on its attack pages, as the game keeps them.
+        AFKtarget: "Nothing",
+        AttackLoadout: list(10, () => list(6, () => "Null")),
     },
     computed: {},
     companions: [],

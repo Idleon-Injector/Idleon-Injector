@@ -213,7 +213,7 @@ const startup = () => fileStartup;
 // Turned on with nothing on in it, Shops switches all its items on too (tested in "a switch turns the automation on..." and
 // automation-turn-on.test.mjs). The tests of its switch and of single items have one item in World 7 on all along, as a
 // player who picked something has; the lists they compare leave it out.
-const STAYS_ON = "6:item4";
+const STAYS_ON = "8:item24";
 const others = (list) => list?.filter(({ id }) => id !== STAYS_ON);
 // The shop list the last config file save that carried one wrote.
 const fileShops = () => others(saves.findLast((body) => body.cheatConfig)?.cheatConfig.automation.shops);
@@ -326,7 +326,7 @@ test("a switch turns the automation on now and at every start, and off again", a
     assert.deepEqual(commands.at(-1), ["automation shops", true]);
     assert.equal(shopsOn(), true);
     assert.deepEqual(startup(), ["automation shops"]);
-    assert.equal(fileShops().length, 45, "with nothing on yet every item goes on with it");
+    assert.equal(fileShops().length, 44, "with nothing on yet every item goes on with it (and STAYS_ON)");
     await until(
         () =>
             text(byClass(row(overview, "Shops"), "automation-row__status")[0]) ===
@@ -453,22 +453,30 @@ test("the Shops tab shows the shop automation's switch, the shops by world, and 
     assert.match(text(shops), /All \d+ shop items in World 1/, "the tray says what Enable all covers: the open world");
 });
 
-test("switching an item on while Shops is off switches Shops on too, now and at start", async () => {
+// Lumi, 2026-12-27: items clicked on to try them had Shops buying. Only the automation's own switch starts it; until
+// then its line says why nothing happens.
+test("an item switched on while Shops is off starts nothing, and Shops' line says so; its switch then runs the picks", async () => {
     assert.equal(shopsOn(), false);
     const since = commands.length;
+    const atStart = [...startup()];
+    const line = () => text(byClass(row(shops, "Shops"), "automation-row__status")[0]);
+    const own = () => text(byClass(pickRow("Lucky Whisker"), "press-switch__note")[0]);
+    assert.equal(line(), "Off. 1 picked, turn it on to start.", "the one in World 7");
     await checkbox(pickRow("Lucky Whisker")).listeners.change({ target: { checked: true } });
-    await until(
-        () => shopsOn() && /save-state--success/.test(saveState("Lucky Whisker")),
-        () =>
-            `Shops to go on: ${shopsOn()} ${saveState("Lucky Whisker")} ${JSON.stringify(commands.slice(since))} ${text(pickRow("Lucky Whisker"))}`
-    );
+    await until(() => /save-state--success/.test(saveState("Lucky Whisker")), "the item to save");
+    await queueIdle();
     assert.deepEqual(saved(), [{ id: "0:item0", on: true }]);
-    assert.deepEqual(commands.slice(since), [["automation shops", true]]);
-    assert.deepEqual(startup(), ["automation shops"]);
-    await until(
-        () => text(byClass(row(shops, "Shops"), "automation-row__status")[0]) !== "Off",
-        "the tab's own switch row to show it on"
-    );
+    assert.deepEqual([shopsOn(), commands.slice(since), startup()], [false, [], atStart]);
+    assert.equal(line(), "Off. 2 picked, turn it on to start.");
+    assert.equal(own(), "Shops is off.", "the item doesn't claim that it runs");
+
+    const sent = updates.length;
+    await checkbox(row(shops, "Shops")).listeners.change({ target: { checked: true } });
+    await queueIdle();
+    assert.deepEqual([shopsOn(), startup()], [true, ["automation shops"]]);
+    assert.equal(updates.length, sent, "only the picks run: nothing else goes on");
+    assert.doesNotMatch(line(), /^Off|picked/);
+    assert.equal(own(), "");
 
     // With Shops on, another item doesn't run the cheat again; switching items off leaves Shops on.
     await checkbox(pickRow("Lucky Whisker")).listeners.change({ target: { checked: false } });
@@ -479,7 +487,7 @@ test("switching an item on while Shops is off switches Shops on too, now and at 
     assert.equal(shopsOn(), true);
     await checkbox(pickRow("Royal Pebble")).listeners.change({ target: { checked: false } });
     await until(() => !saved().length, "the item to save off");
-    assert.equal(shopsOn(), true, "items keep their own switches; the overview stops Shops");
+    assert.equal(shopsOn(), true, "an item never stops Shops either");
 });
 
 test("an item's switch and stop-at save the shop list to the game and the config file", async () => {
@@ -538,19 +546,21 @@ test("quick switch flips save one after another, so the file keeps the last choi
     assert.equal(box.checked, true);
 });
 
-test("Shops: Enable all switches every item on in one click and one save, and Shops with them", async () => {
+test("Shops: Enable all switches every item on in one click and one save, and leaves Shops off", async () => {
     await switchAutomation("account.automation.shops", false);
-    const before = updates.length;
+    const [before, atStart] = [updates.length, [...startup()]];
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
-    await until(() => shopsOn() && updates.length > before && !button(shops, "Enable all"), "every item to go on");
+    await until(() => updates.length > before && !button(shops, "Enable all"), "every item to go on");
     assert.equal(updates.length, before + 1, "one save");
     const total = w1Items();
     assert.equal(saved().length, total);
     assert.ok(saved().every(({ on }) => on));
-    assert.deepEqual(startup(), ["automation shops"]);
+    await queueIdle();
+    assert.deepEqual([shopsOn(), startup()], [false, atStart]);
 });
 
 test("Shops: Disable all asks in the tray, then switches every item off and keeps stop-ats", async () => {
+    await switchAutomation("account.automation.shops", true);
     // Its own items on, so it runs alone too (--test-name-pattern).
     await checkbox(pickRow("Velvet Stone")).listeners.change({ target: { checked: true } });
     await until(() => saved().some(({ id, on }) => id === "1:item7" && on), "Velvet Stone to switch on");
@@ -566,7 +576,7 @@ test("Shops: Disable all asks in the tray, then switches every item off and keep
     await until(() => updates.length > before, "the items to switch off");
     await settle();
     assert.deepEqual(saved(), [{ id: "1:item7", on: false, stopAt: 40 }]);
-    assert.equal(shopsOn(), true, "only the overview stops Shops itself");
+    assert.equal(shopsOn(), true, "only its own switch stops Shops itself");
     await switchAutomation("account.automation.shops", false);
 });
 
@@ -602,6 +612,8 @@ const { fetchConfig, saveConfigPart } = await importRepo("src/ui/services/api.js
 const heldShops = async () => (await fetchConfig()).cheatConfig.automation.shops;
 const gameShops = async () => others(await heldShops());
 const statusOf = (root) => text(byClass(row(root, "Shops"), "automation-row__status")[0]);
+// Off, with or without what is picked meanwhile.
+const isOffOn = (root) => /^Off/.test(statusOf(root));
 const freshPicks = async () => {
     const picks = ui.createAutomationPicks("shops");
     picks.sync(await heldShops());
@@ -652,30 +664,20 @@ test("review: a failed save doesn't undo an edit made after it", async () => {
     await picks.set("0:item1", { stopAt: null });
 });
 
-// #412: Shops goes on, now and at start, before the item is sent; a file that can't save stops it there.
-test("review: a file that can't save Shops' start keeps the item off, and says why", async () => {
+test("review: an item picked while Shops is off and the file can't save says why, and starts nothing", async () => {
     await ui.switchAutomation("automation shops", false);
     failSave = true;
-    const box = checkbox(pickRow("Tiny Spark"));
-    await box.listeners.change({ target: { checked: true } });
+    await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: true } });
     await until(() => /save-state--error/.test(saveState("Tiny Spark")), "the row to show the failure");
     assert.match(text(pickRow("Tiny Spark")), /disk is full/);
-    assert.ok(
-        !(await gameShops()).some(({ id, on }) => id === "0:item2" && on),
-        "the item isn't sent while Shops isn't in the startup cheats"
-    );
-    assert.equal(box.checked, false, "so the switch goes back off");
-    assert.equal(shopsOn(), true, "Shops runs now; the same click puts it in the startup cheats");
+    assert.equal(shopsOn(), false);
 
     // The overview's switch: the game runs Shops, the file didn't save; the row says both.
     await checkbox(row(overview, "Shops")).listeners.change({ target: { checked: true } });
     await until(() => /disk is full/.test(text(row(overview, "Shops"))), "the overview row to say why");
     assert.equal(shopsOn(), true);
-    await until(() => statusOf(overview) !== "Off", "the overview row to show Shops running");
+    await until(() => !isOffOn(overview), "the overview row to show Shops running");
     failSave = false;
-    await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: true } });
-    await until(() => saved().some(({ id, on }) => id === "0:item2" && on), "the same click to send the item");
-    assert.deepEqual(startup(), ["automation shops"], "with Shops in the startup cheats");
     await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id }) => id === "0:item2"), "the item to switch off");
     await ui.switchAutomation("automation shops", false);
@@ -705,17 +707,18 @@ test("review: an overview bulk switch that fails part-way shows what the game no
     await until(() => /disk is full/.test(text(overview)), "the bulk failure to be said");
     failSave = false;
     assert.equal(shopsOn(), true);
-    await until(() => statusOf(overview) !== "Off", "the row to show Shops running");
+    await until(() => !isOffOn(overview), "the row to show Shops running");
     await ui.switchAutomation("automation shops", false);
 });
 
-test("review: an item switched on while Shops already runs still puts Shops in the startup cheats", async () => {
+test("review: an item switched on while Shops runs leaves the startup cheats as they are", async () => {
     switchAutomation("account.automation.shops", true); // on in the game only, say from the Cheats page
     fileStartup = [];
     const since = commands.length;
     await checkbox(pickRow("Royal Pebble")).listeners.change({ target: { checked: true } });
-    await until(() => fileStartup.includes("automation shops"), "Shops to be in the startup cheats");
-    assert.deepEqual(commands.slice(since), [], "the cheat doesn't run again");
+    await until(() => saved().some(({ id, on }) => id === "1:item3" && on), "the item to save");
+    await queueIdle();
+    assert.deepEqual([fileStartup, commands.slice(since)], [[], []]);
     await checkbox(pickRow("Royal Pebble")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id }) => id === "1:item3"), "the item to switch off");
     await ui.switchAutomation("automation shops", false);
@@ -751,24 +754,17 @@ test("review: a refresh that read the config before an item saved doesn't put th
     await ui.switchAutomation("automation shops", false);
 });
 
-test("review: with every item on and Shops off, Enable all still switches Shops on", async () => {
+test("review: with every item on and Shops off, Enable all has nothing left to do", async () => {
     await until(() => button(shops, "Enable all"), "Enable all");
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
     const total = w1Items();
-    await until(
-        () => shopsOn() && saved().length === total && saved().every(({ on }) => on),
-        "every item and Shops on"
-    );
-    await until(() => button(shops, "Refresh"), "Refresh, once the bulk save ends");
-    await ui.switchAutomation("automation shops", false);
-    await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => button(shops, "Enable all"), "Enable all to be available with Shops off");
-    await button(shops, "Enable all").listeners.click({ preventDefault() {} });
-    await until(() => shopsOn() && button(shops, "Disable all"), "Shops to go on, and the bulk save to end");
+    await until(() => saved().length === total && saved().every(({ on }) => on), "every item on");
+    await until(() => button(shops, "Disable all"), "the bulk save to end");
+    assert.equal(button(shops, "Enable all"), undefined);
+    assert.equal(shopsOn(), false);
     await button(shops, "Disable all").listeners.click({ preventDefault() {} });
     await answerYes(shops);
     await until(() => !saved().some(({ on }) => on), "everything off");
-    await ui.switchAutomation("automation shops", false);
 });
 
 // CodeRabbit's second review of #105.
@@ -806,7 +802,7 @@ test("review 2: a refused save goes back to what the game took, not to an older 
 test("review 2: an overview read that started before a switch doesn't put the old state back", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) === "Off", "the overview to read Shops off");
+    await until(() => isOffOn(overview), "the overview to read Shops off");
     let releaseRead;
     let releaseOn;
     holdNextListRead = new Promise((resolve) => (releaseRead = resolve));
@@ -818,19 +814,19 @@ test("review 2: an overview read that started before a switch doesn't put the ol
         const toggled = commands.length;
         void checkbox(row(overview, "Shops")).listeners.change({ target: { checked: true } });
         await handled();
-        assert.notEqual(statusOf(overview), "Off", "the click shows at once");
+        assert.ok(!isOffOn(overview), "the click shows at once");
         const answered = listAnswered;
         releaseRead();
         await until(() => listAnswered > answered && commands.length > toggled, "the read, then the switch's turn");
         await handled();
-        assert.notEqual(statusOf(overview), "Off", "the read queued before the click (Off) doesn't put it back");
+        assert.ok(!isOffOn(overview), "the read queued before the click (Off) doesn't put it back");
     } finally {
         releaseRead();
         releaseOn();
     }
     await queueIdle();
     assert.equal(shopsOn(), true);
-    assert.notEqual(statusOf(overview), "Off");
+    assert.ok(!isOffOn(overview));
     await ui.switchAutomation("automation shops", false);
 });
 
@@ -864,17 +860,19 @@ test("review 3: after the file failed, Enter on the same stop-at saves it to the
     await typeStopAt("Lucky Whisker", "");
 });
 
-// #412: Shops goes on before the items are sent; a file that can't save its start stops the items there.
-test("review 3 sibling: Shops' Enable all starts Shops but sends no item when the file can't save", async () => {
+test("review 3 sibling: Shops' Enable all says when the file can't save, and Shops stays off", async () => {
     await ui.switchAutomation("automation shops", false);
     failSave = true;
     await until(() => button(shops, "Enable all"), "Enable all");
     await button(shops, "Enable all").listeners.click({ preventDefault() {} });
     await until(() => /disk is full/.test(text(shops)), "the failure to be said");
     failSave = false;
-    assert.equal(shopsOn(), true, "Shops runs; Enable all again puts it in the startup cheats");
-    assert.ok(!(await gameShops()).some(({ on }) => on), "no item is sent");
-    await ui.switchAutomation("automation shops", false);
+    assert.equal(shopsOn(), false);
+    await until(() => button(shops, "Disable all"), "the bulk save to end");
+    await button(shops, "Disable all").listeners.click({ preventDefault() {} });
+    await answerYes(shops);
+    await until(() => !saved().some(({ on }) => on), "everything off");
+    await queueIdle();
 });
 
 test("review 3 sibling: the overview's Enable all puts a running automation back in the startup cheats", async () => {
@@ -996,8 +994,8 @@ test("reader: a refused save elsewhere leaves text typed (not yet entered) in an
     metric("Golden Bramble").listeners.keydown({ key: "Escape", target: field("Golden Bramble"), preventDefault() {} });
 });
 
-// #412: Shops goes on before the item is sent, so an item the game refuses leaves it on (with no item, it does nothing).
-test("reader: an item switched on starts Shops, now and at start, even when the game refuses the item", async () => {
+// `cheat` is the Ballot's: its bonuses put its cheat on, before the list is sent, so a bonus the game refuses leaves it on.
+test("reader: with `cheat`, an item switched on starts it, now and at start, even when the game refuses the item", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
     picks.sync(await heldShops());
@@ -1009,27 +1007,10 @@ test("reader: an item switched on starts Shops, now and at start, even when the 
     await ui.switchAutomation("automation shops", false);
 });
 
-test("reader: the Shops tab's own switch shows Shops running after an item's file save failed", async () => {
-    await ui.switchAutomation("automation shops", false);
-    await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "the tab to read Shops off");
-    failSave = true;
-    await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: true } });
-    await until(() => /disk is full/.test(text(pickRow("Tiny Spark"))), "the failure");
-    failSave = false;
-    assert.equal(shopsOn(), true);
-    await until(
-        () => statusOf(shops) !== "Off",
-        () => `the tab's switch to show Shops on, not ${statusOf(shops)}`
-    );
-    assert.equal(checkbox(pickRow("Tiny Spark")).checked, false, "the item isn't on");
-    await ui.switchAutomation("automation shops", false);
-});
-
-test("reader: an item switched on just after Shops' Off leaves Shops on now and at start", async () => {
+test("reader: an item switched on just after Shops' Off leaves Shops off, now and at start", async () => {
     await ui.switchAutomation("automation shops", true);
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) !== "Off", "the tab to read Shops on");
+    await until(() => !isOffOn(shops), "the tab to read Shops on");
     let release;
     holdNextOff = new Promise((resolve) => (release = resolve));
     try {
@@ -1040,15 +1021,14 @@ test("reader: an item switched on just after Shops' Off leaves Shops on now and 
         void checkbox(pickRow("Royal Pebble")).listeners.change({ target: { checked: true } });
         await handled();
         assert.equal(updates.length, sent, "the item's save waits behind the held Off");
-        assert.equal(shopsOn(), true, "the Off isn't applied yet");
     } finally {
         release();
     }
-    await until(() => /save-state--success/.test(saveState("Royal Pebble")) && shopsOn(), "the item, then Shops on");
-    assert.ok(fileStartup.includes("automation shops"), "the item, clicked last, puts Shops back at start too");
+    await until(() => /save-state--success/.test(saveState("Royal Pebble")), "the item to save");
+    await queueIdle();
+    assert.deepEqual([shopsOn(), fileStartup.includes("automation shops")], [false, false]);
     await checkbox(pickRow("Royal Pebble")).listeners.change({ target: { checked: false } });
     await until(() => !saved().some(({ id, on }) => id === "1:item3" && on), "the item off");
-    await ui.switchAutomation("automation shops", false);
 });
 test("reader: a refused switch shows off with its reason, and a save elsewhere doesn't send it again", async () => {
     refuseNextUpdates = 1;
@@ -1079,7 +1059,7 @@ test("reader: an item's file failure goes once a later save writes the file", as
 test("reader: an older switch's failure isn't said once a newer switch worked", async () => {
     await ui.switchAutomation("automation shops", true);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) !== "Off", "the overview to read Shops on");
+    await until(() => !isOffOn(overview), "the overview to read Shops on");
     slowOffBefore = 40;
     failNextToggle = true;
     const box = checkbox(row(overview, "Shops"));
@@ -1105,7 +1085,7 @@ test("reader: an older switch's failure isn't said once a newer switch worked", 
 test("reader: the Shops tab's switch read that a newer one overtook is dropped", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "the tab to read Shops off");
+    await until(() => isOffOn(shops), "the tab to read Shops off");
     let release;
     let releaseOn;
     holdNextListRead = new Promise((resolve) => (release = resolve));
@@ -1116,7 +1096,7 @@ test("reader: the Shops tab's switch read that a newer one overtook is dropped",
         await until(() => listAsked > asked, "the Refresh's read to be held");
         void checkbox(row(shops, "Shops")).listeners.change({ target: { checked: true } });
         await handled();
-        assert.notEqual(statusOf(shops), "Off", "the click shows at once");
+        assert.ok(!isOffOn(shops), "the click shows at once");
         const answered = listAnswered;
         const toggled = commands.length;
         release();
@@ -1126,19 +1106,19 @@ test("reader: the Shops tab's switch read that a newer one overtook is dropped",
         );
         await handled();
         assert.equal(shopsOn(), false, "the switch hasn't applied yet");
-        assert.notEqual(statusOf(shops), "Off", "the older read (Off) doesn't replace the click");
+        assert.ok(!isOffOn(shops), "the older read (Off) doesn't replace the click");
     } finally {
         release();
         releaseOn();
     }
     await queueIdle();
     assert.equal(shopsOn(), true);
-    await until(() => statusOf(shops) !== "Off", "the switch's own read to show Shops on");
+    await until(() => !isOffOn(shops), "the switch's own read to show Shops on");
     await ui.switchAutomation("automation shops", false);
 });
 
 // Found walking the four questions over every await after the reader's review.
-// The item's save is held until it reaches the game: Shops' start before it reads the config too (#412).
+// The item's save is held once it reaches the game.
 const refuseWithReadBackFailing = async (name) => {
     let release;
     holdNextUpdate = new Promise((resolve) => (release = resolve));
@@ -1160,7 +1140,7 @@ test("walk: a refused save whose read-back fails still says why the save failed"
 test("walk: a switch that fails says why, even when reading the game back fails too", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "the tab to read Shops off");
+    await until(() => isOffOn(shops), "the tab to read Shops off");
     failNextToggle = true;
     failNextListRead = true; // the Shops tab's read-back after the switch
     await checkbox(row(shops, "Shops")).listeners.change({ target: { checked: true } });
@@ -1173,7 +1153,7 @@ test("walk: a switch that fails says why, even when reading the game back fails 
 test("round 4: Shops switched off after an item was switched on stays off", async () => {
     await ui.switchAutomation("automation shops", true);
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) !== "Off", "the tab to read Shops on");
+    await until(() => !isOffOn(shops), "the tab to read Shops on");
     let release;
     holdNextUpdate = new Promise((resolve) => (release = resolve));
     try {
@@ -1192,40 +1172,12 @@ test("round 4: Shops switched off after an item was switched on stays off", asyn
     await until(() => !saved().some(({ id, on }) => id === "0:item1" && on), "the item off");
 });
 
-test("round 4: a refused item whose read-back fails says the refusal; Shops went on before it", async () => {
+test("round 4: a refused item whose read-back fails says the refusal", async () => {
     await ui.switchAutomation("automation shops", false);
     await refuseWithReadBackFailing("Golden Bramble");
     await until(() => /save-state--error/.test(saveState("Golden Bramble")), "the refusal");
     failNextConfigRead = false;
     assert.match(text(pickRow("Golden Bramble")), /busy/, "the refusal is said");
-    assert.equal(shopsOn(), true, "Shops went on before the item was sent (#412)");
-    await ui.switchAutomation("automation shops", false);
-});
-
-test("round 4: when the start and the file both fail, the item's row says the start failed", async () => {
-    await ui.switchAutomation("automation shops", false);
-    failSave = true;
-    failNextToggle = true; // Shops' start
-    await checkbox(pickRow("Velvet Stone")).listeners.change({ target: { checked: true } });
-    await until(() => /save-state--error/.test(saveState("Velvet Stone")), "the failure");
-    failSave = false;
-    failNextToggle = false;
-    assert.match(text(pickRow("Velvet Stone")), /cheat broke/, "Shops couldn't start, so the item wasn't sent (#412)");
-    await checkbox(pickRow("Velvet Stone")).listeners.change({ target: { checked: false } });
-    await until(() => !saved().some(({ id, on }) => id === "1:item7" && on), "the item off");
-});
-
-test("round 4: when Shops can't start and its read-back fails too, the item's row says why it couldn't start", async () => {
-    await ui.switchAutomation("automation shops", false);
-    failNextToggle = true; // Shops' start
-    failListReadAt = listAsked + 2; // ensureOn's own read works; the Shops tab's read-back after it fails
-    await checkbox(pickRow("Lucky Whisker")).listeners.change({ target: { checked: true } });
-    await until(() => /save-state--error/.test(saveState("Lucky Whisker")), "the failure");
-    failListReadAt = null;
-    failNextToggle = false;
-    assert.match(text(pickRow("Lucky Whisker")), /cheat broke/, "the start's failure, not the read's");
-    await checkbox(pickRow("Lucky Whisker")).listeners.change({ target: { checked: false } });
-    await until(() => !saved().some(({ id, on }) => id === "0:item0" && on), "the item off");
 });
 
 test("round 4: Enable all after switching one automation off switches it back on with the rest", async () => {
@@ -1259,10 +1211,10 @@ test("round 4: Enable all after switching one automation off switches it back on
 });
 
 // A second reader's review of 9a3241c.
-test("reader 2: a newer stop-at the game refuses on a row whose switch started Shops ends showing the refusal", async () => {
+test("reader 2: a newer stop-at the game refuses while the row's switch still saves ends showing the refusal", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "the tab to read Shops off");
+    await until(() => isOffOn(shops), "the tab to read Shops off");
     let release;
     holdNextUpdate = new Promise((resolve) => (release = resolve));
     try {
@@ -1285,7 +1237,10 @@ test("reader 2: a newer stop-at the game refuses on a row whose switch started S
     );
     await queueIdle();
     refuseUpdateNumber = null;
-    assert.equal(shopsOn(), true, "the switch, taken, started Shops");
+    assert.ok(
+        saved().some(({ id }) => id === "0:item2"),
+        "the switch was taken"
+    );
     assert.match(saveState("Tiny Spark"), /save-state--error/, "the newer stop-at's refusal is what the row shows");
     assert.match(text(pickRow("Tiny Spark")), /busy/);
     await checkbox(pickRow("Tiny Spark")).listeners.change({ target: { checked: false } });
@@ -1293,7 +1248,7 @@ test("reader 2: a newer stop-at the game refuses on a row whose switch started S
     await ui.switchAutomation("automation shops", false);
 });
 
-// #412: an item is never left picked while its automation is off.
+// The Ballot's (#412): a bonus is never left picked while its cheat is off.
 test("reader 2: with `cheat`, a switch that fails keeps the item off, and the same click again does both", async () => {
     await ui.switchAutomation("automation shops", false);
     const picks = ui.createAutomationPicks("shops", { cheat: "automation shops" });
@@ -1336,7 +1291,7 @@ test("reader 2: on, then off before the save runs, saves each in turn and leaves
 test("reader 2: a read the game answers late is said, and a switch clicked meanwhile still wins", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) === "Off", "the overview to read Shops off");
+    await until(() => isOffOn(overview), "the overview to read Shops off");
     const timeout = ui.steps.timeoutMs;
     ui.steps.timeoutMs = 100;
     let release;
@@ -1351,7 +1306,7 @@ test("reader 2: a read the game answers late is said, and a switch clicked meanw
         await until(() => /still waiting/.test(text(overview)), "the overview to say the read is still waiting");
         void checkbox(row(overview, "Shops")).listeners.change({ target: { checked: true } });
         await handled();
-        assert.notEqual(statusOf(overview), "Off", "the click shows at once");
+        assert.ok(!isOffOn(overview), "the click shows at once");
     } finally {
         ui.steps.timeoutMs = timeout;
         answered = listAnswered;
@@ -1360,7 +1315,7 @@ test("reader 2: a read the game answers late is said, and a switch clicked meanw
     // The late read (Off) lands before the switch runs: the row keeps the click, then shows what the switch did.
     await until(() => listAnswered > answered, "the held read to be answered");
     await handled();
-    assert.notEqual(statusOf(overview), "Off", "the late read doesn't put Off back");
+    assert.ok(!isOffOn(overview), "the late read doesn't put Off back");
     await until(
         () => shopsOn() && !/still waiting/.test(text(overview)),
         () => `the switch to run and the outcomes to replace the notices, not ${text(overview)}`
@@ -1372,7 +1327,7 @@ test("reader 2: a read the game answers late is said, and a switch clicked meanw
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
     await until(() => listAnswered > reads, "a new Refresh");
     await handled();
-    assert.notEqual(statusOf(overview), "Off", "the new Refresh reads the On");
+    assert.ok(!isOffOn(overview), "the new Refresh reads the On");
     assert.doesNotMatch(text(overview), /still waiting/);
     await ui.switchAutomation("automation shops", false);
 });
@@ -1380,7 +1335,7 @@ test("reader 2: a read the game answers late is said, and a switch clicked meanw
 test("reader 2: a new click on an automation's switch clears its last failure while the retry runs", async () => {
     await ui.switchAutomation("automation shops", true);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) !== "Off", "the overview to read Shops on");
+    await until(() => !isOffOn(overview), "the overview to read Shops on");
     failNextToggle = true;
     await checkbox(row(overview, "Shops")).listeners.change({ target: { checked: false } });
     await until(() => /cheat broke/.test(text(row(overview, "Shops"))), "the failure to be said");
@@ -1495,7 +1450,7 @@ test("round 5: an edit made while a Refresh reads keeps what the Refresh read", 
 test("round 5: a switch that fails, with the read after it failing too, doesn't keep the click", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "the tab to read Shops off");
+    await until(() => isOffOn(shops), "the tab to read Shops off");
     failNextToggle = true;
     failNextListRead = true; // the Shops tab's read-back after the switch
     const box = checkbox(row(shops, "Shops"));
@@ -1505,13 +1460,13 @@ test("round 5: a switch that fails, with the read after it failing too, doesn't 
     assert.equal(box.checked, false, "the switch doesn't show the click as if it worked");
     assert.match(statusOf(shops), /unknown/i, "it may have switched, so it isn't known until a read");
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "the next read to show it again");
+    await until(() => isOffOn(shops), "the next read to show it again");
 });
 
 test("round 5: a failed switch doesn't overwrite a newer click", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) === "Off", "the overview to read Shops off");
+    await until(() => isOffOn(overview), "the overview to read Shops off");
     let releaseOn;
     let releaseOff;
     holdNextOn = new Promise((resolve) => (releaseOn = resolve));
@@ -1526,7 +1481,7 @@ test("round 5: a failed switch doesn't overwrite a newer click", async () => {
         releaseOn();
         await until(() => commands.length > asked + 1, "the On to fail and the Off to reach the game");
         await handled();
-        assert.equal(statusOf(overview), "Off", "the newer click shows, not the failed On");
+        assert.ok(isOffOn(overview), "the newer click shows, not the failed On");
         assert.equal(box.attributes.checked, false, "and so does the switch");
     } finally {
         releaseOn();
@@ -1534,7 +1489,7 @@ test("round 5: a failed switch doesn't overwrite a newer click", async () => {
     }
     await queueIdle();
     assert.equal(shopsOn(), false);
-    assert.equal(statusOf(overview), "Off");
+    assert.ok(isOffOn(overview));
     // Once both clicks' runs end, each sets the switch to what shows: the Off.
     await until(
         () => box.checked === false,
@@ -1562,16 +1517,16 @@ test("round 5: a stop-at that isn't a whole number is refused after the row's fi
 test("round 5 sweep: the overview's Disable all shows what the game answered when the read after it fails", async () => {
     await ui.switchAutomation("automation shops", true);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) !== "Off" && button(overview, "Disable all"), "the overview to read Shops on");
+    await until(() => !isOffOn(overview) && button(overview, "Disable all"), "the overview to read Shops on");
     await button(overview, "Disable all").listeners.click({ preventDefault() {} });
     failListReadAt = listAsked + 2; // the bulk switch's own read works; the page's read after it fails
     await answerYes(overview);
     await until(() => !shopsOn() && listAnswered >= failListReadAt, "the switch and the failed read");
     await queueIdle();
     failListReadAt = null;
-    assert.equal(statusOf(overview), "Off", "the game answered the Off, so the row shows it");
+    assert.ok(isOffOn(overview), "the game answered the Off, so the row shows it");
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) === "Off" && !/didn't answer/.test(text(overview)), "a read that works");
+    await until(() => isOffOn(overview) && !/didn't answer/.test(text(overview)), "a read that works");
 });
 
 // A second reader's review of b47f9d7: the deadline is a notice while a step waits, and the outcome replaces it.
@@ -1588,7 +1543,7 @@ const lateBy = async (ms, body) => {
 test("reader 3: a switch row says it is still waiting while the game hasn't answered, then shows the outcome", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) === "Off", "the overview to read Shops off");
+    await until(() => isOffOn(overview), "the overview to read Shops off");
     let release;
     holdNextOnAnswer = new Promise((resolve) => (release = resolve));
     try {
@@ -1600,7 +1555,7 @@ test("reader 3: a switch row says it is still waiting while the game hasn't answ
         release();
     }
     await until(
-        () => !/still waiting/.test(text(row(overview, "Shops"))) && statusOf(overview) !== "Off",
+        () => !/still waiting/.test(text(row(overview, "Shops"))) && !isOffOn(overview),
         () => `the outcome to replace the notice, not ${text(row(overview, "Shops"))}`
     );
     await queueIdle();
@@ -1658,7 +1613,10 @@ test("reader 3: Shops' Enable all says it is still waiting, then the notice goes
     } finally {
         release();
     }
-    await until(() => shopsOn() && !/still waiting/.test(text(shops)), "the outcome to replace the notice");
+    await until(
+        () => button(shops, "Disable all") && !/still waiting/.test(text(shops)),
+        "the outcome to replace the notice"
+    );
     await button(shops, "Disable all").listeners.click({ preventDefault() {} });
     await answerYes(shops);
     await until(() => !saved().some(({ on }) => on), "everything off");
@@ -1776,7 +1734,7 @@ test("reader 3: an item row's notice stays while its second slow save still wait
 const laterClickKeepsNotice = async (page) => {
     await ui.switchAutomation("automation shops", false);
     await button(page, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(page) === "Off", "the page to read Shops off");
+    await until(() => isOffOn(page), "the page to read Shops off");
     const box = checkbox(row(page, "Shops"));
     let releaseRead;
     let releaseOff;
@@ -1800,7 +1758,7 @@ const laterClickKeepsNotice = async (page) => {
         releaseOff?.();
     }
     await until(
-        () => !shopsOn() && statusOf(page) === "Off" && !/still waiting/.test(text(row(page, "Shops"))),
+        () => !shopsOn() && isOffOn(page) && !/still waiting/.test(text(row(page, "Shops"))),
         () => `the Off's outcome to replace the notice, not ${text(row(page, "Shops"))}`
     );
 };
@@ -1848,7 +1806,7 @@ for (const [name, path] of [
 test("reader 3: the Shops tab says its read after a switch is still waiting", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "the tab to read Shops off");
+    await until(() => isOffOn(shops), "the tab to read Shops off");
     let release;
     holdNextListRead = new Promise((resolve) => (release = resolve)); // the switch's read-back
     try {
@@ -1861,10 +1819,7 @@ test("reader 3: the Shops tab says its read after a switch is still waiting", as
     } finally {
         release();
     }
-    await until(
-        () => !/still waiting/.test(text(shops)) && statusOf(shops) !== "Off",
-        "the read-back's end to clear the notice"
-    );
+    await until(() => !/still waiting/.test(text(shops)) && !isOffOn(shops), "the read-back's end to clear the notice");
     await ui.switchAutomation("automation shops", false);
 });
 
@@ -1877,7 +1832,7 @@ const looksWaiting = (node) =>
 test("reader 3: the waiting notice looks like saving, not like a failure", async () => {
     await ui.switchAutomation("automation shops", false);
     await button(overview, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(overview) === "Off", "the overview to read Shops off");
+    await until(() => isOffOn(overview), "the overview to read Shops off");
 
     // A switch row.
     let release;
@@ -1970,7 +1925,7 @@ test("round 6: a switch that may have applied shows Unknown, even over an older 
         shopsTickError = null;
     }
     await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => statusOf(shops) === "Off", "a read that works to show it again");
+    await until(() => isOffOn(shops), "a read that works to show it again");
 });
 
 // Lumi 2026-12-05: one Open Gift error hid Bubba's "Saving for Fun Gifts", so Bubba looked stuck.
@@ -1978,7 +1933,7 @@ test("a tick error follows what the automation is doing instead of hiding it", a
     await ui.switchAutomation("automation shops", true);
     try {
         await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-        await until(() => !["Off", ""].includes(statusOf(shops)), "the tab to read Shops on");
+        await until(() => statusOf(shops) && !isOffOn(shops), "the tab to read Shops on");
         const doing = statusOf(shops);
         shopsTickError = "the shop closed";
         await button(shops, "Refresh").listeners.click({ preventDefault() {} });
@@ -2088,28 +2043,6 @@ test("local review: an item row shows no check while a later save on it is still
     }
     await until(() => /save-state--success/.test(saveState("Golden Bramble")), "the second save's outcome");
     await until(() => !saved().some(({ id, on }) => id === "1:item5" && on), "Golden Bramble off");
-    await ui.switchAutomation("automation shops", false);
-});
-
-test("local review: Shops' Enable all stays available while Shops runs but isn't in the startup cheats", async () => {
-    await ui.switchAutomation("automation shops", false);
-    await until(() => button(shops, "Enable all"), "Enable all");
-    await button(shops, "Enable all").listeners.click({ preventDefault() {} });
-    const total = w1Items();
-    await until(
-        () => shopsOn() && saved().length === total && saved().every(({ on }) => on),
-        "every item and Shops on"
-    );
-    await until(() => button(shops, "Refresh"), "Refresh, once the bulk save ends");
-    fileStartup = []; // its startup save failed, say
-    await button(shops, "Refresh").listeners.click({ preventDefault() {} });
-    await until(() => button(shops, "Enable all"), "Enable all, though every item and Shops run");
-    await button(shops, "Enable all").listeners.click({ preventDefault() {} });
-    await until(() => fileStartup.includes("automation shops"), "Shops back in the startup cheats");
-    await until(() => button(shops, "Disable all"), "Disable all, once the items' save after it ends");
-    await button(shops, "Disable all").listeners.click({ preventDefault() {} });
-    await answerYes(shops);
-    await until(() => !saved().some(({ on }) => on), "everything off");
     await ui.switchAutomation("automation shops", false);
 });
 
@@ -2298,21 +2231,20 @@ test("row queue: a queued Enter on the saved stop-at leaves a newer typed one in
 
 test("the overview reads again each time it is shown, so a switch made on a system's own tab shows", async () => {
     const { pageShown } = await importRepo("src/ui/menu/menuModel.js");
-    const overviewStatus = () => text(byClass(row(overview, "Shops"), "automation-row__status")[0]);
     switchAutomation("account.automation.shops", false); // whatever the tests before left
     pageShown("automation.overview");
-    await until(() => overviewStatus() === "Off", "the overview to start from Shops off");
+    await until(() => isOffOn(overview), "the overview to start from Shops off");
     switchAutomation("account.automation.shops", true); // switched on a system's own tab, behind the overview's back
     await queueIdle();
-    assert.equal(overviewStatus(), "Off", "while hidden it doesn't read");
+    assert.ok(isOffOn(overview), "while hidden it doesn't read");
     pageShown("automation.overview"); // the menu shows it again
     await until(
-        () => overviewStatus() !== "Off",
-        () => `the overview to read again: ${overviewStatus()}`
+        () => !isOffOn(overview),
+        () => `the overview to read again: ${statusOf(overview)}`
     );
     switchAutomation("account.automation.shops", false);
     pageShown("automation.overview");
-    await until(() => overviewStatus() === "Off", "the overview to read the switch-off");
+    await until(() => isOffOn(overview), "the overview to read the switch-off");
 });
 
 test("the menu tells a page each time it is shown again: picked, or the Pages view shown again", async () => {

@@ -174,15 +174,12 @@ const CookingAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching an item on switches Cooking on too (now and at start), in the same save; after every save the tab
-    // reads the game again, so the spice lines follow.
+    // After every save the tab reads the game again, so the spice lines follow.
     const picks = {
-        kitchens: createAutomationPicks("kitchens", { cheat: CHEAT, entry: automation, afterSave: tab.afterSave }),
+        kitchens: createAutomationPicks("kitchens", { entry: automation, afterSave: tab.afterSave }),
         meals: createAutomationPicks("meals", {
-            cheat: CHEAT,
             entry: automation,
             afterSave: tab.afterSave,
-            item: "a meal",
         }),
     };
     const saving = createAutomationSetting("kitchenSaving", { afterSave: tab.afterSave });
@@ -194,8 +191,6 @@ const CookingAutomationTab = () => {
     // Enable all and Disable all cover the open tab; Disable all asks first.
     const bulk = usePicksBulk({
         targets: () => [[things[activeTab.val].picks, bought[activeTab.val]().map(({ id }) => id)]],
-        // With every item on it still has work while Cooking is off now or at start: switching Cooking on.
-        done: (on, total) => on === total && Boolean(automation.val?.on) && tab.atStart(CHEAT),
         words: () => WORDS[activeTab.val],
         waiting: tab.waiting,
         loading: () => tab.loading.val,

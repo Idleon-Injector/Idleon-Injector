@@ -27,6 +27,7 @@ import {
     PressSide,
     PressSwitch,
     PressTile,
+    tileSwitch,
     stackBox,
     usePress,
 } from "../../../components/views/account/components/PressPage.js";
@@ -155,6 +156,13 @@ const WeeklyBossTab = () => {
     };
 
     // ---- The tiles ----
+    /** Whether a skin is unlocked: its picture's circle, and its switch on the right. */
+    const switchOf = (skin) => ({
+        thing: skin.name,
+        checked: () => skin.unlocked.val,
+        failed: skin.flip,
+        onFlip: (on) => useWriteStatus().run(() => setSkin(skin, on)),
+    });
     const skinTile = (skin) =>
         PressTile({
             press,
@@ -175,8 +183,9 @@ const WeeklyBossTab = () => {
             search: skin.description,
             failed: () => failures.on(skin.key) || (skin.flip ? notSaved(failedFlip(skin.flip, isUnlocked(skin))) : ""),
             bare: () => !isUnlocked(skin),
+            ...(skin !== PLAIN && tileSwitch(switchOf(skin))),
         });
-    const grid = BoxGrid({ box: BAR, className: "skins" });
+    const grid = BoxGrid({ box: BAR, className: "skins is-wide-art" });
     const cup = BoxGrid(
         { box: CUP, small: true },
         PressTile({
@@ -214,7 +223,6 @@ const WeeklyBossTab = () => {
                 })
             );
         const skin = skinOf(id);
-        const { run: runFlip } = useWriteStatus();
         const isWorn = (number) => wears(skin, number);
         return div(
             { class: "press-lines skin-detail" },
@@ -239,15 +247,12 @@ const WeeklyBossTab = () => {
             skin === PLAIN
                 ? null
                 : PressSwitch({
+                      ...switchOf(skin),
                       label: "Unlocked",
-                      thing: skin.name,
                       note: () =>
                           !skin.unlocked.val && wearers(skin).length
                               ? "Locked, but still picked by who is lit below."
                               : "No trophies spent.",
-                      checked: () => skin.unlocked.val,
-                      failed: skin.flip,
-                      onFlip: (on) => runFlip(() => setSkin(skin, on)),
                   }),
             PressFaces({
                 people: people.val,

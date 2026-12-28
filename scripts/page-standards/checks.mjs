@@ -567,7 +567,8 @@ export async function bulkBreaks(node, writes) {
                     // A raise that asks nothing writes the number, and every line it acts on shows it after.
                     else if (!past.wrote || lines.filter((line) => number(shows(line)) === target).length !== acts)
                         breaks.push(`Set all: ${at}a raise that asks nothing doesn't set every line to it`);
-                } else if (!past.asked || !["Stop at max", "Go past"].every((a) => past.answers.includes(a)))
+                } else if (!past.asked || !past.answers.includes("Stop at max"))
+                    // "Go past" is missing where the game can't go past the max (Vials).
                     breaks.push(`Set all: ${at}goes past a max without asking "Stop at max" or "Go past"`);
                 else if (past.wrote) breaks.push(`Set all: ${at}wrote before the answer to going past a max`);
                 if (others().some((value, i) => value !== othersBefore[i]))

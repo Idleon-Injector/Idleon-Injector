@@ -79,7 +79,8 @@ more than a small fix goes on `KNOWN_BREAKS` there with its issue, and that list
 - **Set all:** every list with a line without a max has Set all in its tray (`SetAllTool`, the one tool all pages
   use); a list where every line has a max keeps only Max all. The typed number goes to every line. When some line's
   max is lower, the tray asks first, "Stop at max" or "Go past"; when the number would lower a line, it asks first
-  too, and one question covers both. Otherwise it runs on one press and every line shows the number after; an empty
+  too, and one question covers both. Where the game can't go past a max (a vial over 13 breaks its window), "Go past" isn't
+  offered. Otherwise it runs on one press and every line shows the number after; an empty
   field is refused, never written as 0, and a number one line can't hold stops it before anything is written. A
   table's column counts as lines too: a column without a max needs Set all, a capped one counts as capped lines. A page of unrelated single numbers (Emperor) isn't a list, so it has
   no Set all. A table's Set all sets its Level column (a pet's DNA), never the quiet progress columns (EXP, Charge,
@@ -303,8 +304,9 @@ game's.
       Run button ends on its column's right edge and stands at the same height in each entry, so they make one straight
       line from the first automation to the last pinned cheat. A long name wraps or fades before the switch, never moves
       it.
-    - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It comes and
-      goes only while the pointer isn't on Home's lists.
+    - **A save problem** is one quiet line with Fix, which opens Support; without one there is no line. It says what is
+      broken ("3 outposts are broken", one alone in Support's words), never what caused it, and looks again each time
+      the menu opens. It comes and goes only while the pointer isn't on Home's lists.
     - **No cloud save** for 10 minutes of play is the same line under it, without a button: "No cloud save for 12 min."
       and the reason in grey. It comes and goes only as Home opens.
     - **Automations** that are on, its count beside the title with "start with the game" (their switch is their
@@ -408,9 +410,10 @@ switches, picking the first option each time.
   rises as it is levelled, so Stamps shows the level alone, with no note.
 - **A state is a plain word before the field:** Equipped, Locked, Complete, Owned, in normal case, muted, with no box
   and no colour of its own. It steps aside while the row is saving and while Undo shows there.
-- **Undo never ends in a dead button.** An amount that runs on by itself (Meat Slices, feathers: `RUNS_ON` in undo.js names each) has moved on by the time
+- **Undo never ends in a dead button.** An amount that runs on by itself (Meat Slices, feathers: `RUNS_ON` and `RUNS_ON_LISTS` in undo.js name each) has moved on by the time
   Undo is pressed: the button then asks "Put 1.2M back?" where it stands, and the next press does it. In History the
-  line says what it is now and asks for a second press. Anything else that changed since is still refused, with why.
+  line says what it is now and asks for a second press. A bulk action asks once for all
+  of them ("3 went on. Put the old ones back?"); what was only saved along (a level's EXP) never asks. Anything else that changed since is still refused, with why.
 - **A choice that waits while its cheat is off is not shown as on** (Ballot, Attire Rack): it says that none is given, with
   "Turn on" on the same line, and an outfit switched on joins the ones chosen before.
 - **Sections** are a plain heading a step larger than the rows, with the rows straight under it. The heading's row can carry the section's own controls (Set all) on the right.
@@ -469,6 +472,11 @@ its rows and its tools, instead of writing its own tabs, tools or CSS.
   tools wrap (a phone) and that line is full, it goes to the end of the tray's first line, then of another line of
   tools; only with no room anywhere does it take its old place. After a save nobody could confirm it stays until it is
   used, and after an Undo that may work on the next press the button stays beside the reason.
+- **A change that breaks something in the save says so beside its Undo** (Lumi, 2026-12-28): "This broke 3 outposts.",
+  then Undo and nothing else; Support has the details. Only what was whole right before the change counts. The words come
+  after Undo is there, so Undo never moves: they stand before it, or under it where they would cover a control. The line
+  stays until Undo or until the damage is put right, never over another button: off a tray it moves right under its own,
+  or over it, and with no room at all it goes after its time. A check that can't tell says nothing.
 - **What belongs to a change travels with it:** the steps after its values (the character's numbers, the food that goes
   with the gear, a total the game keeps ready) go along with the write (`after` of `writeManyVerified`; the totals by
   themselves), and the server runs them, after an Undo too. A page sends no request of its own for them, so a lost
@@ -559,6 +567,23 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
   not done"), with ✓ and Undo under it like a number.
 - **Owned or not is a switch on the right** (the Event Shop): "Owned" at the left, the switch over the cheats' switches.
   In the grid an owned one is clear and the others dim, with a word only for a screen reader or without pictures. What it does, its price and a note are on the right.
+- **The circle in a picture's corner turns it on or off from the grid** (2026-12-27; Lumi looked for "Choose" there: "i
+  thought it was there when hovering over it"; her pick: "Hover and Choose", "on all pages that make sense"). It is
+  Choose's own tick: filled when on, an empty ring when off, on the tile under the pointer or the keys and nowhere else.
+  Only a press on the circle flips, with 36 px of room; anywhere else on the tile the thing opens as before. Nothing moves.
+    - It is the switch on the right, pressed from the picture (`tileSwitch` takes what `PressSwitch` takes): the same save,
+      the same words when it fails, and both show what the other asked for.
+    - A thing has it when it is only on or off and a second press takes the first one back: what an automation page with
+      Enable all can buy or do, the Event Shop, the Ballot, outfit bonuses, the Resource Fund, bribes, islands, boss skins,
+      armor sets, and what `UpgradesPage` has with an `on` and no level (medallions, jewels, the Slab, wins).
+    - Never a thing with a level, a tier or an amount, nor one whose switch leaves something else behind: packs give their
+      items, bags move theirs, hats and capes leave the Slab, a star sign forgets who did it, a bribe opens the next set, an
+      island at sea loses how far it was, a trophy its podium (`takesMore`). Those are switched on the right, where that is
+      said. Nor on an automation page without Enable all (Gem shop, Outposts, Pets, Daily Gifts).
+    - It stays away while the switch can't work, and while the cheat that gives the outfits or the Ballot is off: then
+      "Turn on", on the right, comes first.
+    - Keys: Tab goes from the picture to its circle, Enter or Space flips it, the arrows go on to the next one's. A tap
+      shows no circle: on a phone "Choose" or the thing's own switch does it. _test (tile-circle)_
 - **A code is a name** (Daily Gifts): the code first and big, what it gives small under it, its picture made of the
   things it gives. A used one is dim and says "Redeemed" there. One that gives nothing is a letter, "Just a message".
 - **With nothing pressed the same places change everything shown at once** (`ToolsTray` with All to, Set all): no tools
@@ -802,10 +827,16 @@ the automation's own switch in the same place on all of them. What an automation
     - Done and Escape end it, and so does leaving the page. From tab to tab it stays on, except on one with nothing to choose
       (Construction's Cogs).
     - Nothing opens meanwhile, and what was open is let go. What has nothing to turn on (a currency) only stands there.
-    - Nothing moves: what comes and goes with a switch (the Royal Armory's resources) waits until it ends (`page.held`).
+    - Nothing moves: what comes and goes with a switch (the Royal Armory's resources) waits until it ends,
+      or, after a press on a circle, until the pointer leaves the pictures (`page.held`, `press.still`).
     - Where the right side is a sheet, "Choose" closes it, and "Done" stands over the tiles in the lower right, at the thumb.
-    - Not on the Overview, whose rows have their switch, nor where there is no Enable all (Gem shop, Outposts, Pets, Daily Gifts).
-      _test (automation-turn-on)_
+    - One or two things need no "Choose": the circle in the picture's corner does it (What you press shows on the right).
+    - Not on the Overview, whose rows have their switch, nor where there is no Enable all (Gem shop, Outposts, Pets, Daily
+      Gifts); there the pictures have no circle either. _test (automation-turn-on, tile-circle)_
+- **Only an automation's own switch starts it** (Lumi, 2026-12-27: items clicked on to try them had Shops buying; before,
+  picking one turned it on, #412): on its page, "Turn on", the Overview, Home, a pin in the game's bar. Picking never does,
+  in no way of picking, and never puts it in the startup cheats. While it is off its line says so: "Off. 5 picked, turn it
+  on to start.", the same words everywhere, and nothing else says it. _test (automation-turn-on)_
 - **Turning an automation on with nothing in it on switches all of it on,** every tab's too, in one save: "On, with all 30
   switched on". Only the player's own press does it (its switch, "Turn on", the Overview, Home and its Pinned, a pin in the
   game's bar), never a game start, and never with one thing on already. Not Gem shop (it spends gems), Outposts (three upgrades share points that don't come
@@ -819,9 +850,11 @@ the automation's own switch in the same place on all of them. What an automation
   automation's switch, its settings, Enable all | Disable all, and what it did last. The switch stands as high as a pressed
   thing's own. As a sheet it stands over the list instead, with Settings beside it that opens the rest.
 - **The line under the switch says what it does now,** short and the same way on every page: "Saving for Feather Restart,
-  7.23E46 feathers", "Buying cheapest first", "Off". Counters and history don't stand there.
+  7.23E46 feathers", "Buying cheapest first", "Off". Counters and history don't stand there, but for what is picked while
+  it is off.
 - **A pressed thing** has its bonus, its level, what the next one costs or what still locks it, then its switch, "Stop at
-  level" and "Save for it". With the automation off it says so, with "Turn on" on the same line, as the Ballot does.
+  level" and "Save for it". With the automation off it says so, with "Turn on" on the same line, as the Ballot does, and
+  never that it runs or waits (on Pets, whose own switch stands right over it, that one says it).
 - **One "Save for it" switch per upgrade** replaces High / Low / Balanced. Saved-for upgrades are saved for, cheapest
   first; the rest buy cheapest first with what's left. The saving % is how much others may cost meanwhile, of the goal's
   price.
@@ -833,8 +866,7 @@ the automation's own switch in the same place on all of them. What an automation
   on it says the same. _test (small-window)_
 - **Enable all | Disable all** act on what the line over them names (the open tab only, Lumi's pick for Shops too).
   Disable all asks where the button was, so nothing above it moves; Enable all runs on one press.
-- **The automation's switch row says why it is on** when a thing's switch turned it on ("On, since an upgrade was
-  switched on"), and an open page follows a running automation every few seconds, without Refresh (#214).
+- **An open page follows a running automation** every few seconds, without Refresh (#214).
 - **An automation that can also run once** (Construction's Cogs) has its rates as pictures: pressed, a rate says what it
   pays now and has Arrange once; the rate it keeps is its setting, "Arrange for". How the last one went stands there with
   its Undo. While the switch is on, the game does it: the buttons and Undo step aside.

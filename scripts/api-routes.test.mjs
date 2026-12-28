@@ -86,6 +86,7 @@ test("API setup retains every endpoint and does not evaluate the game during reg
             "GET /api/app-info",
             "GET /api/changes",
             "GET /api/changes/answer",
+            "GET /api/changes/broken",
             "GET /api/cheat-states",
             "GET /api/cheats",
             "GET /api/config",

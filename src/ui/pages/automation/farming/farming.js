@@ -169,7 +169,6 @@ const FarmingAutomationTab = () => {
 
     const bulk = usePicksBulk({
         targets: () => [[picks, grid.ids.val]],
-        done: (on, total) => on === total,
         words: ["plot", "plots"],
         waiting: tab.waiting,
         loading: () => tab.loading.val,

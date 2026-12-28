@@ -24,7 +24,7 @@ test("the automation's switch, off at first; then today's box and the unopened o
     assert.match(text(await box()), /08:00 UTC/);
     assert.equal(byClass(tab, "number-input").length, 0, "no stop-at");
     assert.equal(kit.running("automation dailygifts"), false);
-    assert.equal(status(tab, "Daily Gifts"), "Off");
+    assert.equal(status(tab, "Daily Gifts"), "Off. 2 picked, turn it on to start.");
 });
 
 test("switching it on runs the automation and shows its status; off stops it", async () => {
@@ -35,7 +35,7 @@ test("switching it on runs the automation and shows its status; off stops it", a
     await until(() => status(tab, "Daily Gifts") === "Waiting for a character to be in game", "its status");
     await kit.flip(kit.row(tab, "Daily Gifts"), false);
     assert.equal(kit.running("automation dailygifts"), false);
-    await until(() => status(tab, "Daily Gifts") === "Off", "Off again");
+    await until(() => /^Off\./.test(status(tab, "Daily Gifts")), "Off again");
 });
 
 test("it's in the Automation section with the account ones, and on the Overview", async () => {
@@ -45,7 +45,7 @@ test("it's in the Automation section with the account ones, and on the Overview"
     await until(() => kit.row(overview, "Daily Gifts"), "the Overview to list Daily Gifts");
 });
 
-test("each has their own switch; switching one on switches Daily Gifts on too", async () => {
+test("each has their own switch; switching one on leaves Daily Gifts off", async () => {
     await kit.flip(await presents(), false);
     // Off is left out of the list, as on the other automation pages.
     assert.deepEqual(
@@ -60,5 +60,6 @@ test("each has their own switch; switching one on switches Daily Gifts on too", 
         kit.sent("dailygifts").map(({ id, on }) => [id, on]),
         [["open", true]]
     );
-    assert.equal(kit.running("automation dailygifts"), true);
+    assert.deepEqual([kit.running("automation dailygifts"), kit.fake.startup], [false, []]);
+    assert.equal(status(tab, "Daily Gifts"), "Off. 1 picked, turn it on to start.");
 });

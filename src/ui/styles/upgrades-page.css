@@ -129,6 +129,11 @@
 .press-grid--words .press-tile__art {
     display: none;
 }
+/* On the square's corner, clear of the name. */
+.press-grid--words .press-tile__tick {
+    top: -5px;
+    left: calc(100% - 15px);
+}
 /* Lit or dim says it; a screen reader still hears it. */
 .press-grid--words:not(.has-levels) .press-tile:not(.is-failed) .press-tile__note {
     position: absolute;

@@ -153,6 +153,18 @@ export const resolveNumberInput = (
     return Math.max(min, Math.min(max, normalized));
 };
 
+/**
+ * Whether a number is refused for being over `limit`, the most the save can take (none when not given). One the game holds
+ * above it already may still come down, also to a number that is above it too.
+ */
+export const isOverLimit = (value, limit, held) => value > (limit ?? Infinity) && !(value < Number(held));
+
+// Coral Kid multiplies class EXP by up to 1.2 for every god past 10: 1e78 at 1000, and Infinity in the save past 3,900.
+// Divinity and the Tome both write the count.
+export const GODS_LIMIT = 1000;
+// The most any of Orion's numbers takes but Feather Restart's (1-orion.js). His page and the Tome both write the Mega Resets.
+export const ORION_LIMIT = 1e15;
+
 export const resolveFormattedIntInput = (raw, fallback = null, { min = 0, max = Infinity } = {}) =>
     resolveNumberInput(raw, {
         formatted: true,
@@ -497,7 +509,7 @@ const writeManyLogged = async (writes, change, options) => {
     logged?.entries.forEach((entry, i) => {
         // A `together` write is logged as one, so its Undo puts all of it back or none.
         if (writes[i].together) entry.together = true;
-        // A value that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still.
+        // A clock that runs on by itself (a plant's growth): its Undo doesn't ask that it stood still, only that it went up.
         if (writes[i].runs) entry.runs = true;
         // What the game must still hold for its Undo (see writeVerified's `still`).
         if (writes[i].still) entry.still = writes[i].still;

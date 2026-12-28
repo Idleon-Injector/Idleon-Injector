@@ -14,17 +14,27 @@ import { HomeLists } from "../HomeLists.js";
 import { cheatName } from "../../menu/cheatNames.js";
 import { askAgain } from "../../services/pagePictures.js";
 import { useCheatsConfig } from "../SystemCheats.js";
+import { brokenThings, problemWords } from "./saveProblems.js";
 import { AccountTabHeader } from "./account/components/AccountTabHeader.js";
 
 const { button, div, span } = van.tags;
 
+/** What is broken: the one problem as Support says it, several alike as "3 outposts are broken", else how many. */
+const saveLine = ({ problems, total }) => {
+    if (!problems.length) return "";
+    if (problems.length === 1) return problemWords(problems[0]).line;
+    const more = total > problems.reduce((sum, problem) => sum + problem.count, 0);
+    const { text, count } = brokenThings(problems, more);
+    return text && count > 1 ? `${text} are broken` : `Your save has ${problems.length}${more ? "+" : ""} problems`;
+};
+
 /** One line while the account check finds something; Fix opens Support, which fixes it. `resting`: no pointer on Home. */
 const SaveProblems = (resting) => {
-    const found = van.state(0);
+    const found = van.state("");
     // The line pushes everything down: it comes and goes only while the pointer isn't on something under it.
-    const shown = van.state(0);
+    const shown = van.state("");
     van.derive(() => {
-        if (resting.val) shown.val = store.app.heartbeat ? found.val : 0;
+        if (resting.val) shown.val = store.app.heartbeat ? found.val : "";
     });
     let reads = 0;
     let asking = false;
@@ -34,7 +44,7 @@ const SaveProblems = (resting) => {
         [asking, news] = [true, false];
         try {
             const { check } = await fetchAccountCheck();
-            if (read === reads) found.val = check.problems.length;
+            if (read === reads) found.val = saveLine(check);
         } catch {
             // Support says why; Home keeps what it knew
         }
@@ -42,7 +52,7 @@ const SaveProblems = (resting) => {
         asking = false;
         if (news && isNews()) ask();
     };
-    const isNews = () => store.app.saveBroken !== found.rawVal > 0;
+    const isNews = () => store.app.saveBroken !== (found.rawVal !== "");
     let here = false;
     van.derive(() => {
         // The check's own word (at start, after Support's fix): asked again only when it isn't what Home knows.
@@ -54,10 +64,12 @@ const SaveProblems = (resting) => {
         if (asking) news = true;
         else if (isNews()) ask();
     });
+    // The menu opened again with Home still on it: some damage shows only once the game used the broken values.
+    window.addEventListener("focus", () => here && ask());
     return div(
         { class: "home-save", hidden: () => !shown.val, role: "status" },
         Icons.Warning(),
-        span(() => `Your save has ${shown.val} problem${shown.val === 1 ? "" : "s"}`),
+        span(() => shown.val),
         button(
             {
                 type: "button",

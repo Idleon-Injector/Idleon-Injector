@@ -103,13 +103,10 @@ const OutpostsAutomationTab = () => {
         },
     });
     const [automation] = tab.entries;
-    // Switching one on switches Outposts on too (now and at start), in the same save; after every save the page reads the
-    // game again.
+    // After every save the page reads the game again.
     const picks = createAutomationPicks("outposts", {
-        cheat: CHEAT,
         entry: automation,
         afterSave: tab.afterSave,
-        item: "one of these",
     });
     const things = pickThings({ picks, tab, verb: "Spend points on it", save: true });
 

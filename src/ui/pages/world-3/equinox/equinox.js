@@ -213,7 +213,7 @@ const EquinoxTab = () => {
                                 ? "Complete"
                                 : `${fmtInt(toNum(held))} / ${fmtInt(thing.required)}`,
                     };
-                    // The save holds no progress for a cloud nothing was done on yet: Undo puts back 0.
+                    // The save holds no progress for a cloud nothing was done on yet.
                     await writeManyVerified([{ path, value: thing.required, says, missing: 0 }]);
                     progressOf(thing).val = thing.required;
                 },

@@ -1,7 +1,6 @@
-// The automation pages while an automation runs (#214), on the fake game. An item's switch that turns its automation
-// on says so on the automation's own row; an open page reads a running automation again every few seconds, so what it
-// holds and the rows follow the game without Refresh, while text the player is typing and a save in flight stay; the
-// saving % says what it keeps (#218).
+// The automation pages while an automation runs (#214), on the fake game. An open page reads a running automation again
+// every few seconds, so what it holds and the rows follow the game without Refresh, while text the player is typing and a
+// save in flight stay; the saving % says what it keeps (#218).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { automationTabKit } from "./automation-tab-kit.mjs";
@@ -63,46 +62,30 @@ test("the saving % says what the others may spend of the goal", () => {
     assert.match(text(byClass(page, "auto-settings")[0]), /Others are bought first up to this % of the goal's price/);
 });
 
-test("an upgrade switched on while Orion is off turns Orion on, and Orion's row says why", async () => {
+test("an upgrade switched on while Orion is off leaves it off, and Orion's row says what turns it on", async () => {
     assert.equal(orionLine(), "Off");
     await flipThing("Feather Generation", true);
-    assert.equal(kit.running("automation orion"), true);
+    assert.equal(kit.running("automation orion"), false);
     await until(
-        () => /^On, since an upgrade was switched on/.test(orionLine()),
-        () => `Orion's row to say why it is on, not "${orionLine()}"`
+        () => orionLine() === "Off. 1 picked, turn it on to start.",
+        () => `Orion's row to say why nothing happens, not "${orionLine()}"`
     );
-});
-
-test("Orion's own switch is the player's choice: its row no longer says an upgrade turned it on", async () => {
-    await orionOff();
-    assert.equal(orionLine(), "Off");
     await kit.flip(row(page, "Orion"), true);
     await idle();
     assert.equal(kit.running("automation orion"), true);
-    assert.doesNotMatch(orionLine(), /since an upgrade/);
+    assert.doesNotMatch(orionLine(), /picked/);
 });
 
-test("an upgrade switched on while Orion already runs doesn't claim it turned Orion on", async () => {
-    await flipThing("Feather Multiplier", true);
-    assert.doesNotMatch(orionLine(), /since an upgrade/);
-    await flipThing("Feather Multiplier", false);
-});
-
-test("Orion switched off elsewhere: the open page shows it off without Refresh, and the reason is gone", async () => {
-    await orionOff();
-    await flipThing("Feather Generation", false);
-    await flipThing("Feather Generation", true); // Orion on by the upgrade again
-    await until(() => /since an upgrade/.test(orionLine()), "the reason");
+test("Orion switched off elsewhere: the open page shows it off without Refresh", async () => {
     const orion = kit.getAutomations().find(({ cheat }) => cheat === "automation orion");
     kit.switchAutomation(orion.id, false); // the game's own Off, not the page's
     await until(
-        () => orionLine() === "Off",
+        () => orionLine() === "Off. 1 picked, turn it on to start.",
         () => `the page to follow the game, not "${orionLine()}"`
     );
     kit.switchAutomation(orion.id, true);
     await kit.button(page, "Refresh").listeners.click({ preventDefault() {} });
     await idle();
-    assert.doesNotMatch(orionLine(), /since an upgrade/, "on by another hand: no upgrade's doing");
 });
 
 test("while Orion runs, the open page follows the feathers and the levels without Refresh", async () => {
@@ -264,27 +247,14 @@ test("a live read that fails is said for the page, and the next one that works c
     await until(() => !/the config didn't load/.test(text(page)), "the next read to clear it");
 });
 
-test("Shops: an item switched on says so on Shops' row", async () => {
-    const shops = (await importRepo("src/ui/pages/automation/shops/shops.js")).default.component();
-    await until(() => row(shops, "Shops"), "the Shops page to load");
-    const item = await kit.thing(shops, text(byClass(byClass(shops, "press-tile")[0], "press-tile__name")[0]));
-    await kit.flip(item, true);
-    await until(
-        () => /^On, since an item was switched on/.test(kit.status(shops, "Shops")),
-        () => `Shops' row to say why, not "${kit.status(shops, "Shops")}"`
-    );
-    await kit.flip(item, false);
-    await kit.flip(row(shops, "Shops"), false);
-});
-
 test("the overview follows an automation switched off in the game, without Refresh", async () => {
     const overview = (await importRepo("src/ui/pages/automation/overview/overview.js")).default.component();
     await until(() => row(overview, "Orion"), "the overview to load");
-    await until(() => kit.status(overview, "Orion") !== "Off", "Orion on in the overview");
+    await until(() => !/^Off/.test(kit.status(overview, "Orion")), "Orion on in the overview");
     const orion = kit.getAutomations().find(({ cheat }) => cheat === "automation orion");
     kit.switchAutomation(orion.id, false);
     await until(
-        () => kit.status(overview, "Orion") === "Off",
+        () => /^Off/.test(kit.status(overview, "Orion")),
         () => `the overview to follow, not "${kit.status(overview, "Orion")}"`
     );
 });

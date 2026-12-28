@@ -131,7 +131,7 @@ const VialTab = () => {
         busy: () => bulk.status.val === "loading",
         fieldWord: "Level",
         tools: (ask) => [
-            // Every vial stops at 13: a higher level asks whether to stop at it or go past.
+            // Every vial stops at 13: a higher level asks whether to stop at it.
             SetAllLevels({
                 press,
                 ask,
@@ -209,7 +209,15 @@ const VialTab = () => {
                             level: known.get(each.id)?.level ?? van.state(now),
                         };
                         // One line each and kept, so a question can tell whether its vials changed while it was open.
-                        vial.line = { id: vial.id, vial, valueState: vial.level, max: MAX_VIAL_LEVEL, path: vial.path };
+                        vial.line = {
+                            id: vial.id,
+                            vial,
+                            valueState: vial.level,
+                            max: MAX_VIAL_LEVEL,
+                            // The game has no bottle over 13 to draw: with one, its alchemy window no longer opens.
+                            refuse: (level) => (level > MAX_VIAL_LEVEL ? `max ${MAX_VIAL_LEVEL}` : null),
+                            path: vial.path,
+                        };
                         return vial;
                     });
                     grid.replaceChildren(...vials.val.map(tile));

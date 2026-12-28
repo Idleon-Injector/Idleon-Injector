@@ -21,6 +21,8 @@ const open = async (page) => (await importRepo(`src/ui/pages/automation/${page}/
 const pageOf = (name) => open(ENTRY[name] ?? name);
 const isBare = (tile) => String(tile.attributes.class).split(" ").includes("is-bare");
 const tilesOf = (page) => byClass(page, "press-tile").filter((tile) => byClass(tile, "press-tile__tick").length);
+/** What a page's automations can buy or do: Daily Gifts' two have no circle, and nothing else stands there. */
+const thingsOf = (page, name) => (name === "dailygifts" ? byClass(page, "press-tile") : tilesOf(page));
 const nameOf = (tile) => text(byClass(tile, "press-tile__name")[0]);
 const isChoosing = (page) => byClass(page, "tabbed-list")[0].attributes["data-choosing"] !== undefined;
 const choose = (page) => kit.button(page, "Choose").listeners.click({ preventDefault() {} });
@@ -61,10 +63,10 @@ for (const [name, automations, lists] of PAGES)
     test(`${name}: turned on with nothing on, every tile of the page is on`, async () => {
         await set(Object.fromEntries(lists.map((key) => [key, []])));
         const page = await pageOf(name);
-        await until(() => tilesOf(page).length, "its tiles");
+        await until(() => thingsOf(page, name).length, "its tiles");
         for (const automation of automations) await until(() => kit.row(page, automation), `${automation}'s switch`);
         await kit.idle();
-        const tiles = () => tilesOf(page).filter((tile) => !OWN.includes(nameOf(tile)));
+        const tiles = () => thingsOf(page, name).filter((tile) => !OWN.includes(nameOf(tile)));
         assert.ok(tiles().every(isBare), "nothing is on yet");
         for (const automation of automations) {
             const [sent, written] = [updates.length, saves.length];
@@ -83,6 +85,98 @@ for (const [name, automations, lists] of PAGES)
             tiles().length,
             "and nothing the page doesn't show"
         );
+    });
+
+// Pages without Enable all, whose things only the player picks.
+const SPENDS = [
+    ["gem-shop", ["Gem shop"], ["gemshop"]],
+    ["outposts", ["Outposts"], ["outposts"]],
+    ["pets", ["Pets"], ["pets"]],
+];
+const TWO_LISTS = { Poppy: ["poppy", "poppyTarpit"], "Royal Armory": ["armory", "statues"] };
+const click = { preventDefault() {} };
+/** Every way to pick on a page's part, each to be made on its first thing while the automation is off: [what, how]. */
+const waysOf = (page, pane, i) => {
+    const tile = byClass(pane, "press-tile").find(
+        (one) => !OWN.includes(nameOf(one)) && (byClass(one, "press-tile__tick").length || !tilesOf(pane).length)
+    );
+    const name = nameOf(tile);
+    const box = async () => {
+        const side = await kit.thing(page, name, pane);
+        const lines = byClass(side, "press-switch").filter((line) => !byClass(line, "automation-row__status").length);
+        return kit.checkbox(lines[0]);
+    };
+    const own = (on) => async () => (await box()).listeners.change({ target: { checked: on } });
+    const typed = async (value) => {
+        const side = await kit.thing(page, name, pane);
+        if (byClass(side, "press-field").length) await kit.type(side, value);
+    };
+    const circle = () => tile.listeners.click({ detail: 1, target: { closest: () => ({}) } });
+    const chosen = async () => {
+        choose(page);
+        tile.listeners.click({ detail: 1 });
+        await kit.idle();
+        byClass(page, "auto-done")[0].listeners.click(click);
+    };
+    const all = byClass(page, "tabbed-list__tool-group")
+        .flatMap((group) => byClass(group, "account-btn"))
+        .filter((node) => text(node) === "Enable all")[i];
+    return [
+        ["its own switch", own(true)],
+        ["a stop-at", () => typed("90")],
+        ["no stop-at", () => typed("")],
+        ...(byClass(tile, "press-tile__tick").length
+            ? [
+                  ["the circle, off", circle],
+                  ["the circle, on", circle],
+                  ["Choose, off", chosen],
+                  ["Choose, on", chosen],
+              ]
+            : []),
+        ...(all ? [["Enable all", () => all.listeners.click(click)]] : []),
+    ];
+};
+
+// Lumi, 2026-12-27: items clicked on to try them had Shops buying. No way of picking starts an automation or puts it in the
+// startup cheats; its own line says why nothing happens, and its own switch then runs what was picked.
+for (const [name, automations, lists] of [...PAGES, ...SPENDS])
+    test(`${name}: nothing that picks starts it, its line says so, and its switch runs the picks`, async () => {
+        for (const label of automations)
+            await ui.switchAutomation(kit.getAutomations().find((one) => one.label === label).cheat, false);
+        await set(Object.fromEntries(lists.map((key) => [key, []])));
+        const page = await open(ENTRY[name] ?? name);
+        for (const label of automations) await until(() => kit.row(page, label), `${label}'s switch`);
+        await kit.idle();
+        for (const [i, label] of automations.entries()) {
+            const pane = automations.length > 1 ? byClass(page, "account-page-pane")[i] : page;
+            if (automations.length > 1) {
+                byClass(page, "tabbed-list__tab")[i].listeners.click(click);
+                await kit.idle();
+            }
+            const { cheat } = kit.getAutomations().find((one) => one.label === label);
+            const own = automations.length > 1 ? (TWO_LISTS[label] ?? [cheat.slice("automation ".length)]) : lists;
+            const line = () => kit.status(page, label);
+            assert.equal(line(), "Off", `${label} with nothing picked`);
+            const [ran, atStart] = [kit.commands.length, [...fake.startup]];
+            for (const [way, pick] of waysOf(page, pane, i)) {
+                await pick();
+                await kit.idle();
+                await kit.idle();
+                assert.deepEqual(
+                    [kit.running(cheat), kit.commands.length - ran, fake.startup],
+                    [false, 0, atStart],
+                    way
+                );
+                const n = own.reduce((sum, key) => sum + isOn(key), 0);
+                assert.equal(line(), n ? `Off. ${n} picked, turn it on to start.` : "Off", `${label}: ${way}`);
+            }
+            const picked = Object.fromEntries(lists.map((key) => [key, held(key)]));
+            await flipMain(page, label, true);
+            assert.deepEqual([kit.running(cheat), fake.startup.includes(cheat)], [true, true], `${label}'s own switch`);
+            assert.doesNotMatch(line(), /^Off|picked|with all/);
+            assert.deepEqual(Object.fromEntries(lists.map((key) => [key, held(key)])), picked, "only the picks run");
+            await flipMain(page, label, false);
+        }
     });
 
 const vault = await pageOf("vault");
@@ -123,15 +217,6 @@ test("its line says all are on only while they are", async () => {
     await kit.idle();
     await kit.idle();
     assert.doesNotMatch(kit.status(vault, "Upgrade Vault"), /with all/);
-});
-
-test("one thing switched on turns the automation on, and nothing else with it", async () => {
-    await vaultStartsWith([]);
-    flipTile(vault, "Natural Talent", true);
-    await kit.idle();
-    assert.equal(kit.running("automation vault"), true);
-    assert.deepEqual(held("vault"), [{ id: "1", on: true }]);
-    assert.match(kit.status(vault, "Upgrade Vault"), /^On, since an upgrade was switched on/);
 });
 
 test("a tile switched off right after the automation went on wins, though its save was queued before the page read", async () => {
@@ -262,12 +347,13 @@ test("Gem shop, Outposts and Pets: turned on, nothing in them goes on", async ()
         ["pets", "Pets"],
     ]) {
         const page = await open(name);
-        await until(() => kit.row(page, label) && tilesOf(page).length, `${label}'s page`);
+        const tiles = () => byClass(page, "press-tile");
+        await until(() => kit.row(page, label) && tiles().length, `${label}'s page`);
         const sent = updates.length;
         await flipMain(page, label, true);
         await kit.idle();
         assert.equal(updates.length, sent, `${label}: nothing saved`);
-        assert.ok(tilesOf(page).every(isBare), label);
+        assert.ok(tiles().every(isBare), label);
         await flipMain(page, label, false);
     }
 });

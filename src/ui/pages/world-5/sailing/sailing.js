@@ -298,6 +298,7 @@ const readIslands = async () => {
                     path: `Sailing[0][${index}]`,
                     value: toNum(progress[index], 0) === UNLOCKED,
                     held: [0, UNLOCKED],
+                    takesMore: true, // how far the way there was goes
                 },
             })),
         },

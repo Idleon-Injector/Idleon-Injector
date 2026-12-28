@@ -1,6 +1,6 @@
 # Cheats
 
-Use the CLI or Cheats view to find commands and their descriptions. The
+Find a cheat in the injector's window or in the menu: on its system's page, or in Cheats when it has none. The
 [project wiki](https://github.com/Idleon-Injector/Idleon-Injector/wiki) provides a user-facing command list.
 See the [glossary](glossary.md) for the distinction between commands, state, configuration, and hooks.
 

@@ -1,7 +1,7 @@
 // Automation › Alchemy (#92, moved there in #249) on the fake game: Bubbles' switch, the page-wide target and level and
 // the tray above the tabs, then one tab per cauldron (Lumi, 2026-12-04), each bubble with its bonus, level, % of max,
 // next cost, what it pays with, a stop-at and a switch. A change saves cheatConfig.automation.bubbles (a plain list),
-// bubblesTarget or bubblesLinearLevel; switching a bubble on switches Bubbles on; the tab reads the game again after
+// bubblesTarget or bubblesLinearLevel; the tab reads the game again after
 // every save.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -106,11 +106,12 @@ test("pay with saves at once, shows the particle cost line, and Materials leaves
     assert.match((await notes("Copper Spark"))[1], /^Next level .*Lucky Whisker/);
 });
 
-test("switching a bubble on saves it and switches Bubbles on, now and at start", async () => {
+test("switching a bubble on saves it and leaves Bubbles off; its own switch starts it", async () => {
     await kit.flip(await row("Mossy Pebble"), true);
     assert.deepEqual(sent("bubbles"), [{ id: "0:1", on: true }]);
-    assert.equal(kit.running("automation bubbles"), true);
-    assert.deepEqual(kit.fake.startup, ["automation bubbles"]);
+    assert.deepEqual([kit.running("automation bubbles"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(tab, "Bubbles"), true);
+    assert.deepEqual([kit.running("automation bubbles"), kit.fake.startup], [true, ["automation bubbles"]]);
 });
 
 test("the target saves on Enter with one decimal; one out of range is refused at its field", async () => {

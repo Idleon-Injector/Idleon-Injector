@@ -12,7 +12,7 @@
 
 import { defineCheat } from "../core/registration.js";
 import { itemDefs, cList, itemTypes, gga, events } from "../core/globals.js";
-import { dropAmount, dropOnChar } from "../helpers/dropOnChar.js";
+import { canDrop, dropAmount, dropOnChar } from "../helpers/dropOnChar.js";
 import { alchemyTypes } from "../constants.js";
 import { cheatConfig, cheatState } from "../core/state.js";
 
@@ -229,8 +229,10 @@ function alchFn(params) {
         // There are currently more vials in source code than there are available in game
         // so we need to use different way of deciding how many iterations we need rather than using Object.keys.
         // Currently I'm gonna do logic "if vial require item then it's available to unlock" but this might change in future.
-        for (let i = 0; i < cList.AlchemyVialItems.length; i++) tochange[i] = setlvl;
-        return `All vials have changed to lvl ${setlvl}.`;
+        // The game has no bottle over 13 to draw: with one, its alchemy window no longer opens after a restart.
+        const level = Math.min(13, setlvl);
+        for (let i = 0; i < cList.AlchemyVialItems.length; i++) tochange[i] = level;
+        return `All vials have changed to lvl ${level}${level < setlvl ? ", the highest the game has" : ""}.`;
     }
 
     for (const index of Object.keys(tochange)) tochange[index] = setlvl;
@@ -299,7 +301,7 @@ defineCheat({
         let droppedCount = 0;
 
         for (const [code, entry] of Object.entries(itemDefs)) {
-            if (entry.h.Type === type && !blackList.has(code) && !itemBlacklist.has(code)) {
+            if (entry.h.Type === type && !blackList.has(code) && !itemBlacklist.has(code) && canDrop(code)) {
                 dropOnChar(code, amount);
                 droppedCount++;
             }

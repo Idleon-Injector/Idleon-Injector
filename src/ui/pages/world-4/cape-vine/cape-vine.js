@@ -186,6 +186,7 @@ const CapeVineTab = () => {
                         is: () => onVine(itemId),
                         note: () => (onVine(itemId) ? "Off takes it off your Slab too." : ""),
                         write: (on) => (on ? addCapes([itemId]) : removeCape(itemId)),
+                        takesMore: true, // off takes a cape off the Slab that was there before
                     },
                 })),
             },

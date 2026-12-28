@@ -459,10 +459,10 @@ async function sendWrite(endpoint, body, writes, change) {
     );
     let logged;
     if (change) {
-        const { id, page, label, place } = change.action;
+        const { id, page, label, place, big } = change.action;
         // The entries are the last writes'; the ones before are checks (writeWhile), not values saved.
         const checks = new Array(writes.length - change.entries.length).fill(null);
-        logged = { action: { id, page, label, place }, entries: [...checks, ...change.entries] };
+        logged = { action: { id, page, label, place, big }, entries: [...checks, ...change.entries] };
     }
     try {
         return await _request(
@@ -543,8 +543,9 @@ export async function deleteGga(path) {
  * read back in that same call, with the same typed comparison as single writes.
  * With `character`, the game writes nothing unless that character is in play, and the request rejects saying who is.
  * An entry with `expect` is written only while the game still holds that; entries marked `together` stand or fall as one.
+ * One with `remove` and no value takes its key out of the map it is in.
  *
- * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
+ * @param {Array<{ path: string, value?: any, expect?: any, together?: boolean, remove?: boolean }>} writes
  * @param {{ character?: string, change?: object, undo?: { id: string, entries: Array<Array<number>|null>, back:
  *   number[] }, clear?: string[], after?: { cheat: string, then?: { namespace: string, name: string, args?: Array } } }}
  *   [options] - `change`: startChange's, to log with the last writes; `undo`: the entries of an action each write puts
@@ -562,6 +563,7 @@ export async function ggaMany(writes, { character, change, undo, clear, after } 
                   value: entry?.value,
                   expect: entry?.expect,
                   together: entry?.together,
+                  remove: entry?.remove,
               };
           })
         : [];
@@ -777,6 +779,9 @@ export async function markChangesUndone(id, indexes) {
 export async function fetchSupportReport() {
     return _request("/support-report", {}, { timeoutMs: 30000 });
 }
+
+/** What the logged change `id`, or with `undo` the newest Undo of it, broke in the save: `{ problems, more }`, as the account check's. */
+export const fetchBroken = (id, { undo = false } = {}) => _request(`/changes/broken?id=${id}${undo ? "&undo" : ""}`);
 
 /** The account check (#411): `{ check }`, what checkSave found in the save now. */
 export async function fetchAccountCheck() {

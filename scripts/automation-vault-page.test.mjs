@@ -1,8 +1,7 @@
 // Automation › Upgrade Vault on the fake game: the Upgrade Vault switch, the character's coins and the vault total, then
 // one row per upgrade with its bonus, level out of max, next cost, stop-at (empty: its max) and switch; locked upgrades
 // say at which vault total they unlock and can be switched on ahead. A switch or stop-at saves
-// cheatConfig.automation.vault (a plain list of { id, on, stopAt }, like Shops'); switching an upgrade on switches
-// Upgrade Vault on, now and at start. Enable all and Disable all act on every upgrade. The page sits after Gem shop.
+// cheatConfig.automation.vault (a plain list of { id, on, stopAt }, like Shops'). Enable all and Disable all act on every upgrade. The page sits after Gem shop.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -31,14 +30,15 @@ test("the page shows the switch, the coins and total, then every upgrade; locked
     assert.equal(typeof placeholder === "function" ? placeholder() : placeholder, "Max 20", "empty means its max");
 });
 
-test("switching an upgrade on saves the list like Shops' and switches Upgrade Vault on, now and at start", async () => {
+test("switching an upgrade on saves the list like Shops' and leaves Upgrade Vault off; its own switch starts it", async () => {
     await kit.flip(await row("Natural Talent"), true);
     assert.deepEqual(sent("vault"), [{ id: "1", on: true }]);
     assert.deepEqual(fileSent("vault"), [{ id: "1", on: true }]);
-    assert.equal(kit.running("automation vault"), true);
-    assert.deepEqual(kit.fake.startup, ["automation vault"]);
+    assert.deepEqual([kit.running("automation vault"), kit.fake.startup], [false, []]);
+    await kit.flip(kit.row(tab, "Upgrade Vault"), true);
+    assert.deepEqual([kit.running("automation vault"), kit.fake.startup], [true, ["automation vault"]]);
     await until(
-        () => /^On, since an upgrade was switched on\./.test(status(tab, "Upgrade Vault")),
+        () => status(tab, "Upgrade Vault") && !/^Off/.test(status(tab, "Upgrade Vault")),
         () => `the status line, not ${status(tab, "Upgrade Vault")}`
     );
 });
