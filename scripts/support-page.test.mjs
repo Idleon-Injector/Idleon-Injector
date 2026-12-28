@@ -71,6 +71,93 @@ test("empty values in one outpost read as parts of it, not as many outposts", as
     }
 });
 
+test("what makes the game's windows disappear reads in plain words, and Fix says how they come back", async () => {
+    const { gga } = fixture;
+    const globals = await importRepo("src/cheats/core/globals.js");
+    const files = globals.gameContext["lime.utils.Assets"];
+    const names = ["ChestOrder", "ChestQuantity", "ChestMap", "OptionsList", "PlayerDATABASE", "GetPlayersUsernames"];
+    const saved = Object.fromEntries(names.map((name) => [name, gga[name]]));
+    const [{ exists }, tab, monsters] = [files, store.app.activeTab, { ...globals.monsterDefs }];
+    const line = (page, path) => {
+        const [row] = find(page, (node) => String(node.attributes?.["data-path"]).startsWith(path));
+        return row && ["account-row__bonus", "account-row__name"].map((name) => text(byClass(row, name)));
+    };
+    const fix = (page, path) =>
+        byClass(find(page, (node) => String(node.attributes?.["data-path"]).startsWith(path))[0], "support-fix");
+    const said = (page) => text(byClass(page, "support-check__said"));
+    const hides = "Makes the game's windows disappear";
+    store.app.activeTab = VIEWS.SUPPORT.id;
+    files.exists = (path) => !/\/(Nope|Stardust|ClassIcons99)\.png$/.test(path);
+    globals.itemDefs.Stardust = { h: { displayName: "Star_Dust" } };
+    globals.monsterDefs.mushG = { h: { AFKtype: "FIGHTING", MonsterFace: 2 } };
+    try {
+        gga.CustomMaps.h.AFKicons = { h: { FIGHTING: "AFKfight" } };
+        gga.ChestOrder = Array(72).fill("Copper");
+        gga.ChestQuantity = Array(72).fill(5);
+        gga.ChestMap = [];
+        gga.ChestOrder[52] = "Nope";
+        gga.ChestOrder[24] = "Stardust";
+        gga.ChestOrder.fill("Nope", 4, 7);
+        gga.ChestQuantity.fill(1.5, 70, 72);
+        gga.ChestQuantity.fill(1.5, 47, 49);
+        gga.OptionsList = Array(20).fill(0);
+        gga.OptionsList[3] = 40;
+        gga.GetPlayersUsernames = ["Bobby", "Al_ice", "Gone"];
+        gga.PlayerDATABASE = { h: { Al_ice: { h: { AFKtarget: "", CharacterClass: 99 } } } };
+        const page = Support();
+        await until(() => line(page, "ChestOrder[52]"), "the check");
+        assert.deepEqual(
+            [
+                "ChestOrder[52]",
+                "ChestOrder[24]",
+                "ChestOrder[4…6]",
+                "OptionsList[3]",
+                "PlayerDATABASE.h.Al_ice.h.AFKtarget",
+                "PlayerDATABASE.h.Al_ice.h.CharacterClass",
+                "GetPlayersUsernames[2]",
+            ].map((path) => line(page, path)),
+            [
+                ["Storage tab 3, slot 5: an item that doesn't exist", `${hides}. Fix empties the slot`],
+                ["Storage tab 2, slot 1 (Star Dust): an item without a picture", `${hides}. Fix empties the slot`],
+                ["Storage tab 1, slots 5 to 7: items that don't exist", `${hides}. Fix empties the slot`],
+                ["The open storage tab doesn't exist", hides],
+                ["Al_ice's AFK target is broken", `${hides}. Fix sets it to Green Mushrooms`],
+                ["Al_ice's class is broken", hides],
+                ["Gone has nothing saved", hides],
+            ]
+        );
+        // The same places when it's their amounts.
+        assert.equal(
+            line(page, "ChestQuantity[70…71]")[0],
+            "Storage tab 3, slots 23 to 24: the amounts have fractions"
+        );
+        assert.equal(
+            line(page, "ChestQuantity[47…48]")[0],
+            "Storage tab 2, slot 24 to tab 3, slot 1: the amounts have fractions"
+        );
+        assert.equal(fix(page, "PlayerDATABASE.h.Al_ice.h.CharacterClass"), undefined);
+        // While something else still hides them, only that it's fixed.
+        await fix(page, "ChestOrder[52]").listeners.click({});
+        await until(() => said(page), "the fix");
+        assert.equal(said(page), "Fixed. Undo it in History › Backups.");
+        assert.deepEqual([gga.ChestOrder[52], gga.ChestQuantity[52]], ["Blank", 0]);
+        gga.PlayerDATABASE.h.Al_ice.h.CharacterClass = 0;
+        gga.GetPlayersUsernames.pop();
+        for (const path of ["ChestOrder[24]", "ChestOrder[4…6]", "OptionsList[3]", "PlayerDATABASE.h.Al_ice.h.AFK"]) {
+            await fix(page, path).listeners.click({});
+            await until(() => !line(page, path), path);
+        }
+        assert.equal(said(page), "Fixed. Change maps to get the windows back. Undo it in History › Backups.");
+    } finally {
+        Object.assign(gga, saved);
+        files.exists = exists;
+        store.app.activeTab = tab;
+        delete globals.itemDefs.Stardust;
+        delete gga.CustomMaps.h.AFKicons;
+        if (!monsters.mushG) delete globals.monsterDefs.mushG;
+    }
+});
+
 test("Copy report copies a fresh report, problems first and nothing private, and reads Copied in place", async () => {
     const page = Support();
     const copy = byClass(page, "support-copy");

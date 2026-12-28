@@ -269,7 +269,7 @@ test("one value says the game's own name for its place: the vial, the stamp, the
         assert.deepEqual(line("StampLevel[0][5]"), [`${item("StampA6") ?? "Stamp 6 in Combat"} is empty`, "", ""]);
         const chest = gga.ChestOrder[0];
         assert.deepEqual(line("ChestQuantity[0]"), [
-            `${named("Chest slot 1", chest)}: the amount has a fraction`,
+            `${named("Storage tab 1, slot 1", chest)}: the amount has a fraction`,
             "Amounts are whole numbers",
             "",
         ]);
