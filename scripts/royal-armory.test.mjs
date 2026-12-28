@@ -275,6 +275,135 @@ test("Max all leaves the units where they are when no unit shelf changes", async
     assert.deepEqual(units(), placed, "the units stay as placed");
 });
 
+// Worlds 2 to 4 with their first map still being cleared, as the game keeps it, and no unit anywhere.
+const HOMES = [51, 101, 151];
+const clearedHomes = (t) => {
+    keeps(t, ...UNITS, ["RoyalMaps"], ["RoyalG", 2]);
+    HOMES.forEach((map, i) => (gga.RoyalMaps[map] = [18277.75, 0, 0].slice(i, i + 1)));
+    UNITS.forEach(([, index]) => (gga.RoyalG[index] = []));
+    gga.CustomLists.h.Research[43].forEach((n) => (gga.RoyalG[2][n] = 0));
+};
+// What the game does for its units each time its map opens (N.js: _customEvent_CollectAll). A map without an outpost
+// must come out of it as it went in.
+const collect = () => {
+    [6, 8, 10, 12].forEach((list) =>
+        gga.RoyalG[list].forEach((kind, i) => {
+            const row = gga.RoyalMaps[gga.RoyalG[list + 1][i]];
+            if (kind >= 5) row[kind] = Number(row[kind] ?? 0) + 1;
+        })
+    );
+    return copy(gga.RoyalMaps).flatMap((row, map) =>
+        row.length > 1 && (row.length < 13 || row.includes(null)) ? [map] : []
+    );
+};
+const homes = () => HOMES.map((map) => copy(gga.RoyalMaps[map]).length);
+
+test("a level that brings units builds their outpost first, as the game's own buy does", async (t) => {
+    clearedHomes(t);
+    const { row } = await openShelf();
+    // Fifteen buys bring units to Worlds 1 to 4; seven none to World 4.
+    save(row, 7);
+    await until(() => units()[2].length === 3, "World 2's three units");
+    assert.deepEqual(homes(), [13, 13, 1]);
+    assert.deepEqual(copy(gga.RoyalMaps[51]), [0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 211111111, 0]);
+    gga.RoyalMaps[51][0] = 4;
+    await settled(row);
+    save(row, 15);
+    await until(() => units()[6].length === 1, "World 4's unit");
+    assert.deepEqual(homes(), [13, 13, 13]);
+    assert.equal(gga.RoyalMaps[51][0], 4, "one that is built stays as it is");
+    assert.deepEqual(collect(), []);
+});
+
+test("Undo of a level that brought units takes them and their outposts back together, or nothing", async (t) => {
+    clearedHomes(t);
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { row } = await openShelf();
+    save(row, 15);
+    await until(() => units()[6].length === 1, "the units");
+    await settled(row);
+    await undoAction((await fetchChanges()).actions[0].id);
+    assert.deepEqual([homes(), units().flat().length], [[1, 1, 1], 0]);
+    assert.equal(gga.RoyalMaps[51][0], 18277.75, "its kills are back");
+});
+
+test("Undo of a level that took units away brings them back to outposts that are still there", async (t) => {
+    clearedHomes(t);
+    const { undoAction } = await importRepo("src/ui/components/views/account/undo.js");
+    const { fetchChanges } = await importRepo("src/ui/services/api.js");
+    const { row } = await openShelf();
+    save(row, 15);
+    await until(() => units()[6].length === 1, "the units");
+    await settled(row);
+    save(row, 0);
+    const saved = async () => !(await fetchChanges()).actions[0].entries.some((entry) => entry.waiting);
+    await until(async () => !units().flat().length && (await saved()), "the units to go");
+    await undoAction((await fetchChanges()).actions[0].id);
+    assert.equal(units()[6].length, 1);
+    assert.deepEqual(collect(), []);
+    assert.deepEqual(homes(), [13, 13, 13]);
+});
+
+test("Max all leaves no unit on a map without an outpost", async (t) => {
+    clearedHomes(t);
+    const root = await open();
+    await until(() => button(restOf(root), "Max all"), "Max all");
+    click(button(restOf(root), "Max all"));
+    await until(() => units()[6].filter((kind) => kind > 4).length === 9, "World 4's units");
+    assert.deepEqual(homes(), [13, 13, 13]);
+    assert.deepEqual(collect(), []);
+});
+
+test("Reset to the game's builds the outposts its units need, also on a map the game left half built", async (t) => {
+    clearedHomes(t);
+    gga.RoyalG[2][shelfLevel()] = 15;
+    // A tester's row, game version 146: [8] and [9] are from a press on it in the game's map.
+    gga.RoyalMaps[51] = [18277.75, null, null, 26226077.63, 1733514.71, 254611.52, 23523.24, 34491.62, -1, -1];
+    const reset = await open("Outposts");
+    click(button(reset, "Reset to the game's"));
+    await question(reset, /game's\? 3 outposts will be built\./);
+    yes(reset);
+    await until(() => units()[6].length === 1, "the units");
+    assert.deepEqual(homes(), [13, 13, 13]);
+    assert.deepEqual(collect(), []);
+});
+
+test("units whose outpost can't be built don't land either, and the game's own unit meanwhile stops both", async (t) => {
+    clearedHomes(t);
+    gga.RoyalG[2][shelfLevel()] = 15;
+    const { resetRoyalGuardUnitsToVanilla } = await importRepo("src/ui/components/views/account/royalGuardDomain.js");
+    const refused = {
+        get: () => [0],
+        set: () => {
+            throw new Error("refused");
+        },
+        configurable: true,
+        enumerable: true,
+    };
+    Object.defineProperty(gga.RoyalMaps, 151, refused);
+    await assert.rejects(resetRoyalGuardUnitsToVanilla());
+    assert.deepEqual([homes(), units().flat().length], [[1, 1, 1], 0]);
+    Object.defineProperty(gga.RoyalMaps, 151, { value: [0], writable: true, configurable: true, enumerable: true });
+    const hold = holdWrites(t, (url) => url.endsWith("/write-many"));
+    const run = assert.rejects(
+        resetRoyalGuardUnitsToVanilla(),
+        /^Error: Map units changed in game\. Press Reset again\.$/
+    );
+    await until(() => hold.held.length, "the write");
+    gga.RoyalG[6] = [4];
+    gga.RoyalG[7] = [1];
+    hold.release();
+    await run;
+    assert.deepEqual(
+        [homes(), units().flat()],
+        [
+            [1, 1, 1],
+            [4, 1],
+        ]
+    );
+});
+
 // ---- Resources and their nodes ------------------------------------------------------------------------------------
 
 // Node 1 as the page has it: the first picture under World 1's resources.
