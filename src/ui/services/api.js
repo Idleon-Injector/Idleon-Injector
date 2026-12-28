@@ -543,8 +543,9 @@ export async function deleteGga(path) {
  * read back in that same call, with the same typed comparison as single writes.
  * With `character`, the game writes nothing unless that character is in play, and the request rejects saying who is.
  * An entry with `expect` is written only while the game still holds that; entries marked `together` stand or fall as one.
+ * One with `remove` and no value takes its key out of the map it is in.
  *
- * @param {Array<{ path: string, value: any, expect?: any, together?: boolean }>} writes
+ * @param {Array<{ path: string, value?: any, expect?: any, together?: boolean, remove?: boolean }>} writes
  * @param {{ character?: string, change?: object, undo?: { id: string, entries: Array<Array<number>|null>, back:
  *   number[] }, clear?: string[], after?: { cheat: string, then?: { namespace: string, name: string, args?: Array } } }}
  *   [options] - `change`: startChange's, to log with the last writes; `undo`: the entries of an action each write puts
@@ -562,6 +563,7 @@ export async function ggaMany(writes, { character, change, undo, clear, after } 
                   value: entry?.value,
                   expect: entry?.expect,
                   together: entry?.together,
+                  remove: entry?.remove,
               };
           })
         : [];

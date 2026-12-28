@@ -126,8 +126,10 @@ function createChangeLog(watch = null) {
                 unless: Array.isArray(entry.unless) ? entry.unless : [],
                 // Saved as one with the action's others marked so: Undo puts all of them back, or none.
                 ...(entry.together === true && { together: true }),
-                // Runs on by itself (a plant's growth): Undo puts it back though it moved.
+                // A clock that runs on by itself (a plant's growth): Undo puts it back though it went up.
                 ...(entry.runs === true && { runs: true }),
+                // The game had nothing there: Undo takes a map's entry out again.
+                ...(entry.absent === true && { absent: true }),
                 // What the page knew of it, for History to say: its thing's name and picture, a value's word ({ name,
                 // picture, words: [[value, word]] }).
                 ...saysOf(entry.says),

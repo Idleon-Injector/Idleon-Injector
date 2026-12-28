@@ -614,6 +614,8 @@ function setupGameRoutes(app, gameBridge, changes = createChangeLog()) {
             if (!entry.path || typeof entry.path !== "string") {
                 return res.status(400).json({ error: `Invalid path at index ${index}` });
             }
+            // An Undo takes out what its save put in (`remove`): that has no value.
+            if (entry.remove === true && entry.value === undefined) continue;
             if (!Object.prototype.hasOwnProperty.call(entry, "value")) {
                 return res.status(400).json({ error: `Missing value at index ${index}` });
             }
