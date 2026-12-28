@@ -6,7 +6,7 @@
  * writes it to disk (src/modules/saveCopies.js). readSave() gives the server the save as it is now, for a compare.
  */
 
-import { behavior, cList, gga, itemDefs } from "./globals.js";
+import { behavior, cList, events, gga, itemDefs } from "./globals.js";
 import { cheatConfig } from "./state.js";
 import { buildPath } from "../utils/traverse.js";
 
@@ -90,6 +90,51 @@ const SLOTS = { ItemQuantity: "inventory", ChestQuantity: "chest" };
 const EQUIPMENT_ROWS = ["equipment", "tool", "food"];
 const STAMP_LETTERS = "ABC";
 
+const isMissing = (value) => value === null || value === undefined;
+
+/**
+ * A row of RoyalMaps that stopped halfway: it is [kills] until an outpost is built and 13 values from then on, but the
+ * game gives units 5 and up their rank EXP without checking that their outpost is built (N.js: _customEvent_CollectAll):
+ * [kills, null, null, x, y, z]. It takes such a row for built, so kills there stop counting and nothing can be built. A
+ * full row is an outpost, also when only its last value (glorified) isn't there.
+ */
+const isHalfBuilt = (row) =>
+    row?.length > 1 && row.length < 13 && Array.from({ length: 12 }, (_, i) => row[i]).some(isMissing);
+
+/**
+ * What puts a half built outpost right: back to its kills, never a free outpost. Units based there would break it again
+ * the next time the game's map opens, so they move to the first built outpost of the same world, as the game moved the
+ * units off the maps it cleared itself (its DoOnceREAL 412 step). Without one there is no fix yet.
+ */
+const outpostFix = (rows, map) => {
+    const row = rows[map];
+    const world = Math.floor(map / 50);
+    const built = rows.findIndex(
+        (other, m) => Math.floor(m / 50) === world && other?.length > 11 && !isHalfBuilt(other)
+    );
+    const units = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((w) =>
+        Array.from(gga.RoyalG?.[7 + 2 * w] ?? []).flatMap((home, i) =>
+            Number(home) === map && Number(gga.RoyalG[6 + 2 * w]?.[i]) > 4
+                ? [{ path: `gga.RoyalG[${7 + 2 * w}][${i}]`, value: built, expect: home, together: true }]
+                : []
+        )
+    );
+    if (units.length && built < 0) return { limit: `Build another outpost in World ${world + 1} first`, fix: null };
+    const kills = Number(row[0]);
+    return {
+        limit: `Fix keeps its kills${units.length ? " and moves its units" : ""}`,
+        fix: [
+            {
+                path: `gga.RoyalMaps[${map}]`,
+                value: [Number.isFinite(kills) && kills > 0 ? kills : 0],
+                expect: Array.from(row, (value) => value ?? null),
+                together: true,
+            },
+            ...units,
+        ],
+    };
+};
+
 /**
  * Where a problem is, as the Support page says it (#411): the slot, vial, stamp or account option, with the game's own
  * name for it (raw, as the game writes it); null where there is no such place (the page names the system). A run
@@ -116,7 +161,7 @@ const placeOf = (path) => {
     } else if ((found = at(/^StampLevel\[([012])\]\[(\d+)(?:…(\d+))?\]$/))) {
         const code = `Stamp${STAMP_LETTERS[found[0]]}${Number(found[1]) + 1}`;
         place = { kind: "stamp", tab: Number(found[0]), ...run(found[1], found[2]), ...item(code, found[2]) };
-    } else if ((found = at(/^RoyalMaps\[(\d+)\]\[/)))
+    } else if ((found = at(/^RoyalMaps\[(\d+)\](?:\[|$)/)))
         place = { kind: "outpost", n: Number(found[0]) + 1, name: cList.MapDispName[found[0]] };
     else if ((found = at(/^OptionsListAccount\[(\d+)\]$/))) place = { kind: "option", n: Number(found[0]) };
     return place && { ...place, ...(owner && { owner }) };
@@ -148,10 +193,10 @@ const shadowban = () => {
  * NaNs) is one problem: "CauldronInfo[4][0…86]", with its `count`.
  * A problem the page can fix by itself carries `fix`: the writes for writeGamePaths, each guarded by the broken value
  * (`expect`). Only single values of the character in play or the account: NaN and Infinity become 0, a vial over 13
- * becomes 13, an outpost's link to nothing is taken off. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
+ * becomes 13, an outpost's link to nothing is taken off, a half built one goes back to its kills. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
  * any item amount becomes 1 at least while its slot still holds an item. Another
  * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here.
- * @returns {{ gameVersion: any, character: string, players: string[], guild: any, inPlay: boolean, shadowban: { why: string[] } | null, problems: Array<{ path: string, what: string, limit: string, count: number, fix?: Array<{ path: string, value: number, expect: number }> }>, total: number }}
+ * @returns {{ gameVersion: any, character: string, players: string[], guild: any, inPlay: boolean, shadowban: { why: string[] } | null, problems: Array<{ path: string, what: string, limit: string, count: number, fix?: Array<{ path: string, value: any, expect: any, together?: boolean }> }>, total: number }}
  */
 export function checkSave() {
     const problems = [];
@@ -160,8 +205,9 @@ export function checkSave() {
         total++;
         // A plain path (words and indexes) outside PlayerDATABASE is one the game's path writer reaches and saves.
         const write = fix && !path.startsWith("PlayerDATABASE") && /^\w+(\.\w+|\[\d+\])*$/.test(path);
-        const entry = write && { path: `gga.${path}`, ...fix };
-        const [, list, index] = /^(.*)\[(\d+)\]$/.exec(path) ?? [];
+        const entry = write && (Array.isArray(fix) ? fix : [{ path: `gga.${path}`, ...fix }]);
+        // Two whole outposts are two places, never a run.
+        const [, list, index] = /^(?!RoyalMaps\[\d+\]$)(.*)\[(\d+)\]$/.exec(path) ?? [];
         const last = problems[problems.length - 1];
         if (
             list &&
@@ -174,14 +220,14 @@ export function checkSave() {
             last.to++;
             last.count++;
             last.path = `${list}[${last.from}…${last.to}]`;
-            if (entry) last.fix.push(entry);
+            if (entry) last.fix.push(...entry);
         } else if (problems.length < PROBLEMS_SHOWN)
             problems.push({
                 path,
                 what,
                 limit,
                 count: 1,
-                ...(entry && { fix: [entry] }),
+                ...(entry && { fix: entry }),
                 // Another character's value with a fix: the fix shows while that character plays.
                 ...(fix && !entry && path.startsWith("PlayerDATABASE.h.") && { switchTo: path.split(".")[2] }),
                 ...(list && { list, from: Number(index), to: Number(index) }),
@@ -263,7 +309,14 @@ export function checkSave() {
     for (const key of SAVE_KEYS) {
         if (!(key in gga)) continue;
         const value = gga[key];
-        walk(value, [key], ORDER_OF.has(key), GAPS_BY_DESIGN.has(key));
+        const outposts = key === "RoyalMaps" && Array.isArray(value) ? value : null;
+        // An outpost's row that is broken as a whole is one problem, named below, not one per value.
+        walk(
+            outposts ? Array.from(outposts, (row) => (isMissing(row) || isHalfBuilt(row) ? [] : row)) : value,
+            [key],
+            ORDER_OF.has(key),
+            GAPS_BY_DESIGN.has(key)
+        );
         // Hand rules for shapes that broke saves. The game has no single right shape: these are the known breaks.
         if (key === "FarmPlot" && Array.isArray(value) && value.length > 36)
             add(key, `has ${value.length} rows`, "At most 36");
@@ -276,11 +329,23 @@ export function checkSave() {
                     level > 13 &&
                     add(`${key}[4][${i}]`, `is ${level}`, "Vials go up to 13", { value: 13, expect: level })
             );
+        // The game stops at play start on a row that isn't there. Where an outpost can be, kills count from [0] only.
+        // Array.from: a gap counts too.
+        Array.from(outposts ?? []).forEach((row, map) => {
+            const path = `${key}[${map}]`;
+            if (isMissing(row)) {
+                const canBuild = Number(events(579)._customBlock_RoyalG("HasOutpost", map, 0)) === 1;
+                add(path, "has nothing saved", "", { value: canBuild ? [0] : [], expect: null });
+            } else if (isHalfBuilt(row)) {
+                const { limit, fix } = outpostFix(outposts, map);
+                add(path, "is half built", limit, fix);
+            }
+        });
         // An outpost's two links ([8], [9], -1 for none): a depot or a savage ([10] is 0 or 2) links to a resource node, a
         // support camp (1) to an outpost, as 1000 + its map. A depot left on 1015 stops the game's collecting from then on.
-        if (key === "RoyalMaps" && Array.isArray(value))
-            value.forEach((row, map) => {
-                if (!(row?.length > 2)) return;
+        if (outposts)
+            outposts.forEach((row, map) => {
+                if (!(row?.length > 2) || isHalfBuilt(row)) return;
                 const camp = row[10] === 1;
                 for (const i of [8, 9])
                     if (

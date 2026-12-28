@@ -483,6 +483,121 @@ test("an outpost's link to something it can't link to is found, says where, and 
     }
 });
 
+test("a half built outpost is one problem, and Fix leaves its kills and moves the units that would break it again", async () => {
+    const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
+    const { cleanName } = await importRepo("src/ui/components/views/account/accountShared.js");
+    const name = (map) => cleanName(globals.cList.MapDispName[map]);
+    const saved = [structuredClone(gga.RoyalMaps), structuredClone(gga.RoyalG)];
+    const found = () => checkSave().problems.filter(({ path }) => path.startsWith("RoyalMaps"));
+    // What the game's collecting does for a unit of kind 5 and up (N.js: _customEvent_CollectAll).
+    const collect = () =>
+        [6, 8, 10, 12].forEach((list) =>
+            gga.RoyalG[list].forEach((kind, i) => {
+                const row = gga.RoyalMaps[gga.RoyalG[list + 1][i]];
+                if (kind >= 5) row[kind] = Number(row[kind] ?? 0) + 1;
+            })
+        );
+    const built = [0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 211111111, 0];
+    try {
+        // World 2 has its outpost on map 60 only, World 3 none.
+        gga.RoyalMaps[51] = [38721];
+        gga.RoyalMaps[52] = [7];
+        gga.RoyalMaps[60] = [...built];
+        gga.RoyalMaps[101] = [0];
+        gga.RoyalMaps[102] = [12];
+        [gga.RoyalG[8], gga.RoyalG[9]] = [
+            [4, 5, 7, 6],
+            [51, 51, 51, 60],
+        ];
+        [gga.RoyalG[10], gga.RoyalG[11]] = [[6], [101]];
+        assert.deepEqual(found(), []);
+        collect();
+        assert.equal(gga.RoyalMaps[51].length, 8);
+        // Neighbours are two problems, never a run. Nobody is based on 52.
+        gga.RoyalMaps[52] = [7, null, null, 5];
+        const [first, second, third, ...rest] = found();
+        assert.equal(rest.length, 0);
+        assert.deepEqual(
+            [first, second, third].map(({ path, what, count }) => [path, what, count]),
+            [51, 52, 101].map((map) => [`RoyalMaps[${map}]`, "is half built", 1])
+        );
+        assert.deepEqual(second.fix, [
+            { path: "gga.RoyalMaps[52]", value: [7], expect: [7, null, null, 5], together: true },
+        ]);
+        // No outpost in World 3 to move its unit to: nothing to press yet, and it says what's first.
+        assert.deepEqual([third.fix, third.limit], [undefined, "Build another outpost in World 3 first"]);
+        const page = await opened();
+        const lineOf = (map) => said(page)[rows(page).indexOf(rowOf(page, `RoyalMaps[${map}]`))];
+        assert.deepEqual(lineOf(51).slice(0, 2), [
+            `The outpost on ${name(51)} is half built`,
+            "Fix keeps its kills and moves its units",
+        ]);
+        assert.equal(lineOf(52)[1], "Fix keeps its kills");
+        assert.equal(fixOf(rowOf(page, "RoyalMaps[101]")), undefined);
+
+        // A row the game wrote since the check: neither the row nor its units are written.
+        gga.RoyalMaps[51][5]++;
+        assert.equal(writePaths(first.fix).ok, false);
+        assert.deepEqual([gga.RoyalMaps[51].length, gga.RoyalG[9]], [8, [51, 51, 51, 60]]);
+
+        await fixOf(rowOf(page, "RoyalMaps[51]")).listeners.click({});
+        await until(() => !rowOf(page, "RoyalMaps[51]"), "the row to go");
+        assert.match(headSaid(page), /^Fixed\./);
+        assert.deepEqual([...gga.RoyalMaps[51]], [38721]);
+        // The militia only clears mobs, so it stays; no unit is gone.
+        assert.deepEqual(
+            [gga.RoyalG[8], gga.RoyalG[9]],
+            [
+                [4, 5, 7, 6],
+                [51, 60, 60, 60],
+            ]
+        );
+        const outpost = [...gga.RoyalMaps[60]];
+        collect();
+        assert.deepEqual([...gga.RoyalMaps[51]], [38721]);
+        assert.equal(gga.RoyalMaps[60].length, 13);
+        assert.notDeepEqual(gga.RoyalMaps[60], outpost);
+        // Built, all of it: a value that is missing there is reported, never cleared away.
+        gga.RoyalMaps[60][3] = null;
+        gga.RoyalMaps[52] = built.slice(0, 12);
+        assert.deepEqual(
+            found().map(({ path, what, fix }) => [path, what, fix]),
+            [
+                ["RoyalMaps[60][3]", "is empty", undefined],
+                ["RoyalMaps[101]", "is half built", undefined],
+            ]
+        );
+    } finally {
+        [gga.RoyalMaps, gga.RoyalG] = saved;
+    }
+});
+
+test("a map with nothing saved gets the game's row back: no kills where an outpost can be, empty elsewhere", async () => {
+    const { writePaths } = await importRepo("src/cheats/utils/pathResolver.js");
+    const saved = gga.RoyalMaps;
+    const found = () => checkSave().problems.filter(({ path }) => path.startsWith("RoyalMaps"));
+    try {
+        gga.RoyalMaps = Array.from(saved);
+        gga.RoyalMaps[50] = undefined;
+        gga.RoyalMaps[51] = null;
+        delete gga.RoyalMaps[53];
+        const problems = found();
+        assert.deepEqual(
+            problems.map(({ path, what, fix }) => [path, what, fix[0].value]),
+            [
+                ["RoyalMaps[50]", "has nothing saved", []],
+                ["RoyalMaps[51]", "has nothing saved", [0]],
+                ["RoyalMaps[53]", "has nothing saved", []],
+            ]
+        );
+        assert.equal(writePaths(problems.flatMap(({ fix }) => fix)).ok, true);
+        assert.deepEqual([gga.RoyalMaps[50], gga.RoyalMaps[51], gga.RoyalMaps[53]], [[], [0], []]);
+        assert.deepEqual(found(), []);
+    } finally {
+        gga.RoyalMaps = saved;
+    }
+});
+
 test("a clean save says no problems; the shadowban alone is a quiet line and leaves the sidebar unmarked", async () => {
     const saved = { ...structuredClone(BROKEN), ItemQuantity: [...gga.ItemQuantity] };
     gga.ItemQuantity = [1, 2, 3, 4];
