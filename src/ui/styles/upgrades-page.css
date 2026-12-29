@@ -32,6 +32,10 @@
     justify-content: start;
     padding-left: var(--row-pad);
 }
+/* Names' tiles have a ground of their own: under the small ones they stand clear of it. */
+.press-stats + .press-part > .is-unnamed + .press-grid--words {
+    margin-top: 12px;
+}
 /* A page of a few things: bigger pictures, side by side from the list's start. */
 .upgrades-page .press-grid.press-grid--large {
     grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(33.3% - 2px)), 1fr));
