@@ -283,7 +283,7 @@ const TalentsAutomationTab = () => {
                         ? `All its ${ticked()} talents ticked`
                         : `${ticked() || "None"} of its ${now().length} talents ticked`,
             ],
-            lines: () => [ActionButton({ label: "Show its talents", onClick: () => pickCharacter(name) })],
+            lines: () => [ActionButton({ label: `Show ${name}'s talents`, onClick: () => pickCharacter(name) })],
         });
     };
 

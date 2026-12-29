@@ -79,7 +79,7 @@ for (const [name, automations, lists] of PAGES)
             await kit.idle();
             assert.equal(updates.length - sent, 1, `${automation}: one save to the game, also for two lists`);
             assert.equal(saves.length - written, 2, "its start, then its things");
-            assert.match(kit.status(page, automation), /^On, with all \d+ switched on/);
+            assert.match(kit.status(page, automation), /^On, with all [\d,]+ switched on/);
         }
         await until(
             () => !tiles().some(isBare),
@@ -217,7 +217,7 @@ test("a stop-at kept on a thing that is off stays when all go on, as with Enable
 test("its line says all are on only while they are", async () => {
     await vaultStartsWith([]);
     await flipMain(vault, "Upgrade Vault", true);
-    await until(() => /^On, with all \d+ switched on/.test(kit.status(vault, "Upgrade Vault")), "its line");
+    await until(() => /^On, with all [\d,]+ switched on/.test(kit.status(vault, "Upgrade Vault")), "its line");
     flipTile(vault, "Natural Talent", false);
     await kit.idle();
     await kit.idle();
@@ -282,7 +282,7 @@ test("the game's answer lost: what it holds is read back, so all shows on and a 
     await vaultStartsWith([]);
     fake.dropNextUpdate = true;
     await flipMain(vault, "Upgrade Vault", true);
-    assert.match(kit.status(vault, "Upgrade Vault"), /^On, with all \d+ switched on/);
+    assert.match(kit.status(vault, "Upgrade Vault"), /^On, with all [\d,]+ switched on/);
     assert.doesNotMatch(text(kit.row(vault, "Upgrade Vault")), /nothing in it is/);
     flipTile(vault, "Natural Talent", false);
     await kit.idle();

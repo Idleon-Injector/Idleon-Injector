@@ -175,7 +175,7 @@ test("All characters: how many each has ticked, and Tick all and Tick none for e
     assert.equal(kit.note(tab, "Lumi_Reaper"), "118 of 118");
     const side = await kit.thing(tab, "Lumi_Alt");
     assert.match(text(side), /All its \d+ talents ticked/);
-    await kit.button(side, "Show its talents").listeners.click(click);
+    await kit.button(side, "Show Lumi_Alt's talents").listeners.click(click);
     assert.equal(picked(), "Lumi_Alt");
     await kit.askAndConfirm(tab, "Tick none", question(tab));
     assert.equal(ticksOf().Lumi_Alt, undefined);
