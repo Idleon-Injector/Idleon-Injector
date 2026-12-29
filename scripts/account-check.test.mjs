@@ -46,6 +46,7 @@ store.app.activeTab = VIEWS.SUPPORT.id;
 const { Support } = await importRepo("src/ui/components/views/Support.js");
 const { restoreSaveCopy } = await importRepo("src/ui/services/api.js");
 const { checkSave } = await importRepo("src/cheats/core/saveCopy.js");
+const { getPlayerExpRequired } = await importRepo("src/cheats/helpers/player.js");
 const state = await importRepo("src/cheats/core/state.js");
 const globals = await importRepo("src/cheats/core/globals.js");
 
@@ -104,6 +105,27 @@ test("the check offers a fix for single values only, guarded by the broken value
         [["is Infinity", [{ path: "gga.CauldronInfo[4][3]", value: 0, expect: Infinity }]]]
     );
     gga.CauldronInfo[4][3] = 3;
+});
+
+test("a broken EXP need becomes the level's own, and one no number holds is never reached: Fix raises no level", (t) => {
+    const before = [gga.Lv0, gga.ExpReq0];
+    t.after(() => ([gga.Lv0, gga.ExpReq0] = before));
+    // Class level 20,000 (its need is Infinity in the game too), Mining 50, Smithing 1.
+    gga.Lv0 = [20000, 50, 1];
+    gga.ExpReq0 = [Infinity, NaN, Infinity];
+    const fixes = checkSave()
+        .problems.filter(({ path }) => path.startsWith("ExpReq0"))
+        .flatMap(({ fix }) => fix);
+    assert.deepEqual(
+        fixes.map(({ path }) => path),
+        ["gga.ExpReq0[0]", "gga.ExpReq0[1]", "gga.ExpReq0[2]"]
+    );
+    const [level, mining, smithing] = fixes.map(({ value }) => value);
+    assert.equal(level, 1e300);
+    assert.equal(mining, getPlayerExpRequired(1, 50));
+    assert.equal(smithing, 15);
+    // The game levels up whatever has the EXP it needs (_event_LevelUps), so none of them may be 0.
+    for (const value of [level, mining, smithing]) assert.ok(value > 0 && Number.isFinite(value));
 });
 
 test("a broken item amount is found in any shape, and fixed to 1 while its slot holds an item", async () => {

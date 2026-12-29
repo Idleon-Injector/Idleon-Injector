@@ -9,6 +9,7 @@
 import { behavior, cList, events, gameContext, gga, itemDefs, monsterDefs } from "./globals.js";
 import { cheatConfig } from "./state.js";
 import { buildPath } from "../utils/traverse.js";
+import { getPlayerExpRequired } from "../helpers/player.js";
 
 // What the game's cloud save (_customBlock_CloudSAVE) reads with getGameAttribute, minus its scratch values (DNSM,
 // DummyList, DummyList2, DummyMap, DummyNumber, DummyText, DummyText3) and the two that go in the copy's header
@@ -331,6 +332,21 @@ const shadowban = () => {
     return { why };
 };
 
+// Far more EXP than a character gets, and still a number after the game's own sums with it.
+const UNREACHED_EXP = 1e300;
+/**
+ * The EXP the character in play needs for skill i's next level (0 is the class), in place of a broken one. Never 0: the
+ * game would raise the level at once and work out the same broken need again. From class level 16,057 on that need is
+ * Infinity in the game itself, so it becomes one that is never reached: the character keeps its level.
+ */
+const expNeed = (i) => {
+    try {
+        return getPlayerExpRequired(i, Number(gga.Lv0[i]));
+    } catch {
+        return UNREACHED_EXP;
+    }
+};
+
 /**
  * The account check (#411), for the Support page and the help report: broken values in the saved keys only, read live
  * (a save copy turns NaN and Infinity into null). Values the game works out again each frame are left out: players
@@ -338,7 +354,8 @@ const shadowban = () => {
  * swaps the names for "Character N" in the report. A run of neighbours with the same problem (every vial at 20, a row of
  * NaNs) is one problem: "CauldronInfo[4][0…86]", with its `count`.
  * A problem the page can fix by itself carries `fix`: the writes for writeGamePaths, each guarded by the broken value
- * (`expect`). Mostly single values of the character in play or the account: NaN and Infinity become 0, a vial over 13
+ * (`expect`). Mostly single values of the character in play or the account: NaN and Infinity become 0 (the EXP a level
+ * needs what expNeed says), a vial over 13
  * becomes 13, an outpost's link to nothing is taken off, a half built one goes back to its kills. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
  * any item amount becomes 1 at least while its slot still holds an item. What hides the game's windows is checkWindows'. Another
  * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here, but for the
@@ -413,9 +430,11 @@ export function checkSave() {
         if (amount && (typeof node === "number" || typeof node === "string")) return checkAmount(node, keys);
         if (typeof node === "number") {
             // An outpost's link (below) of 0 is a node: none is -1.
-            const value = keys[0] === "RoyalMaps" && (keys[2] === "8" || keys[2] === "9") ? -1 : 0;
+            const noLink = keys[0] === "RoyalMaps" && (keys[2] === "8" || keys[2] === "9");
+            if (Number.isFinite(node)) return;
+            const value = noLink ? -1 : keys[0] === "ExpReq0" ? expNeed(Number(keys[1])) : 0;
             if (Number.isNaN(node)) add(buildPath(keys), "is NaN", "", { value, expect: node });
-            else if (!Number.isFinite(node)) add(buildPath(keys), `is ${node}`, "", { value, expect: node });
+            else add(buildPath(keys), `is ${node}`, "", { value, expect: node });
             return;
         }
         if (!node || typeof node !== "object" || visited.has(node)) return;
