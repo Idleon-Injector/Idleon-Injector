@@ -117,6 +117,11 @@ export const CHEAT_WORDS = {
         more: ["Pick one upgrade after another.", "What was in the bar is lost. Switched off, it starts from 0."],
     },
     "w3 saltlick": { line: "Salt Lick upgrades cost no salts." },
+
+    // Account
+    "multiply classexp": {
+        line: "Faster class levels. Over 2,999 you get shadowbanned.",
+    },
 };
 
 /** A cheat's words by its command, or null while its world isn't written. */
