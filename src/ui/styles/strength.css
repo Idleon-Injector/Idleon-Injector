@@ -256,8 +256,10 @@
     }
 }
 .strength-pane__head {
+    position: relative;
     display: flex;
     flex: none;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
@@ -268,11 +270,24 @@
 .strength__row .state-switch:not(.is-failed) .state-switch__words {
     display: none;
 }
+/* Why a flip failed stands on a line of its own under the name, or it would lie over it. */
+.strength-pane__head .state-switch.is-failed {
+    display: contents;
+}
+.strength-pane__head .state-switch.is-failed .state-switch__words {
+    order: 3;
+    flex: 0 0 100%;
+    max-width: none;
+    margin-top: -6px;
+    padding-left: var(--row-pad);
+    text-align: left;
+}
 /* "‹ Gaming boosts": the way back, by the cheat's name. */
 .strength-pane__back {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    flex: 1 1 0;
     min-width: 0;
     margin: -7px 0 -7px calc(var(--row-pad) - 9px); /* the arrow's own edge is on the rows' line */
     padding: 7px 12px 7px 0;

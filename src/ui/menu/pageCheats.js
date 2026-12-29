@@ -1,6 +1,6 @@
 /**
  * Which cheats belong to a system page (#23). They leave the Cheats area and stand in the page's own cheats panel
- * (components/SystemCheats.js), each row a short label with its command under it.
+ * (components/SystemCheats.js), each row a short label with what it does under it (menu/cheatWords.js).
  *
  * Keyed by "<world>:<system>" as the pages declare them. Every page of a system shows all its rows (Lumi: "i want
  * all cheats from that category to be seen in all subtabs"); a row's `tab` is where search opens it.

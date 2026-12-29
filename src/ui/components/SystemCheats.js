@@ -6,9 +6,10 @@
  * (menu/pageCheats.js).
  *
  * Built from the page's own pieces: the quiet group (`ListPanel` + the section header, like Stamps' "Gem shop"), a row
- * per cheat with its short label first and its command small under it (`RowTitles`), the one on/off switch
- * (`StateSwitch`). The arrow on a cheat's name opens how strong it is (Strength.js) in the list's place, the way the
- * menu on the left opens a world: "‹ Gaming boosts". A switch runs the cheat the way the Cheats area does
+ * per cheat with its short label first and what it does small under it (`RowTitles`; menu/cheatWords.js, its command
+ * until its world is written), the one on/off switch (`StateSwitch`). The arrow on a cheat's name opens its details,
+ * all it does and how strong it is (Strength.js), in the list's place, the way the menu on the left opens a world:
+ * "‹ Gaming boosts". A switch runs the cheat the way the Cheats area does
  * (`store.executeCheat`), so it is on until the injector restarts; the row's Autostart turns it on at every start (an
  * automation's switch does that too, as on its own page). A command (a reset, an unlock) gets a Run button instead, with a field when it takes a value.
  */
@@ -18,6 +19,7 @@ import store from "../state/store.js";
 import { VIEWS } from "../state/constants.js";
 import { fetchConfig, inConfigTurn } from "../services/api.js";
 import { hasStrength } from "../config/strengthWords.js";
+import { cheatWordsOf } from "../menu/cheatWords.js";
 import { cheatsOfPage } from "../menu/pageCheats.js";
 import { cheatOf, entriesOf } from "../menu/cheatIndex.js";
 import { VALUE_COMMANDS, valuesOf } from "../menu/valueCommands.js";
@@ -46,7 +48,7 @@ import {
     takeStartup,
 } from "../menu/autostart.js";
 
-const { aside, button, div, input, span } = van.tags;
+const { aside, button, code, div, input, p, span } = van.tags;
 
 /** "toggle" for an on/off cheat, "run" for a command, "" until the cheat list has loaded. */
 const kindOf = (command) => {
@@ -163,11 +165,37 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
     );
 };
 
+/** Whether a cheat's name opens something: all it does in words, how strong it is, or both. */
+const hasDetails = (command) => Boolean(cheatWordsOf(command)) || hasStrength(command);
+
+/** A line whose second sentence starts on a line of its own where both don't fit on one. */
+const sentences = (line) =>
+    line
+        .replace(/[.] /g, ".|")
+        .split("|")
+        .flatMap((each, i) => [i ? " " : "", span({ class: "cheat-words__sentence" }, each)]);
+
+/** What a cheat's name opens: what it does in full, how strong it is (once the config is read), and its command. */
+const Details = ({ command, config, ready }) => {
+    const words = cheatWordsOf(command);
+    return div(
+        words &&
+            div(
+                { class: "cheat-words" },
+                p({ class: "cheat-words__line" }, sentences(words.line)),
+                words.stays && p({ class: "cheat-words__line" }, words.stays),
+                words.more?.map((text) => p(text))
+            ),
+        hasStrength(command) ? () => (ready.val ? Strength({ command, config }) : div()) : null,
+        words && div({ class: "cheat-words__command" }, span("Command"), code(command))
+    );
+};
+
 /**
- * A cheat: its label and its command, then what it takes: a switch for an on/off cheat, a Run button
- * for a command, and a field first when it takes a value. A cheat with a strength opens it from its name: under the row
- * in a list, or, beside a page (`drill`), in the list's place, so no other row moves.
- * What a press did, or why it couldn't, is said under the command. Before the controls come its Autostart and its pin,
+ * A cheat: its label and what it does (its command while it has no words, menu/cheatWords.js), then what it takes: a
+ * switch for an on/off cheat, a Run button for a command, and a field first when it takes a value. A cheat with words or
+ * a strength opens its details from its name: under the row in a list, or, beside a page (`drill`), in the list's place,
+ * so no other row moves. What a press did, or why it couldn't, is said under the words. Before the controls come its Autostart and its pin,
  * on a touch screen behind the row's "…". Shared with the Cheats area (views/Cheats.js), where a `dangerous` cheat's Run
  * asks "Click again" first, and with Home's lists: On leaves out the pin (`pin`), Pinned hears its press (`onPin`), and
  * both add their own classes (`rowClass`) and the cheat's picture (`art`, from menu/cheatPictures.js). As an `answer` of the menu's search it has its control alone: its name is a button that
@@ -180,7 +208,11 @@ export const CheatRow = (
 ) => {
     const { said, say, clear } = useSaid();
     const isOpen = () => openId.val === cheat.cheat;
-    const titles = div({ class: "system-cheats__titles" }, RowTitles({ bonus: cheat.label, name: cheat.cheat }));
+    const words = answer ? null : cheatWordsOf(cheat.cheat);
+    const titles = div(
+        { class: "system-cheats__titles" },
+        RowTitles({ bonus: cheat.label, name: words ? sentences(words.line) : cheat.cheat, note: words?.stays })
+    );
     const leads = () =>
         div(
             { class: () => `system-cheats__titles${said.val ? " is-said" : ""}` },
@@ -284,8 +316,8 @@ export const CheatRow = (
         e.currentTarget.querySelector('[role="switch"], .system-cheats__run')?.click();
     };
 
-    // Whether its strength can be set: a row with none has no arrow.
-    const opens = hasStrength(cheat.cheat);
+    // A row with nothing to open has no arrow.
+    const opens = hasDetails(cheat.cheat);
     const ready = van.derive(() => Boolean(config.val));
 
     const line = Said({ said, className: "system-cheats__said" });
@@ -296,6 +328,8 @@ export const CheatRow = (
             joinClasses(
                 "system-cheats__row",
                 buttons && "has-more",
+                words && "has-words",
+                kind.val === "run" && "has-run",
                 fields && "system-cheats__row--value",
                 field && "system-cheats__row--field",
                 said.val && "is-said",
@@ -305,7 +339,8 @@ export const CheatRow = (
                 buttons?.open() && "is-more",
                 rowClass()
             ),
-        rowProps: { "data-cheat": cheat.cheat },
+        // The page's search finds it by its command too.
+        rowProps: { "data-cheat": cheat.cheat, ...(words && { "data-search": cheat.cheat }) },
         info: answer
             ? leads()
             : [
@@ -355,7 +390,7 @@ export const CheatRow = (
     if (opens && !drill && !answer)
         row.append(
             div({ class: "row-detail", hidden: () => !isOpen() }, () =>
-                isOpen() && ready.val ? Strength({ command: cheat.cheat, config }) : div()
+                isOpen() ? Details({ command: cheat.cheat, config, ready }) : div()
             )
         );
     return row;
@@ -470,8 +505,10 @@ export const SystemCheats = (page, content) => {
                       })
                     : null
             ),
-            div({ class: "strength-pane__body" }, LoadFailed(), () =>
-                ready.val ? Strength({ command: cheat.cheat, config }) : div()
+            div(
+                { class: "strength-pane__body" },
+                hasStrength(cheat.cheat) ? LoadFailed() : null,
+                Details({ command: cheat.cheat, config, ready })
             )
         );
     });

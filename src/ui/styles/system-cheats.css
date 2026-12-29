@@ -1,7 +1,8 @@
 /*
  * A system's own cheats (#23; SystemCheats.js), beside the page in the room on the right, under the search;
  * folded (the overlay, a phone) it is one line under the title that opens the same rows in place. Their rows, here, on the
- * Cheats page and, smaller, on Home (home.css): what the cheat does, the command it runs small under it, and its switch or Run at the end.
+ * Cheats page and, smaller, on Home (home.css): the cheat's name, what it does small under it (menu/cheatWords.js; the command
+ * it runs while it has no words), and its switch or Run at the end.
  */
 .system-cheats,
 .system-cheats > .tabbed-list {
@@ -99,6 +100,59 @@
 .system-cheats__row .row-opener[aria-expanded="true"] .account-row__bonus::before {
     transform: translateY(4px) rotate(-135deg);
 }
+/* A cheat with words (menu/cheatWords.js): a line that says what it does, and one more when something stays in the save. */
+.system-cheats__row.has-words .row-opener {
+    min-height: 0;
+}
+.system-cheats__row.has-words .account-row__bonus + .account-row__name,
+.system-cheats__row.has-words .account-row__note {
+    margin-top: 3px;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-wrap: balance; /* no word alone on a second line, where the browser knows how */
+}
+.system-cheats__row.has-words .account-row__note {
+    display: block;
+    margin-top: 1px;
+    color: var(--c-text-body);
+}
+/* Beside a page, a second sentence that doesn't fit starts the next line. */
+.is-side .cheat-words__sentence {
+    display: inline-block;
+}
+/* What its name opens: the words in full, over its strength when it has one, and its command last. */
+.cheat-words {
+    padding: 0 var(--row-pad) 8px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--c-text-muted);
+}
+.row-detail .cheat-words {
+    padding-top: 8px;
+}
+.cheat-words p {
+    max-width: 48ch;
+    margin: 0 0 9px;
+}
+.cheat-words .cheat-words__line {
+    font-size: 0.9375rem;
+    color: var(--c-text-main);
+}
+.cheat-words__command {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 6px var(--row-pad) 4px;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.strength + .cheat-words__command {
+    padding-top: 16px;
+}
+.cheat-words__command code {
+    font: 400 0.8125rem/1.5 var(--font-mono);
+}
 /* The place of a picture before the words (Home, Automation › Overview). */
 .row-art {
     display: flex;
@@ -150,8 +204,16 @@
         visibility: hidden;
     }
     /* In the Cheats area a field leaves no room after the command: the answer takes its place, as on Home. */
-    .cheats-rows .is-said > .account-row__info .account-row__name {
+    .cheats-rows .is-said:not(.has-words) > .account-row__info .account-row__name {
         visibility: hidden;
+    }
+    /* Words fill their line: the answer goes under them. */
+    .is-folded .has-words .system-cheats__said,
+    .cheats-rows .has-words .system-cheats__said {
+        margin-top: 4px;
+    }
+    .is-folded .has-words .system-cheats__said::before {
+        content: none;
     }
 }
 
@@ -361,6 +423,51 @@
     .is-side .system-cheats__row--value > .account-row__controls {
         grid-area: 4 / 1 / auto / -1;
     }
+    /* With words the name and the switch stand on one line, the words under them as wide as the row, and under those the
+       room Autostart and the pin come up in: at rest it is the air to the next cheat. */
+    .is-side .account-row.system-cheats__row.has-words {
+        grid-template-rows: auto 24px;
+        align-content: start;
+        padding-top: 7px;
+        padding-bottom: 1px;
+    }
+    .is-side .system-cheats__row.has-words > .account-row__info > :first-child {
+        grid-area: 1 / 1 / 2 / -1;
+        align-self: start;
+        margin-right: 0;
+    }
+    .is-side
+        .has-words:not(.system-cheats__row--field):not(.system-cheats__row--value)
+        .row-opener
+        .account-row__titles::before {
+        content: "";
+        float: right;
+        width: 66px;
+        height: 21px;
+    }
+    /* The words run under the switch and down to Autostart, so the ring goes round the name alone. */
+    .is-side .has-words .row-opener:focus-visible {
+        outline: none;
+    }
+    .is-side .has-words .row-opener:focus-visible .account-row__bonus {
+        outline: 2px solid var(--c-accent);
+        outline-offset: 3px;
+        border-radius: 4px;
+    }
+    /* Run is higher than the name's line. */
+    .is-side .has-words.has-run .row-opener .account-row__titles::before {
+        height: 32px;
+    }
+    .is-side .has-words:not(.system-cheats__row--field):not(.system-cheats__row--value) > .account-row__controls {
+        grid-area: 1 / 3;
+        align-self: start;
+        height: 21px;
+    }
+    .is-side .system-cheats__row.has-words > .cheat-pin,
+    .is-side .has-words .auto-start {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
     /* The field runs from the words' edge to the switch or Run, which stands under the others. */
     .is-side .system-cheats__row--field .system-cheats__value {
         flex: 1;
@@ -372,9 +479,9 @@
         flex: 1;
     }
     /* A command too long for that fades out before it. */
-    .is-side .system-cheats__row:hover .account-row__name,
-    .is-side .system-cheats__row:focus-within .account-row__name,
-    .is-side .is-waiting .account-row__name {
+    .is-side .system-cheats__row:not(.has-words):hover .account-row__name,
+    .is-side .system-cheats__row:not(.has-words):focus-within .account-row__name,
+    .is-side .is-waiting:not(.has-words) .account-row__name {
         -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 88px), transparent calc(100% - 68px));
         mask-image: linear-gradient(90deg, #000 calc(100% - 88px), transparent calc(100% - 68px));
     }

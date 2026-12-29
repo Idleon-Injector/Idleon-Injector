@@ -5,6 +5,7 @@
  * The server lists that folder (GET /api/pages); the menu imports every module and builds itself from them.
  */
 
+import { cheatWordsOf } from "./cheatWords.js";
 import { OLD_NAMES, isPageCheat, pageOfCheat, pageRowOf } from "./pageCheats.js";
 import { VALUE_COMMANDS, isLeftover, saysOf, valueCommandOf, valueOf, valuesOf } from "./valueCommands.js";
 import { cheatName } from "./cheatNames.js";
@@ -627,6 +628,8 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         const onPage = pageOf(value);
         const where = onPage?.place ?? `Cheats › ${categoryName(cheat.category || "general")}`;
         const message = cheat.message || "";
+        // Its line on its row is searched as well, never shown.
+        const about = [message, cheatWordsOf(value)?.line].filter(Boolean).join(" ");
         // A suggestion for a command the list only has suggestions of ("drop Copper"); an on/off cheat is its own row,
         // its group's switch or not (#23 took those away).
         const hiddenBase = value.includes(" ") && !values.has(base) && !cheat.toggle;
@@ -643,7 +646,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 name: fill ? saysOf(valueCommand, code, fill) : VALUE_COMMANDS[valueCommand].label,
                 where,
                 command: value,
-                description: fill ? "" : message,
+                description: fill ? "" : about,
                 target: onPage
                     ? { world: onPage.world.id, page: onPage.page.id, cheat: valueCommand, fill }
                     : { view: "CHEATS", cheat: valueCommand, fill },
@@ -657,7 +660,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 label: value,
                 where,
                 command: value,
-                description: message,
+                description: about,
                 words,
                 target: { world: onPage.world.id, page: onPage.page.id, cheat: value },
             };
@@ -674,7 +677,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
                 label: value,
                 where,
                 command: value,
-                description: message,
+                description: about,
                 words,
                 target,
             };
@@ -687,7 +690,7 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             label: named ? `${base} · ${message}` : value,
             where: runBy?.place ?? where,
             command: value,
-            description: named ? "" : message,
+            description: named ? "" : about,
             target,
         };
     };

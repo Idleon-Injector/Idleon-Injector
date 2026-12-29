@@ -1,6 +1,6 @@
 /**
  * The Cheats area's short names: one line per cheat, in the words of a page's cheats panel (menu/pageCheats.js), with
- * the command small under it. `hint` is the placeholder of a cheat that takes a value. A cheat not listed here (one the
+ * what it does, or its command, small under it (menu/cheatWords.js). `hint` is the placeholder of a cheat that takes a value. A cheat not listed here (one the
  * game side adds later) shows its own words, cut to their first part (`cheatName`).
  * scripts/cheats-tab.test.mjs checks every name here is a real cheat.
  */

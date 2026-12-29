@@ -225,7 +225,7 @@
     color: var(--c-text-faint);
 }
 
-/* ---- A cheat: a page's cheat row (system-cheats.css), small, its command under its name. ---- */
+/* ---- A cheat: a page's cheat row (system-cheats.css), small, what it does under its name. ---- */
 /* The first line is as high as two lines of a name and its command, so the switches of a line of rows stand level. */
 .home-list .account-row.my-cheat {
     --row-line: 58px;
@@ -317,6 +317,23 @@
     grid-column: 1;
     margin-top: -1.35em;
 }
+/* A cheat with words keeps them in sight: Autostart and the pin, or what a press said, have a line of their own under
+   them. */
+.home-list .my-cheat.has-words > .account-row__info {
+    grid-template-rows: auto minmax(22px, auto);
+    align-self: start;
+    padding-top: 10px; /* its name stands level with a name over a command */
+}
+.home-list .my-cheat.has-words > .account-row__info .account-row__name,
+.home-list .my-cheat.has-words > .account-row__info .account-row__note {
+    font-size: var(--size-small);
+    line-height: 1.35;
+    visibility: visible;
+}
+.home-list .my-cheat.has-words .system-cheats__said {
+    grid-area: 2 / 1;
+    margin-top: 2px;
+}
 /* Autostart, and Pinned's pin after it, come up at the end of the command's line, which fades out before them. */
 .home-list .my-cheat .auto-start,
 .home-list .my-cheat .cheat-pin {
@@ -377,6 +394,40 @@
             #000 calc(100% - var(--row-tools) - 20px),
             transparent calc(100% - var(--row-tools))
         );
+    }
+    .home-list .my-cheat.has-words:not(.is-said) .auto-start,
+    .home-list .my-cheat.has-words:not(.is-said) .cheat-pin {
+        grid-area: 2 / 1;
+        margin-bottom: 0;
+    }
+    .home-list .my-cheat.has-words > .account-row__info .account-row__name.account-row__name {
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+    /* Only the name fades then, not the words under it. */
+    .home-list .my-cheat.has-words.is-said:hover > .account-row__info .account-row__titles,
+    .home-list .my-cheat.has-words.is-said:focus-within > .account-row__info .account-row__titles {
+        --name-fade: linear-gradient(
+            90deg,
+            #000 calc(100% - var(--row-tools) - 20px),
+            transparent calc(100% - var(--row-tools))
+        );
+        -webkit-mask-image: var(--name-fade), linear-gradient(#000, #000);
+        mask-image: var(--name-fade), linear-gradient(#000, #000);
+        -webkit-mask-position:
+            0 0,
+            0 20px;
+        mask-position:
+            0 0,
+            0 20px;
+        -webkit-mask-size:
+            100% 20px,
+            100% 100%;
+        mask-size:
+            100% 20px,
+            100% 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
     }
     /* While a press's answer stands there, they come up at the end of the name's line. */
     .home-list .my-cheat.is-said .auto-start,

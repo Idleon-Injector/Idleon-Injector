@@ -1,5 +1,5 @@
 // The Cheats area in the page's own pieces: its nine groups as the shared tabs, each cheat a cheats-panel row with a
-// short name and its command under it, Dangerous last and asking before a command runs, the top bar as its search.
+// short name and what it does or its command under it, Dangerous last and asking before a command runs, the top bar as its search.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
