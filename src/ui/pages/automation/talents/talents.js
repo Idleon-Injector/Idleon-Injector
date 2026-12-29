@@ -201,6 +201,8 @@ const TalentsAutomationTab = () => {
         label: "Talents automation",
         cheats: [CHEAT],
         shownIn: [body],
+        // The line under the switch counts what the page shows: one character's ticks, or everyone's.
+        picked: () => tickedOf(tickable()),
         // Who is in play changes in the game, with the automation off too.
         always: true,
         read: async (automation) => {

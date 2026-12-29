@@ -106,8 +106,9 @@ test("another character is ticked without playing it: no points are shown, and t
     assert.deepEqual([ticks("Lumi_Reaper"), ticks().length], [[195], 15]);
     assert.equal(line("Death Bringer"), "1 ticked");
     assert.match(text(tab), /Lumi_Main in play/, "that line stays about who is in play");
-    assert.equal(status(tab, "Talents"), "Off. 15 picked, turn it on to start.");
+    assert.equal(status(tab, "Talents"), "Off. 1 picked, turn it on to start.", "what the page shows as ticked");
     await pick("Lumi_Main");
+    assert.equal(status(tab, "Talents"), "Off. 15 picked, turn it on to start.");
     assert.equal(title(), "All 73 talents15 ticked");
     assert.equal(line("Rage Basics"), "12 points left, nothing ticked");
 });
@@ -173,6 +174,7 @@ test("All characters: how many each has ticked, and Tick all and Tick none for e
     assert.equal(total.toLocaleString("en-US"), all);
     assert.equal(title(), `All ${all} talents${all} ticked`);
     assert.equal(kit.note(tab, "Lumi_Reaper"), "118 of 118");
+    assert.equal(status(tab, "Talents"), `Off. ${all} picked, turn it on to start.`);
     const side = await kit.thing(tab, "Lumi_Alt");
     assert.match(text(side), /All its \d+ talents ticked/);
     await kit.button(side, "Show Lumi_Alt's talents").listeners.click(click);

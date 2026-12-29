@@ -362,9 +362,16 @@ export const switchAll = (on, entryOf = () => null, onLate = null, only = null) 
  * One row per automation: its name, what it is doing, and its switch. `entry` is a state holding the game's
  * entry; `onSwitched(withThings)` reads it back after a switch (queue it: it then reads what the switch did), with true
  * when its things went on with it. `what` ends the switch's name for screen readers ("Refinery automation", "Ballot &
- * Meritocracy bonuses"). `art`: its picture, before its name.
+ * Meritocracy bonuses"). `art`: its picture, before its name. `picked()`: how many things its line says are picked while it
+ * is off, where the page counts otherwise than the game (Talents, a character at a time).
  */
-export const AutomationRow = ({ entry, onSwitched = null, what = "automation", art = null }) => {
+export const AutomationRow = ({
+    entry,
+    onSwitched = null,
+    what = "automation",
+    art = null,
+    picked: countPicked = () => pickedIn(entry.val),
+}) => {
     const { status, run } = useWriteStatus();
     const said = useSaid();
     // The notice while any of this row's clicks still waits for the game; then the newest outcome shows.
@@ -410,8 +417,8 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
         const { on, status: said, whenOff } = entry.val;
         if (!on) {
             // Picking things starts nothing: said here, so nobody wonders why (#412).
-            const picked = pickedIn(entry.val);
-            if (picked) return `Off. ${picked} picked, turn it on to start.`;
+            const picked = countPicked();
+            if (picked) return `Off. ${picked.toLocaleString("en-US")} picked, turn it on to start.`;
             return whenOff ? `Off. ${whenOff}` : "Off";
         }
         // Switched on with all its things (or by a Ballot bonus): say so, so it isn't a surprise.
@@ -1102,8 +1109,17 @@ export const followCheats = (isOn) => (isCheatOn = isOn);
  * tab is open (its `switches`, or one of `shownIn`, is on screen) and one of its automations runs, it reads again by
  * itself, as `afterSave` (readWhileRunning); with `always`, while they are off too (the cogs' rates and Undo follow
  * what the player does in the game). `apart` names the ones whose switch the page puts elsewhere: not in `switches`.
+ * `picked` as for AutomationRow.
  */
-export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = false, apart = [] }) => {
+export const useAutomationTab = ({
+    label,
+    cheats,
+    read,
+    shownIn = [],
+    always = false,
+    apart = [],
+    picked = undefined,
+}) => {
     const entries = cheats.map(() => van.state(null));
     const startup = van.state([]);
     const waiting = useStillWaiting();
@@ -1126,7 +1142,7 @@ export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = f
             switches.append(
                 ...entries
                     .filter((_, i) => !apart.includes(cheats[i]))
-                    .map((entry) => AutomationRow({ entry, onSwitched: switched }))
+                    .map((entry) => AutomationRow({ entry, onSwitched: switched, picked }))
             );
         // Only a read of the game itself is taken. The server's copy may hold an edit the game refused (after a save,
         // its own read-back already kept that out), and taken as the first read it would let a later save overwrite

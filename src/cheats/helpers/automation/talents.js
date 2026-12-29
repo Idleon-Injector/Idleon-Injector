@@ -63,10 +63,16 @@ function pointsLeft() {
         .map((points) => Math.floor(Number(points)) || 0);
 }
 
+/** The ids ticked for a character. */
+const tickedFor = (name) =>
+    [cheatConfig.automation.talents ?? []].flat().flatMap((list) => (list?.id === name ? (list.talents ?? []) : []));
+
+/** What the game has of a character: the one in play live, the others as last saved; one never saved has no record. */
+const recordOf = (name) => (name === gga.UserInfo[0] ? gga : (gga.PlayerDATABASE.h[name]?.h ?? {}));
+
 /** The pages with the ids ticked for the character in play. */
 function tickedPages() {
-    const lists = [cheatConfig.automation.talents ?? []].flat().filter((list) => list?.id === gga.UserInfo[0]);
-    const on = new Set(lists.flatMap(({ talents }) => talents ?? []));
+    const on = new Set(tickedFor(gga.UserInfo[0]));
     return pages().map(({ at, ids }) => ({ at, ids: real(ids).filter((id) => on.has(id)) }));
 }
 
@@ -150,16 +156,15 @@ const whose = () => {
     }
 };
 
-export const talentsPicks = () =>
-    whose()
-        ? [
-              countOn(
-                  "talent",
-                  pages().flatMap(({ ids }) => real(ids)),
-                  tickedPages().flatMap(({ ids }) => ids.map((id) => ({ id, on: true })))
-              ),
-          ]
-        : [];
+/** Every character's, as the page has them all: the switch is for everyone. */
+export const talentsPicks = () => {
+    const names = gga.GetPlayersUsernames;
+    const all = names.flatMap((name) =>
+        pagesOf(recordOf(name).CharacterClass).flatMap(({ ids }) => real(ids).map((id) => `${name}:${id}`))
+    );
+    const ticked = names.flatMap((name) => tickedFor(name).map((id) => ({ id: `${name}:${id}`, on: true })));
+    return [countOn("talent", all, ticked)];
+};
 
 export function talentsStatus() {
     const wait = talentsWaiting();
@@ -183,9 +188,7 @@ export function getAutomationTalents() {
     const left = character && pointsLeft();
     const talents = {};
     const characters = gga.GetPlayersUsernames.map((name) => {
-        // The one in play is live, the others are as the game last saved them; one it hasn't saved yet has no record.
-        const { CharacterClass, SkillLevels, SkillLevelsMAX } =
-            name === gga.UserInfo[0] ? gga : (gga.PlayerDATABASE.h[name]?.h ?? {});
+        const { CharacterClass, SkillLevels, SkillLevelsMAX } = recordOf(name);
         const row = (id) => {
             talents[id] ??= { name: cList.TalentIconNames[id], about: String(cList.TalentDescriptions[id][0][0]) };
             if (!SkillLevels || !SkillLevelsMAX) return [id, null, null];

@@ -165,7 +165,7 @@ test("it waits, saying why: nothing ticked, the menu, a dungeon, character selec
     inScene("PlayerSelect");
     run();
     assert.deepEqual([now().waiting, levels(0)], ["Waiting for a character to be in game", [0]]);
-    assert.deepEqual(now().picks, []);
+    assert.deepEqual(now().picks, [{ what: "talent", on: 1, total: 68 }], "at character select too");
     inScene("Town");
     run();
     assert.deepEqual([now().waiting, now().status, levels(0)], [null, "No points left", [9]]);
@@ -174,7 +174,7 @@ test("it waits, saying why: nothing ticked, the menu, a dungeon, character selec
 test("each character has its own ticks, also when they change in the middle of it", () => {
     start({ points: { 0: 9 } }, [...tickFor([0]), ...tickFor([1], "Bob")]);
     assert.deepEqual(levels(0, 1), [9, 0]);
-    assert.deepEqual(now().picks, [{ what: "talent", on: 1, total: 34 }]);
+    assert.deepEqual(now().picks, [{ what: "talent", on: 2, total: 68 }]);
     // Bob comes in while Ann's points were just looked at: his are looked at anew.
     setGame({ points: { 0: 9 } });
     mock.timers.tick(TICK);
@@ -283,9 +283,12 @@ test("the page reads every character's talent pages, with points only for the on
     assert.deepEqual([out.character, out.characters.length, out.characters[0].pages[0].points], [null, 4, null]);
 });
 
-test("off, it counts the ticks of the character in play", () => {
-    start({}, [...tickFor([0, 1, 14]), ...tickFor([2], "Bob")]);
-    assert.deepEqual(now().picks, [{ what: "talent", on: 2, total: 34 }]);
+test("off, it counts every character's ticks that there are", () => {
+    start({}, [...tickFor([0, 1, 14]), ...tickFor([2], "Bob"), ...tickFor([3], "Gone")]);
+    gga.PlayerDATABASE = { h: { Bob: { h: { CharacterClass: 2 } } } };
+    assert.deepEqual(now().picks, [{ what: "talent", on: 3, total: 68 }]);
+    inScene("PlayerSelect");
+    assert.equal(now().picks[0].on, 3);
 });
 
 test("spreading a huge number of points takes no time", () => {
