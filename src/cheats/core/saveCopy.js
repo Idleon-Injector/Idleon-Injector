@@ -344,14 +344,12 @@ const expNeedFix = (keys, expect) => {
     const i = Number(keys[keys.length - 1]);
     const levels = keys.length === 2 ? gga.Lv0 : gga.PlayerDATABASE.h[keys[2]].h.Lv0;
     const fix = (value) => [{ path: `gga.${buildPath(keys)}`, value, expect }];
+    // A skill not started yet (0 or -1), or a broken level, needs what the first level does, so it can still level.
+    const level = Number(levels?.[i]);
     try {
-        return ["", fix(getPlayerExpRequired(i, Number(levels?.[i])))];
+        return ["", fix(getPlayerExpRequired(i, level > 1 ? level : 1))];
     } catch {
-        const isHigh = Number(levels?.[i]) > 1;
-        return [
-            isHigh ? `The ${i ? "skill" : "class"} level is too high for the game to count` : "",
-            fix(UNREACHED_EXP),
-        ];
+        return [`The ${i ? "skill" : "class"} level is too high for the game to count`, fix(UNREACHED_EXP)];
     }
 };
 

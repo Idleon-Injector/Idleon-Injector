@@ -116,8 +116,9 @@ test("a broken EXP need becomes the level's own, and one no number holds is neve
         delete other.ExpReq0;
     });
     // Class level 20,000 (its need is Infinity in the game too), Mining 50, Smithing 1; the other one's class is 16,057.
-    gga.Lv0 = [20000, 50, 1];
-    gga.ExpReq0 = [Infinity, NaN, Infinity];
+    // Chopping and Fishing are not started yet (0 and -1).
+    gga.Lv0 = [20000, 50, 1, 0, -1];
+    gga.ExpReq0 = [Infinity, NaN, Infinity, Infinity, NaN];
     other.Lv0 = [16057, 9000];
     other.ExpReq0 = [Infinity, Infinity];
     const found = () => checkSave().problems.filter(({ path }) => path.includes("ExpReq0"));
@@ -127,6 +128,8 @@ test("a broken EXP need becomes the level's own, and one no number holds is neve
         ["gga.ExpReq0[0]", 1e300, high("class")],
         ["gga.ExpReq0[1]", getPlayerExpRequired(1, 50), ""],
         ["gga.ExpReq0[2]", 15, ""],
+        ["gga.ExpReq0[3]", 15, ""],
+        ["gga.ExpReq0[4]", 15, ""],
         ["gga.PlayerDATABASE.h.Al_ice.h.ExpReq0[0]", 1e300, high("class")],
         ["gga.PlayerDATABASE.h.Al_ice.h.ExpReq0[1]", 1e300, high("skill")],
     ]);
