@@ -107,25 +107,39 @@ test("the check offers a fix for single values only, guarded by the broken value
     gga.CauldronInfo[4][3] = 3;
 });
 
-test("a broken EXP need becomes the level's own, and one no number holds is never reached: Fix raises no level", (t) => {
+test("a broken EXP need becomes the level's own, and one no number holds is never reached: Fix raises no level", async (t) => {
+    const other = gga.PlayerDATABASE.h.Al_ice.h;
     const before = [gga.Lv0, gga.ExpReq0];
-    t.after(() => ([gga.Lv0, gga.ExpReq0] = before));
-    // Class level 20,000 (its need is Infinity in the game too), Mining 50, Smithing 1.
+    t.after(() => {
+        [gga.Lv0, gga.ExpReq0] = before;
+        delete other.Lv0;
+        delete other.ExpReq0;
+    });
+    // Class level 20,000 (its need is Infinity in the game too), Mining 50, Smithing 1; the other one's class is 16,057.
     gga.Lv0 = [20000, 50, 1];
     gga.ExpReq0 = [Infinity, NaN, Infinity];
-    const fixes = checkSave()
-        .problems.filter(({ path }) => path.startsWith("ExpReq0"))
-        .flatMap(({ fix }) => fix);
-    assert.deepEqual(
-        fixes.map(({ path }) => path),
-        ["gga.ExpReq0[0]", "gga.ExpReq0[1]", "gga.ExpReq0[2]"]
-    );
-    const [level, mining, smithing] = fixes.map(({ value }) => value);
-    assert.equal(level, 1e300);
-    assert.equal(mining, getPlayerExpRequired(1, 50));
-    assert.equal(smithing, 15);
-    // The game levels up whatever has the EXP it needs (_event_LevelUps), so none of them may be 0.
-    for (const value of [level, mining, smithing]) assert.ok(value > 0 && Number.isFinite(value));
+    other.Lv0 = [16057, 9000];
+    other.ExpReq0 = [Infinity, Infinity];
+    const found = () => checkSave().problems.filter(({ path }) => path.includes("ExpReq0"));
+    const fixes = found().flatMap(({ fix, limit }) => fix.map(({ path, value }) => [path, value, limit]));
+    const high = (what) => `The ${what} level is too high for the game to count`;
+    assert.deepEqual(fixes, [
+        ["gga.ExpReq0[0]", 1e300, high("class")],
+        ["gga.ExpReq0[1]", getPlayerExpRequired(1, 50), ""],
+        ["gga.ExpReq0[2]", 15, ""],
+        ["gga.PlayerDATABASE.h.Al_ice.h.ExpReq0[0]", 1e300, high("class")],
+        ["gga.PlayerDATABASE.h.Al_ice.h.ExpReq0[1]", 1e300, high("skill")],
+    ]);
+    // The page fixes the other character's without playing it, and says why it broke.
+    const page = await opened();
+    const path = "PlayerDATABASE.h.Al_ice.h.ExpReq0[0]";
+    assert.match(text(rowOf(page, path)), /EXP to the next level \(Al_ice\): a value is broken/);
+    assert.match(text(rowOf(page, path)), /The class level is too high for the game to count/);
+    assert.doesNotMatch(text(rowOf(page, path)), /Play Al_ice/);
+    fixOf(rowOf(page, path)).listeners.click({ detail: 1 });
+    await until(() => !rowOf(page, path), "the fixed row to go");
+    assert.deepEqual(other.ExpReq0, [1e300, Infinity]);
+    assert.deepEqual(other.Lv0, [16057, 9000]);
 });
 
 test("a broken item amount is found in any shape, and fixed to 1 while its slot holds an item", async () => {

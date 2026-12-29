@@ -335,15 +335,23 @@ const shadowban = () => {
 // Far more EXP than a character gets, and still a number after the game's own sums with it.
 const UNREACHED_EXP = 1e300;
 /**
- * The EXP the character in play needs for skill i's next level (0 is the class), in place of a broken one. Never 0: the
- * game would raise the level at once and work out the same broken need again. From class level 16,057 on that need is
- * Infinity in the game itself, so it becomes one that is never reached: the character keeps its level.
+ * The fix of a broken "EXP to the next level": skill i's (0 is the class), of the character in play or, by its record,
+ * of another one (otherCharacters.js saves those). Never 0: the game would raise the level at once and work out the same
+ * broken need again. From class level 16,057 on that need is Infinity in the game itself, so it becomes one that is
+ * never reached: the character keeps its level.
  */
-const expNeed = (i) => {
+const expNeedFix = (keys, expect) => {
+    const i = Number(keys[keys.length - 1]);
+    const levels = keys.length === 2 ? gga.Lv0 : gga.PlayerDATABASE.h[keys[2]].h.Lv0;
+    const fix = (value) => [{ path: `gga.${buildPath(keys)}`, value, expect }];
     try {
-        return getPlayerExpRequired(i, Number(gga.Lv0[i]));
+        return ["", fix(getPlayerExpRequired(i, Number(levels?.[i])))];
     } catch {
-        return UNREACHED_EXP;
+        const isHigh = Number(levels?.[i]) > 1;
+        return [
+            isHigh ? `The ${i ? "skill" : "class"} level is too high for the game to count` : "",
+            fix(UNREACHED_EXP),
+        ];
     }
 };
 
@@ -355,11 +363,11 @@ const expNeed = (i) => {
  * NaNs) is one problem: "CauldronInfo[4][0…86]", with its `count`.
  * A problem the page can fix by itself carries `fix`: the writes for writeGamePaths, each guarded by the broken value
  * (`expect`). Mostly single values of the character in play or the account: NaN and Infinity become 0 (the EXP a level
- * needs what expNeed says), a vial over 13
+ * needs what expNeedFix says), a vial over 13
  * becomes 13, an outpost's link to nothing is taken off, a half built one goes back to its kills. An item amount's fraction is rounded down, and one that is no number (text, empty), or below 0, becomes 0;
  * any item amount becomes 1 at least while its slot still holds an item. What hides the game's windows is checkWindows'. Another
  * character's values (in PlayerDATABASE) are only saved while that character plays, so they get no fix here, but for the
- * AFK target, which the save hook sends.
+ * AFK target and the EXP a level needs, which the save hook sends.
  * @returns {{ gameVersion: any, character: string, players: string[], guild: any, inPlay: boolean, shadowban: { why: string[] } | null, problems: Array<{ path: string, what: string, limit: string, count: number, fix?: Array<{ path: string, value: any, expect: any, together?: boolean }> }>, total: number }}
  */
 export function checkSave() {
@@ -430,11 +438,10 @@ export function checkSave() {
         if (amount && (typeof node === "number" || typeof node === "string")) return checkAmount(node, keys);
         if (typeof node === "number") {
             // An outpost's link (below) of 0 is a node: none is -1.
-            const noLink = keys[0] === "RoyalMaps" && (keys[2] === "8" || keys[2] === "9");
+            const value = keys[0] === "RoyalMaps" && (keys[2] === "8" || keys[2] === "9") ? -1 : 0;
             if (Number.isFinite(node)) return;
-            const value = noLink ? -1 : keys[0] === "ExpReq0" ? expNeed(Number(keys[1])) : 0;
-            if (Number.isNaN(node)) add(buildPath(keys), "is NaN", "", { value, expect: node });
-            else add(buildPath(keys), `is ${node}`, "", { value, expect: node });
+            const isNeed = keys[keys.length - 2] === "ExpReq0";
+            add(buildPath(keys), `is ${node}`, ...(isNeed ? expNeedFix(keys, node) : ["", { value, expect: node }]));
             return;
         }
         if (!node || typeof node !== "object" || visited.has(node)) return;
