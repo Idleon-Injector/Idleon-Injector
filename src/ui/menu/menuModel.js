@@ -177,7 +177,6 @@ export const WORLDS = [
             "Clickers",
             "Masterclasses",
             "Outposts",
-            "Talents",
             "Shops",
             "Gem shop",
             "Upgrade Vault",
