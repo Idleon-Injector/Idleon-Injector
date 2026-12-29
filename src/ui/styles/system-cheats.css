@@ -357,8 +357,16 @@
         position: relative;
         min-height: 0;
     }
+    /* The name's button ends before the switch's column; the words in it go on under the switch to the row's end. */
+    .is-side
+        .system-cheats__row:not(.system-cheats__row--field):not(.system-cheats__row--value)
+        .row-opener.row-opener {
+        --switch: calc(3.5rem + 4px);
+        grid-column-end: 4;
+    }
     .is-side .row-opener > .system-cheats__titles {
         flex: 1;
+        margin-right: calc(0px - var(--switch, 0px));
     }
     .is-side .system-cheats__row .system-cheats__titles,
     .is-side .system-cheats__row .account-row__titles,
@@ -412,7 +420,7 @@
         grid-column: 3;
     }
     .is-side .system-cheats__row > .account-row__controls {
-        position: relative; /* over the name, whose block runs under it */
+        position: relative; /* over the words' block, which runs under it */
         grid-area: 1 / 4;
         align-self: start;
         height: 21px;
@@ -425,7 +433,7 @@
         display: block;
         position: absolute;
         top: -3px;
-        right: 128px;
+        right: calc(128px - var(--switch, 0px));
         left: -5px;
         width: auto;
         height: 27px;
