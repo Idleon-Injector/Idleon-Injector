@@ -126,6 +126,24 @@ test("Free sets a price to nothing", async () => {
     assert.ok(!classes(part.row(key)).includes("can-free"), "it is free already");
 });
 
+test("at least: a number in a field, not code; Normal gives the game's own and Reset the injector's", async () => {
+    const part = strengthOf("w4 mainframe");
+    const key = "w4.mainframe.0";
+    const code = await stored(key);
+    const says = () => shown(part.field(key));
+    assert.equal(says(), "At least 200%");
+    assert.equal(byClass(part.row(key), "strength__word"), undefined, "no way into the code");
+    await type(part, key, "350", "success");
+    await until(() => says() === "At least 350%", "the words");
+    assert.equal(await stored(key), "(t) => Math.max(t, 350)");
+    press(byClass(part.row(key), "strength__free"));
+    await until(async () => (await stored(key)) === "(t) => t", "the game's own");
+    await until(() => says() === "Normal", "the word");
+    press(byClass(part.row(key), "strength__reset"));
+    await until(async () => (await stored(key)) === code, "the injector's own");
+    await until(() => says() === "At least 200%", "the words");
+});
+
 test("a value that is code: Boosted, off is the game's own, on is the same code again, and Custom once it was written", async () => {
     const part = strengthOf("w5 gaming");
     const key = "w5.gaming.SproutCapacity";

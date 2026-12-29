@@ -1143,6 +1143,8 @@ and Wardrobe and the three Clickers stay sidebar entries.
   none. Each stands in the menu's own field with its − and + (2026-12-26: as bare words nobody saw they can be changed),
   all as wide, on one line with the switches. Free and Reset come up left of the field when the row is pointed at or has
   focus, over the name's end, which fades out; on a phone once the value is tapped. A value that isn't the injector's own is lavender.
+- **A floor is a number too** (2026-12-29, a player had to edit code to change one): "At least 200%" in the same field,
+  with Normal and Reset beside it. The line under the name says what it is of ("More damage."), never the number.
 - **A value that is code** says Boosted, or Custom once somebody wrote it, with a switch. The word opens the code in
   Advanced › **Raw settings**, the searchable list of every setting as the file has it; code is shown nowhere else.
 - **Each setting saves on its own,** on Enter or on leaving its field, a switch or a pick at once, to config.custom.js

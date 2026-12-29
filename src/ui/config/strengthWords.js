@@ -11,7 +11,7 @@
 import { FUNCTION_TYPES, generateFunctionString, isFunction, parseFunction } from "../utils/functionParser.js";
 import { noCommas } from "../utils/numberFormat.js";
 
-const { MULTIPLY, DIVIDE, FIXED, PASSTHROUGH } = FUNCTION_TYPES;
+const { MULTIPLY, DIVIDE, FIXED, PASSTHROUGH, MAX } = FUNCTION_TYPES;
 export const NORMAL = "(t) => t";
 
 /*
@@ -25,7 +25,9 @@ export const NORMAL = "(t) => t";
  *   4× lower                              "lower": what you need, what an enemy has
  *   4× slower                             "slower": an enemy's speed
  *   4×                                    "times": more of it. "odds": more often, for a 1 in N
- *   Boosted / Custom                      a value that is code; the line under it says "At least 22." or "10 at most."
+ *   At least 200%                         "least", "least%", "least×": the game's own when that is more. "leastChance": the
+ *                                         value is a part of 1, said in percent. 0 is the game's own.
+ *   Boosted / Custom                      a value that is code; the line under it says "At least 22, or 2 more."
  *   a switch                              a value that is on or off, named for what on does
  *
  *   Names: "... prices" alone, the thing itself under "Prices"; "... odds" for any chance; "... needed" for what a level
@@ -248,43 +250,43 @@ export const STRENGTH_WORDS = {
         [
             "Bonuses",
             [
-                [0, "Animal Farm", "At least 200% more damage."],
-                [1, "Wired In", "Printing at least 2×."],
-                [2, "Gilded Cyclical Tubing", "Refinery at least 10× faster."],
-                [3, "No Bubble Left Behind", "At least 10 levels a day."],
-                [4, "Killer's Brightside", "Portal and Death Note kills at least 2×."],
+                [0, "Animal Farm", "More damage.", "least%"],
+                [1, "Wired In", "More from printing.", "least×"],
+                [2, "Gilded Cyclical Tubing", "Faster refinery.", "least×"],
+                [3, "No Bubble Left Behind", "Bubble levels a day.", "least"],
+                [4, "Killer's Brightside", "Portal and Death Note kills.", "least×"],
                 [5, "Shrine World Tour", "Shrines in town reach the whole world.", 1],
-                [6, "Viaduct of the Gods", "Liquid cap at least 5×."],
+                [6, "Viaduct of the Gods", "Higher liquid cap.", "least×"],
                 [7, "Certified Stamp Book", "Stamps 2×, except Misc.", 2],
-                [8, "Spelunker Obol", "Jewels at least 5×."],
+                [8, "Spelunker Obol", "Stronger jewels.", "least×"],
                 [9, "Fungi Finger Pocketer", "Cash from mushroom kills."],
-                [10, "My 1st Chemistry Set", "Vials at least 2×."],
+                [10, "My 1st Chemistry Set", "Stronger vials.", "least×"],
                 [11, "Banking Fury", "Damage from green stacks."],
                 [12, "Sigils of Olden Alchemy", "Sigils can level up.", 1],
-                [13, "Viral Connection", "Range at least 300% bigger."],
+                [13, "Viral Connection", "Longer range.", "least%"],
             ],
         ],
         [
             "Jewels",
             [
-                [100, "Amethyst Rhinestone", "Meals at least 10× faster."],
-                [101, "Purple Navette", "Animal Farm at least 3% more per mob."],
-                [102, "Purple Rhombol", "At least 60% more Lab XP."],
+                [100, "Amethyst Rhinestone", "Faster meals.", "least×"],
+                [101, "Purple Navette", "More from Animal Farm per mob.", "least%"],
+                [102, "Purple Rhombol", "More Lab XP.", "least%"],
                 [103, "Sapphire Rhinestone", "Trims all 8 building slots."],
-                [104, "Sapphire Navette", "At least 15% more of all stats."],
-                [105, "Sapphire Rhombol", "At least 100% more Breeding XP."],
-                [106, "Sapphire Pyramite", "At least 10 kitchen levels a day."],
-                [107, "Pyrite Rhinestone", "No Bubble Left Behind at least 2 levels."],
-                [108, "Pyrite Navette", "Food lasts longer, 98% kept at most."],
-                [109, "Pyrite Rhombol", "Range at least 145% bigger."],
-                [110, "Pyrite Pyramite", "At least 100% more damage."],
-                [111, "Emerald Rhinestone", "Eggs at least 500% faster."],
-                [112, "Emerald Navette", "At least 1,500 more efficiency."],
-                [113, "Emerald Rhombol", "Fungi Finger at least 1.5% more."],
+                [104, "Sapphire Navette", "More of all stats.", "least%"],
+                [105, "Sapphire Rhombol", "More Breeding XP.", "least%"],
+                [106, "Sapphire Pyramite", "Kitchen levels a day.", "least"],
+                [107, "Pyrite Rhinestone", "Levels from No Bubble Left Behind.", "least"],
+                [108, "Pyrite Navette", "Food lasts longer, 98% kept at most.", "least%"],
+                [109, "Pyrite Rhombol", "Longer range.", "least%"],
+                [110, "Pyrite Pyramite", "More damage.", "least%"],
+                [111, "Emerald Rhinestone", "Faster eggs.", "least%"],
+                [112, "Emerald Navette", "More efficiency.", "least"],
+                [113, "Emerald Rhombol", "More from Fungi Finger.", "least%"],
                 [114, "Emerald Pyramite", "Meal speed per 25 kitchen levels."],
-                [115, "Emerald Ulthurite", "Shiny mobs at least 45% faster."],
-                [116, "Black Diamond Rhinestone", "Meal bonuses at least 50% bigger."],
-                [117, "Black Diamond Ulthurite", "Banking Fury at least 1.5% more."],
+                [115, "Emerald Ulthurite", "Faster shiny mobs.", "least%"],
+                [116, "Black Diamond Rhinestone", "Bigger meal bonuses.", "least%"],
+                [117, "Black Diamond Ulthurite", "More from Banking Fury.", "least%"],
             ],
         ],
     ]),
@@ -292,32 +294,32 @@ export const STRENGTH_WORDS = {
         [
             "Fighting",
             [
-                ["dmg", "Galvanic Software", "At least 100% more damage."],
-                ["weppow", "Poker Chip", "At least 100% more weapon power."],
-                ["acc", "Grounded Software", "At least 30% more accuracy."],
-                ["def", "Grounded Nanochip", "At least 10% more defence."],
-                ["atkspd", "Potato Chip", "Attacks at least 60% faster."],
-                ["mkill", "Wood Chip", "At least 40% more multikill per tier."],
-                ["resp", "Galvanic Nanochip", "Mobs respawn at least 50% faster."],
-                ["crys", "Chocolatey Chip", "At least 95% more crystal mobs."],
-                ["fafk", "Conductive Software", "At least 25% more fighting AFK gains."],
+                ["dmg", "Galvanic Software", "More damage.", "least%"],
+                ["weppow", "Poker Chip", "More weapon power.", "least%"],
+                ["acc", "Grounded Software", "More accuracy.", "least%"],
+                ["def", "Grounded Nanochip", "More defence.", "least%"],
+                ["atkspd", "Potato Chip", "Faster attacks.", "least%"],
+                ["mkill", "Wood Chip", "More multikill per tier.", "least%"],
+                ["resp", "Galvanic Nanochip", "Mobs respawn faster.", "least%"],
+                ["crys", "Chocolatey Chip", "More crystal mobs.", "least%"],
+                ["fafk", "Conductive Software", "More fighting AFK gains.", "least%"],
             ],
         ],
         [
             "Skills",
             [
-                ["toteff", "Galvanic Motherboard", "At least 40% more efficiency."],
-                ["eff", "Galvanic Processor", "At least 1,200 more base efficiency."],
-                ["labexp", "Conductive Nanochip", "At least 150% more Lab XP."],
-                ["linewidth", "Conductive Motherboard", "Lab lines at least 12% longer."],
-                ["safk", "Conductive Processor", "At least 15% more skill AFK gains."],
+                ["toteff", "Galvanic Motherboard", "More efficiency.", "least%"],
+                ["eff", "Galvanic Processor", "More base efficiency.", "least"],
+                ["labexp", "Conductive Nanochip", "More Lab XP.", "least%"],
+                ["linewidth", "Conductive Motherboard", "Longer lab lines.", "least%"],
+                ["safk", "Conductive Processor", "More skill AFK gains.", "least%"],
             ],
         ],
         [
             "Gear and drops",
             [
-                ["dr", "Grounded Processor", "At least 60% more drop rate."],
-                ["move", "Grounded Motherboard", "Move at least 30% faster."],
+                ["dr", "Grounded Processor", "More drop rate.", "least%"],
+                ["move", "Grounded Motherboard", "Move faster.", "least%"],
                 ["star", "Silkrode Nanochip", "Star signs 2×.", 1],
                 ["troph", "Silkrode Motherboard", "Trophy 2×.", 1],
                 ["key1", "Silkrode Software", "First keychain 2×.", 1],
@@ -493,8 +495,8 @@ export const STRENGTH_WORDS = {
                 ["Bravery_MaxDMG", "Highest damage"],
                 ["Bravery_MonsterHP", "Monster HP", "", "lower"],
                 ["Bravery_SwordsOwned", "All 9 swords", "", 9],
-                ["MaxRerolls", "Rerolls", "At least 20."],
-                ["MaxRevisions", "Revisions", "At least 5."],
+                ["MaxRerolls", "Rerolls", "", "least"],
+                ["MaxRevisions", "Revisions", "", "least"],
                 ["Bravery_BlueChestChanceDEC", "Blue chest odds"],
             ],
         ],
@@ -593,7 +595,7 @@ export const STRENGTH_WORDS = {
             "Market",
             [
                 ["MarketCostQTY", "Upgrade prices", "5× cheaper, free under 5."],
-                ["ExoticPurchasesAllowed", "Exotic buys a week", "At least 8."],
+                ["ExoticPurchasesAllowed", "Exotic buys a week", "", "least"],
                 ["ExoticLVQTY", "Exotic levels per buy"],
             ],
         ],
@@ -708,15 +710,15 @@ export const STRENGTH_WORDS = {
                 ["Compass_CRITPCT", "Crit chance"],
                 ["Compass_CRITDMG", "Crit damage"],
                 ["TempestMultishotPCT", "Multishot odds"],
-                ["Compass_MoveSpeed", "Move speed", "At least 300%."],
+                ["Compass_MoveSpeed", "Move speed", "", "least%"],
             ],
         ],
         [
             "Drops",
             [
-                ["TempestWepDropChance", "Weapon odds", "At least 1 in 10."],
-                ["TempestRingDropChance", "Ring odds", "At least 1 in 10."],
-                ["TempestStoneDropChance", "Stone odds", "At least 1 in 10."],
+                ["TempestWepDropChance", "Weapon odds", "", "leastChance"],
+                ["TempestRingDropChance", "Ring odds", "", "leastChance"],
+                ["TempestStoneDropChance", "Stone odds", "", "leastChance"],
                 ["TempestMedallionDropChance", "Medallion every time", "", 1],
             ],
         ],
@@ -740,7 +742,7 @@ export const STRENGTH_WORDS = {
                 ["Arcane_CRITPCT", "Crit chance"],
                 ["Arcane_CRITDMG", "Crit damage"],
                 ["Arcane_AttackSpdPCT", "Attack speed"],
-                ["TenteyeclePCT", "Tenteyecle", "Every time."],
+                ["TenteyeclePCT", "Tenteyecle", "How often it works.", "least%"],
             ],
         ],
         [
@@ -757,7 +759,7 @@ export const STRENGTH_WORDS = {
                 ["WepDropChance", "Weapon odds"],
                 ["RingDropChance", "Ring odds"],
                 ["PrismaBubDropChance", "Prisma Bubble odds"],
-                ["DoubleItemDropz", "Double drops", "Always, for statues and golden food."],
+                ["DoubleItemDropz", "Double drops", "For statues and golden food.", "least%"],
             ],
         ],
     ]),
@@ -834,7 +836,7 @@ export const STRENGTH_WORDS = {
         [
             "Leaving",
             [
-                ["EscapeRopeChance", "Escape Rope", "Every time."],
+                ["EscapeRopeChance", "Escape Rope", "How often it works.", "leastChance"],
                 ["TollExitTax", "Toll exit takes nothing", "", 1],
             ],
         ],
@@ -1130,11 +1132,17 @@ export const meaningOf = (key, description, value) => {
 
 /** The row's number for a stored value, or null when the value is code its words can't say. */
 const UP = ["times", "speed"];
+export const isLeast = (meaning) => meaning.startsWith("least");
+const PART_OF = { leastChance: 100 }; // what 1 of the stored value reads as; else 1
+const round = (n) => Number(n.toPrecision(12)); // 0.07 * 100 is 7.000000000000001
+/** The row's number that means the game's own. */
+export const normalOf = (meaning) => (isLeast(meaning) ? 0 : 1);
 export const rawOf = (meaning, value) => {
     if (meaning === "number") return typeof value === "number" ? value : null;
     if (!isFunction(value)) return null;
     const { type, value: n } = parseFunction(value);
-    if (type === PASSTHROUGH) return 1;
+    if (type === PASSTHROUGH) return normalOf(meaning);
+    if (isLeast(meaning)) return type === MAX && n > 0 ? round(n * (PART_OF[meaning] ?? 1)) : null;
     if (meaning === "price" && type === FIXED && n === 0) return 0;
     const up = UP.includes(meaning);
     if (up && type === MULTIPLY) return n;
@@ -1145,11 +1153,13 @@ export const rawOf = (meaning, value) => {
 /** What to store for the row's number. */
 export const storedOf = (meaning, raw) => {
     if (meaning === "number") return raw;
-    if (raw === 1) return NORMAL;
+    if (raw === normalOf(meaning)) return NORMAL;
+    if (isLeast(meaning)) return generateFunctionString(MAX, round(raw / (PART_OF[meaning] ?? 1)));
     if (meaning === "price" && raw === 0) return generateFunctionString(FIXED, 0);
     return generateFunctionString(UP.includes(meaning) ? MULTIPLY : DIVIDE, raw);
 };
 
+const amount = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 10 });
 // All divide, but "times" and "speed". "odds" is a 1 in N the game keeps as N, so a smaller N is better odds.
 const SAYS = {
     price: (n) => (n === 0 ? "Free" : `${n}× cheaper`),
@@ -1160,13 +1170,17 @@ const SAYS = {
     slower: (n) => `${n}× slower`,
     odds: (n) => `${n}×`,
     times: (n) => `${n}×`,
+    least: (n) => `At least ${amount(n)}`,
+    "least%": (n) => `At least ${amount(n)}%`,
+    "least×": (n) => `At least ${amount(n)}×`,
+    leastChance: (n) => `At least ${amount(n)}%`,
 };
 export const sayRaw = (meaning, raw) => {
     // The field formats its own text again ("5× faster"), so what it says reads back first.
     const text = readRaw(meaning, String(raw ?? ""));
     if (text === null) return String(raw ?? "");
     const n = Number(text);
-    return meaning === "number" ? String(n) : n === 1 ? "Normal" : SAYS[meaning](n);
+    return meaning === "number" ? String(n) : n === normalOf(meaning) ? "Normal" : SAYS[meaning](n);
 };
 /**
  * What was typed ("8", "8×", "8× faster", "10,000", "free", "normal") as the row's number in text; null for anything
@@ -1175,7 +1189,8 @@ export const sayRaw = (meaning, raw) => {
 export const readRaw = (meaning, text) => {
     const words = noCommas(text).trim().toLowerCase();
     if (words === "free" && meaning === "price") return "0";
-    if (words === "normal" && meaning !== "number") return "1";
+    if (words === "normal" && meaning !== "number") return String(normalOf(meaning));
+    if (isLeast(meaning)) return words.match(/^(?:at least\s+)?(\d*\.?\d+)\s*[%×x]?$/)?.[1] ?? null;
     return words.match(/^(\d*\.?\d+)(\s*[×x](\s*(cheaper|faster|lower|shorter|slower))?)?$/)?.[1] ?? null;
 };
 
@@ -1183,6 +1198,10 @@ export const readRaw = (meaning, text) => {
 export const stepRaw = (meaning, raw, up) => {
     const n = Number(raw);
     if (meaning === "number") return Math.max(0, n + up);
+    if (isLeast(meaning)) {
+        const step = n < 20 || (n === 20 && up < 0) ? 1 : n < 200 || (n === 200 && up < 0) ? 5 : 50;
+        return Math.max(0, up > 0 ? Math.floor(n / step) * step + step : Math.ceil(n / step) * step - step);
+    }
     // Free is as cheap as it gets; down from it are the prices that still cost something.
     if (meaning === "price" && n === 0) return up > 0 ? 0 : 10;
     const by = n < 3 || (n === 3 && up < 0) ? 0.5 : n < 20 || (n === 20 && up < 0) ? 1 : 5;
