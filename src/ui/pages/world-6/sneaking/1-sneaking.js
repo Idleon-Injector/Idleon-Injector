@@ -2,9 +2,9 @@
  * W6 - Sneaking
  *
  * One page, the game's sneaking screens as its tabs: Ninja Knowledge (with Omni Jade on each upgrade that can have it, and
- * the flowers on each floor on Funeral Flowers), the ninjas' inventory (ninjaItems.js), Jade Emporium and Charms, each
- * thing a picture. The sneaking automation is its own page in the Automation section
- * (automation/sneaking).
+ * the flowers on each floor on Funeral Flowers), the ninjas' inventory (ninjaItems.js), the symbol level of each charm slot
+ * they wear, Jade Emporium and Charms, each thing a picture. The sneaking automation is its own page in the Automation
+ * section (automation/sneaking).
  *
  * Data sources:
  *   gga.Ninja[103][n]           - Ninja Knowledge upgrade n's level (cList.NinjaUpg: [4] name, [6] bonus; row 9 is the
@@ -17,13 +17,18 @@
  *   gga.Menagerie[6][n], [7][n] - Omni Jade on Ninja Knowledge upgrade n (the first 17), and the bonus levels it earned
  *
  *   gga.Spelunk[15][f]          - Funeral Flowers on floor f, one per knock-out there
+ *   gga.Spelunk[14][2n + s]     - the symbol level, up to 7, of ninja n's charm slot s (0 or 1), whose charm is
+ *                                 gga.Ninja[14 + 4n + s][0]: each gives it 50% more of its bonus. Ninja n is character n's,
+ *                                 in play once Ninja("PlayerUntied", n) is 1. The game keeps each ninja's charm bonuses
+ *                                 (DNSM NJbonusMap<n>), which a save clears (cachedTotals.js). From 24 on the numbers are
+ *                                 the shared inventory's slots.
  *
  * Pictures: NjUpgI<n>, NjJupg<JadeUpg[n][3]>, NjTrP<c>.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { gga, readCList, readGgaEntries } from "../../../services/api.js";
+import { gga, readCList, readComputedMany, readGgaEntries } from "../../../services/api.js";
 import { countWord } from "../../../services/changeWords.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
@@ -32,6 +37,7 @@ import {
     bonusText,
     cleanName,
     linesOf,
+    normalCase,
     toInt,
     toNum,
     useWriteStatus,
@@ -46,6 +52,15 @@ const OMNI_COUNT = 17;
 // The upgrade whose bonus is per flower on a floor, and the sneaking floors.
 const FLOWERS_UPGRADE = 21;
 const FLOORS = 12;
+// The symbols: the ninjas, each with two charm slots, and the most the game gives a slot.
+const NINJAS = 12;
+const SYMBOL_MOST = 7;
+const SYMBOL_WORDS = {
+    short: "Charms here give more of their bonus",
+    more: "",
+    also: () => "",
+    now: (level) => (level ? `Charms here give ${1 + level / 2}x their bonus` : "Charms here give their normal bonus"),
+};
 const CHARM_KEYS = Array.from({ length: 23 }, (_, n) => `NjTrP${n}`);
 
 const listOf = async (asked) => toIndexedArray((await asked) ?? []);
@@ -62,13 +77,39 @@ const readCharms = async () => {
     });
 };
 
+/** The charm slots of the ninjas in play: { id: its place in Spelunk[14], name, worn: the item's code or null }. */
+const readCharmSlots = async () => {
+    const [ninja, names, untied] = await Promise.all([
+        listOf(gga("Ninja")),
+        listOf(gga("GetPlayersUsernames")),
+        readComputedMany(
+            "ninja",
+            "PlayerUntied",
+            Array.from({ length: NINJAS }, (_, n) => [n, 0])
+        ),
+    ]);
+    return names.slice(0, NINJAS).flatMap((name, n) =>
+        untied[n]?.value === 0
+            ? []
+            : [0, 1].map((s) => {
+                  const [item] = toIndexedArray(ninja[14 + 4 * n + s] ?? []);
+                  return {
+                      id: 2 * n + s,
+                      name: `${name}, slot ${s + 1}`,
+                      worn: item && item !== "Blank" ? item : null,
+                  };
+              })
+    );
+};
+
 const TABS = [
     {
         id: "knowledge",
         label: "Ninja Knowledge",
         keywords: ["Upgrades", "Sneaking Upgrades", "Ninja", "Omni Jade", "Omnijade", "Bonus levels"],
     },
-    { id: "items", label: "Inventory", keywords: ["Sneaking items", "Ninja items", "Gemstones", "Symbols", "Kunai"] },
+    { id: "items", label: "Inventory", keywords: ["Sneaking items", "Ninja items", "Gemstones", "Kunai"] },
+    { id: "symbols", label: "Symbols", keywords: ["Symbol levels", "Charm slots"] },
     { id: "jade", label: "Jade Emporium", keywords: ["Jade"] },
     { id: "charms", label: "Charms", keywords: ["Pristine Charms"] },
 ];
@@ -143,6 +184,32 @@ const SneakingPage = () => {
             });
     };
 
+    const symbols = async () => {
+        const [levels, slots] = await Promise.all([listOf(gga("Spelunk[14]")), readCharmSlots()]);
+        const codes = [...new Set(slots.flatMap(({ worn }) => worn ?? []))];
+        const items = codes.length ? await readGgaEntries("CustomMaps.h.NjEQ.h", codes) : {};
+        const nameOf = (code) => normalCase(cleanName(toIndexedArray(items[code] ?? [])[2], code));
+        return slots.map(({ id, name, worn }) => ({
+            id: `symbol-${id}`,
+            name: name.replace(/ (?=\d$)/, "\u00a0"), // the slot's number stays by its word
+            full: name,
+            // Without a charm, the game's own empty charm slot.
+            picture: `ninja-item:${worn ? worn.replace(/^Nj/, "") : "ItemB2"}`,
+            words: SYMBOL_WORDS,
+            lines: [worn ? `${nameOf(worn)} is in it` : "No charm in it"],
+            search: `Symbol ${worn ? nameOf(worn) : ""}`,
+            fields: [
+                {
+                    key: "level",
+                    path: `Spelunk[14][${id}]`,
+                    value: toInt(levels[id], { min: 0 }),
+                    max: SYMBOL_MOST,
+                    missing: 0,
+                },
+            ],
+        }));
+    };
+
     // The upgrades bought are one string in the game: each save starts from the one the game holds now.
     const saveJade = async (letters, on) => {
         const now = String((await gga(JADE_PATH)) ?? "");
@@ -192,14 +259,15 @@ const SneakingPage = () => {
     return UpgradesPage({
         title: "Sneaking",
         automation: { page: "automation.sneaking" },
-        description: "Ninja Knowledge, the ninjas' items, the Jade Emporium and charms.",
+        description: "Ninja Knowledge, the ninjas' items and symbols, the Jade Emporium and charms.",
         page: "w6.sneaking",
         tabs: TABS,
         word: word("upgrade", "upgrades"),
         read: async ({ held, inTurn, reload }) => {
-            const [upgrades, slots, emporium, pristine] = await Promise.all([
+            const [upgrades, slots, charmSlots, emporium, pristine] = await Promise.all([
                 knowledge(held),
                 items.read({ inTurn, reload }),
+                symbols(),
                 jade(),
                 charms(),
             ]);
@@ -211,6 +279,13 @@ const SneakingPage = () => {
                     things: slots,
                     word: word("item with a level", "items with a level"), // what a number for all changes, of all that show
                     sets: [{ field: "level", label: "Level", word: word("item", "items") }],
+                },
+                {
+                    id: "symbols",
+                    tab: "symbols",
+                    things: charmSlots,
+                    word: word("charm slot", "charm slots"),
+                    columns: [6, 4, 2], // a ninja's two beside each other
                 },
                 {
                     id: "jade",
@@ -240,11 +315,12 @@ const SneakingPage = () => {
 
 // Its lines, for the menu's search.
 const lines = async () => {
-    const [knowledge, jade, shown, charms] = await Promise.all([
+    const [knowledge, jade, shown, charms, slots] = await Promise.all([
         readCList("NinjaUpg"),
         readCList("JadeUpg"),
         readCList("NinjaInfo[24]"),
         readCharms(),
+        readCharmSlots(),
     ]);
     const inShop = new Set(toIndexedArray(shown ?? []).map(Number));
     return [
@@ -254,6 +330,7 @@ const lines = async () => {
         ),
         ...linesOf(jade, ([name], i) => inShop.has(i) && !isPlaceholder(name) && [cleanName(name), "", "jade"]),
         ...charms.map(({ name, bonus }) => [name, bonusText(bonus), "charms"]),
+        ...slots.map(({ name }) => [name, "Symbol level", "symbols"]),
     ];
 };
 
@@ -261,7 +338,7 @@ export default definePage({
     id: "w6.sneaking",
     world: 6,
     system: "Sneaking",
-    description: "Ninja Knowledge, funeral flowers, the ninjas' items, the Jade Emporium and charms.",
+    description: "Ninja Knowledge, funeral flowers, the ninjas' items and symbols, the Jade Emporium and charms.",
     // Each tab is found by its own name and words (tabs), and opens there.
     tabs: TABS,
     lines,

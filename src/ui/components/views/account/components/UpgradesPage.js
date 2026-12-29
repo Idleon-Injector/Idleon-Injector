@@ -816,7 +816,13 @@ export const UpgradesPage = ({
         let row;
         // By the field, not by whether it has a max right now.
         if ((field.max ?? null) !== null) {
-            const level = { ...own, max: () => maxNow(thing, field), min: () => minOf(field), maxAction: true };
+            const level = {
+                ...own,
+                max: () => maxNow(thing, field),
+                min: () => minOf(field),
+                integerMode: field.running ? null : "round", // as one without a max
+                maxAction: true,
+            };
             row = alone
                 ? PressLevel({ ...level, ...headOf(thing), word: label })
                 : PressField({ ...level, thing: named, label });

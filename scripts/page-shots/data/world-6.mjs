@@ -150,6 +150,8 @@ const computed = {
         InvSpace: 39,
         // The best level a ninja finds a weapon, a charm or a gemstone at, by the upgrade that raises it.
         NLbonuses: (i) => ({ 6: 12, 7: 40, 10: 25, 11: 55, 12: 60 })[i] ?? 0,
+        // Ten of the eleven characters' ninjas are freed.
+        PlayerUntied: (n) => Number(n < 10),
         JadeUpgCost: (i) => KNOWLEDGE[i][2] * KNOWLEDGE[i][3] ** knowledgeLevel(i),
     },
     // The game's number text, keyed by the number: whole for "Big", two decimals for a multiplier.
@@ -190,7 +192,8 @@ export default () => ({
         },
         // [50] exotic upgrades given organic labels. ([13][3], the Coral Reef level that opens Knowledge rows 17+,
         // comes from world-7.mjs.)
-        Spelunk: { 50: [2, 5, 9] },
+        // [14] the symbol levels of the ninjas' charm slots, two each, then the inventory's slots.
+        Spelunk: { 14: [3, 1, 2, 0, 7, ...list(58, () => 0)], 50: [2, 5, 9] },
         // [102][1] jade, [102][9] Jade upgrades bought (letters), [103] Ninja Knowledge levels, [104] beanstalk,
         // [107] charms unlocked.
         Ninja: {
@@ -203,6 +206,21 @@ export default () => ({
                         ["NjTr9", 12],
                         ["NjGem0", 5],
                         ["NjItem1", 0],
+                    ][i] ?? ["Blank", 0],
+                ])
+            ),
+            // What the ninjas wear, four slots each: a hat, a weapon and two charms.
+            ...Object.fromEntries(
+                list(48, (i) => [
+                    12 + i,
+                    [
+                        ["NjItem1", 0],
+                        ["NjWep0", 20],
+                        ["NjTr0", 30],
+                        ["NjTr9", 12],
+                        ["Blank", 0],
+                        ["NjWep0", 15],
+                        ["NjTr9", 25],
                     ][i] ?? ["Blank", 0],
                 ])
             ),

@@ -19,6 +19,11 @@ const CACHES = [
     [/^PrayersActive(\[|$)/, "DNSM.h.PrayNonEq"],
     // The Gold charms in the ninjas' inventory.
     [/^Ninja\[[6-9]\d\]/, "DNSM.h.NJbonusPerms"],
+    // What each ninja's two charms give, with their slots' symbol levels.
+    ...Array.from({ length: 12 }, (_, n) => [
+        new RegExp(`^Spelunk\\[14\\](\\[(${2 * n}|${2 * n + 1})\\])?$`),
+        `DNSM.h.NJbonusMap${n}`,
+    ]),
     // Stuff2("ResFund_BonTOT") counts the bonuses again when this is gone.
     [/^ResFund(\[|$)/, "DNSM.h.ResFund_TOT"],
 ];
