@@ -19,14 +19,6 @@ body:
               - Web
       validations:
           required: true
-    - type: input
-      id: game-update
-      attributes:
-          label: When the game last updated
-          description: The date of the last game update before this started, or the game version if you know it.
-          placeholder: "2026-11-15, or v2.41"
-      validations:
-          required: true
     - type: textarea
       id: what-happened
       attributes:
@@ -34,3 +26,8 @@ body:
           description: What you did, what you expected, and what happened instead. Paste any error text and add a screenshot if you can.
       validations:
           required: true
+    - type: textarea
+      id: help-report
+      attributes:
+          label: Help report
+          description: "In the menu: Support > Copy report, then paste it here. If something in your save broke, do this before you restore a backup."
