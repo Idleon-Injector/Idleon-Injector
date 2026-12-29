@@ -1223,8 +1223,11 @@ export const UpgradesPage = ({
     };
     const rest = PressRest({
         press,
-        // With a number for all: the ones that hold one (not AFK Bones, a switch among the bones).
-        things: () => (job()?.set ? now().filter(has) : now()),
+        // With a number for all: the ones that hold that one (not AFK Bones, a switch among the bones).
+        things: () => {
+            const set = job()?.set;
+            return set ? now().filter((thing) => has(thing) && fieldsOf(thing, set).length) : now();
+        },
         word,
         artOf: (thing, box) => wholeIn(looksOf(thing), box, Boolean(thing.trim)),
         // Names that share one picture show it once.

@@ -193,7 +193,7 @@ export default () => ({
         // [50] exotic upgrades given organic labels. ([13][3], the Coral Reef level that opens Knowledge rows 17+,
         // comes from world-7.mjs.)
         // [14] the symbol levels of the ninjas' charm slots, two each, then the inventory's slots.
-        Spelunk: { 14: [3, 1, 2, 0, 7, ...list(58, () => 0)], 50: [2, 5, 9] },
+        Spelunk: { 14: list(63, (i) => ({ 0: 3, 1: 1, 2: 2, 4: 7, 25: 3 })[i] ?? 0), 50: [2, 5, 9] },
         // [102][1] jade, [102][9] Jade upgrades bought (letters), [103] Ninja Knowledge levels, [104] beanstalk,
         // [107] charms unlocked.
         Ninja: {

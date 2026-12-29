@@ -17,8 +17,8 @@ const CACHES = [
     [/^Royal(G|Maps)(\[|$)/, "DNSM.h.TotUnitzAllMapz"],
     [/^RoyalMaps(\[|$)/, "DNSM.h.RG_suppo"],
     [/^PrayersActive(\[|$)/, "DNSM.h.PrayNonEq"],
-    // The Gold charms in the ninjas' inventory.
-    [/^Ninja\[[6-9]\d\]/, "DNSM.h.NJbonusPerms"],
+    // The Gold charms in the ninjas' inventory, with their slots' symbol levels.
+    [/^Ninja\[[6-9]\d\]|^Spelunk\[14\](\[(2[4-9]|[3-6]\d)\])?$/, "DNSM.h.NJbonusPerms"],
     // What each ninja's two charms give, with their slots' symbol levels.
     ...Array.from({ length: 12 }, (_, n) => [
         new RegExp(`^Spelunk\\[14\\](\\[(${2 * n}|${2 * n + 1})\\])?$`),

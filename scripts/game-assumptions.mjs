@@ -364,21 +364,21 @@ export const ASSUMPTIONS = [
                 .slice(1),
     },
     {
-        where: "src/ui/pages/world-6/sneaking/1-sneaking.js (NINJAS, SYMBOL_MOST, readCharmSlots, SYMBOL_WORDS)",
+        where: "src/ui/pages/world-6/sneaking/1-sneaking.js (NINJAS, readCharmSlots, SYMBOL_WORDS), src/ui/components/views/account/ninjaItems.js (SYMBOL_MOST, symbolPath, wordsOf)",
         what: "the ninjas, a charm slot's highest symbol level, its bonus a level and where it is kept",
         actual: (game) => [
             game.match(/"NinjaBonus"==\w+\)\{if\(-1==\w+\)\{for\(\w+=0;(\d+)>/)?.[1],
             game.match(/"ItemIDtoSymbolLVID",this\._DN2,0\)\]=Math\.min\((\d+),/)?.[1],
             game.match(/"SneakSymbolBon"==\w+\)return.{0,150}?:(\d+)\*/)?.[1],
-            game.match(/"ItemIDtoSymbolLVID"==\w+\)return ([^:]+):/)?.[1].replace(/\b[a-z]\b/g, "slot"),
+            game.match(/"ItemIDtoSymbolLVID"==\w+\)return ([^;]+);/)?.[1].replace(/\b[a-z]\b/g, "slot"),
         ],
         expected: (src) => {
             const page = src("src/ui/pages/world-6/sneaking/1-sneaking.js");
             return [
                 page.match(/NINJAS = (\d+)/)[1],
-                page.match(/SYMBOL_MOST = (\d+)/)[1],
+                src("src/ui/components/views/account/ninjaItems.js").match(/SYMBOL_MOST = (\d+)/)[1],
                 "50",
-                "60>slot?Math.round(slot-14)-2*Math.floor((slot-14)/4)",
+                "60>slot?Math.round(slot-14)-2*Math.floor((slot-14)/4):Math.round(slot-36)",
             ];
         },
     },

@@ -21,7 +21,7 @@
  *                                 gga.Ninja[14 + 4n + s][0]: each gives it 50% more of its bonus. Ninja n is character n's,
  *                                 in play once Ninja("PlayerUntied", n) is 1. The game keeps each ninja's charm bonuses
  *                                 (DNSM NJbonusMap<n>), which a save clears (cachedTotals.js). From 24 on the numbers are
- *                                 the shared inventory's slots.
+ *                                 the shared inventory's slots (ninjaItems.js).
  *
  * Pictures: NjUpgI<n>, NjJupg<JadeUpg[n][3]>, NjTrP<c>.
  */
@@ -32,7 +32,7 @@ import { gga, readCList, readComputedMany, readGgaEntries } from "../../../servi
 import { countWord } from "../../../services/changeWords.js";
 import { toIndexedArray } from "../../../utils/index.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
-import { useNinjaItems } from "../../../components/views/account/ninjaItems.js";
+import { SYMBOL_MOST, useNinjaItems } from "../../../components/views/account/ninjaItems.js";
 import {
     bonusText,
     cleanName,
@@ -52,9 +52,8 @@ const OMNI_COUNT = 17;
 // The upgrade whose bonus is per flower on a floor, and the sneaking floors.
 const FLOWERS_UPGRADE = 21;
 const FLOORS = 12;
-// The symbols: the ninjas, each with two charm slots, and the most the game gives a slot.
+// The ninjas, each with two charm slots.
 const NINJAS = 12;
-const SYMBOL_MOST = 7;
 const SYMBOL_WORDS = {
     short: "Charms here give more of their bonus",
     more: "",
@@ -108,7 +107,11 @@ const TABS = [
         label: "Ninja Knowledge",
         keywords: ["Upgrades", "Sneaking Upgrades", "Ninja", "Omni Jade", "Omnijade", "Bonus levels"],
     },
-    { id: "items", label: "Inventory", keywords: ["Sneaking items", "Ninja items", "Gemstones", "Kunai"] },
+    {
+        id: "items",
+        label: "Inventory",
+        keywords: ["Sneaking items", "Ninja items", "Gemstones", "Kunai", "Gold charms", "Inventory symbols"],
+    },
     { id: "symbols", label: "Symbols", keywords: ["Symbol levels", "Charm slots"] },
     { id: "jade", label: "Jade Emporium", keywords: ["Jade"] },
     { id: "charms", label: "Charms", keywords: ["Pristine Charms"] },
@@ -263,10 +266,10 @@ const SneakingPage = () => {
         page: "w6.sneaking",
         tabs: TABS,
         word: word("upgrade", "upgrades"),
-        read: async ({ held, inTurn, reload }) => {
+        read: async ({ held, picked, inTurn, reload }) => {
             const [upgrades, slots, charmSlots, emporium, pristine] = await Promise.all([
                 knowledge(held),
-                items.read({ inTurn, reload }),
+                items.read({ held, inTurn, reload }),
                 symbols(),
                 jade(),
                 charms(),
@@ -277,8 +280,16 @@ const SneakingPage = () => {
                     id: "items",
                     tab: "items",
                     things: slots,
-                    word: word("item with a level", "items with a level"), // what a number for all changes, of all that show
-                    sets: [{ field: "level", label: "Level", word: word("item", "items") }],
+                    // What a tool for all changes, of all that show.
+                    word: (n) =>
+                        (picked() === "symbol"
+                            ? word("charm", "charms")
+                            : word("item with a level", "items with a level"))(n),
+                    sets: [
+                        { field: "level", label: "Level", word: word("item", "items") },
+                        { field: "symbol", label: "Symbol level", word: word("charm", "charms") },
+                    ],
+                    wraps: true,
                 },
                 {
                     id: "symbols",
