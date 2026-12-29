@@ -273,6 +273,7 @@ const TalentsAutomationTab = () => {
             id: name,
             name,
             picture,
+            search: label,
             note: () => span(ticked() ? `${ticked()} of ${now().length}` : "None ticked"),
             bare: () => !ticked(),
             facts: [
