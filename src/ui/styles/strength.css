@@ -59,30 +59,18 @@
     margin: 0 2px;
     opacity: 1;
 }
-.strength__row .number-input-wrapper input {
-    min-width: 0;
+.strength__row .number-input__said {
     font-size: min(
         1rem,
         calc(var(--words-room) * 1.85 / var(--chars, 1))
     ); /* "10000× cheaper" shows whole, a bit smaller */
     letter-spacing: -0.01em;
 }
-/* Opened in a list (Home), it stands inside a row that sets its own fields' numbers at the end; these are words. */
-.strength
-    .strength__row.strength__row.strength__row.strength__row
-    > .account-row__controls
-    .number-input-wrapper
-    > input {
-    flex: 1;
-    width: 0;
-    padding: 0;
-    text-align: center;
-}
-.strength__row.is-normal .number-input-wrapper input {
+.strength__row.is-normal .number-input__said {
     font-weight: 450;
     color: var(--c-text-muted);
 }
-.strength__row.is-changed .number-input-wrapper input {
+.strength__row.is-changed .number-input__said {
     color: var(--c-accent);
 }
 
@@ -462,7 +450,7 @@
     background: var(--c-btn-hover);
 }
 /* After All normal the whole list would be lavender. */
-.strength--calm .strength__row.is-normal .number-input-wrapper input {
+.strength--calm .strength__row.is-normal .number-input__said {
     color: var(--c-text-muted);
 }
 .strength--calm .strength__row.strength__row .number-input-wrapper > .number-input-btn {

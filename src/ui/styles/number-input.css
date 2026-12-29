@@ -85,6 +85,56 @@ input[type="number"] {
 }
 
 /*
+ * A number with a unit ("At least 200%", "2× cheaper"): the unit stands fixed around it, and only the number is the input's.
+ * The two are one value in the middle: a hidden copy of the text gives the input its width.
+ */
+.number-input__said {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    justify-content: center;
+    width: 0;
+    overflow: hidden;
+    font-size: var(--size-value);
+    font-weight: 550;
+    line-height: 20px; /* whole points, or the input's text stands a hair lower than its unit */
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.02em;
+    white-space: pre;
+    color: var(--c-text-main);
+    cursor: text;
+}
+.number-input__unit {
+    flex: none;
+    user-select: none;
+}
+.number-input__number {
+    position: relative;
+    flex: 0 1 auto;
+    min-width: 0.6em;
+}
+.number-input__size {
+    display: block;
+    overflow: hidden;
+    visibility: hidden;
+}
+.number-input__size:empty::before {
+    content: "0";
+}
+.viewport .number-input-wrapper .number-input__number > input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% + 2px); /* room for the caret after the last sign */
+    min-width: 0;
+    height: 100%;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    color: inherit;
+}
+
+/*
  * The cap ("2 / 15"): the most the value can be, inside the same box after it, muted and a step smaller so it reads
  * as the limit at a glance. It is never part of the typed text. The number is as wide as its text (NumberInput's
  * --chars). In a tile the two stand in the middle as one, with equal room on either side; in a list the number ends on

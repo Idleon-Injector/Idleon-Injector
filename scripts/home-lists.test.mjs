@@ -288,7 +288,8 @@ test("a new read of the config keeps a cheat's settings rows, so a focused field
     await until(settingRow, "the setting's row");
     const before = settingRow();
     const field = find(before, (node) => node.nodeName === "input")[0];
-    const shown = () => String(field.value ?? field.attributes.value);
+    const shown = () =>
+        text(field.parentNode.parentNode).replace(/^.*(?=× )/, String(field.value ?? field.attributes.value));
     await until(() => shown() === "10× faster", "the number from the file");
     const next = structuredClone(config.val);
     next.cheatConfig.w3.buildspd = "(t) => t * 25";

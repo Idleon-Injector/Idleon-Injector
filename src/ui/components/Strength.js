@@ -24,11 +24,12 @@ import {
     rawOf,
     rawOnly,
     readRaw,
-    sayRaw,
-    sayShort,
+    sayNumber,
     stepRaw,
     storedOf,
+    unitOf,
     wordless,
+    wordOf,
 } from "../config/strengthWords.js";
 import { FUNCTION_TYPES, generateFunctionString, parseFunction } from "../utils/functionParser.js";
 import { Icons } from "../assets/icons.js";
@@ -80,7 +81,6 @@ export const Strength = ({ command, config }) => {
     const calm = isCalm(command);
     const gameNames = hasGameNames(command);
     const floors = calm && isFloors(command);
-    const say = floors ? sayShort : sayRaw;
     const groups = [...(STRENGTH_WORDS[command] ?? [])];
     if (calm) {
         const more = wordless(command, Object.keys(configDescriptions));
@@ -161,6 +161,7 @@ export const Strength = ({ command, config }) => {
                 },
                 word
             );
+        const [before, after] = unitOf(meaning);
         const row = EditableNumberRow({
             valueState,
             inputMode: "float",
@@ -179,10 +180,12 @@ export const Strength = ({ command, config }) => {
                 return next;
             },
             inputProps: {
-                formatter: (raw) => say(meaning, raw),
+                formatter: (raw) => sayNumber(meaning, raw),
+                // In a list of floors "At least" is said over it.
+                unit: { before: floors ? "" : before, after, word: (raw) => wordOf(meaning, raw) },
                 parser: (text) => readRaw(meaning, text),
                 "aria-label": spoken({ name, note }),
-                // It reads "5× faster": words, so the Fields check lets it through by this mark.
+                // At rest it can read "Free": a word, so the Fields check lets it through by this mark.
                 "data-name-field": "",
                 // A calm list shows no − and +: the arrow keys press them.
                 ...(calm && {
@@ -190,7 +193,7 @@ export const Strength = ({ command, config }) => {
                         const by = { ArrowDown: 0, ArrowUp: 1 }[e.key];
                         if (by === undefined) return;
                         e.preventDefault();
-                        e.target.parentElement.querySelectorAll(".number-input-btn")[by].click();
+                        e.target.closest(".number-input-wrapper").querySelectorAll(".number-input-btn")[by].click();
                     },
                 }),
             },

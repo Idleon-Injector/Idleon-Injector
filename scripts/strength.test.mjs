@@ -55,7 +55,12 @@ const strengthOf = (command) => {
     const row = (key) => elements(node).find((n) => n.attributes["data-setting"] === `cheatConfig.${key}`);
     return { node, row, field: (key) => elements(row(key)).find((n) => n.nodeName === "input") };
 };
-const shown = (input) => input.value ?? input.attributes.value;
+const typed = (input) => input.value ?? input.attributes.value;
+/** All its box says: the fixed unit around the input's own text. */
+const shown = (input) => {
+    const [before, , after] = input.parentNode.parentNode.childNodes;
+    return `${text(before)}${typed(input)}${text(after)}`;
+};
 const stored = async (key) => key.split(".").reduce((node, part) => node[part], (await fetchConfig()).cheatConfig);
 const press = (node) => node.listeners.click({ target: node, currentTarget: node, preventDefault() {} });
 const type = async (part, key, value, state) => {
@@ -373,4 +378,51 @@ test("a value nobody gave words still shows, last and under no heading", (t) => 
     assert.equal(byClass(last, "strength__title"), undefined);
     assert.equal(text(byClass(last, "account-row__name")), "Chance of a new thing");
     assert.equal(shown(part.field("w6.ninja.NewThing")), "2× lower");
+});
+
+test("the unit is no part of the text: the field holds the number, and a press on the unit selects it", async () => {
+    const part = strengthOf("w6 farming");
+    const key = "w6.farming.GrowthReq";
+    const input = part.field(key);
+    let selected = 0;
+    input.focus = () => input.listeners.focus({ target: input });
+    input.select = () => selected++;
+    assert.equal(typed(input), "5");
+    assert.equal(shown(input), "5× faster");
+    const units = input.attributes["aria-describedby"].split(" ");
+    const box = byClass(part.row(key), "number-input-wrapper");
+    assert.deepEqual(
+        units.map((id) => text(elements(box).find((n) => n.attributes.id === id))),
+        ["", "× faster"],
+        "a screen reader hears it with the number"
+    );
+    const unit = byClass(box, "number-input__unit");
+    unit.closest = () => null;
+    let kept = false;
+    box.listeners.mousedown({ button: 0, target: unit, preventDefault: () => (kept = true) });
+    assert.ok(kept && selected > 0, "the cursor is in the number, all of it selected");
+
+    // Typed with a unit, the fixed one steps aside until it is saved.
+    input.value = "8x faster";
+    input.listeners.input({ target: input });
+    await until(() => shown(input) === "8x faster", "one unit");
+    input.listeners.blur({ target: input });
+    await until(() => shown(input) === "8× faster", "the number and its unit");
+    assert.equal(typed(input), "8");
+});
+
+test("at rest the game's own is a word, and while its field is open the number behind it", async () => {
+    const part = strengthOf("w4 meals");
+    const input = part.field("w4.meals.Mcook");
+    assert.equal(shown(input), "Normal");
+    input.listeners.focus({ target: input });
+    await until(() => shown(input) === "1×", "the number");
+    input.listeners.blur({ target: input });
+    await until(() => shown(input) === "Normal", "the word");
+    const price = strengthOf("w5 gaming").field("w5.gaming.BoxCost");
+    assert.equal(shown(price), "Free");
+    price.listeners.focus({ target: price });
+    await until(() => shown(price) === "0× cheaper", "the number");
+    price.listeners.blur({ target: price });
+    await until(() => shown(price) === "Free", "the word");
 });

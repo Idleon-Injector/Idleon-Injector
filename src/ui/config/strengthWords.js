@@ -1214,29 +1214,34 @@ export const storedOf = (meaning, raw) => {
 
 const amount = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 10 });
 // All divide, but "times" and "speed". "odds" is a 1 in N the game keeps as N, so a smaller N is better odds.
+/** The unit, what stands before and after the number. */
 const SAYS = {
-    price: (n) => (n === 0 ? "Free" : `${n}× cheaper`),
-    faster: (n) => `${n}× faster`,
-    speed: (n) => `${n}× faster`,
-    lower: (n) => `${n}× lower`,
-    shorter: (n) => `${n}× shorter`,
-    slower: (n) => `${n}× slower`,
-    odds: (n) => `${n}×`,
-    times: (n) => `${n}×`,
-    least: (n) => `At least ${amount(n)}`,
-    "least%": (n) => `At least ${amount(n)}%`,
-    "least×": (n) => `At least ${amount(n)}×`,
-    leastChance: (n) => `At least ${amount(n)}%`,
+    price: ["", "× cheaper"],
+    faster: ["", "× faster"],
+    speed: ["", "× faster"],
+    lower: ["", "× lower"],
+    shorter: ["", "× shorter"],
+    slower: ["", "× slower"],
+    odds: ["", "×"],
+    times: ["", "×"],
+    number: ["", ""],
+    least: ["At least ", ""],
+    "least%": ["At least ", "%"],
+    "least×": ["At least ", "×"],
+    leastChance: ["At least ", "%"],
 };
-export const sayRaw = (meaning, raw) => {
-    // The field formats its own text again ("5× faster"), so what it says reads back first.
+export const unitOf = (meaning) => SAYS[meaning];
+/** The number alone, as its field holds it ("1,500"); what is no number as it was typed. */
+export const sayNumber = (meaning, raw) => {
     const text = readRaw(meaning, String(raw ?? ""));
-    if (text === null) return String(raw ?? "");
-    const n = Number(text);
-    return meaning === "number" ? String(n) : n === normalOf(meaning) ? "Normal" : SAYS[meaning](n);
+    return text === null ? String(raw ?? "") : amount(Number(text));
 };
-/** The same in a list of floors, where "At least" is said over it. */
-export const sayShort = (meaning, raw) => sayRaw(meaning, raw).replace("At least ", "");
+/** The word that stands for a number nobody is editing: "Normal", "Free", or "" for none. */
+export const wordOf = (meaning, raw) => {
+    const text = readRaw(meaning, String(raw ?? ""));
+    if (text === null || meaning === "number") return "";
+    return Number(text) === normalOf(meaning) ? "Normal" : meaning === "price" && Number(text) === 0 ? "Free" : "";
+};
 /**
  * What was typed ("8", "8×", "8× faster", "10,000", "free", "normal") as the row's number in text; null for anything
  * else, so "0,5" or "1e6" is refused, not read as another number.

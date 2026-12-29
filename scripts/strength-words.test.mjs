@@ -16,15 +16,18 @@ const {
     meaningOf,
     rawOf,
     storedOf,
-    sayRaw,
+    sayNumber,
     readRaw,
-    sayShort,
+    unitOf,
+    wordOf,
     stepRaw,
     codeState,
     isCalm,
     isFloors,
     hasStrength,
 } = await importRepo("src/ui/config/strengthWords.js");
+/** All a field says at rest: a word, or the number between its units. */
+const says = (meaning, raw) => wordOf(meaning, raw) || unitOf(meaning).join(sayNumber(meaning, raw));
 const { configDescriptions } = await importRepo("src/ui/config/configDescriptions.js");
 const { FUNCTION_TYPES, generateFunctionString, isFunction, parseFunction } = await importRepo(
     "src/ui/utils/functionParser.js"
@@ -124,10 +127,9 @@ test('"If your own value is higher, it stays" stands only over floors, whose fie
         assert.ok(meaning === "times" || meaning.startsWith("least"), key);
         const raw = rawOf(meaning, valueOf(key));
         if (raw === null) continue;
-        const said = sayShort(meaning, raw);
+        const said = wordOf(meaning, raw) || sayNumber(meaning, raw) + unitOf(meaning)[1];
         assert.match(said, /^(Normal|[\d.,]+[%×]?)$/, said);
         assert.equal(Number(readRaw(meaning, said)), raw, `"${said}" reads back`);
-        assert.equal(sayShort(meaning, said), said);
     }
 });
 
@@ -148,7 +150,7 @@ test("a value reads as words, and saves as what it was", () => {
             assert.ok(note, `${key} is code: its line says what it does`);
             continue;
         }
-        const said = sayRaw(meaning, raw);
+        const said = says(meaning, raw);
         assert.doesNotMatch(said, /undefined|NaN|=>/, key);
         assert.equal(Number(readRaw(meaning, said)), raw, `${key}: "${said}" reads back`);
         assert.deepEqual(shape(storedOf(meaning, raw)), shape(value), `${key}: "${said}" saves as it was`);
@@ -156,9 +158,9 @@ test("a value reads as words, and saves as what it was", () => {
 });
 
 test("typed words, and what one press of − and + gives", () => {
-    assert.equal(sayRaw("price", 0), "Free");
-    assert.equal(sayRaw("price", 4), "4× cheaper");
-    assert.equal(sayRaw("times", 1), "Normal");
+    assert.equal(says("price", 0), "Free");
+    assert.equal(says("price", 4), "4× cheaper");
+    assert.equal(says("times", 1), "Normal");
     assert.equal(readRaw("price", "free"), "0");
     assert.equal(readRaw("times", " 8× "), "8");
     assert.equal(readRaw("times", "Normal"), "1");
@@ -181,9 +183,9 @@ test("typed words, and what one press of − and + gives", () => {
 
 test("at least: a floor reads and saves as one number, 0 is the game's own", () => {
     assert.equal(rawOf("least%", "(t) => Math.max(t, 1200)"), 1200);
-    assert.equal(sayRaw("least%", 1200), "At least 1,200%");
-    assert.equal(sayRaw("least×", 2), "At least 2×");
-    assert.equal(sayRaw("least", 0), "Normal");
+    assert.equal(says("least%", 1200), "At least 1,200%");
+    assert.equal(says("least×", 2), "At least 2×");
+    assert.equal(says("least", 0), "Normal");
     assert.equal(storedOf("least", 0), NORMAL);
     assert.equal(rawOf("least", NORMAL), 0);
     assert.equal(storedOf("least", 1.5), "(t) => Math.max(t, 1.5)");

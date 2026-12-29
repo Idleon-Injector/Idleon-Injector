@@ -13,6 +13,7 @@ const keepFocus = (e) => e.preventDefault();
 const signs = (chars) => (chars > 8 ? "most" : chars > 6 ? "many" : chars > 4 ? "some" : "few");
 
 let capIds = 0;
+let unitIds = 0;
 
 // A cap's number, or null for none: null, empty, Infinity and NaN are no cap.
 const capValue = (cap) => {
@@ -206,6 +207,9 @@ function parseInput(raw, callerParser = null) {
  *   parser      {Function}  (displayString) → rawString | null. Required with formatter.
  *   onDecrement {Function}  Called when the − button is clicked.
  *   onIncrement {Function}  Called when the + button is clicked.
+ *   unit        {object}    `{ before, after, word }`, with a formatter: what stands fixed around the number in the box ("At least",
+ *                           "× faster"), never in the typed text, and the word (raw) => "Normal" the field shows instead while
+ *                           nobody edits it. A press anywhere in the box selects the number.
  *   cap         {number|Function|null} The most the value can be, shown muted after it ("2 / 15").
  *
  * Formatted mode behaviour:
@@ -232,6 +236,7 @@ export const NumberInput = ({
     formatter,
     parser,
     cap = null,
+    unit = null,
     ...inputProps
 }) => {
     const { oninput: userOninput, onfocus: userOnfocus, onblur: userOnblur, ...restInputProps } = inputProps;
@@ -257,10 +262,20 @@ export const NumberInput = ({
         // The shown text's length, for the wrapper's --chars: in a list the − stands close before the number, and in a
         // tile the value and its cap stand in the middle as one unit. Only this field's style reads it.
         const chars = van.state(1);
-        const countChars = () => (chars.val = Math.max(inputEl.value.length, 1));
+        const text = van.state("");
+        // Typed with its unit ("8× faster") or a word, the text says it all itself until it is saved.
+        const hasUnit = () => Boolean(unit) && /^[\d.,\s]*$/.test(text.val);
+        const countChars = () => {
+            text.val = inputEl.value;
+            chars.val = Math.max(inputEl.value.length + (hasUnit() ? unit.before.length + unit.after.length : 0), 1);
+        };
+        const atRest = (raw) => unit?.word(raw) || formatter(raw);
+        const selectAll = () => unit && inputEl.select?.();
+        const unitId = unit && `number-input-unit-${++unitIds}`;
         const inputEl = input({
             type: "text",
             ...capped.inputAttrs,
+            ...(unit && { "aria-describedby": `${unitId}-before ${unitId}-after` }),
             ...restInputProps,
 
             onfocus(e) {
@@ -269,6 +284,8 @@ export const NumberInput = ({
                 if (!liveRawByState.has(value)) inputEl.value = formatter(value.val);
                 liveRawByState.set(value, inputEl.value);
                 shownOnFocus = inputEl.value;
+                countChars();
+                selectAll();
                 if (userOnfocus) userOnfocus(e);
             },
 
@@ -289,20 +306,25 @@ export const NumberInput = ({
                 // Text that doesn't parse stays as typed (and as the live draft) so its save can say why.
                 if (parsed !== null) {
                     value.val = parsed;
-                    inputEl.value = formatter(parsed);
+                    inputEl.value = atRest(parsed);
                     countChars();
                     liveRawByState.delete(value);
                 } else if (e.target.value === shownOnFocus) {
                     liveRawByState.delete(value);
+                    if (unit && tryParse(shownOnFocus) !== null) {
+                        inputEl.value = atRest(value.val);
+                        countChars();
+                    }
                 }
                 if (userOnblur) userOnblur(e);
             },
         });
 
         const show = (nextValue) => {
-            inputEl.value = formatter(nextValue);
+            inputEl.value = isFocused ? formatter(nextValue) : atRest(nextValue);
             countChars();
             if (isFocused) {
+                selectAll();
                 liveRawByState.set(value, inputEl.value);
                 // Shown, not typed: leaving it as it is keeps the exact value behind it.
                 shownOnFocus = inputEl.value;
@@ -323,10 +345,39 @@ export const NumberInput = ({
             if (isFocused) show(value.val);
         };
 
+        // The number is as wide as its text (a hidden copy of it), so it and its unit stand as one in the middle.
+        const Unit = (which) =>
+            span({ class: "number-input__unit", id: `${unitId}-${which}` }, () => (hasUnit() ? unit[which] : ""));
+        const said =
+            unit &&
+            span(
+                { class: "number-input__said" },
+                Unit("before"),
+                span(
+                    { class: "number-input__number" },
+                    span({ class: "number-input__size", "aria-hidden": "true" }, () => text.val),
+                    inputEl
+                ),
+                Unit("after")
+            );
+        const pressed = (e) => {
+            if (e.button || inputEl.disabled || e.target.closest(".number-input-btn")) return;
+            // Its second press puts the caret where it is, as in any field.
+            if (e.target === inputEl && isFocused) return;
+            e.preventDefault();
+            inputEl.focus();
+            selectAll();
+        };
+
         return div(
-            { class: capped.wrapperClass, style: () => `--chars: ${chars.val}`, "data-signs": () => signs(chars.val) },
+            {
+                class: capped.wrapperClass,
+                style: () => `--chars: ${chars.val}`,
+                "data-signs": () => signs(chars.val),
+                ...(unit && { onmousedown: pressed }),
+            },
             Step("Lower", step(onDecrement), restInputProps.disabled),
-            inputEl,
+            said ?? inputEl,
             capped.node,
             Step("Raise", step(onIncrement), restInputProps.disabled)
         );

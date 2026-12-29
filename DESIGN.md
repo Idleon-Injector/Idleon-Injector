@@ -1163,6 +1163,11 @@ and Wardrobe and the three Clickers stay sidebar entries.
   none. Each stands in the menu's own field with its − and + (2026-12-26: as bare words nobody saw they can be changed),
   all as wide, on one line with the switches. Free and Reset come up left of the field when the row is pointed at or has
   focus, over the name's end, which fades out; on a phone once the value is tapped. A value that isn't the injector's own is lavender.
+- **The unit is never in the text** (Lumi, 2026-12-29: one could delete the "×" or type over it). The field holds only the
+  number; "At least", "×", "%" or "× cheaper" stand fixed around it in the same box (`NumberInput`'s `unit`), and the two
+  read as one value in the middle. A press anywhere in the box selects the number. "Normal" and "Free" stand at rest;
+  while the field is open it is their number (1, 0) with its unit. A number typed with its unit ("8x faster", "150%") still
+  saves. The unit is the field's description for a screen reader. _test (strength)_
 - **A floor is a number too** (2026-12-29, a player had to edit code to change one): "At least 200%" in the same field,
   with Normal and Reset beside it. The line under the name says what it is of ("More damage."), never the number.
 - **A value that is code** says Boosted (in a calm list its switch alone says it), or Custom once somebody wrote it, with a
