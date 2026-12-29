@@ -269,7 +269,6 @@ const TalentsAutomationTab = () => {
         const now = () => everyone.val.find((one) => one.name === name)?.ids ?? [];
         const ticked = () => tickedOf(now());
         return factThing({
-            tab,
             id: name,
             name,
             picture,
