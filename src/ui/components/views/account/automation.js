@@ -425,8 +425,8 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
         if (on === null) return span("Unknown: press Refresh");
         const now = String(doing());
         if (on && failed && failed === now) return span({ class: "is-failed" }, now);
-        // A tick's error stays until the automation is switched on again, so it follows what it's doing instead of
-        // hiding it (Lumi 2026-12-05: one Open Gift error hid "Saving for Fun Gifts", and Bubba looked stuck).
+        // A tick's error stays until the automation does something again or is switched on again, so it follows what
+        // it's doing instead of hiding it (Lumi 2026-12-05: one Open Gift error hid "Saving for Fun Gifts", and Bubba looked stuck).
         const trouble = failed ?? error;
         if (!trouble) return span(now);
         return span(
