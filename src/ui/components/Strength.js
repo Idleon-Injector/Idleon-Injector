@@ -12,7 +12,9 @@ import {
     NORMAL,
     STRENGTH_WORDS,
     codeState,
+    isLeast,
     meaningOf,
+    normalOf,
     rawOf,
     rawOnly,
     readRaw,
@@ -100,6 +102,8 @@ export const Strength = ({ command, config }) => {
         const changed = () => valueState.val !== origin();
         const free = meaning === "price";
         const isFree = () => valueState.val === 0;
+        const least = isLeast(meaning);
+        const isNormal = () => meaning !== "number" && valueState.val === normalOf(meaning);
         // Out of reach until there is something to do, in room of its own so nothing beside it moves.
         const RowButton = (word, label, shown, value, className, applyValue) =>
             button(
@@ -122,7 +126,7 @@ export const Strength = ({ command, config }) => {
                 const typed = readRaw(meaning, String(raw));
                 if (typed === null) return null;
                 const n = Number(typed);
-                if (n === 0 && !free && meaning !== "number") throw new Error("Above 0");
+                if (n === 0 && !free && !least && meaning !== "number") throw new Error("Above 0");
                 return n;
             },
             write: async (next) => {
@@ -148,14 +152,25 @@ export const Strength = ({ command, config }) => {
                           applyValue
                       )
                     : null,
+                least
+                    ? RowButton(
+                          "Normal",
+                          `${name}: the game's own`,
+                          () => !isNormal(),
+                          () => 0,
+                          "strength__free",
+
+                          applyValue
+                      )
+                    : null,
                 RowButton("Reset", `Reset ${name}`, changed, origin, "strength__reset", applyValue),
             ],
             rowClass: () =>
                 [
                     "strength__row strength__row--value",
-                    meaning !== "number" && valueState.val === 1 && "is-normal",
+                    isNormal() && "is-normal",
                     changed() && "is-changed",
-                    free && !isFree() && "can-free",
+                    ((free && !isFree()) || (least && !isNormal())) && "can-free",
                 ]
                     .filter(Boolean)
                     .join(" "),

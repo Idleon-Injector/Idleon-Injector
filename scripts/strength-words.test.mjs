@@ -150,6 +150,38 @@ test("typed words, and what one press of − and + gives", () => {
     assert.equal(stepRaw("price", 0, 1), 0, "free is as cheap as it gets");
 });
 
+test("at least: a floor reads and saves as one number, 0 is the game's own", () => {
+    assert.equal(rawOf("least%", "(t) => Math.max(t, 1200)"), 1200);
+    assert.equal(sayRaw("least%", 1200), "At least 1,200%");
+    assert.equal(sayRaw("least×", 2), "At least 2×");
+    assert.equal(sayRaw("least", 0), "Normal");
+    assert.equal(storedOf("least", 0), NORMAL);
+    assert.equal(rawOf("least", NORMAL), 0);
+    assert.equal(storedOf("least", 1.5), "(t) => Math.max(t, 1.5)");
+    for (const typed of ["300", "300%", "at least 300%", "At least 300 %", " 300 "])
+        assert.equal(readRaw("least%", typed), "300", typed);
+    assert.equal(readRaw("least%", "normal"), "0");
+    for (const typed of ["", "abc", "-3", "free", "0,5", "1e6", "at least", "3% more"])
+        assert.equal(readRaw("least%", typed), null, typed);
+    // A chance is stored as a part of 1 and said in percent, without the rounding a computer adds.
+    for (const percent of [0.1, 7, 10, 29, 100]) {
+        const value = storedOf("leastChance", percent);
+        assert.doesNotMatch(value, /\d{6}/, value);
+        assert.equal(rawOf("leastChance", value), percent);
+    }
+    assert.equal(rawOf("leastChance", "(t) => Math.max(t, 0.1)"), 10);
+    for (const other of ["(t) => t * 2", "(t) => Math.min(t, 5)", "(t) => Math.max(22, t + 2)", "(t) => 7"])
+        assert.equal(rawOf("least", other), null, `${other} stays code`);
+    assert.deepEqual(
+        [0, 1.5, 19, 20, 195, 200, 1500].map((raw) => stepRaw("least", raw, 1)),
+        [1, 2, 20, 25, 200, 250, 1550]
+    );
+    assert.deepEqual(
+        [0, 1, 20, 25, 200, 250].map((raw) => stepRaw("least", raw, -1)),
+        [0, 0, 19, 20, 195, 200]
+    );
+});
+
 test("a value that is code is Boosted as the injector gives it, Custom once it was written", () => {
     const code = "(t) => Math.max(22, t + 2)";
     assert.equal(codeState(code, code), "Boosted");
