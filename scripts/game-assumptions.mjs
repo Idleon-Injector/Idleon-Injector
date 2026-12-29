@@ -617,6 +617,22 @@ export const ASSUMPTIONS = [
         expected: 10,
     },
     {
+        where: "src/cheats/helpers/automation/talents.js (SPECIAL, SPECIAL_COUNT)",
+        what: "how many talents the order has (cList.TalentOrder), and which star talents the talent menu counts as spent",
+        actual: (game) => [
+            readList(game, "TalentOrder").length,
+            // for (...; 65 > i; ) ... SkillLevels[i + 615]
+            ...new Set(
+                [
+                    ...game
+                        .replace(/\n/g, "")
+                        .matchAll(/;(\d+)>\w+;\)[^;]{0,120}getGameAttribute\("SkillLevels"\)\[\w+\+(\d+)\]/g),
+                ].map((m) => `${m[1]} from ${m[2]}`)
+            ),
+        ],
+        expected: [680, "65 from 615"],
+    },
+    {
         where: "src/ui/pages/world-7/legend-talents/legend-talents.js (LATER)",
         what: "the Legend Talents a Menagerie unlock names, and that unlock's number",
         actual: (game) => {

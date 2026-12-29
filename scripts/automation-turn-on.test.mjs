@@ -54,6 +54,7 @@ const PAGES = [
         ["grimoire", "compass", "tesseract", "armory", "statues"],
     ],
     ["shops", ["Shops"], ["shops"]],
+    ["talents", ["Talents"], ["talents"]],
     ["dailygifts", ["Daily Gifts"], ["dailygifts"]],
 ];
 // Other automations with a tile of their own on a page: turned on by themselves.
@@ -501,11 +502,11 @@ test("every page with Enable all has Choose beside it, but for the Overview, who
         const labels = byClass(page, "tabbed-list__tool-group").map((group) =>
             byClass(group, "account-btn").map((node) => text(node))
         );
-        const both = labels.filter(([first]) => first === "Enable all");
+        const words = name === "talents" ? ["Tick all", "Tick none"] : ["Enable all", "Disable all"];
+        const both = labels.filter(([first]) => first === words[0]);
         if (["dailygifts", "gem-shop", "outposts", "pets"].includes(name)) assert.equal(both.length, 0, name);
         else assert.ok(both.length, name);
-        for (const line of both)
-            assert.deepEqual(line, ["Enable all", "Disable all", ...(name === "overview" ? [] : ["Choose"])], name);
+        for (const line of both) assert.deepEqual(line, [...words, ...(name === "overview" ? [] : ["Choose"])], name);
     }
 });
 

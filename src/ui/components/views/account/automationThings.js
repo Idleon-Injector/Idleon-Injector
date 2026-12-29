@@ -43,6 +43,13 @@ const LISTS = {
     "automation shops": {
         shops: ["shops", (read) => read.flatMap(({ shop, items }) => items.map(({ item }) => `${shop}:${item}`))],
     },
+    // Those of the character in play; with ticks for another one it isn't empty.
+    "automation talents": {
+        talents: [
+            "talents",
+            ({ character, pages }) => pages.flatMap((page) => idsOf(page.talents).map((id) => `${character}:${id}`)),
+        ],
+    },
     "automation dailygifts": { dailygifts: [null, () => ["claim", "open"]] },
 };
 
@@ -69,8 +76,11 @@ export const allOnOf = async (cheat, saved, withOn) => {
         await Promise.all(names.map(async (name) => [name, await readComputed("automation", name)]))
     );
     const ids = lists.map(([key, [name, of]]) => [key, of(reads[name])]);
+    const count = ids.reduce((n, [, own]) => n + own.length, 0);
+    // Talents without a character in play: nothing to switch on yet.
+    if (!count) return null;
     return {
         settings: Object.fromEntries(ids.map(([key, own]) => [key, withOn(saved[key] ?? [], own)])),
-        count: ids.reduce((n, [, own]) => n + own.length, 0),
+        count,
     };
 };

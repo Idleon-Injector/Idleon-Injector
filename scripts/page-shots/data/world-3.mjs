@@ -84,8 +84,23 @@ const cogName = (id) =>
 
 const talentLevel = (id) => (id % 9 === 4 ? 0 : (id * 7) % 100);
 
+// Automation › Talents: what each talent page (four classes of a path and an empty one, then Special) has left at those
+// levels; what is spent since comes off.
+const POINTS_LEFT = [12, 40, 0, 0, 0, 430];
+const talentsOf = (classId) => TALENT_ORDER.slice(15 * (classId - 1), 15 * classId).map(Number);
+const CLASS_PATHS = { 7: [6, 7], 14: [6, 7, 8, 10, 14] };
+const spentAtFirst = (ids) => ids.reduce((sum, id) => sum + talentLevel(id), 0);
+const talentPoints = (spent) => {
+    const classes = CLASS_PATHS[spent[4] > 0 ? 14 : 7];
+    const first = classes.map((classId) => spentAtFirst(talentsOf(classId)));
+    first[5] = spentAtFirst(list(65, (i) => 615 + i));
+    return POINTS_LEFT.map((left, i) => left + (first[i] ?? 0) - spent[i]);
+};
+
 // Shared by every fakeGameData() call, so two calls compare equal.
 const computed = {
+    _customBlock_ReturnClasses: CLASS_PATHS,
+    _customBlock_TotalTalentPoints: talentPoints,
     _customBlock_WorkbenchStuff: {
         maxBookLv: 150,
         ExtraMaxLvAtom: (baseMax, i) => (i % 4 === 0 ? 10 : 0),

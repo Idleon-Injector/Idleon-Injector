@@ -930,6 +930,14 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
     return { field, draft, parse };
 };
 
+// Enable all and Disable all, in the words most pages have (usePicksBulk's `labels`).
+const SWITCHES = {
+    on: "Enable all",
+    off: "Disable all",
+    question: (n, noun) => `Disable ${n} ${noun}?`,
+    confirm: (n) => (n === 1 ? "Disable it" : "Disable them"),
+};
+
 /**
  * Enable all and Disable all for a list's picks, as one tool in its tray: Enable all runs on one press, Disable all
  * asks in the tray first. `targets()` gives the [picks, ids] pairs they cover, saved one after another (a save ends with
@@ -938,7 +946,8 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
  * names one and many items (["Orion upgrade", "Orion upgrades"], or a function giving them); `afterAll()`, when given,
  * is a queued read the page runs after every bulk save. `selects` are the rows' picks (automationPress.js' pickThings): each gets an All to
  * beside them ("All to Materials | Particles"). `retry` says what saves the config file again after its save failed, on a
- * page without values to press Enter on. Returns { tools(ask, more), label(), said, busy }: `tools` (`more`: a button after the two) and `label` go to
+ * page without values to press Enter on. `labels`: other words for the two buttons (Talents' Tick all and Tick none).
+ * Returns { tools(ask, more), label(), said, busy }: `tools` (`more`: a button after the two) and `label` go to
  * the list's tray, `said` holds a bulk failure, for the page's top line.
  */
 export const usePicksBulk = ({
@@ -950,6 +959,7 @@ export const usePicksBulk = ({
     afterAll = null,
     selects = [],
     retry = "Press Enter on a value to save it again.",
+    labels = SWITCHES,
 }) => {
     const bulk = useWriteStatus();
     const bulkSaid = useSaid();
@@ -989,7 +999,7 @@ export const usePicksBulk = ({
     const label = () => (isSearching() ? `${total()} matching ${noun(total())}` : `All ${total()} ${noun(total())}`);
     const tools = (ask, more = null) => {
         const disableAll = ActionButton({
-            label: "Disable all",
+            label: labels.off,
             variant: "danger",
             status: bulk.status,
             // No row on: nothing to switch off, unless a file save is still pending (even with every row hidden).
@@ -1000,11 +1010,12 @@ export const usePicksBulk = ({
                 // Only a resave of the file is left: nothing is switched off, so there is nothing to ask.
                 if (!n) return void setAll(false);
                 ask({
-                    question: `Disable ${n} ${noun(n)}?`,
-                    confirmLabel: n === 1 ? "Disable it" : "Disable them",
+                    question: labels.question(n, noun(n)),
+                    confirmLabel: labels.confirm(n),
                     from: disableAll,
                     // The answer isn't the Disable all button, so the outcome is said for screen readers here.
-                    onConfirm: () => setAll(false).then(({ ok }) => announce(`Disable all: ${ok ? "done" : "failed"}`)),
+                    onConfirm: () =>
+                        setAll(false).then(({ ok }) => announce(`${labels.off}: ${ok ? "done" : "failed"}`)),
                 });
             },
         });
@@ -1036,7 +1047,7 @@ export const usePicksBulk = ({
         const switches = div(
             { class: joinClasses("tabbed-list__tool-group", more && "is-three") },
             ActionButton({
-                label: "Enable all",
+                label: labels.on,
                 status: bulk.status,
                 disabled: () => loading() || busy() || (!total() && !behind()) || (done(count(), total()) && !behind()),
                 onClick: (e) => {

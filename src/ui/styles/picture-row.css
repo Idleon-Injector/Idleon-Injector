@@ -13,6 +13,10 @@
     min-width: 0;
     max-width: 100%;
 }
+/* The longest class name (Journeyman) on one line. */
+.talent-row {
+    --row-least: 90px;
+}
 /* Fourteen regions and "All regions" beside the right side at 1920 px. */
 .region-row {
     --row-least: 73px;
