@@ -60,10 +60,8 @@
     opacity: 1;
 }
 .strength__row .number-input__said {
-    font-size: min(
-        1rem,
-        calc(var(--words-room) * 1.85 / var(--chars, 1))
-    ); /* "10000× cheaper" shows whole, a bit smaller */
+    /* "10,000× cheaper" shows whole, a bit smaller; under 11px nobody reads it, and the text scrolls. */
+    font-size: max(0.6875rem, min(1rem, calc(var(--words-room) * 1.85 / var(--chars, 1))));
     letter-spacing: -0.01em;
 }
 .strength__row.is-normal .number-input__said {
