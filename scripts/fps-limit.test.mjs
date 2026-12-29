@@ -115,7 +115,7 @@ test("off: every refresh draws, and switching works from one refresh to the next
 test("the title bar's endless fade is paused while the limit is on, and goes on when it's off", () => {
     run(165, 1);
     assert.equal(styles.length, 1, "one style, however many refreshes");
-    assert.match(styles[0].textContent, /^.menuTopper { animation-play-state: paused/);
+    assert.match(styles[0].textContent, /^\.menuTopper { animation-play-state: paused/);
     cheatConfig.fpsLimit = false;
     run(165, 1);
     assert.equal(styles.length, 0);
