@@ -131,7 +131,8 @@ export function runTalents() {
     while (rounds < 20 && spendOnce()) rounds++;
     if (!rounds) return;
     seen = null;
-    gga.PixelHelperActor[0].behaviors.getBehavior("ActorEvents_29")._SkillTabSelectedd = -2;
+    // It counts where this isn't the open page's number: class pages are above 0, the star talents' 0 to -4.
+    gga.PixelHelperActor[0].behaviors.getBehavior("ActorEvents_29")._SkillTabSelectedd = -99;
     for (const [id, level] of before)
         if (levelOf(id) > level) logDone("Raised", cList.TalentIconNames[id], { to: levelOf(id), many: "talents" });
 }

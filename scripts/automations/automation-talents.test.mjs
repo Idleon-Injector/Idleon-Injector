@@ -138,8 +138,20 @@ test("talents that give points or a higher max: both are counted again", () => {
 });
 
 test("after a change the talent menu counts what is spent again; without one it isn't touched", () => {
-    start({ points: { 0: 2 } }, tickFor([0]));
-    assert.equal(menu._SkillTabSelectedd, -2);
+    // As the game's _event_TALENTS: opened on a page (classes from 1, star talents 0 to -4), it counts again only when that
+    // isn't the page it counted for.
+    const countsOn = (page) => menu._SkillTabSelectedd !== page;
+    for (const closedOn of [2, 1, 0, -1, -2, -3, -4]) {
+        start({}, []);
+        menu._SkillTabSelectedd = closedOn;
+        total[0] = 2;
+        run(5);
+        assert.ok(!countsOn(closedOn), "nothing spent");
+        setTicks(tickFor([0]));
+        run();
+        assert.deepEqual(levels(0), [2]);
+        assert.ok(countsOn(closedOn), `closed on page ${closedOn}`);
+    }
     menu._SkillTabSelectedd = 1;
     run(5);
     assert.equal(menu._SkillTabSelectedd, 1);

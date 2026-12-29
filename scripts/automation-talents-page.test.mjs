@@ -82,6 +82,50 @@ test("Tick all ticks every talent, locked ones too; Tick none asks first", async
     assert.deepEqual(saved(), [], "no empty lists are kept");
 });
 
+test("another character or talent page ends Tick none's question; Choose goes on with who is shown", async () => {
+    const asked = () =>
+        byClass(tab, "tabbed-list__tools-label")
+            .map(text)
+            .filter((line) => line.endsWith("?"));
+    const isChoosing = () => byClass(tab, "tabbed-list")[0].attributes["data-choosing"] !== undefined;
+    const before = saved();
+    await kit.button(tab, "Tick all").listeners.click(click);
+    await kit.idle();
+    await pick("Lumi_Reaper");
+    await kit.button(tab, "Tick all").listeners.click(click);
+    await kit.idle();
+    const all = saved();
+    await pick("Lumi_Main");
+    for (const [from, to] of [
+        ["Lumi_Main", "Lumi_Reaper"],
+        ["Lumi_Reaper", "All characters"],
+        ["All characters", "Lumi_Main"],
+        ["Warrior", "Special"],
+        ["Special", "All talents"],
+    ]) {
+        await pick(from);
+        await kit.button(tab, "Tick none").listeners.click(click);
+        await kit.settle();
+        assert.equal(asked().length, 1, `asked on ${from}`);
+        await pick(to);
+        assert.deepEqual(asked(), [], `${to} ends it`);
+        await byClass(tab, "tabbed-list__yes")[0].listeners.click({});
+        await kit.idle();
+        assert.deepEqual(saved(), all, "a late yes unticks nothing");
+    }
+    kit.button(tab, "Choose").listeners.click(click);
+    await pick("Lumi_Reaper");
+    assert.ok(isChoosing());
+    await kit.tile(tab, "Wraith Form").listeners.click({ detail: 1 });
+    await kit.idle();
+    assert.deepEqual([ticks().length, ticks("Lumi_Reaper").length], [73, 117]);
+    await pick("All characters");
+    assert.ok(!isChoosing(), "no character can be chosen, so it is over");
+    await kit.askAndConfirm(tab, "Tick none", question(tab, " of every character"));
+    assert.deepEqual(saved(), before);
+    await pick("Lumi_Main");
+});
+
 test("on one talent page both act on its talents only", async () => {
     await pick("Warrior");
     await kit.button(tab, "Tick all").listeners.click(click);

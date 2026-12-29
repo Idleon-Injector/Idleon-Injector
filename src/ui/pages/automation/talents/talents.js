@@ -77,7 +77,8 @@ const TalentsAutomationTab = () => {
     const pictured = van.state(false);
     const points = PLACES.map(() => van.state(null)); // null for a character that isn't in play: nobody knows them
     const talents = new Map(); // "character:talent" -> state of { name, level, max }
-    const page = useAutomationPress();
+    // "Untick 73 talents?" is about this character's talent page: another one ends it.
+    const page = useAutomationPress({ whose: () => `${who.val}|${picked.val}` });
     const characters = page.group("characters");
     const grids = PLACES.map((at) => page.group(`page-${at}`));
 
@@ -177,6 +178,8 @@ const TalentsAutomationTab = () => {
     };
     const pickCharacter = (name) => {
         page.press.close();
+        // Its tiles are the characters, which Choose can't tick.
+        if (name === EVERYONE) page.press.doneChoosing();
         show(name);
         void page.ready(name === EVERYONE ? everyone.val.map(({ picture }) => picture) : picturesOf(name));
     };
