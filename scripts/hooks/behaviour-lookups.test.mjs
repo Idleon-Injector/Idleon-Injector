@@ -69,7 +69,10 @@ const lookups = [
     ["w4.meals", 189, "_customBlock_MealBonus", ["TotDmg"], lookup("w4.meals")],
     ["w7.menagerie", 189, "_customBlock_MenagerieStuff", ["LumiGainRate"], lookup("w7.menagerie")],
     ["w7.jelly", 189, "_customBlock_JellyOperation", ["UpgCost"], lookup("w7.jelly")],
-    ["w3.mobdeath", 345, "_customBlock_2inputs", [], 0],
+    ["w3.mobdeath", 345, "_customBlock_2inputs", ["WorshipMobHpMulti", 3, 1], 0],
+    // Where a picture stands in a grid: the same method, not about mobs.
+    ["w3.mobdeath", 345, "_customBlock_2inputs", ["Xspace", 7, 5], BASE],
+    ["w3.mobdeath", 345, "_customBlock_2inputs", ["Yspace", 7, 5], BASE],
     ["w3.towerdamage", 345, "_customBlock_TowerStats", ["damage"], (b) => cheatConfig.w3.towerdamage(b)],
     ["w3.refineryspeed", 345, "_customBlock_Refinery", ["CycleInitialTime"], (b) => cheatConfig.w3.refineryspeed(b)],
     ["w4.labpx", 345, "_customBlock_Labb", ["Dist"], 1000],
