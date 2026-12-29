@@ -402,7 +402,7 @@ test("an unpin that fails after the pointer left keeps its row, and the failure 
     assert.equal(pinShows(OFF), "true", "still pinned, as the file says");
 });
 
-test("the save line shows only while the save has problems, never under the pointer, and Fix opens Support", async () => {
+test("the save line shows only while the save has problems, never under the pointer, and Show opens Support", async () => {
     let problems = [];
     let total = 0;
     router.routes.GET.set("/api/account-check", (req, res) => res.json({ check: { problems, total } }));
@@ -435,18 +435,18 @@ test("the save line shows only while the save has problems, never under the poin
     await new Promise((resolve) => setTimeout(resolve, 60));
     assert.equal(shown(), "", "nothing moves under the pointer");
     lists.listeners.pointerleave();
-    await until(() => shown() === "Your save has 2 problemsFix", "the line");
+    await until(() => shown() === "Your save has 2 problemsShow", "the line");
     // Said again when the menu opens on Home, also with the check's own word the same: some damage comes later.
     problems = [outpost(2), outpost(3), outpost(4)];
     for (const listener of onOpen) listener();
-    await until(() => shown() === "3 outposts are brokenFix", "what is broken");
+    await until(() => shown() === "3 outposts are brokenShow", "what is broken");
     total = 9;
     for (const listener of onOpen) listener();
-    await until(() => shown() === "3+ outposts are brokenFix", "more than the check lists");
+    await until(() => shown() === "3+ outposts are brokenShow", "more than the check lists");
     total = 0;
     problems = [research];
     for (const listener of onOpen) listener();
-    await until(() => /^Research.*brokenFix$/.test(shown()), "one problem in Support's words");
+    await until(() => /^Research.*brokenShow$/.test(shown()), "one problem in Support's words");
     press(find(line, (node) => node.nodeName === "button")[0]);
     assert.equal(store.app.activeTab, VIEWS.SUPPORT.id);
     await new Promise((resolve) => setTimeout(resolve, 20)); // Home sees the player go
@@ -551,12 +551,10 @@ test("the pin takes presses in 36 px or more each way, over the command that fad
         assert.ok(at, selector);
         return text.slice(at, text.indexOf("}", at));
     };
-    // Its button is 28 px, 24 high beside a page and 24 each way on Home; `inset` is how far its room goes past that.
+    // Its button is 30 by 28 px everywhere; `inset` is how far its room goes past that.
     for (const [text, selector, width, height] of [
-        [rows, ".cheat-pin::before", 28, 28],
-        [rows, ".is-side .cheat-pin::before", 28, 24],
-        [home, ".home-pinned .my-cheat .cheat-pin::before", 24, 24],
-        [home, ".home-pinned .my-cheat.is-said .cheat-pin::before", 24, 24],
+        [rows, ".cheat-pin::before", 30, 28],
+        [home, ".home-list .my-cheat .cheat-pin::before", 30, 28],
     ]) {
         const inset = /inset: ([^;]+);/
             .exec(blockOf(text, selector))[1]

@@ -233,6 +233,7 @@ test("the toggle cheat starts and stops its automation, which ticks only while o
             ["w6.automation.sneaking", false],
             ["w6.automation.summoning", false],
             ["w6.automation.summonplay", false],
+            ["classes.automation.talents", false],
             ["classes.automation.tesseract", false],
             ["classes.automation.traps", false],
             ["account.automation.vault", false],
@@ -325,7 +326,7 @@ test("what one tick does to the same thing is one line, and many alike are one t
     assert.equal(didOf("fixture.log")[0], "Bought Fishy discount to 7");
 });
 
-test("a tick that throws keeps what it had done, says it failed until one works, and its error stays", () => {
+test("a tick that throws keeps what it had done, says it failed until one works, and its error stays until it does something", () => {
     tickOf(() => {
         logDone("Bought", "Seed", { to: 1 });
         throw new Error("the game broke");
@@ -334,7 +335,9 @@ test("a tick that throws keeps what it had done, says it failed until one works,
     assert.equal(standsOf("fixture.log").failed, "the game broke");
     tickOf(() => {});
     assert.equal(standsOf("fixture.log").failed, null);
-    assert.equal(automation("fixture.log").error, "the game broke");
+    assert.equal(automation("fixture.log").error, "the game broke", "a tick with nothing to do proves nothing");
+    tickOf(() => logDone("Bought", "Seed", { to: 2 }));
+    assert.equal(automation("fixture.log").error, null);
     errors.length = 0;
 });
 
@@ -427,6 +430,7 @@ test("every automation's cheat is a command, and the folder holds the real ones"
             "w6.automation.sneaking",
             "w6.automation.summoning",
             "w6.automation.summonplay",
+            "classes.automation.talents",
             "classes.automation.tesseract",
             "classes.automation.traps",
             "account.automation.vault",

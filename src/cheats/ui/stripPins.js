@@ -142,6 +142,12 @@ export const PINS = {
         "Summoning",
         "",
     ],
+    "automation talents": [
+        "Spend the character's free talent points on the talents ticked for it",
+        "talent:8",
+        "Talents",
+        "",
+    ],
     "automation tesseract": ["Buy switched-on Tesseract upgrades with tachyons", "page:ClassIcons40", "Tesseract", ""],
     "automation traps": [
         "Claim done critter traps with whoever is in play, as the Trapper Drone does",
@@ -620,6 +626,8 @@ export const LINES = {
         '<circle cx="12" cy="12.5" r="7.5"></circle><path d="M8 10.5h8a2 2 0 0 1 0 4H8a2 2 0 0 1 0-4z"></path><circle cx="10" cy="12.5" r="0.7"></circle><circle cx="14" cy="12.5" r="0.7"></circle><path d="M19.2 9.2l2.3-1.6M19.5 11l2.6.2"></path>',
     Summoning:
         '<path d="M4.5 18.3c0-4.7 3.3-8.6 7.5-8.6s7.5 3.9 7.5 8.6a2.2 2.2 0 0 1-2.2 2.2H6.7a2.2 2.2 0 0 1-2.2-2.2z"></path><circle cx="9.6" cy="15.2" r="0.9"></circle><circle cx="14.4" cy="15.2" r="0.9"></circle><circle cx="8.6" cy="6.4" r="0.6"></circle><circle cx="12" cy="4.6" r="0.6"></circle><circle cx="15.4" cy="6.4" r="0.6"></circle>',
+    Talents:
+        '<path d="M13 5H7.5A2.5 2.5 0 0 0 5 7.5v9A2.5 2.5 0 0 0 7.5 19h9a2.5 2.5 0 0 0 2.5-2.5V11"></path><path d="M18.5 3v5M16 5.5h5"></path><path d="M8.8 12.3l2.3 2.3 4-4.4"></path>',
     Tesseract:
         '<path d="M4.5 4.5h15v15h-15z"></path><path d="M9 9h6v6H9z"></path><path d="M4.5 4.5 9 9M19.5 4.5 15 9M4.5 19.5 9 15M19.5 19.5 15 15"></path>',
     "Critter Traps":

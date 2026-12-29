@@ -1,0 +1,128 @@
+/**
+ * What a cheat does, in the words a new player reads before they press it: the one source for every cheat row (a page's
+ * cheats panel, the Cheats area, Home; components/SystemCheats.js) and for the search.
+ *
+ * - `line`: one short line under the cheat's name, in its command's place. It says what happens, not how much where the
+ *   player sets how much (Strength.js).
+ * - `stays`: a second line, only when the cheat itself writes something to the save that is there after it is off.
+ * - `more`: what else is good to know, on the cheat's details: what it costs still, what is left out, what the game does
+ *   without it.
+ *
+ * Each word is what the hook, automation or command really does; read those before changing one. A cheat without words
+ * here keeps its command under its name. scripts/cheat-words.test.mjs checks them and names the worlds still to write.
+ */
+export const CHEAT_WORDS = {
+    // World 3 › Refinery
+    "w3 refinery": {
+        line: "Refinery cycles use up no materials.",
+        more: ["You still need at least one of a salt's first material in storage."],
+    },
+    "w3 refineryspeed": { line: "Refinery cycles finish sooner." },
+
+    // World 3 › Atom Collider
+    "w3 collider": {
+        line: "Atoms and bubbles cost fewer particles.",
+        more: [
+            "The bubbles are the ones you upgrade with particles. Their daily limit stays.",
+            "Atom bonuses stay normal until you raise them here.",
+        ],
+    },
+
+    // World 3 › Construction
+    "w3 freebuildings": {
+        line: "Buildings, towers and shrines cost no salts.",
+        more: ["They still take their time to build."],
+    },
+    "w3 instabuild": {
+        line: "Each level is built at once, with no build slot.",
+        more: ["You still pay the salts."],
+    },
+    "w3 buildspd": {
+        line: "Characters build, flag and make cogs faster.",
+        more: ["They also get more Construction EXP.", "The cogs on your board give the same as before."],
+    },
+    "w3 flagreq": {
+        line: "A spot opens as soon as you flag it.",
+        more: ["Normally the flag has to fill up first."],
+    },
+    "w3 totalflags": {
+        line: "Place 10 flags at once instead of 4.",
+        more: ["Flags you placed keep working when you switch it off."],
+    },
+    "w3 globalshrines": {
+        line: "Shrines help and level up on every map.",
+        more: ["Normally a shrine only does that on the map it stands on."],
+    },
+    "w3 bettercog": {
+        line: "Stats on new cogs always roll high.",
+        more: ["Which stats a cog gets is still random."],
+    },
+    "w3 jeweledcogs": {
+        line: "No daily limit. Normally you get one a day.",
+        more: ["Unlock them with a Duperbit in Gaming first.", "Each one still takes 5 finished Ultimate Cogs."],
+    },
+    "unlock construct": {
+        line: "Builds the missing ones to level 1.",
+        stays: "This stays in your save.",
+        more: [
+            "It covers every building, tower and shrine.",
+            "A level that is built but not paid for yet has to be built again.",
+        ],
+    },
+
+    // World 3 › Worship
+    "w3 mobdeath": { line: "Tower Defence mobs come with no health." },
+    "w3 towerdamage": { line: "Your Tower Defence towers hit harder." },
+    "w3 worshipspeed": {
+        line: "Your Worship charge fills faster.",
+        more: ["Also while you are away. The most you can hold stays the same."],
+    },
+    "w3 freeworship": { line: "Starting Tower Defence costs 1 charge." },
+
+    // World 3 › Traps
+    "w3 trapping": {
+        line: "Every character's traps finish sooner.",
+        more: ["Also while you are away.", "The time they gained stays when you switch it off."],
+    },
+
+    // World 3 › Library
+    "w3 booktime": {
+        line: "A new book is ready every second.",
+        more: ["Normally it starts at 4 hours, less with your bonuses, more with each book waiting."],
+    },
+    "w3 book": {
+        line: "Books always come at your highest level.",
+        more: [
+            "Normally the level is random, between your lowest and your highest.",
+            "Books you have keep their level when you switch it off.",
+        ],
+    },
+    "w3 bookcap": {
+        line: "Raises max levels for every character. No books needed.",
+        stays: "The levels stay when you switch it off.",
+        more: [
+            "Max all on the Library page only does the character in play.",
+            "When the book cap goes up, the levels follow.",
+            "Leaves out locked talents, special talents and talents without a book. Your talent points aren't spent.",
+        ],
+    },
+
+    // World 3 › Prayers, Equinox, Salt Lick
+    "w3 prayer": {
+        line: "Prayers have no curse and level up for free.",
+        more: ["Free means no souls. You still unlock each prayer yourself."],
+    },
+    "w3 instantdreams": {
+        line: "The dream bar is always full.",
+        more: ["Pick one upgrade after another.", "What was in the bar is lost. Switched off, it starts from 0."],
+    },
+    "w3 saltlick": { line: "Salt Lick upgrades cost no salts." },
+
+    // Account
+    "multiply classexp": {
+        line: "Faster class levels. Over 2,999 you get shadowbanned.",
+    },
+};
+
+/** A cheat's words by its command, or null while its world isn't written. */
+export const cheatWordsOf = (command) => CHEAT_WORDS[command] ?? null;

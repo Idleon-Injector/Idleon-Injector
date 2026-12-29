@@ -53,9 +53,9 @@ defineHook(
     }
 );
 
-// Worship mob death
-defineHook({ id: "w3.mobdeath", target: () => events(345), method: "_customBlock_2inputs" }, (base) =>
-    cheatState.w3.mobdeath ? 0 : base
+// Worship mob death. The game asks the same method where a picture stands in a grid ("Xspace", "Yspace").
+defineHook({ id: "w3.mobdeath", target: () => events(345), method: "_customBlock_2inputs" }, (base, key) =>
+    cheatState.w3.mobdeath && key === "WorshipMobHpMulti" ? 0 : base
 );
 
 // Tower stats (tower damage)

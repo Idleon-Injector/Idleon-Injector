@@ -1,7 +1,8 @@
 /*
  * A system's own cheats (#23; SystemCheats.js), beside the page in the room on the right, under the search;
  * folded (the overlay, a phone) it is one line under the title that opens the same rows in place. Their rows, here, on the
- * Cheats page and, smaller, on Home (home.css): what the cheat does, the command it runs small under it, and its switch or Run at the end.
+ * Cheats page and, smaller, on Home (home.css): the cheat's name, what it does small under it (menu/cheatWords.js; the command
+ * it runs while it has no words), and its switch or Run at the end.
  */
 .system-cheats,
 .system-cheats > .tabbed-list {
@@ -99,6 +100,59 @@
 .system-cheats__row .row-opener[aria-expanded="true"] .account-row__bonus::before {
     transform: translateY(4px) rotate(-135deg);
 }
+/* A cheat with words (menu/cheatWords.js): a line that says what it does, and one more when something stays in the save. */
+.system-cheats__row.has-words .row-opener {
+    min-height: 0;
+}
+.system-cheats__row.has-words .account-row__bonus + .account-row__name,
+.system-cheats__row.has-words .account-row__note {
+    margin-top: 3px;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-wrap: balance; /* no word alone on a second line, where the browser knows how */
+}
+.system-cheats__row.has-words .account-row__note {
+    display: block;
+    margin-top: 1px;
+    color: var(--c-text-body);
+}
+/* Beside a page, a second sentence that doesn't fit starts the next line. */
+.is-side .cheat-words__sentence {
+    display: inline-block;
+}
+/* What its name opens: the words in full, over its strength when it has one, and its command last. */
+.cheat-words {
+    padding: 0 var(--row-pad) 8px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--c-text-muted);
+}
+.row-detail .cheat-words {
+    padding-top: 8px;
+}
+.cheat-words p {
+    max-width: 48ch;
+    margin: 0 0 9px;
+}
+.cheat-words .cheat-words__line {
+    font-size: 0.9375rem;
+    color: var(--c-text-main);
+}
+.cheat-words__command {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 6px var(--row-pad) 4px;
+    font-size: 0.875rem;
+    color: var(--c-text-muted);
+}
+.strength + .cheat-words__command {
+    padding-top: 16px;
+}
+.cheat-words__command code {
+    font: 400 0.8125rem/1.5 var(--font-mono);
+}
 /* The place of a picture before the words (Home, Automation › Overview). */
 .row-art {
     display: flex;
@@ -150,8 +204,16 @@
         visibility: hidden;
     }
     /* In the Cheats area a field leaves no room after the command: the answer takes its place, as on Home. */
-    .cheats-rows .is-said > .account-row__info .account-row__name {
+    .cheats-rows .is-said:not(.has-words) > .account-row__info .account-row__name {
         visibility: hidden;
+    }
+    /* Words fill their line: the answer goes under them. */
+    .is-folded .has-words .system-cheats__said,
+    .cheats-rows .has-words .system-cheats__said {
+        margin-top: 4px;
+    }
+    .is-folded .has-words .system-cheats__said::before {
+        content: none;
     }
 }
 
@@ -239,77 +301,21 @@
 }
 
 /*
- * Autostart and the pin on every cheat row, in rooms of their own before the controls, so nothing moves when they show:
- * while the row is pointed at or has keyboard focus. Autostart stays in sight for a cheat that starts by itself but is off
- * now; the pin stays, lavender and filled, once pinned.
+ * Autostart and the pin on every cheat row: two quiet signs before its switch, in rooms of their own, so nothing moves when
+ * they show, while the row is pointed at or has keyboard focus. One that is on stays in sight, in lavender.
  */
 .auto-start {
-    position: relative;
-    z-index: 1; /* the command fading out before it is masked, and would take its presses */
-    display: flex;
     grid-area: 1 / 2;
-    align-items: center;
-    gap: 7px;
-    height: 30px;
-    margin: 0 -8px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--c-text-muted);
-    font-size: var(--size-small);
-    font-weight: 500;
-    white-space: nowrap;
-    opacity: 0;
-    cursor: pointer;
-    transition:
-        opacity var(--dur-hover) var(--ease-soft),
-        color var(--dur-hover) var(--ease-soft),
-        background-color var(--dur-hover) var(--ease-soft);
 }
 .auto-start[hidden] {
     display: none;
 }
-.auto-start__box {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 14px;
-    height: 14px;
-    border: 1.5px solid currentColor;
-    border-radius: 4px;
-}
-.auto-start__box svg {
-    width: 10px;
-    height: 10px;
-    stroke-width: 3.5;
-    opacity: 0;
-}
-.auto-start.is-auto {
-    color: var(--c-text-body);
-}
-.auto-start.is-auto .auto-start__box {
-    border-color: var(--c-accent);
-    background: var(--c-accent);
-    color: var(--c-accent-ink);
-}
-.auto-start.is-auto .auto-start__box svg,
-.system-cheats__row:hover .auto-start,
-.system-cheats__row:focus-within .auto-start,
-.is-waiting .auto-start {
-    opacity: 1;
-}
-.auto-start:hover:not(:disabled) {
-    background: var(--c-panel-dim);
-    color: var(--c-text-main);
+.is-folded .auto-start,
+.cheats-rows .auto-start {
+    margin-right: -14px; /* right beside the pin: the row's own gap is for its words */
 }
 .auto-start:disabled {
     cursor: default;
-}
-.auto-start:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: -2px;
 }
 /* A switch and Run take the same room at the row's end, and a row whose field stands under its words keeps that room too:
    Autostart and the pin stand on one straight line down the list, whatever the row ends with. */
@@ -320,89 +326,153 @@
     }
     .system-cheats.is-folded .system-cheats__row--field > .cheat-pin,
     .system-cheats.is-folded .system-cheats__row--value > .cheat-pin {
-        margin-right: calc(3.5rem + 6px);
+        margin-right: calc(3.5rem + 14px);
     }
-    /* Beside a page there is no room next to the name: Autostart and the pin share the command's line, at its end, right
-       before the switches. */
+    /* Beside a page: the name, Autostart, the pin and the switch on one line, what it does under them as wide as the row.
+       --tools is how far from the row's end the signs in sight reach. */
     .is-side .account-row.system-cheats__row {
+        --tools: -20px;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 28px minmax(3.5rem, auto);
-        align-content: center;
-        gap: 0 10px;
+        grid-template-columns: minmax(0, 1fr) 30px 30px minmax(calc(3.5rem + 4px), auto);
+        align-content: start;
+        gap: 0;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+    .is-side .system-cheats__row.has-pin {
+        --tools: 96px;
+    }
+    .is-side .system-cheats__row.has-auto,
+    .is-side .system-cheats__row:hover,
+    .is-side .system-cheats__row:focus-within {
+        --tools: 126px;
     }
     .is-side .system-cheats__row > .account-row__info {
         display: contents;
     }
     .is-side .system-cheats__row > .account-row__info > :first-child {
-        grid-area: 1 / 1 / 3;
+        grid-area: 1 / 1 / 2 / -1;
+        align-self: start;
         justify-self: stretch;
-        margin-right: -6px;
+        position: relative;
+        min-height: 0;
+    }
+    /* The name's button ends before the switch's column; the words in it go on under the switch to the row's end. */
+    .is-side
+        .system-cheats__row:not(.system-cheats__row--field):not(.system-cheats__row--value)
+        .row-opener.row-opener {
+        --switch: calc(3.5rem + 4px);
+        grid-column-end: 4;
+    }
+    .is-side .row-opener > .system-cheats__titles {
+        flex: 1;
+        margin-right: calc(0px - var(--switch, 0px));
+    }
+    .is-side .system-cheats__row .system-cheats__titles,
+    .is-side .system-cheats__row .account-row__titles,
+    .is-side .system-cheats__row .account-row__name {
+        display: block;
+    }
+    /* The switch's room in the words' block: a name goes on under it only where it takes two lines. */
+    .is-side
+        .system-cheats__row:not(.system-cheats__row--field):not(.system-cheats__row--value)
+        .system-cheats__titles::before {
+        content: "";
+        float: right;
+        width: 66px;
+        height: 21px;
+    }
+    /* Run is higher than the name's line. */
+    .is-side .has-run .system-cheats__titles.system-cheats__titles::before {
+        height: 28px;
+    }
+    /* A name too long for the signs in sight fades out before them; the words under it don't. */
+    .is-side .system-cheats__row .account-row__titles {
+        --name-fade: linear-gradient(
+            90deg,
+            #000 calc(100% - var(--tools) - 20px),
+            transparent calc(100% - var(--tools))
+        );
+        -webkit-mask-image: var(--name-fade), linear-gradient(#000, #000);
+        -webkit-mask-position:
+            0 0,
+            0 21px;
+        -webkit-mask-size:
+            100% 21px,
+            100% 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-image: var(--name-fade), linear-gradient(#000, #000);
+        mask-position:
+            0 0,
+            0 21px;
+        mask-size:
+            100% 21px,
+            100% 100%;
+        mask-repeat: no-repeat;
+    }
+    .is-side .auto-start,
+    .is-side .system-cheats__row > .cheat-pin {
+        grid-area: 1 / 2;
+        align-self: start;
+        margin: -3px 0 0;
     }
     .is-side .system-cheats__row > .cheat-pin {
-        grid-area: 2 / 2;
-        align-self: end;
-        height: 24px;
-        margin: -2px 0 -3px;
-    }
-    .is-side .auto-start {
-        grid-area: 2 / 1;
-        align-self: end;
-        justify-self: end;
-        height: 24px;
-        margin: -2px -6px -3px 0;
-    }
-    .is-side .system-cheats__said {
-        grid-area: 3 / 1 / auto / -1;
+        grid-column: 3;
     }
     .is-side .system-cheats__row > .account-row__controls {
-        grid-area: 1 / 3 / 3;
+        position: relative; /* over the words' block, which runs under it */
+        grid-area: 1 / 4;
+        align-self: start;
+        height: 21px;
     }
-    .is-side .system-cheats__row--field > .account-row__controls,
-    .is-side .system-cheats__row--value > .account-row__controls {
-        grid-area: 4 / 1 / auto / -1;
+    /* The ring goes round the name's place, not round the signs and the switch as well. */
+    .is-side .system-cheats__row .row-opener:focus-visible {
+        outline: none;
+    }
+    .is-side .system-cheats__row .row-opener:focus-visible::after {
+        display: block;
+        position: absolute;
+        top: -3px;
+        right: calc(128px - var(--switch, 0px));
+        left: -5px;
+        width: auto;
+        height: 27px;
+        margin: 0;
+        border: 0;
+        border-radius: 6px;
+        outline: 2px solid var(--c-accent);
+        outline-offset: -1px;
+        transform: none;
+    }
+    .is-side .system-cheats__said {
+        grid-area: 2 / 1 / auto / -1;
     }
     /* The field runs from the words' edge to the switch or Run, which stands under the others. */
+    .is-side .system-cheats__row--field > .account-row__controls,
+    .is-side .system-cheats__row--value > .account-row__controls {
+        grid-area: 3 / 1 / auto / -1;
+        height: auto;
+    }
     .is-side .system-cheats__row--field .system-cheats__value {
         flex: 1;
         width: auto;
         min-width: 0;
     }
-    .is-side .system-cheats__row--field .system-cheats__controls,
-    .is-side .row-opener > .system-cheats__titles {
+    .is-side .system-cheats__row--field .system-cheats__controls {
         flex: 1;
-    }
-    /* A command too long for that fades out before it. */
-    .is-side .system-cheats__row:hover .account-row__name,
-    .is-side .system-cheats__row:focus-within .account-row__name,
-    .is-side .is-waiting .account-row__name {
-        -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 88px), transparent calc(100% - 68px));
-        mask-image: linear-gradient(90deg, #000 calc(100% - 88px), transparent calc(100% - 68px));
-    }
-    /* On the Cheats page a list command's Autostart shares the name's room the same way; the row's few words take that
-       place while they show, and a failure stays, so it goes under both. */
-    .cheats-rows .system-cheats__row--value .auto-start {
-        grid-area: 1 / 1;
-        align-self: end;
-        justify-self: end;
-        height: 24px;
-        margin: 0 -8px -3px 0;
-    }
-    .cheats-rows .system-cheats__row--value .said--done ~ .auto-start,
-    .cheats-rows .system-cheats__row--value .said--refused ~ .auto-start {
-        opacity: 0;
-        pointer-events: none;
     }
 }
 
+.auto-start,
 .cheat-pin {
-    position: relative; /* over the command fading out before it, which is masked and would take its presses */
+    position: relative; /* over a long name's end, which fades out before them */
+    z-index: 2;
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 28px;
+    width: 30px;
     height: 28px;
-    margin-right: -8px;
     padding: 0;
     border: 0;
     border-radius: 999px;
@@ -414,53 +484,64 @@
         color var(--dur-hover) var(--ease-soft),
         background-color var(--dur-hover) var(--ease-soft);
 }
+.auto-start svg,
 .cheat-pin svg {
     width: 17px;
     height: 17px;
 }
+.auto-start svg {
+    width: 18px;
+    height: 18px;
+}
+.system-cheats__row:hover .auto-start,
+.system-cheats__row:focus-within .auto-start,
 .system-cheats__row:hover .cheat-pin,
 .system-cheats__row:focus-within .cheat-pin,
+.auto-start.is-auto,
 .cheat-pin.is-pinned {
     opacity: 1;
 }
+.auto-start:hover:not(:disabled),
 .cheat-pin:hover {
     background: var(--c-panel-dim);
     color: var(--c-text-main);
 }
+.auto-start.is-auto,
+.auto-start.is-auto:hover:not(:disabled),
 .cheat-pin.is-pinned {
     color: var(--c-accent);
 }
 .cheat-pin.is-pinned .icon-pin__body {
     fill: currentColor;
 }
+.auto-start:active:not(:disabled),
 .cheat-pin:active {
     transform: scale(0.92);
 }
+.auto-start:focus-visible,
 .cheat-pin:focus-visible {
     outline: 2px solid var(--c-accent);
-    outline-offset: 1px;
+    outline-offset: -1px;
 }
-/* It takes presses well past its picture, up to Autostart's room and the controls', never over them. */
+/* They take presses well past their pictures, up to each other's room and the controls', never over them. */
 @media (hover: hover) and (min-width: 601px) {
+    .auto-start::before,
     .cheat-pin::before {
         content: "";
         position: absolute;
-        inset: -6px -5px;
+        inset: -4px -4px -4px -2px;
     }
-    /* Pressed it shrinks; its room doesn't, or a press at the edge would miss. */
+    .auto-start::before {
+        inset: -4px 2px -4px -6px;
+    }
+    /* Pressed they shrink; their room doesn't, or a press at the edge would miss. */
+    .auto-start:active::before,
     .cheat-pin:active::before {
         transform: scale(1.09);
     }
-    .is-side .cheat-pin::before {
-        inset: -10px -4px -2px;
-    }
-    /* The name with its arrow goes over that room: it opens the cheat's settings. */
-    .system-cheats__row .row-opener .account-row__bonus {
-        z-index: 1;
-    }
 }
 /* On a touch screen, and in a window as narrow as a phone, both wait behind the row's "…" on a second line (has-more,
-   tabbed-list.css), the pin with its word; an Autostart that waits for its cheat stands there all the time. */
+   tabbed-list.css), each with its word; an Autostart that waits for its cheat stands there all the time. */
 @media (hover: none), (max-width: 600px) {
     .account-row.system-cheats__row {
         column-gap: 8px;
@@ -494,11 +575,13 @@
     .auto-start {
         margin-left: -12px;
     }
+    .auto-start,
     .cheat-pin {
         gap: 7px;
         font-size: var(--size-small);
         font-weight: 500;
     }
+    .auto-start::after,
     .cheat-pin::after {
         content: attr(data-word);
     }

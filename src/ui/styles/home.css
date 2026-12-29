@@ -225,7 +225,7 @@
     color: var(--c-text-faint);
 }
 
-/* ---- A cheat: a page's cheat row (system-cheats.css), small, its command under its name. ---- */
+/* ---- A cheat: a page's cheat row (system-cheats.css), small, what it does under its name. ---- */
 /* The first line is as high as two lines of a name and its command, so the switches of a line of rows stand level. */
 .home-list .account-row.my-cheat {
     --row-line: 58px;
@@ -317,73 +317,100 @@
     grid-column: 1;
     margin-top: -1.35em;
 }
-/* Autostart, and Pinned's pin after it, come up at the end of the command's line, which fades out before them. */
-.home-list .my-cheat .auto-start,
-.home-list .my-cheat .cheat-pin {
-    grid-area: 1 / 1;
-    align-self: end;
-    justify-self: end;
-    height: 24px;
-    margin: 0 -4px -3px 0;
+/* A cheat with words keeps them in sight; what a press said has a line of its own under them. */
+.home-list .my-cheat.has-words > .account-row__info {
+    align-self: start;
+    padding: 10px 0 6px; /* its name stands level with a name over a command */
 }
-.home-pinned .my-cheat .auto-start {
-    margin-right: 22px;
+.home-list .my-cheat.has-words > .account-row__info .account-row__name,
+.home-list .my-cheat.has-words > .account-row__info .account-row__note {
+    font-size: var(--size-small);
+    line-height: 1.35;
+    visibility: visible;
 }
-.home-pinned .my-cheat .cheat-pin {
-    width: 24px;
+.home-list .my-cheat.has-words .system-cheats__said {
+    grid-area: 2 / 1;
+    margin-top: 2px;
 }
+/* The pin and Autostart stand before the switch, on its line. The pin is only in Pinned, where every row has one, so it
+   shows only when asked for; Autostart is right beside the switch and stays once it is on. The words fade out before the
+   ones in sight. */
 @media (hover: hover) and (min-width: 601px) {
     .home-list .my-cheat {
-        --row-tools: 88px;
+        --tools: -16px;
     }
-    .home-pinned .my-cheat {
-        --row-tools: 114px;
+    .home-list .my-cheat.has-auto,
+    .home-active .my-cheat:hover,
+    .home-active .my-cheat:focus-within {
+        --tools: 30px;
     }
-    /* The pin takes presses from Autostart's last letter to the switch, and up beside the name. Autostart's own room ends
-       there, its hover fill where it always did. */
-    .home-pinned .my-cheat .auto-start {
-        margin-right: 27px;
-        padding-right: 3px;
+    .home-pinned .my-cheat:hover,
+    .home-pinned .my-cheat:focus-within {
+        --tools: 60px;
     }
-    .home-pinned .my-cheat .auto-start:hover:not(:disabled) {
-        box-shadow: 5px 0 0 var(--c-panel-dim);
+    .home-list .my-cheat .auto-start,
+    .home-list .my-cheat .cheat-pin {
+        position: absolute;
+        grid-area: auto;
+        top: calc(3px + var(--row-line) / 2 - 14px);
+        right: calc(var(--row-pad) + 38px + 6px);
     }
-    .home-pinned .my-cheat .cheat-pin::before {
-        inset: -14px -6px 0;
+    .home-list .my-cheat.has-run .auto-start {
+        right: calc(var(--row-pad) + 56px + 6px);
     }
-    .home-pinned .my-cheat.is-said .cheat-pin::before {
-        inset: -1px -6px -13px;
+    .home-list .my-cheat .cheat-pin {
+        right: calc(var(--row-pad) + 38px + 36px);
     }
-    /* A field under the words keeps its whole height. */
-    .home-pinned .my-cheat .system-cheats__value {
-        position: relative;
+    .home-list .my-cheat.has-run .cheat-pin {
+        right: calc(var(--row-pad) + 56px + 36px);
     }
-    /* The row's pin is how it's unpinned, so it shows like any other pin, only when asked for. */
+    /* What a press said stands in the command's place, as wide as the column: meanwhile they stand on the name's line. */
+    .home-list .my-cheat.is-said:not(.has-words) .auto-start,
+    .home-list .my-cheat.is-said:not(.has-words) .cheat-pin {
+        top: 5px;
+    }
+    .home-list .my-cheat .auto-start::before {
+        inset: -4px -4px -4px 0;
+    }
+    .home-list .my-cheat .cheat-pin::before {
+        inset: -4px 0 -4px -6px;
+    }
     .home-pinned .my-cheat:not(:hover):not(:focus-within) .cheat-pin.is-pinned {
         opacity: 0;
     }
-    .home-list .my-cheat:hover > .account-row__info .account-row__name,
-    .home-list .my-cheat:focus-within > .account-row__info .account-row__name,
-    .home-list .my-cheat.is-waiting > .account-row__info .account-row__name,
-    .home-list .my-cheat.is-said:hover > .account-row__info .account-row__titles,
-    .home-list .my-cheat.is-said:focus-within > .account-row__info .account-row__titles {
-        -webkit-mask-image: linear-gradient(
-            90deg,
-            #000 calc(100% - var(--row-tools) - 20px),
-            transparent calc(100% - var(--row-tools))
-        );
-        mask-image: linear-gradient(
-            90deg,
-            #000 calc(100% - var(--row-tools) - 20px),
-            transparent calc(100% - var(--row-tools))
-        );
+    /* A name takes a second line before it reaches Autostart, whether it is in sight or not, so it is always whole at rest. */
+    .home-list .my-cheat > .account-row__info .account-row__titles,
+    .home-list .my-cheat > .account-row__info .account-row__name {
+        display: block;
     }
-    /* While a press's answer stands there, they come up at the end of the name's line. */
-    .home-list .my-cheat.is-said .auto-start,
-    .home-list .my-cheat.is-said .cheat-pin {
-        align-self: start;
-        margin-top: -2px;
-        margin-bottom: 0;
+    .home-list .my-cheat > .account-row__info .account-row__titles::before {
+        content: "";
+        float: right;
+        width: 30px;
+        height: 21px;
+    }
+    .home-list .my-cheat > .account-row__info .account-row__titles {
+        --name-fade: linear-gradient(
+            90deg,
+            #000 calc(100% - var(--tools) - 16px),
+            transparent calc(100% - var(--tools))
+        );
+        -webkit-mask-image: var(--name-fade), linear-gradient(#000, #000);
+        -webkit-mask-position:
+            0 0,
+            0 39px;
+        -webkit-mask-size:
+            100% 39px,
+            100% 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-image: var(--name-fade), linear-gradient(#000, #000);
+        mask-position:
+            0 0,
+            0 39px;
+        mask-size:
+            100% 39px,
+            100% 100%;
+        mask-repeat: no-repeat;
     }
 }
 

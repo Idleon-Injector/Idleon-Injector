@@ -17,11 +17,15 @@
 .region-row {
     --row-least: 73px;
 }
-.region-row .picture-row__name {
+/* And the longest class name (Journeyman) on one line. */
+.region-row .picture-row__name,
+.talent-row .picture-row__name {
     font-size: 0.8125rem;
     letter-spacing: -0.02em;
 }
-.account-page-toolbar > .picture-row {
+/* Two of them, a character and its talent page, are one block there. */
+.account-page-toolbar > .picture-row,
+.account-page-toolbar > .picture-rows {
     flex: 1 1 100%;
     margin: 0 calc(-1 * var(--row-pad));
     max-width: calc(100% + 2 * var(--row-pad));

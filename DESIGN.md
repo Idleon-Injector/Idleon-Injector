@@ -33,8 +33,8 @@ when the pointer or the keyboard is on its row.
   title and brighter to the right, gone where the list starts; elsewhere a weak light in the colour of the page's picture.
   Both only at the top, never behind the list. Small words over a landscape are a shade lighter so they keep 4.5:1.
 - **A weak light, never a glow:** no coloured edges, no shadows on what lies in the page.
-- **Normal letters.** No capitals, no wide spacing, no code font except for a cheat's command and a setting's key. A cheat's
-  command always stands under its name.
+- **Normal letters.** No capitals, no wide spacing, no code font except for a cheat's command and a setting's key. What a
+  cheat does stands under its name; its command stands in its details (Cheat words, below).
 - **Colour means something:** lavender for on and where you are, red and amber for real failures and warnings, a name's own
   colour (a tier, a liquid). Waiting, connecting and "not there yet" are grey.
 
@@ -184,8 +184,8 @@ The icons are original drawings in one language: lines and dots. They follow fiv
 - three weights: marks you act on are 2.4 (check, undo, close, minus, plus, the search handle); outlines are 2.0 (the
   lens, the slider lines and knobs); the warning mark is 2.8.
 
-The WebUI has fourteen icons: the eight below from the concept board, and six drawn after it in the same rules
-(chevron, star, copy, arrow, pin, key rows). Everywhere else it uses words, or nothing:
+The WebUI has fifteen icons: the eight below from the concept board, and seven drawn after it in the same rules
+(chevron, star, copy, arrow, pin, autostart, key rows). Everywhere else it uses words, or nothing:
 
 - a button that only had an icon has a word now (Edit, Watch, Keys, Refresh, Remove);
 - Keys shows only its key rows now, its list as the hover label (Lumi, 2026-12-11, #411: Support took the word);
@@ -211,22 +211,23 @@ Each icon is drawn on a 24 × 24 grid and shown at 16 or 20 px. Every icon goes 
 
 The drawings:
 
-| Icon     | What it is                                                                                                 | Drawing                                                                                                                                                                                                                                                                                                                                                              |
-| -------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| check    | a soft tick                                                                                                | `<path d="M5.5 12.6 8.7 15.8Q9.7 16.8 10.6 15.7L18.5 7.4" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                      |
-| undo     | one U-bend ending in a rounded tip                                                                         | `<path d="M10 16.5H14a4.5 4.5 0 0 0 0-9H7.6" stroke-width="2.4"/><path d="M3.9 7.5 7.6 5V10Z" fill="currentColor" stroke-width="1.4"/>`                                                                                                                                                                                                                              |
-| settings | two sliders with round knobs                                                                               | `<path d="M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9"/><circle cx="9.4" cy="8" r="2.6"/><circle cx="15" cy="16" r="2.6"/>`                                                                                                                                                                                                                                           |
-| warning  | a bare bar and dot                                                                                         | `<path d="M12 5.5v8.6" stroke-width="2.8"/><circle cx="12" cy="18.4" r="1.75" fill="currentColor" stroke="none"/>`                                                                                                                                                                                                                                                   |
-| search   | a lens with a short handle                                                                                 | `<circle cx="10.6" cy="10.6" r="5.2"/><path d="M14.6 14.6 17.8 17.8" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                           |
-| close    | a small X                                                                                                  | `<path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                                          |
-| minus    | a short stroke                                                                                             | `<path d="M7.5 12h9" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                                                           |
-| plus     | short strokes                                                                                              | `<path d="M12 7.5v9M7.5 12h9" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                                                  |
-| chevron  | one soft bend, for a group that opens and closes; drawn pointing down and rotated for the other directions | `<path d="M7.5 10 10.6 13.1Q12 14.5 13.4 13.1L16.5 10" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                         |
-| star     | the favourite: five soft, rounded points; an outline, filled (`fill: currentColor`) when it is a favourite | `<path d="M12.79 6.31L13.88 8.72Q14.29 9.63 15.29 9.74L17.91 10.04Q19.8 10.25 18.4 11.53L16.45 13.31Q15.71 13.99 15.91 14.97L16.44 17.56Q16.82 19.42 15.17 18.48L12.87 17.18Q12 16.68 11.13 17.18L8.83 18.48Q7.18 19.42 7.56 17.56L8.09 14.97Q8.29 13.99 7.55 13.31L5.6 11.53Q4.2 10.25 6.09 10.04L8.71 9.74Q9.71 9.63 10.12 8.72L11.21 6.31Q12 4.58 12.79 6.31Z"/>` |
-| copy     | a sheet over the corner of another                                                                         | `<rect x="9.5" y="9.5" width="9" height="9" rx="2.2"/><path d="M6 14.5V8a2 2 0 0 1 2-2h6.5"/>`                                                                                                                                                                                                                                                                       |
-| arrow    | goes to another place (a system's page to its automation page)                                             | `<path d="M7 12h10M13 8l4 4-4 4" stroke-width="2.2"/>`                                                                                                                                                                                                                                                                                                               |
-| pin      | a push pin: a cap, a soft body and the needle; the body fills when the cheat is pinned                     | `<path d="M8.8 4.5h6.4"/><path d="M10.3 4.5h3.4v4.4q0 1.1.8 1.9l1.9 1.9q.9 1-.4 1.1H8q-1.3-.1-.4-1.1l1.9-1.9q.8-.8.8-1.9z"/><path d="M12 13.8v5.7"/>`                                                                                                                                                                                                                |
-| key rows | Keys: four keys over three, staggered, above a short space bar; the warning mark's dot and bar             | `<circle cx="4" cy="6.6" r="1.75"/><circle cx="9.33" cy="6.6" r="1.75"/><circle cx="14.67" cy="6.6" r="1.75"/><circle cx="20" cy="6.6" r="1.75"/><circle cx="6.67" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="17.33" cy="12" r="1.75"/><path d="M7.5 17.6h9" stroke-width="2.8"/>`, the dots `fill="currentColor" stroke="none"`                |
+| Icon      | What it is                                                                                                 | Drawing                                                                                                                                                                                                                                                                                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| check     | a soft tick                                                                                                | `<path d="M5.5 12.6 8.7 15.8Q9.7 16.8 10.6 15.7L18.5 7.4" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                      |
+| undo      | one U-bend ending in a rounded tip                                                                         | `<path d="M10 16.5H14a4.5 4.5 0 0 0 0-9H7.6" stroke-width="2.4"/><path d="M3.9 7.5 7.6 5V10Z" fill="currentColor" stroke-width="1.4"/>`                                                                                                                                                                                                                              |
+| settings  | two sliders with round knobs                                                                               | `<path d="M4.5 8h2.3M12 8h7.5M4.5 16h7.9M17.6 16h1.9"/><circle cx="9.4" cy="8" r="2.6"/><circle cx="15" cy="16" r="2.6"/>`                                                                                                                                                                                                                                           |
+| warning   | a bare bar and dot                                                                                         | `<path d="M12 5.5v8.6" stroke-width="2.8"/><circle cx="12" cy="18.4" r="1.75" fill="currentColor" stroke="none"/>`                                                                                                                                                                                                                                                   |
+| search    | a lens with a short handle                                                                                 | `<circle cx="10.6" cy="10.6" r="5.2"/><path d="M14.6 14.6 17.8 17.8" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                           |
+| close     | a small X                                                                                                  | `<path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                                          |
+| minus     | a short stroke                                                                                             | `<path d="M7.5 12h9" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                                                           |
+| plus      | short strokes                                                                                              | `<path d="M12 7.5v9M7.5 12h9" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                                                  |
+| chevron   | one soft bend, for a group that opens and closes; drawn pointing down and rotated for the other directions | `<path d="M7.5 10 10.6 13.1Q12 14.5 13.4 13.1L16.5 10" stroke-width="2.4"/>`                                                                                                                                                                                                                                                                                         |
+| star      | the favourite: five soft, rounded points; an outline, filled (`fill: currentColor`) when it is a favourite | `<path d="M12.79 6.31L13.88 8.72Q14.29 9.63 15.29 9.74L17.91 10.04Q19.8 10.25 18.4 11.53L16.45 13.31Q15.71 13.99 15.91 14.97L16.44 17.56Q16.82 19.42 15.17 18.48L12.87 17.18Q12 16.68 11.13 17.18L8.83 18.48Q7.18 19.42 7.56 17.56L8.09 14.97Q8.29 13.99 7.55 13.31L5.6 11.53Q4.2 10.25 6.09 10.04L8.71 9.74Q9.71 9.63 10.12 8.72L11.21 6.31Q12 4.58 12.79 6.31Z"/>` |
+| copy      | a sheet over the corner of another                                                                         | `<rect x="9.5" y="9.5" width="9" height="9" rx="2.2"/><path d="M6 14.5V8a2 2 0 0 1 2-2h6.5"/>`                                                                                                                                                                                                                                                                       |
+| arrow     | goes to another place (a system's page to its automation page)                                             | `<path d="M7 12h10M13 8l4 4-4 4" stroke-width="2.2"/>`                                                                                                                                                                                                                                                                                                               |
+| pin       | a push pin: a cap, a soft body and the needle; the body fills when the cheat is pinned                     | `<path d="M8.8 4.5h6.4"/><path d="M10.3 4.5h3.4v4.4q0 1.1.8 1.9l1.9 1.9q.9 1-.4 1.1H8q-1.3-.1-.4-1.1l1.9-1.9q.8-.8.8-1.9z"/><path d="M12 13.8v5.7"/>`                                                                                                                                                                                                                |
+| autostart | an open ring and the short bar that starts it: the cheat turns on at every start                           | `<path d="M12 4v6.6" stroke-width="2.4"/><path d="M7.2 7a7.2 7.2 0 1 0 9.6 0"/>`                                                                                                                                                                                                                                                                                     |
+| key rows  | Keys: four keys over three, staggered, above a short space bar; the warning mark's dot and bar             | `<circle cx="4" cy="6.6" r="1.75"/><circle cx="9.33" cy="6.6" r="1.75"/><circle cx="14.67" cy="6.6" r="1.75"/><circle cx="20" cy="6.6" r="1.75"/><circle cx="6.67" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="17.33" cy="12" r="1.75"/><path d="M7.5 17.6h9" stroke-width="2.8"/>`, the dots `fill="currentColor" stroke="none"`                |
 
 **What a cheat does** (3.1) has eighteen drawings in the systems' thinner line (1.7), one for each meaning, in `icons.js`:
 Drop (into a tray), Add (a plus), More (a rising line), Faster (two bends), Sure (a target), No limit (a lying eight), Free
@@ -333,20 +334,23 @@ game's.
   picture or an icon: the name tells them apart, in the game's top bar on hover. "Drop Copper Ore" shows the ore. The same
   on Home, in search and in the bar (`menu/cheatPictures.js`). An automation has its page's picture, or its own
   (`menu/automations.js`). Until the game gives a picture, a line icon holds its room. _test (cheat-pictures)_
-- **Every cheat row has a pin and Autostart** (a page's cheats panel, the Cheats area, Home; its Cheats have no pin):
-  their rooms are always kept before the controls, and they show while the row is pointed at or has keyboard focus, so
-  nothing moves. On a touch screen both wait behind the row's "…". The pin takes presses in at least 36 px each way,
-  up to Autostart's room and the switch's, though its picture is 17. _test (home-lists)_
-    - **Autostart** is a drawn box with its word: ticked in lavender, the cheat turns on each time the injector starts.
-      It is the config file's startup list. A cheat that starts by itself but is off now keeps its Autostart in sight. A
-      cheat with a value starts with the one in its field. A dangerous cheat isn't offered it, but one already in the
-      list can be taken out. Beside a page it stands at the end of the command's line, and a long command fades out
-      before it. Autostart and the pin stand on one straight line down the list: a switch, Run and a field under the
-      words all leave them the same room. A save that fails says "Couldn't save. Try again." on the row.
+- **Every cheat row has Autostart and a pin beside its switch** (Lumi, 2026-12-29; a page's cheats panel, the Cheats area,
+  Home; its Cheats have no pin): two quiet signs on the name's line, each with its hover label ("Autostart: on at every
+  start", "Pin to Home and the game bar"). Their rooms are always kept and they show while the row is pointed at or has
+  keyboard focus, so nothing moves; one that is on stays in sight, in lavender. A name too long for the ones in sight
+  fades out before them. On a touch screen both wait behind the row's "…", with their words. The pin takes presses in at
+  least 36 px each way, up to Autostart's room and the switch's, though its picture is 17. _test (home-lists, autostart)_
+    - **Autostart:** the cheat turns on each time the injector starts. It is the config file's startup list. On a touch
+      screen a cheat that starts by itself but is off now keeps its Autostart in sight. A cheat with a value starts with
+      the one in its field. A dangerous cheat isn't offered it, but one already in the list can be taken out. Beside a page
+      both stand on one straight line down the list: a switch, Run and a field under the words all leave them the same
+      room. A save that fails says "Couldn't save. Try again." on the row.
     - **The pin** stays, lavender and filled, once pinned (`injectorConfig.pinnedCheats` in the config file, so the in-game
-      menu and a browser show the same ones). One that can't be saved goes back and says so on its row.
-    - **What a press said** stands after the command on its own line, so the row keeps its height; beside a page and on a
-      phone it goes under it.
+      menu and a browser show the same ones). One that can't be saved goes back and says so on its row. In Home's Pinned,
+      where every row has one, it shows only when asked for, before Autostart, which stays right beside the switch.
+    - **What a press said** stands after the command on its own line, so the row keeps its height; beside a page, on a
+      phone and at a cheat with words it goes under them. On Home it takes the command's place, and the two signs stand on
+      the name's line meanwhile.
 - **The icon rail** (the folded sidebar and a phone) is the same column of pictures without the words, each name its hover
   label. Nothing is grouped by lines there but Automation. In a low window it has room for few of them: the current
   place stands in their middle, and the one on top is always whole.
@@ -683,8 +687,9 @@ number of several, everything at once), `components/PressLevels.js` (a whole pag
 - **The page's cheats keep one place,** whatever is pressed: the right side measures the page's things ahead and keeps the
   room of the tallest: a little over half the window, or, where they need more, all the cheats leave free. A taller one
   scrolls in that room. _test (press-side)_
-- **A cheat's row beside a page** has its name, its command and its switch on the column's lines; the ground of the one
-  pointed at reaches 14 px past them on both sides. Autostart and the pin share the command's line, before the switch.
+- **A cheat's row beside a page** has its name and its switch on one line and what it does under both, as wide as the
+  column; the ground of the one pointed at reaches 14 px past them on both sides. Autostart and the pin stand before the
+  switch, on the name's line; nothing stands under the words, so the rows lie 60 px apart.
 - **A cheat opened there keeps those lines** (2026-12-26): the arrow back, the names, the fields and the switch, which
   stays in its column. It stands in the cheats' place while all of it fits under what is over them, else it takes the
   whole side from the top, and what stood there is back once it closes. Pressing another thing on the page shows that
@@ -833,6 +838,13 @@ the automation's own switch in the same place on all of them. What an automation
     - One or two things need no "Choose": the circle in the picture's corner does it (What you press shows on the right).
     - Not on the Overview, whose rows have their switch, nor where there is no Enable all (Gem shop, Outposts, Pets, Daily
       Gifts); there the pictures have no circle either. _test (automation-turn-on, tile-circle)_
+- **Talents shows its ticks at rest** (Lumi, 2026-12-29: ticks and "40 / 125" under each talent), on every tile, for a
+  finger too: they are what its page is for. Its buttons say Tick all and Tick none (`usePicksBulk`'s `labels`), its row
+  starts with "All talents", and over each talent page stand its points left and what they go into ("430 points left for
+  6 ticked talents"). A tick belongs to one
+  character, and every character can be ticked without playing it: the picker opens on the one in play and stays where
+  the player puts it. Points show only for the one in play, as nobody knows the others'; those say "3 ticked". "All
+  characters" shows how many each has ticked, and there both buttons are for everyone. _test (automation-talents-page)_
 - **Only an automation's own switch starts it** (Lumi, 2026-12-27: items clicked on to try them had Shops buying; before,
   picking one turned it on, #412): on its page, "Turn on", the Overview, Home, a pin in the game's bar. Picking never does,
   in no way of picking, and never puts it in the startup cheats. While it is off its line says so: "Off. 5 picked, turn it
@@ -966,15 +978,15 @@ Every cheat that isn't on a system's page, in the same pieces (`views/Cheats.js`
 
 - **Nine groups, nine tabs in one row** at the table measure (60rem), Dangerous last. On a wide window the rows run in two
   columns, and in three where a list has 94rem (1920 px), so a tab is seen whole.
-- **A row is the cheats panel's row** (`CheatRow`): the short name, the command small under it, then its field and its
-  switch or Run, which end as far from the list's right edge as the names start from its left. Every row is 56 px high.
-  A field stands on the row's own line where it fits, under the name on a phone.
+- **A row is the cheats panel's row** (`CheatRow`): the short name, what it does (or its command) small under it, then its
+  field and its switch or Run, which end as far from the list's right edge as the names start from its left. Every row is
+  56 px high, a little more with words. A field stands on the row's own line where it fits, under the name on a phone.
 - **A row's arrow is right beside its switch or Run,** as in the cheats panel.
 - **The switch alone says on or off:** no "On" beside it. Screen readers get the switch's state.
 - **A field's hint starts with a capital** ("Amount"), here and in the cheats panels. A field for a number refuses anything
   else before it is sent ("Needs a number", "Not a number.", "0 or more.").
-- **What a press did is said beside the command** (under it on a phone), a switch's failure too, so nothing in the row
-  moves.
+- **What a press did is said beside the command** (under it on a phone, and under a cheat's words), a switch's failure too, so
+  nothing in the row moves.
 - **Dangerous starts with its warning as one plain amber line.** Its commands ask "Click again", and another tab
   drops the question.
 - **No Quick access:** no favorites, no recents, no stars (Lumi). Cheats that are on, pinned or set to start are on Home.
@@ -1128,6 +1140,21 @@ and Wardrobe and the three Clickers stay sidebar entries.
   dial for the Upgrade Vault, a card in front of another for Cards, a gift box for Bundles, a chest with its clasp for
   Storage, a board with two ticks for the Task Board and a torn ticket for the Event Shop.
 
+### Cheat words (Lumi, 2026-12-29: the line always in sight, picked over a hover label)
+
+- **A cheat says what it does in one short line under its name,** the same in a page's panel, the Cheats area and on Home.
+  `menu/cheatWords.js` is the only place the words stand. A cheat whose world isn't written keeps its command there.
+- **The line is what the code does,** checked in the hook and in the game, never taken from an old description. Plain
+  words, one line beside a page at 960 px where it can be, no number that comes from a setting.
+- **A second line only when something stays** after the cheat is off ("This stays in your save."), a tone brighter, and only
+  where the code writes it to the save.
+- **The name opens the rest:** the words in full, how the game does it without the cheat, how strong it is where that
+  can be set, and the command last. Beside a page it takes the list's place, as a cheat's strength does.
+- **The searches find a cheat by its command and by its words.** The menu's search doesn't show the words, and lists what
+  it found by them alone under In descriptions.
+- **A world is written whole.** The test has the list of worlds still to write, which only gets shorter: World 3 is done.
+  _test (cheat-words)_
+
 ### Settings, and how strong a cheat is (decided 2026-12-22)
 
 - **Settings is one page** (`views/Config.js`), only for the injector itself: The game, Phone, then what is seldom touched
@@ -1137,7 +1164,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
   cheats list's place, with Back and the cheat's switch on top; on a phone it takes the page's place; in the Cheats
   area and on Home it opens over the page, at its row, where a press
   elsewhere saves what was typed and closes it; a value that isn't saved keeps it open and says why. A row with no arrow
-  has nothing to set.
+  has nothing to set and no words yet.
 - **Its values are plain words** ("5× faster", "Free", "Normal"), all in `config/strengthWords.js`: a name of up to four
   words, and one line only where the name can't say it. A test fails for a setting without words, or a reason to have
   none. Each stands in the menu's own field with its − and + (2026-12-26: as bare words nobody saw they can be changed),

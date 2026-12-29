@@ -35,6 +35,22 @@ function draws(now) {
 export const minimized = () =>
     window.outerHeight > 0 && window.outerHeight < 60 && window.innerHeight > window.outerHeight;
 
+// The Steam game's own title bar fades a little brighter and darker without end, and each step of that redraws the whole
+// window, skipped pictures or not. Paused, not taken off: without the fade's see-through look its layer is solid white.
+let barStill = null; // the style that holds it, while the limit is on
+
+function holdBar(on) {
+    if (on === !!barStill) return;
+    if (on) {
+        barStill = document.createElement("style");
+        barStill.textContent = ".menuTopper { animation-play-state: paused !important; }";
+        document.head.append(barStill);
+    } else {
+        barStill.remove();
+        barStill = null;
+    }
+}
+
 let skipping = false;
 let kept = null; // the stage and its renderer, set aside for a refresh that doesn't draw
 
@@ -48,6 +64,7 @@ defineHook(
     },
     // `time` is the browser's own time of the refresh, the same distance apart each time however late the game gets it.
     (callOriginal, time = performance.now()) => {
+        holdBar(!!cheatConfig.fpsLimit);
         const resting = cheatConfig.restMinimized && minimized();
         skipping = resting ? time - drawn < RESTING_MS : cheatConfig.fpsLimit && !draws(time);
         if (!skipping) drawn = time;

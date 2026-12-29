@@ -3,6 +3,7 @@
 // entry in it; one that starts by itself but is off now stays in sight; a dangerous cheat isn't offered it, but can be
 // taken out; and a save that fails is said on its row.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { importRepo, loadUi, until } from "./known-bugs/index.mjs";
 import { createFakeApi } from "./page-shots/fake-api.mjs";
@@ -60,6 +61,27 @@ test("Autostart on and off changes only that cheat's entry in the file's startup
     await until(async () => !(await startup()).includes(ON), "it to be taken out");
     assert.deepEqual((await startup()).sort(), ["multiply damage 3", "w1 anvil"]);
     assert.equal(isOn(row), false);
+});
+
+test("Autostart is a sign with its words as a hover label, before the pin; what is on is marked on the row", async () => {
+    await hold(ON);
+    const row = rowFor(ON);
+    const [auto, pin] = [autoOf(row), find(row, (node) => /\bcheat-pin\b/.test(classOf(node)))[0]];
+    assert.equal(text(auto), "", "a sign, no word: a touch screen shows its data-word");
+    assert.equal(auto.attributes["data-word"], "Autostart");
+    assert.equal(auto.attributes["aria-label"], `Autostart ${ON}`);
+    assert.equal(auto.attributes["aria-pressed"], "true");
+    assert.equal(pin.attributes["aria-label"], `Pin ${ON} to Home and the game bar`);
+    assert.match(classOf(row), /\bhas-auto\b/, "a long name ends before a sign that stays in sight");
+    assert.doesNotMatch(classOf(rowFor(OFF)), /\bhas-(auto|pin)\b/);
+    const order = find(row, (node) => node === auto || node === pin || node.attributes?.role === "switch");
+    assert.deepEqual(order.slice(0, 2), [auto, pin]);
+    const css = await readFile(new URL("../src/ui/styles/system-cheats.css", import.meta.url), "utf8");
+    assert.match(
+        css,
+        /\.auto-start\.is-auto,\n\.cheat-pin\.is-pinned \{\s+opacity: 1;/,
+        "on: in sight without pointing"
+    );
 });
 
 test("one that starts by itself but is off now says so in sight; one that is on, or off for good, doesn't", async () => {

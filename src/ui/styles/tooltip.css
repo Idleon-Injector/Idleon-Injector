@@ -15,6 +15,7 @@
     font-weight: 500;
     line-height: 1.4;
     white-space: pre-wrap;
+    width: max-content; /* near the window's right edge too, where it would wrap for the room left of it */
     max-width: 300px;
     text-align: left;
     box-shadow: 0 6px 16px var(--c-black-40);

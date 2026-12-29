@@ -1,9 +1,9 @@
 /**
  * The Cheats area: every cheat that isn't on a system's own page, in the page's own pieces. Its groups are the tabs
- * of one list (`TabbedList`), each row the one a page's cheats panel has (`CheatRow`): the cheat's short name with its
- * command small under it, then its value field and its switch or Run; how strong it is opens at the row, over the page. The top
- * bar searches this page like any other. Dangerous comes last, says what it can do, and its
- * commands ask "Click again" before they run.
+ * of one list (`TabbedList`), each row the one a page's cheats panel has (`CheatRow`): the cheat's short name with
+ * what it does small under it (its command until its words are written, menu/cheatWords.js), then its value field and its
+ * switch or Run; its details open at the row, over the page. The top bar searches this page like any other. Dangerous
+ * comes last, says what it can do, and its commands ask "Click again" before they run.
  */
 
 import van from "../../vendor/van-1.6.0.js";

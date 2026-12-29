@@ -127,6 +127,8 @@ export const configDescriptions = {
         "Automation: the crop Farming grows on every plot it uses once every crop has the GMO goal, by its number (229 is the last Glassy crop). null or a negative number leaves the plots as they are.",
     "cheatConfig.automation.outposts":
         'Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
+    "cheatConfig.automation.talents":
+        "Automation: the talents each character's free points go into, { id: \"its name\", talents: [0, 8] } per character; the numbers are the game's own for its talents.",
     "cheatConfig.godlike.respawn": "Mob respawn time (lower is faster)",
     "cheatConfig.minigame.fishing.skipWhale":
         "Fishing: the fish aimbot skips the whale (turn off for megalodon farming)",

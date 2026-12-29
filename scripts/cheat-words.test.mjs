@@ -1,0 +1,107 @@
+// What a cheat does, under its name (menu/cheatWords.js): a cheat of a written world can't be without its line, a line can't
+// be for a cheat that isn't there, and it stays short.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { captureLogger, importRepo, loadUi, until } from "./known-bugs/index.mjs";
+import { createFakeApi } from "./page-shots/fake-api.mjs";
+import { byClass, elements, text } from "./page-standards/checks.mjs";
+
+const { CHEAT_WORDS, cheatWordsOf } = await importRepo("src/ui/menu/cheatWords.js");
+const { router } = await createFakeApi();
+const { store } = await loadUi(router);
+globalThis.CSS = { escape: (s) => s };
+await store.loadCheats();
+const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
+const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
+
+/** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
+const NOT_WRITTEN = ["account", "classes", "1", "2", "4", "5", "6", "7"];
+// One line beside a page at 960 px holds about 46 letters; two are the most.
+const LONGEST = 56;
+
+const worldOf = (key) => key.split(":")[0];
+const missing = (world) =>
+    Object.entries(PAGE_CHEATS)
+        .filter(([key]) => worldOf(key) === world)
+        .flatMap(([, rows]) => rows.map((row) => row.cheat).filter((cheat) => !cheatWordsOf(cheat)));
+
+test("every cheat of a written world says what it does", () => {
+    for (const world of new Set(Object.keys(PAGE_CHEATS).map(worldOf)))
+        if (!NOT_WRITTEN.includes(world))
+            assert.deepEqual(missing(world), [], `write their lines in src/ui/menu/cheatWords.js (world ${world})`);
+});
+
+test("a world with all its lines is off the list of those still to write", () => {
+    for (const world of NOT_WRITTEN)
+        assert.ok(missing(world).length, `every cheat of ${world} has its line: take it off NOT_WRITTEN`);
+});
+
+test("every line is for a cheat that exists", () => {
+    const cheats = new Set(store.data.cheats.map((cheat) => cheat.value));
+    assert.deepEqual(
+        Object.keys(CHEAT_WORDS).filter((command) => !cheats.has(command)),
+        []
+    );
+});
+
+test("a line is one short plain sentence or two", () => {
+    for (const [command, { line, stays = "", more = [] }] of Object.entries(CHEAT_WORDS)) {
+        assert.ok(line, `${command} has no line`);
+        for (const each of [line, stays])
+            assert.ok(each.length <= LONGEST, `${command}: ${each.length} letters, ${LONGEST} at most: "${each}"`);
+        for (const each of [line, ...(stays ? [stays] : []), ...more]) {
+            assert.match(each, /^[A-Z].*[.]$/, `${command}: "${each}"`);
+            assert.doesNotMatch(each, /[\u2013\u2014!]/, `${command}: no dash or "!": "${each}"`);
+        }
+        assert.ok(!line.includes(command), `${command}: its command stands in its details`);
+    }
+});
+
+const panelOf = (system, world = 3) => {
+    const content = globalThis.document.createElement("div");
+    globalThis.document.body.append(content);
+    const panel = SystemCheats({ world, system, id: `${world}:${system}` }, content);
+    // Only what stands on the page follows its values (VanJS lets go of the rest).
+    globalThis.document.body.append(panel);
+    return panel;
+};
+const rowOf = (panel, cheat) => elements(panel).find((node) => node.attributes["data-cheat"] === cheat);
+const wordsIn = (row, name) => text(byClass(row, `account-row__${name}`)[0]);
+
+test("a row says what the cheat does, its details the rest, how strong it is and its command", async () => {
+    const row = rowOf(panelOf("Library"), "w3 bookcap");
+    const words = cheatWordsOf("w3 bookcap");
+    assert.equal(wordsIn(row, "name"), words.line);
+    assert.equal(wordsIn(row, "note"), words.stays);
+    assert.ok(!text(row).includes("w3 bookcap"), "the command isn't on the row");
+    assert.equal(row.attributes["data-search"], "w3 bookcap", "the page's search still finds it by the command");
+
+    const panel = panelOf("Refinery");
+    byClass(rowOf(panel, "w3 refineryspeed"), "row-opener")[0].listeners.click();
+    const [pane] = byClass(panel, "strength-pane");
+    await until(() => byClass(pane, "strength__row").length, "how strong it is");
+    const said = text(pane);
+    const places = [cheatWordsOf("w3 refineryspeed").line, "Refinery cycles", "w3 refineryspeed"].map((part) =>
+        said.lastIndexOf(part)
+    );
+    assert.ok(places[0] >= 0 && places[0] < places[1] && places[1] < places[2], said);
+});
+
+test("a cheat whose world isn't written keeps its command under its name", () => {
+    const row = rowOf(panelOf("Sailing", 5), "w5 endercaptains");
+    assert.equal(wordsIn(row, "name"), "w5 endercaptains");
+    assert.deepEqual(byClass(row, "row-opener"), [], "nothing to open");
+});
+
+test("a switch that fails says why, and the words stay", async (t) => {
+    captureLogger(t);
+    const row = rowOf(panelOf("Library"), "w3 book");
+    const { executeCheat } = store;
+    t.after(() => (store.executeCheat = executeCheat));
+    store.executeCheat = async () => ({ ok: false, message: "Open the town first." });
+    const flip = () => elements(row).find((node) => node.attributes.role === "switch");
+    await until(flip, "its switch");
+    void flip().listeners.change({ target: { checked: true } });
+    await until(() => text(byClass(row, "system-cheats__said")[0]).includes("Open the town first"), "the reason");
+    assert.equal(wordsIn(row, "name"), cheatWordsOf("w3 book").line);
+});

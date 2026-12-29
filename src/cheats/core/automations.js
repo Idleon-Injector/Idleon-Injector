@@ -124,6 +124,8 @@ function run(automation, fn) {
             const time = Date.now();
             const latest = [...new Set(lines)].reverse().map((what) => ({ what, time }));
             automation.did = [...latest, ...automation.did].slice(0, KEPT);
+            // It works again, so an older error is over. One that this same go throws is set after this.
+            automation.error = null;
         }
     }
 }
@@ -286,8 +288,8 @@ function ask(part) {
 
 /**
  * Every automation, with its status while it runs and the last error a tick threw. Also: the last three things it did,
- * newest first; why it is waiting (normal) or has failed (now, while `error` stays until it is switched on again), both
- * null otherwise; and how much is switched on in it, null until the game can say.
+ * newest first; why it is waiting (normal) or has failed (now, while `error` stays until it does something again or is
+ * switched on again), both null otherwise; and how much is switched on in it, null until the game can say.
  * @returns {{id: string, cheat: string, label?: string, whenOff?: string, startup: boolean, on: boolean,
  *   error: string|null, status: any, did: {what: string, time: number}[], waiting: string|null, failed: string|null,
  *   picks: {what: string, on: number, total: number}[]|null}[]}

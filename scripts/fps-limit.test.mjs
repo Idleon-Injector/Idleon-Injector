@@ -6,6 +6,13 @@ import { importRepo, loadGame } from "./known-bugs/index.mjs";
 const { context, state } = await loadGame({ setupDone: false });
 const { cheatConfig } = state;
 const window = (globalThis.window ??= {});
+const styles = []; // what the page's head holds
+const page = (globalThis.document ??= {});
+page.createElement = () => {
+    const style = { textContent: "", remove: () => styles.splice(styles.indexOf(style), 1) };
+    return style;
+};
+page.head = { append: (style) => styles.push(style) };
 
 // The game's round, as in its own code: steps and overlays, then the stage places its pictures and draws them.
 const seen = { rounds: 0, steps: 0, overlays: 0, placed: 0, drawn: 0, lost: 0 };
@@ -103,6 +110,20 @@ test("off: every refresh draws, and switching works from one refresh to the next
     assert.ok(run(240, 1).drawn <= 61);
     cheatConfig.fpsLimit = false;
     assert.equal(run(240, 1).drawn, 240);
+});
+
+test("the title bar's endless fade is paused while the limit is on, and goes on when it's off", () => {
+    run(165, 1);
+    assert.equal(styles.length, 1, "one style, however many refreshes");
+    assert.match(styles[0].textContent, /^\.menuTopper { animation-play-state: paused/);
+    cheatConfig.fpsLimit = false;
+    run(165, 1);
+    assert.equal(styles.length, 0);
+    run(165, 1);
+    assert.equal(styles.length, 0);
+    cheatConfig.fpsLimit = true;
+    run(165, 1);
+    assert.equal(styles.length, 1);
 });
 
 test("what changed in a skipped round is drawn by the next one that draws", () => {

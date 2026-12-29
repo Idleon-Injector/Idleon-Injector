@@ -83,9 +83,38 @@ const cogName = (id) =>
     })[id] ?? id;
 
 const talentLevel = (id) => (id % 9 === 4 ? 0 : (id * 7) % 100);
+const talentMax = (id) => (id % 13 === 0 ? -1 : 100 + (id % 3) * 50);
+
+// Automation › Talents: what each talent page (four classes of a path and an empty one, then Special) has left at those
+// levels; what is spent since comes off.
+const POINTS_LEFT = [12, 40, 0, 0, 0, 430];
+const talentsOf = (classId) => TALENT_ORDER.slice(15 * (classId - 1), 15 * classId).map(Number);
+// The game's own answers for the classes the characters have (shared.mjs).
+const CLASS_PATHS = {
+    6: [6],
+    7: [6, 7],
+    10: [6, 7, 8, 10],
+    12: [6, 7, 9, 12],
+    14: [6, 7, 8, 10, 14],
+    16: [6, 7, 9, 12, 16],
+    25: [18, 19, 21, 25],
+    29: [18, 19, 21, 25, 29],
+    34: [30, 31, 32, 34],
+    36: [30, 31, 33, 36],
+    40: [30, 31, 33, 36, 40],
+};
+const spentAtFirst = (ids) => ids.reduce((sum, id) => sum + talentLevel(id), 0);
+const talentPoints = (spent) => {
+    const classes = CLASS_PATHS[spent[4] > 0 ? 14 : 7];
+    const first = classes.map((classId) => spentAtFirst(talentsOf(classId)));
+    first[5] = spentAtFirst(list(65, (i) => 615 + i));
+    return POINTS_LEFT.map((left, i) => left + (first[i] ?? 0) - spent[i]);
+};
 
 // Shared by every fakeGameData() call, so two calls compare equal.
 const computed = {
+    _customBlock_ReturnClasses: CLASS_PATHS,
+    _customBlock_TotalTalentPoints: talentPoints,
     _customBlock_WorkbenchStuff: {
         maxBookLv: 150,
         ExtraMaxLvAtom: (baseMax, i) => (i % 4 === 0 ? 10 : 0),
@@ -173,7 +202,19 @@ export default () => ({
         PrayersUnlocked: PRAYERS.map((prayer, i) => (i % 6 === 5 ? 0 : Math.min(Number(prayer[9]), 1 + (i % 15)))),
         Ninja: { 105: list(6, (i) => i * 12) },
         SkillLevels: list(TALENTS, talentLevel),
-        SkillLevelsMAX: list(TALENTS, (id) => (id % 13 === 0 ? -1 : 100 + (id % 3) * 50)),
+        SkillLevelsMAX: list(TALENTS, talentMax),
+        // The last character hasn't been played since the game got talents.
+        PlayerDATABASE: h(
+            Object.fromEntries(
+                PLAYERS.slice(0, -1).map((name, seed) => [
+                    name,
+                    h({
+                        SkillLevels: list(TALENTS, (id) => talentLevel(id + seed)),
+                        SkillLevelsMAX: list(TALENTS, talentMax),
+                    }),
+                ])
+            )
+        ),
         // [0] bar fill, [2..] upgrade levels (the first also sets how many clouds show: three).
         Dream: [4200, 0, 3, ...DREAM_UPGRADES.slice(1).map((_, i) => level(i + 1, 5))],
         // Cloud progress, part of the way to what each needs; -1 is a cloud not active.

@@ -629,6 +629,28 @@ for (const [file, tab, name, read, value] of [
     });
 }
 
+test("Caverns: each cavern has its own opals, the same number as under Villagers, and layers leave them alone", async (t) => {
+    const before = gga.Holes.map((part) => (Array.isArray(part) ? [...part] : part));
+    t.after(() => before.forEach((part, i) => (gga.Holes[i] = part)));
+    const root = await openPage(CAVERNS);
+    const caverns = byClass(root, "picture-row__item").map((node) => text(node).trim());
+    assert.equal(caverns.length, 18);
+    for (const [c, cavern] of caverns.entries()) {
+        const others = gga.Holes[7].filter((_, i) => i !== c);
+        const { root: own, pane } = await openPane(CAVERNS, cavern);
+        await settled(await typeIn(own, pane, "Opals", 20 + c));
+        assert.equal(gga.Holes[7][c], 20 + c, cavern);
+        assert.deepEqual(
+            gga.Holes[7].filter((_, i) => i !== c),
+            others,
+            `${cavern} leaves the others alone`
+        );
+    }
+    const { root: own, pane } = await openPane(CAVERNS, "Motherlode");
+    await settled(await typeIn(own, pane, "Layers completed", 77));
+    assert.equal(gga.Holes[7][1], 21);
+});
+
 test("Caverns › The Lamp refuses more bonuses than the game's 11", async () => {
     const { root } = await openPane(CAVERNS, "The Lamp");
     const before = gga.Holes[11][24];
