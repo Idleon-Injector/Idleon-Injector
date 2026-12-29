@@ -58,7 +58,6 @@ const PAGES = [
         ["grimoire", "compass", "tesseract", "armory", "statues"],
     ],
     ["shops", ["Shops"], ["shops"]],
-    ["talents", ["Talents"], ["talents"]],
     ["dailygifts", ["Daily Gifts"], ["dailygifts"]],
 ];
 // Other automations with a tile of their own on a page: turned on by themselves.
