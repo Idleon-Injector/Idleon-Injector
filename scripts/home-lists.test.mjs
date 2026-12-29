@@ -551,12 +551,10 @@ test("the pin takes presses in 36 px or more each way, over the command that fad
         assert.ok(at, selector);
         return text.slice(at, text.indexOf("}", at));
     };
-    // Its button is 28 px, 24 high beside a page and 24 each way on Home; `inset` is how far its room goes past that.
+    // Its button is 30 by 28 px everywhere; `inset` is how far its room goes past that.
     for (const [text, selector, width, height] of [
-        [rows, ".cheat-pin::before", 28, 28],
-        [rows, ".is-side .cheat-pin::before", 28, 24],
-        [home, ".home-pinned .my-cheat .cheat-pin::before", 24, 24],
-        [home, ".home-pinned .my-cheat.is-said .cheat-pin::before", 24, 24],
+        [rows, ".cheat-pin::before", 30, 28],
+        [home, ".home-list .my-cheat .cheat-pin::before", 30, 28],
     ]) {
         const inset = /inset: ([^;]+);/
             .exec(blockOf(text, selector))[1]

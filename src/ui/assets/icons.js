@@ -121,6 +121,13 @@ export const Icons = {
             { "aria-hidden": "true", class: ["icon-pin", className].filter(Boolean).join(" "), ...props }
         ),
 
+    /** Autostart: an open ring and the short bar that starts it. */
+    Autostart: (props) =>
+        SvgBase([path({ d: "M12 4v6.6", "stroke-width": "2.4" }), path({ d: "M7.2 7a7.2 7.2 0 1 0 9.6 0" })], {
+            "aria-hidden": "true",
+            ...props,
+        }),
+
     /** Soft, rounded points. An outline at rest; a favourite fills it (CSS `fill: currentColor` on `.icon-star`). */
     Star: ({ class: className, ...props } = {}) =>
         SvgBase(

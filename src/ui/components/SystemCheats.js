@@ -74,8 +74,8 @@ const ValueField = (cheat) =>
 export const PIN_FAILED = "Couldn't save the pin. Try again.";
 
 /**
- * The pin that keeps a cheat in Home's Pinned list (menu/pins.js). It rests hidden in its own room before the controls
- * (nothing moves when it shows), shows while the row is pointed at or the pin has keyboard focus, and stays once pinned.
+ * The pin that keeps a cheat in Home's Pinned list (menu/pins.js). It rests hidden in its own room before the switch
+ * (nothing moves when it shows), shows while the row is pointed at or has keyboard focus, and stays once pinned.
  * On a touch screen it waits behind the row's "…", with its word (`data-word`). A save that fails is said on the row
  * (`say`). `onPin` hears a press and its save (Home's Pinned keeps the row in place until the save answers).
  */
@@ -86,7 +86,7 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
                 type: "button",
                 class: () => `cheat-pin${isPinned(command) ? " is-pinned" : ""}`,
                 "aria-pressed": () => String(isPinned(command)),
-                "aria-label": `Pin ${label} to Home`,
+                "aria-label": `Pin ${label} to Home and the game bar`,
                 "data-word": () => (isPinned(command) ? "Pinned" : "Pin"),
                 onclick: () => {
                     const saved = setPinned(command, !isPinned(command)).then(
@@ -98,15 +98,15 @@ const PinButton = (command, label, { said, say, clear }, onPin) =>
             },
             Icons.Pin()
         ),
-        () => (isPinned(command) ? "Unpin" : "Pin to Home")
+        () => (isPinned(command) ? "Unpin" : "Pin to Home and the game bar")
     );
 
 /** What Autostart says on its row when its save fails; the next one that saves takes it away. */
 export const AUTOSTART_FAILED = "Couldn't save. Try again.";
 
 /**
- * Autostart: whether the cheat turns on by itself when the injector starts (menu/autostart.js), a box with a tick and
- * the word. It shows like the pin, in room of its own; one that starts by itself but is off now stays in sight. `asked`
+ * Autostart: whether the cheat turns on by itself when the injector starts (menu/autostart.js). It stands before the pin
+ * and shows like it: on pointing, and lavender and always in sight once it is on. `asked`
  * gives what a press of the cheat would run now ("multiply damage 3"), or why it can't yet, which `refuse` says. A
  * command that takes its value from a list can start with several: it is about the one in the fields, once they're filled.
  */
@@ -146,10 +146,11 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
         if (dangerous && !next && e.detail === 0)
             e.currentTarget.closest("[data-cheat]").querySelector("[role=switch], .system-cheats__run")?.focus();
     };
-    return button(
+    const auto = button(
         {
             type: "button",
             class: () => `auto-start${isAuto() ? " is-auto" : ""}`,
+            "data-word": "Autostart",
             "aria-pressed": () => String(isAuto()),
             "aria-label": `Autostart ${label}`,
             // Started through its group ("w4" starts every W4 cheat): only the group's own row changes that.
@@ -160,9 +161,9 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
             hidden: () => Boolean(dangerous) && !isAuto(),
             onclick: press,
         },
-        span({ class: "auto-start__box", "aria-hidden": "true" }, Icons.Check()),
-        "Autostart"
+        Icons.Autostart()
     );
+    return withTooltip(auto, () => (isAuto() ? "Autostart is on" : "Autostart: on at every start"));
 };
 
 /** Whether a cheat's name opens something: all it does in words, how strong it is, or both. */
@@ -334,7 +335,10 @@ export const CheatRow = (
                 field && "system-cheats__row--field",
                 said.val && "is-said",
                 isOpen() && "is-open",
-                // Starts by itself but is off now: its Autostart stays in sight.
+                // The marks that stay in sight: a long name ends before them.
+                pin && isPinned(cheat.cheat) && "has-pin",
+                autostarts(cheat.cheat) && "has-auto",
+                // Starts by itself but is off now: on a touch screen its Autostart stays in sight.
                 autostarts(cheat.cheat) && !store.isCheatOn(cheat.cheat) && "is-waiting",
                 buttons?.open() && "is-more",
                 rowClass()
@@ -380,7 +384,7 @@ export const CheatRow = (
     });
     const [info, controls] = row.children;
     if (art) row.insertBefore(span({ class: "row-art" }, PagePicture(art.picture, 42, art.drawing)), info);
-    // With a picture (Home) it stands beside Autostart, in the words' column.
+    // With a picture (Home) it stands beside Autostart, at the end of the words' column.
     if (pin)
         (art ? info : row).insertBefore(
             PinButton(cheat.cheat, cheat.label, { said, say, clear }, onPin),
