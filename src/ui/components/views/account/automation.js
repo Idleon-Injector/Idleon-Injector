@@ -275,8 +275,9 @@ const switchThingsOn = async (cheat, entry = null) => {
             fileBehind.val = true;
         });
         each(({ sync }, key) => sync(all.settings[key]));
-        if (entry) Object.assign(switchesOf(entry), { why: `${WITH_ALL} ${all.count} switched on`, marked: null });
-        announce(`All ${all.count} switched on`);
+        const many = `${all.count.toLocaleString("en-US")} switched on`;
+        if (entry) Object.assign(switchesOf(entry), { why: `${WITH_ALL} ${many}`, marked: null });
+        announce(`All ${many}`);
         await sendToFile(["automation"], all.settings);
         fileBehind.val = fileBehindSaid.val = false;
         return true;
@@ -514,7 +515,8 @@ const toConfig = (list) =>
  * switches an item on first turns that cheat on (now and at start; the list isn't sent when that fails), and its line
  * says `item` did.
  * `fromConfig(held)` turns what the config holds into the list, on every read (a page's sync and a save's read-back):
- * Ballot & Meritocracy's "all" into each id.
+ * Ballot & Meritocracy's "all" into each id. `forConfig(list)` is the way back, where the config has another shape
+ * (Talents' numbers per character).
  */
 export const createAutomationPicks = (
     group,
@@ -525,6 +527,7 @@ export const createAutomationPicks = (
         item = "",
         path = ["automation", group],
         fromConfig = (held) => held,
+        forConfig = (list) => list,
     } = {}
 ) => {
     const items = new Map(); // id -> the states its row shows
@@ -594,7 +597,7 @@ export const createAutomationPicks = (
                     await toggle(cheat, true, entry);
                     await changeStartup(cheat, true);
                 }
-                const list = toConfig(next);
+                const list = forConfig(toConfig(next));
                 // From here until the file is written, the game may hold what the file doesn't: even a failed answer
                 // can come after the game applied the list. Enter on the same value then saves it again.
                 fileBehind.val = true;

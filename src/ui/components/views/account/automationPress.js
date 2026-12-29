@@ -1023,7 +1023,7 @@ export const AutomationPress = ({
                 return [...looks.values()];
             },
             tools: (ask) =>
-                bulk ? [bulk.tools(ask, ChooseButton({ press, choose, disabled: () => !shown().length }))].flat() : [],
+                bulk ? [bulk.tools(ask, ChooseButton({ press, choose, disabled: () => !shown().some(({ flip }) => flip) }))].flat() : [],
             activeId,
             className: "auto-rest",
             hidden: () => open() !== view,

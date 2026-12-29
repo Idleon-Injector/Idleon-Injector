@@ -14,7 +14,11 @@ const { cheatConfig } = await importRepo("src/cheats/core/state.js");
 const ui = await importRepo("src/ui/components/views/account/automation.js");
 
 const held = (key) => structuredClone(cheatConfig.automation[key]);
-const isOn = (key) => held(key).filter(({ on }) => on).length;
+// Talents has a list per character: its page shows the one in play.
+const isOn = (key) =>
+    key === "talents"
+        ? (held(key).find(({ id }) => id === kit.gga.UserInfo[0])?.talents.length ?? 0)
+        : held(key).filter(({ on }) => on).length;
 const set = (automation) => updateSessionConfig({ cheatConfig: { automation } });
 const ENTRY = { vault: "upgrade-vault", dailygifts: "daily-gifts", advicefish: "advice-fish" };
 const open = async (page) => (await importRepo(`src/ui/pages/automation/${page}/${page}.js`)).default.component();

@@ -67,7 +67,7 @@ const sums = (classes) => [
     ...[0, 1, 2, 3, 4].map((at) => (classes[at] ? sum(Array.from({ length: 15 }, (_, i) => 15 * at + i)) : 0)),
     sum(STARS),
 ];
-const tickFor = (ids, who = "Ann") => ids.map((id) => ({ id: `${who}:${id}`, on: true }));
+const tickFor = (talents, who = "Ann") => [{ id: who, talents }];
 const setTicks = (entries) => state.updateCheatConfig({ automation: { talents: entries } });
 const now = () => getAutomations().find(({ id }) => id === ID);
 // It looks at the points twice before it spends them, then again after.
@@ -152,7 +152,7 @@ test("only the preset in use changes", () => {
 
 test("it waits, saying why: nothing ticked, the menu, a dungeon, character select", () => {
     start({ points: { 0: 9 } }, []);
-    assert.equal(now().waiting, "No talent is ticked for this character");
+    assert.equal(now().waiting, "No talents ticked for Ann, so its points stay");
     setTicks(tickFor([0]));
     gga.MenuType = 2;
     run();
@@ -183,10 +183,11 @@ test("each character has its own ticks, also when they change in the middle of i
     assert.deepEqual(levels(0, 1), [0, 0], "not yet: the same points twice first");
     run();
     assert.deepEqual(levels(0, 1), [0, 4]);
-    // One renamed or gone: its ticks do nothing, and break nothing.
+    // One without ticks of its own: the others' are no trouble.
     setGame({ who: "Bobby", points: { 0: 4 } });
     run();
-    assert.equal(now().waiting, "No talent is ticked for this character");
+    assert.equal(now().waiting, "No talents ticked for Bobby, so its points stay");
+    assert.deepEqual([levels(0, 1), now().failed], [[0, 0], null]);
 });
 
 test("points that still change after a character came in are not spent yet", () => {
@@ -203,20 +204,13 @@ test("points that still change after a character came in are not spent yet", () 
 });
 
 test("odd settings and points that are no numbers are left out", () => {
-    const odd = [
-        null,
-        {},
-        { id: 0, on: true },
-        { id: "Ann:0" },
-        { id: "Ann:0:1", on: true },
-        { id: "Ann:999", on: true },
-    ];
-    start({ points: { 0: 9 } }, [...odd, { id: "Ann:14", on: true }]);
-    assert.equal(now().waiting, "No talent is ticked for this character", "14 is a place the game keeps free");
+    const odd = [null, {}, { id: 0, talents: [0] }, { id: "Ann" }, { id: "Ann", talents: [999, "x", null, 3.5] }];
+    start({ points: { 0: 9 } }, [...odd, { id: "Ann", talents: [14] }]);
+    assert.equal(now().waiting, "No talents ticked for Ann, so its points stay", "14 is a place the game keeps free");
     assert.equal(now().failed, null);
     setTicks(null);
     run();
-    assert.equal(now().waiting, "No talent is ticked for this character");
+    assert.equal(now().waiting, "No talents ticked for Ann, so its points stay");
     setTicks(tickFor([0]));
     total[0] = NaN;
     run();
@@ -239,24 +233,59 @@ test("what it did: one or two by name with their level, more counted", () => {
     assert.equal(didOf("classes.automation.talents")[0], "Raised 6 talents");
 });
 
-test("the page reads the character's talent pages with their points, without the free places", () => {
+test("the page reads every character's talent pages, with points only for the one in play", () => {
     start({ levels: { 0: 3 }, maxes: { 1: -1 }, points: { 0: 5, 5: 2 } }, []);
-    const { character, pages } = readComputed("automation", "talents").value;
+    // Bob is saved and has the same class, Cid has been kept from before some talents came, Dot is brand new.
+    gga.GetPlayersUsernames = ["Ann", "Bob", "Cid", "Dot"];
+    const saved = (fields) => ({ h: { CharacterClass: 2, ...fields } });
+    gga.PlayerDATABASE = {
+        h: {
+            Ann: saved({ SkillLevels: [99], SkillLevelsMAX: [99] }), // from before this session
+            Bob: saved({ SkillLevels: [7, 0], SkillLevelsMAX: [20, -1] }),
+            Cid: saved(),
+        },
+    };
+    context["scripts.ActorEvents_12"]._customBlock_ReturnClasses = (n) => Array.from({ length: n }, (_, i) => i + 1);
+    const before = JSON.stringify(gga.PlayerDATABASE);
+    const { character, characters, talents } = readComputed("automation", "talents").value;
     assert.equal(character, "Ann");
     assert.deepEqual(
-        pages.map(({ place, name, points, talents }) => [place, name, points, talents.length]),
+        characters[0].pages.map(({ place, name, points, talents: own }) => [place, name, points, own.length]),
         [
             [0, "BEGINNER", 2, 14],
             [1, "JOURNEYMAN", 0, 15],
             [5, "Special", 2, 5],
         ]
     );
-    assert.deepEqual(pages[0].talents.slice(0, 2), [
-        { id: 0, name: "TALENT_0", about: "Gives_+{", level: 3, max: 10 },
-        { id: 1, name: "TALENT_1", about: "Gives_+{", level: 0, max: null },
+    assert.deepEqual(talents[1], { name: "TALENT_1", about: "Gives_+{" });
+    const first = characters.map(({ name, pages }) => [name, pages.map(({ points }) => points), pages[0].talents[0]]);
+    assert.deepEqual(first, [
+        ["Ann", [2, 0, 2], [0, 3, 10]],
+        ["Bob", [null, null, null], [0, 7, 20]],
+        ["Cid", [null, null, null], [0, null, null]],
+        ["Dot", [null], [615, null, null]],
     ]);
+    assert.deepEqual(characters[1].pages[0].talents.slice(1, 3), [
+        [1, 0, null],
+        [2, 0, null],
+    ]);
+    // New ones: a Beginner has its one page.
+    gga.PlayerDATABASE.h.Dot = { h: { CharacterClass: 1, SkillLevels: [], SkillLevelsMAX: [] } };
+    const dot = () => readComputed("automation", "talents").value.characters[3].pages.map(({ name }) => name);
+    assert.deepEqual(dot(), ["BEGINNER", "Special"]);
+    gga.PlayerDATABASE.h.Dot.h.CharacterClass = 0;
+    assert.deepEqual(dot(), ["Special"]);
+    delete gga.PlayerDATABASE.h.Dot;
+    assert.equal(JSON.stringify(gga.PlayerDATABASE), before, "nothing is written there");
+    // At character select nobody's points are known.
     inScene("PlayerSelect");
-    assert.deepEqual(readComputed("automation", "talents").value, { character: null, pages: [] });
+    const out = readComputed("automation", "talents").value;
+    assert.deepEqual([out.character, out.characters.length, out.characters[0].pages[0].points], [null, 4, null]);
+});
+
+test("off, it counts the ticks of the character in play", () => {
+    start({}, [...tickFor([0, 1, 14]), ...tickFor([2], "Bob")]);
+    assert.deepEqual(now().picks, [{ what: "talent", on: 2, total: 34 }]);
 });
 
 test("spreading a huge number of points takes no time", () => {

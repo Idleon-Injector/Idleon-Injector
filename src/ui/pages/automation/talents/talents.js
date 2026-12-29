@@ -1,19 +1,22 @@
 /**
- * Automation › Talents: which talents the character in play puts its free talent points in, the lowest one first, each up
- * to its max. A row of pictures picks the talent page ("All talents" first: every page under each other); over each page's
- * talents stand its points left and what they go into. The ticks show at rest here, as they are what the page is for.
+ * Automation › Talents: which talents each character puts its free talent points in, the lowest one first, each up to its
+ * max. The line under the title picks the character (the one in play at first; "All characters" for how many talents each
+ * has ticked, and to tick all or none for everyone), the row of pictures its talent page ("All talents" first: every page
+ * under each other). The ticks show at rest here, as they are what the page is for. Points are spent for the character in
+ * play only, and only its points left are known: they stand over its talent pages.
  *
- * Reads readComputed("automation", "talents") (the character in play and its talent pages; null and none without one) and
- * saves cheatConfig.automation.talents, one { id: "character:talent", on } per ticked talent, so each character keeps its
- * own. The page follows the character in play; at character select the last one's talents stay.
+ * Reads readComputed("automation", "talents") (who is in play, every character's talent pages, and what each talent is
+ * called) and saves cheatConfig.automation.talents: { id: its name, talents: [its ticked ones] } per character.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
-import { isSearching } from "../../../menu/pageSearch.js";
+import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { readComputed } from "../../../services/api.js";
 import { setIfChanged } from "../../../utils/index.js";
 import { EmptyState } from "../../../components/EmptyState.js";
+import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { FIGURE, createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
 import {
     NO_CHARACTER,
     bonusText,
@@ -29,6 +32,7 @@ import {
 import {
     AutomationPress,
     GroupPart,
+    factThing,
     levelNote,
     pickThings,
     useAutomationPress,
@@ -41,37 +45,61 @@ const { div, span } = van.tags;
 
 const CHEAT = "automation talents";
 const ALL = "all";
+const EVERYONE = "*"; // no character is called that
 // The game's places for a talent page: up to five classes on a character's path, then Special.
 const PLACES = [0, 1, 2, 3, 4, 5];
 const talentWord = (n) => `talent${n === 1 ? "" : "s"}`;
 const LABELS = {
     on: "Tick all",
     off: "Tick none",
-    question: (n) => `Untick ${n} ${talentWord(n)}?`,
     confirm: (n) => (n === 1 ? "Untick it" : "Untick them"),
 };
 
+// The saved lists as the picks have them ("character:talent"), and back.
+const fromConfig = (held) =>
+    (held ?? []).flatMap(({ id, talents }) => (talents ?? []).map((talent) => ({ id: `${id}:${talent}`, on: true })));
+const forConfig = (list) => {
+    const lists = new Map();
+    for (const { id } of list) {
+        const [name, talent] = id.split(":");
+        lists.set(name, [...(lists.get(name) ?? []), Number(talent)]);
+    }
+    return [...lists].map(([id, talents]) => ({ id, talents: talents.sort((a, b) => a - b) }));
+};
+
 const TalentsAutomationTab = () => {
-    const character = van.state(null); // whose talents the page shows
-    const inPlay = van.state(false);
-    const pages = van.state([]); // the talent pages, without their points: { place, name, picture }
+    const who = van.state(null); // whose talents the page shows: a name, or EVERYONE
+    const inPlay = van.state(null); // the name of the character in play
+    const everyone = van.state([]); // { name, label (its class), picture, ids ("character:talent") } per character
+    let latest = new Map(); // name -> its talent pages as last read
+    const pages = van.state([]); // its talent pages, without their points: { place, name, picture }
     const picked = van.state(ALL);
     const pictured = van.state(false);
-    const points = PLACES.map(() => van.state(0));
+    const points = PLACES.map(() => van.state(null)); // null for a character that isn't in play: nobody knows them
     const talents = new Map(); // "character:talent" -> state of { name, level, max }
     const page = useAutomationPress();
+    const characters = page.group("characters");
     const grids = PLACES.map((at) => page.group(`page-${at}`));
 
     // The search looks on every page.
     const open = () => (isSearching() ? ALL : picked.val);
     const isShown = (at) => open() === ALL || open() === String(at);
-    const shownThings = () => grids.flatMap((grid, at) => (isShown(at) ? grid.things() : []));
+    const forEveryone = () => who.val === EVERYONE;
+    const shownThings = () =>
+        forEveryone() ? characters.things() : grids.flatMap((grid, at) => (isShown(at) ? grid.things() : []));
+    /** The talents Tick all and Tick none are about: those on the page, or every character's. */
+    const tickable = () =>
+        (forEveryone() ? everyone.val.flatMap(({ ids }) => ids) : shownThings().map(({ id }) => id)).filter((id) =>
+            shownBySearch(picks.get(id).row)
+        );
 
     const isTicked = (id) => picks.get(id).on.val;
+    const tickedOf = (ids) => ids.filter(isTicked).length;
     const isFull = ({ level, max }) => max !== null && level >= max;
-    /** A page's points and what they go into. */
+    /** A page's points and what they go into; how many are ticked where nobody knows the points. */
     const pointsLine = (at) => {
         const left = points[at].val;
+        if (left === null) return `${tickedOf(grids[at].ids.val) || "None"} ticked`;
         if (left <= 0) return "No points left";
         const ticked = grids[at].ids.val.filter(isTicked).map((id) => talents.get(id).val);
         const next = ticked.filter((talent) => talent.max !== null && !isFull(talent));
@@ -83,6 +111,7 @@ const TalentsAutomationTab = () => {
     };
 
     const body = div(
+        characters.node,
         ...PLACES.map((at) =>
             GroupPart(
                 {
@@ -94,67 +123,130 @@ const TalentsAutomationTab = () => {
             )
         ),
         () =>
-            character.val === null
-                ? EmptyState({ title: NO_CHARACTER, subtitle: "Its talents show here once one is in game." })
+            who.val === null
+                ? EmptyState({ title: NO_CHARACTER, subtitle: "Your characters show here once the game has them." })
                 : span({ hidden: true })
     );
+
+    /** A character's talent pages as the page shows them. */
+    const rowsOf = ({ name: character, pages: read }, about) =>
+        read.map(({ place, classId, name, points: left, talents: own }) => ({
+            place,
+            classId,
+            left,
+            name: normalCase(name),
+            own: own.map(([talent, level, max]) => ({
+                id: `${character}:${talent}`,
+                name: normalCase(about[talent].name),
+                about: about[talent].about,
+                picture: `talent:${talent}`,
+                level,
+                max,
+            })),
+            // The game's Special page has no picture of its own: its first talent stands for it, as on the Library.
+            picture: classId ? `class:${classId}` : `talent:${own[0][0]}`,
+        }));
+    const picturesOf = (name) => (latest.get(name) ?? []).flatMap(({ own }) => own.map(({ picture }) => picture));
+    /** The last class on a character's path is its own; one the game hasn't saved yet has none. */
+    const classOf = (name) => latest.get(name).filter(({ classId }) => classId).pop(); // prettier-ignore
+    const faceOf = (name) => classOf(name)?.picture ?? `class:${FIGURE}`;
+
+    /** Puts a character's talents on the page, or everyone's counts. */
+    const show = (name) => {
+        const rows = latest.get(name) ?? [];
+        // The things read these states as they are made, so they hold the game's talents first.
+        for (const { own } of rows)
+            for (const { id, name: called, level, max } of own)
+                setIfChanged(getOrCreateState(talents, id, {}), { name: called, level, max });
+        for (const at of PLACES) {
+            const row = rows.find((one) => one.place === at);
+            points[at].val = row?.left ?? null;
+            grids[at].show((row?.own ?? []).map(talentThing));
+        }
+        characters.show(name === EVERYONE ? everyone.val.map(characterThing) : []);
+        // The search finds a character's talents by its tile here.
+        for (const { id, node } of characters.things())
+            for (const talent of everyone.val.find((one) => one.name === id).ids) picks.get(talent).row = node;
+        setIfChanged(
+            pages,
+            rows.map(({ place, name: called, picture }) => ({ place, name: called, picture }))
+        );
+        if (name !== EVERYONE && picked.val !== ALL && !rows.some(({ place }) => String(place) === picked.val))
+            picked.val = ALL;
+        who.val = name;
+    };
+    const pickCharacter = (name) => {
+        page.press.close();
+        show(name);
+        void page.ready(name === EVERYONE ? everyone.val.map(({ picture }) => picture) : picturesOf(name));
+    };
+    const selector = createCharacterSelector({
+        id: "talents-character",
+        className: "picture-row--long-info",
+        selected: { get val() { return who.val ?? ""; } }, // prettier-ignore
+        getValue: (name, i) => (i ? name : EVERYONE),
+        disabled: () => false,
+        onChange: ({ target }) => pickCharacter(target.value),
+        info: () => {
+            if (forEveryone()) return "Tick all and Tick none work on every character here.";
+            if (who.val === null || who.val === inPlay.val) return "";
+            const unknown = everyone.val
+                .find(({ name }) => name === who.val)
+                ?.ids.some((id) => talents.get(id)?.val.level === null);
+            return `Not in play. Its points are spent when you play it.${unknown ? " Its levels show then too." : ""}`;
+        },
+    });
 
     const tab = useAutomationTab({
         label: "Talents automation",
         cheats: [CHEAT],
         shownIn: [body],
-        // The character in play changes in the game, with the automation off too.
+        // Who is in play changes in the game, with the automation off too.
         always: true,
         read: async (automation) => {
             const data = await readComputed("automation", "talents");
             picks.sync(automation.talents);
-            inPlay.val = data.character !== null;
-            if (data.character === null) return;
-            const rows = data.pages.map(({ place, classId, name, points: left, talents: own }) => ({
-                place,
-                left,
-                name: normalCase(name),
-                own: own.map((talent) => ({
-                    ...talent,
-                    id: `${data.character}:${talent.id}`,
-                    name: normalCase(talent.name),
-                    picture: `talent:${talent.id}`,
-                })),
-                // The game's Special page has no picture of its own: its first talent stands for it, as on the Library.
-                picture: classId ? `class:${classId}` : `talent:${own[0].id}`,
-            }));
+            inPlay.val = data.character;
+            latest = new Map(data.characters.map((one) => [one.name, rowsOf(one, data.talents)]));
+            const names = [...latest.keys()];
+            const own = who.val === EVERYONE || latest.has(who.val) ? who.val : (data.character ?? names[0] ?? null);
             await Promise.all([
-                page.ready(rows.flatMap(({ own }) => own.map(({ picture }) => picture))),
+                names.length && selector.setCharacters(["All characters", ...names]),
+                page.ready(own === EVERYONE ? names.map(faceOf) : picturesOf(own)),
+                // Every character's, so another one shows whole at once.
                 ...["class", "talent"].map((kind) => {
-                    const wanted = rows.map(({ picture }) => picture.split(":")).filter(([of]) => of === kind);
-                    return wanted.length && loadPictures(kind, wanted.map(([, name]) => name), pictured); // prettier-ignore
+                    const all = [...latest.values()].flat().map(({ picture }) => picture.split(":"));
+                    const wanted = [...new Set(all.filter(([of]) => of === kind).map(([, name]) => name))];
+                    return wanted.length && loadPictures(kind, wanted, pictured);
                 }),
             ]);
-            // The things read these states as they are made, so they hold the game's talents first.
-            for (const { own } of rows)
-                for (const { id, name, level, max } of own)
-                    setIfChanged(getOrCreateState(talents, id, {}), { name, level, max });
-            for (const at of PLACES) {
-                const row = rows.find((one) => one.place === at);
-                points[at].val = row?.left ?? 0;
-                grids[at].show((row?.own ?? []).map(talentThing));
-            }
             setIfChanged(
-                pages,
-                rows.map(({ place, name, picture }) => ({ place, name, picture }))
+                everyone,
+                names.map((name) => ({
+                    name,
+                    label: classOf(name)?.name ?? "",
+                    picture: faceOf(name),
+                    ids: latest.get(name).flatMap((row) => row.own.map(({ id }) => id)),
+                }))
             );
-            if (picked.val !== ALL && !rows.some(({ place }) => String(place) === picked.val)) picked.val = ALL;
-            character.val = data.character;
+            // One picked meanwhile stays.
+            show(latest.has(who.val) || who.val === EVERYONE ? who.val : own);
         },
     });
     const [automation] = tab.entries;
     // After every save the page reads the game again.
-    const picks = createAutomationPicks("talents", { entry: automation, afterSave: tab.afterSave });
+    const picks = createAutomationPicks("talents", {
+        entry: automation,
+        afterSave: tab.afterSave,
+        fromConfig,
+        forConfig,
+    });
     const things = pickThings({ picks, tab, verb: "Spend points on it", stopAt: null });
 
     const talentThing = ({ id, name, about, picture }) => {
         const now = () => talents.get(id).val;
-        const isLocked = () => now().max === null;
+        const isKnown = () => now().level !== null;
+        const isLocked = () => isKnown() && now().max === null;
         const bonus = bonusText(about);
         return {
             ...things.thing({
@@ -163,18 +255,45 @@ const TalentsAutomationTab = () => {
                 picture,
                 bonus,
                 search: bonus,
-                facts: [() => (isLocked() ? "Not unlocked yet" : `Level ${now().level} of ${now().max}`)],
+                facts: [
+                    () => (!isKnown() ? "" : isLocked() ? "Not unlocked yet" : `Level ${now().level} of ${now().max}`),
+                ],
                 waits: () => (isLocked() ? "Starts once it unlocks." : isFull(now()) ? "At its max." : ""),
             }),
             // Its level also while it isn't ticked: that is what the player picks by.
-            note: (width) => (isLocked() ? span("Locked") : levelNote(now().level, { max: now().max, width })),
+            note: (width) =>
+                !isKnown() ? span() : isLocked() ? span("Locked") : levelNote(now().level, { max: now().max, width }),
         };
+    };
+    const characterThing = ({ name, label, picture }) => {
+        const now = () => everyone.val.find((one) => one.name === name)?.ids ?? [];
+        const ticked = () => tickedOf(now());
+        return factThing({
+            tab,
+            id: name,
+            name,
+            picture,
+            note: () => span(ticked() ? `${ticked()} of ${now().length}` : "None ticked"),
+            bare: () => !ticked(),
+            facts: [
+                label,
+                () =>
+                    ticked() === now().length
+                        ? `All its ${ticked()} talents ticked`
+                        : `${ticked() || "None"} of its ${now().length} talents ticked`,
+            ],
+            lines: () => [ActionButton({ label: "Show its talents", onClick: () => pickCharacter(name) })],
+        });
     };
 
     const bulk = usePicksBulk({
-        targets: () => [[things.picks, shownThings().map(({ id }) => id)]],
+        targets: () => [[things.picks, tickable()]],
         words: ["talent", "talents"],
-        labels: LABELS,
+        labels: {
+            ...LABELS,
+            question: (n) =>
+                `Untick ${n.toLocaleString("en-US")} ${talentWord(n)}${forEveryone() && !isSearching() ? " of every character" : ""}?`,
+        },
         waiting: tab.waiting,
         loading: () => tab.loading.val,
         retry: "Press Save again.",
@@ -203,7 +322,8 @@ const TalentsAutomationTab = () => {
             ...pages.val.map(({ place, name, picture }) => ({
                 id: String(place),
                 label: name,
-                note: () => `${Math.max(0, points[place].val).toLocaleString("en-US")} left`,
+                note: () =>
+                    points[place].val === null ? "" : `${Math.max(0, points[place].val).toLocaleString("en-US")} left`,
                 art: pictureOf(picture),
             })),
         ],
@@ -220,11 +340,13 @@ const TalentsAutomationTab = () => {
         page,
         title: "Talents",
         description:
-            "Puts a character's free talent points in the talents you tick, the lowest one first. Each character has its own ticks.",
-        total: AutomationStats(() =>
-            character.val === null ? [] : [[character.val, inPlay.val ? "in play" : "was in play last"]]
+            "Spends each character's free talent points on the talents you tick, the lowest one first, while you play that character.",
+        total: AutomationStats(() => (inPlay.val === null ? [] : [[inPlay.val, "in play"]])),
+        toolbar: div(
+            { class: "picture-rows", hidden: () => who.val === null },
+            selector.node,
+            div({ hidden: forEveryone }, row)
         ),
-        toolbar: div({ hidden: () => character.val === null }, row),
         className: "auto-ticks",
         sheetWord: "Tick all or none",
         what: "the talents",
@@ -236,10 +358,9 @@ const TalentsAutomationTab = () => {
                 title: () => {
                     const only = pages.val.find(({ place }) => String(place) === open());
                     const word = (n) => (only ? `${only.name} ${talentWord(n)}` : talentWord(n));
-                    return character.val === null ? "Talents" : trayLabel(shownThings().length, word);
+                    return who.val === null ? "Talents" : trayLabel(tickable().length, word);
                 },
-                where: () =>
-                    character.val === null ? "" : `${shownThings().filter(({ id }) => isTicked(id)).length} ticked`,
+                where: () => (who.val === null ? "" : `${tickedOf(tickable()).toLocaleString("en-US")} ticked`),
                 things: shownThings,
                 resave: picks.resave,
             },

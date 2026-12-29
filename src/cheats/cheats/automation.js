@@ -314,7 +314,7 @@ defineCheat({
         talents: {
             default: [],
             description:
-                'Automation: the talents each character\'s free points go into, { id: "character:talent", on }; the talent is its number in the game.',
+                "Automation: the talents each character's free points go into, { id: \"its name\", talents: [0, 8] } per character; the numbers are the game's own for its talents.",
         },
     },
 });

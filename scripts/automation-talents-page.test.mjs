@@ -1,6 +1,6 @@
-// Automation › Talents on the fake game: the talent pages of the character in play with their points, the ticks (saved per
-// character), Tick all and Tick none, a page of its own, another character, and character select. Only its own switch
-// starts it.
+// Automation › Talents on the fake game: the picker with every character, their talent pages (points only for the one in
+// play), the ticks (saved per character), Tick all and Tick none on a page, a character and everyone, another character
+// coming into play, and character select. Only its own switch starts it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
@@ -13,26 +13,39 @@ const { bEngine } = await importRepo("src/cheats/core/globals.js");
 const { default: page } = await importRepo("src/ui/pages/automation/talents/talents.js");
 const tab = page.component();
 await until(() => kit.tile(tab, "Power Strike"), "the page to load");
-const ticks = () => [...cheatConfig.automation.talents].filter(({ on }) => on).map(({ id }) => id);
+const saved = () => JSON.parse(JSON.stringify(cheatConfig.automation.talents));
+const ticks = (who = "Lumi_Main") => saved().find(({ id }) => id === who)?.talents ?? [];
+const ticksOf = () => Object.fromEntries(cheatConfig.automation.talents.map(({ id, talents }) => [id, talents.length]));
 const click = { preventDefault() {} };
-const pick = async (label) => {
-    byClass(tab, "picture-row__item")
-        .find((node) => text(byClass(node, "picture-row__name")[0]) === label)
-        .listeners.click({});
+const items = (at, place = tab) => byClass(byClass(place, "picture-row")[at], "picture-row__item");
+const nameOf = (node) => text(byClass(node, "picture-row__name")[0]);
+const pick = async (label, place = tab) => {
+    [...items(0, place), ...items(1, place)].find((node) => nameOf(node) === label).listeners.click({});
     await kit.settle();
 };
+/** What Tick none asks with what the title says is ticked. */
+const question = (place, whose = "") =>
+    `Untick ${/([\d,]+) ticked$/.exec(text(byClass(place, "auto-rest__title")[0]))[1]} talents${whose}?`;
+const picked = (place = tab) => nameOf(items(0, place).find((node) => node.classList.contains("is-picked")));
 const flip = (name) => kit.tile(tab, name).listeners.click({ detail: 1, target: { closest: () => ({}) } });
+const nameOfTile = (tile) => text(byClass(tile, "press-tile__name")[0]);
 const title = () => text(byClass(tab, "auto-rest__title")[0]);
 const line = (name) => {
     const part = byClass(tab, "press-part").find((node) => text(byClass(node, "account-section__title")[0]) === name);
     return text(byClass(part, "auto-doing")[0]);
 };
 
+test("every character is in the picker, the one in play picked", () => {
+    assert.equal(items(0).length, 12);
+    assert.deepEqual(items(0).slice(0, 3).map(nameOf), ["All characters", "Lumi_Main", "Lumi_Alt"]);
+    assert.equal(picked(), "Lumi_Main");
+});
+
 test("the character's talent pages, their points, and each talent's level, ticked or not", async () => {
     assert.equal(status(tab, "Talents"), "Off");
     assert.match(text(tab), /Lumi_Main in play/);
     assert.deepEqual(
-        byClass(tab, "picture-row__item").map((node) => text(node)),
+        items(1).map((node) => text(node)),
         ["All talents73", "Rage Basics12 left", "Warrior40 left", "Special430 left"]
     );
     assert.equal(line("Rage Basics"), "12 points left, nothing ticked");
@@ -46,8 +59,8 @@ test("the character's talent pages, their points, and each talent's level, ticke
 test("a tick saves for this character, says where the points go, and starts nothing", async () => {
     await flip("Mana Booster");
     await kit.idle();
-    assert.deepEqual(sent("talents"), [{ id: "Lumi_Main:1", on: true }]);
-    assert.deepEqual(fileSent("talents"), [{ id: "Lumi_Main:1", on: true }]);
+    assert.deepEqual(sent("talents"), [{ id: "Lumi_Main", talents: [1] }]);
+    assert.deepEqual(fileSent("talents"), [{ id: "Lumi_Main", talents: [1] }]);
     assert.equal(line("Rage Basics"), "12 points left for Mana Booster");
     assert.deepEqual([kit.running("automation talents"), fake.startup], [false, []]);
     assert.equal(status(tab, "Talents"), "Off. 1 picked, turn it on to start.");
@@ -56,7 +69,7 @@ test("a tick saves for this character, says where the points go, and starts noth
     flip("Star Player");
     await flip("Mana Booster");
     await kit.idle();
-    assert.deepEqual(ticks().sort(), ["Lumi_Main:1", "Lumi_Main:8"]);
+    assert.deepEqual(ticks(), [1, 8]);
     assert.equal(line("Rage Basics"), "12 points left for Mana Booster and Star Player");
 });
 
@@ -66,7 +79,7 @@ test("Tick all ticks every talent, locked ones too; Tick none asks first", async
     assert.equal(ticks().length, 73);
     assert.equal(title(), "All 73 talents73 ticked");
     await kit.askAndConfirm(tab, "Tick none", "Untick 73 talents?");
-    assert.deepEqual(ticks(), []);
+    assert.deepEqual(saved(), [], "no empty lists are kept");
 });
 
 test("on one talent page both act on its talents only", async () => {
@@ -75,26 +88,64 @@ test("on one talent page both act on its talents only", async () => {
     await kit.idle();
     assert.equal(title(), "All 15 Warrior talents15 ticked");
     assert.equal(ticks().length, 15);
-    assert.ok(ticks().includes("Lumi_Main:90"));
+    assert.ok(ticks().includes(90));
     await pick("All talents");
     assert.equal(title(), "All 73 talents15 ticked");
 });
 
-test("another character has its own talents and ticks, and the first one's stay", async () => {
+test("another character is ticked without playing it: no points are shown, and the first one's ticks stay", async () => {
+    await pick("Lumi_Reaper");
+    assert.equal(picked(), "Lumi_Reaper");
+    assert.equal(title(), "All 118 talents0 ticked");
+    assert.match(text(tab), /Its points are spent when you play it\./);
+    assert.doesNotMatch(text(byClass(tab, "picture-row")[1]), /left/);
+    assert.equal(line("Death Bringer"), "None ticked");
+    assert.equal(kit.note(tab, "Sentinel Axes"), "7 / 200", "as it was last saved");
+    await flip("Wraith Form");
+    await kit.idle();
+    assert.deepEqual([ticks("Lumi_Reaper"), ticks().length], [[195], 15]);
+    assert.equal(line("Death Bringer"), "1 ticked");
+    assert.match(text(tab), /Lumi_Main in play/, "that line stays about who is in play");
+    assert.equal(status(tab, "Talents"), "Off. 15 picked, turn it on to start.");
+    await pick("Lumi_Main");
+    assert.equal(title(), "All 73 talents15 ticked");
+    assert.equal(line("Rage Basics"), "12 points left, nothing ticked");
+});
+
+test("a talent page that the next character lacks goes back to All talents", async () => {
+    await pick("Special");
+    await pick("Lumi_Reaper");
+    assert.match(title(), /^All 43 Special talents/);
+    await pick("Death Bringer");
+    await pick("Lumi_Main");
+    assert.match(title(), /^All 73 talents/);
+});
+
+test("another character comes into play: the picked one stays, and its points go or come", async () => {
     const [levels, cls] = [gga.SkillLevels, gga.CharacterClass];
     Object.assign(gga, { UserInfo: ["Lumi_Reaper", 0, 0], CharacterClass: 14 });
     await kit.button(tab, "Refresh").listeners.click(click);
-    await until(() => kit.tile(tab, "Wraith Form"), "the Death Bringer's talents");
+    await until(() => /Lumi_Reaper in play/.test(text(tab)), "who is in play");
     await kit.idle();
-    assert.equal(title(), "All 118 talents0 ticked");
-    await flip("Wraith Form");
-    await kit.idle();
-    assert.equal(ticks().length, 16);
-    assert.equal(ticks().at(-1), "Lumi_Reaper:195");
+    assert.equal(picked(), "Lumi_Main");
+    assert.equal(title(), "All 73 talents15 ticked");
+    assert.equal(line("Rage Basics"), "None ticked", "no old points are left standing");
+    await pick("Lumi_Reaper");
+    assert.match(line("Death Bringer"), /^No points left$/);
     Object.assign(gga, { UserInfo: ["Lumi_Main", 0, 0], CharacterClass: cls, SkillLevels: levels });
     await kit.button(tab, "Refresh").listeners.click(click);
-    await until(() => !kit.tile(tab, "Wraith Form"), "the Warrior's talents");
-    assert.equal(title(), "All 73 talents15 ticked");
+    await kit.idle();
+    assert.equal(picked(), "Lumi_Reaper");
+    await pick("Lumi_Main");
+});
+
+test("one whose talents were never saved can be ticked too, without made-up levels", async () => {
+    await pick("Lumi_Beasty");
+    assert.match(text(tab), /Its levels show then too\./);
+    const tile = byClass(tab, "press-tile")[0];
+    assert.equal(text(byClass(tile, "press-tile__note")[0]), "");
+    assert.doesNotMatch(text(await kit.thing(tab, nameOfTile(tile))), /Level|unlocked/);
+    await pick("Lumi_Main");
 });
 
 test("a refused save goes back and says so on its tile; the next one works", async () => {
@@ -102,28 +153,53 @@ test("a refused save goes back and says so on its tile; the next one works", asy
     await flip("Star Player");
     await kit.idle();
     assert.equal(kit.note(tab, "Star Player"), "Not saved");
-    assert.ok(!ticks().includes("Lumi_Main:8"));
+    assert.ok(!ticks().includes(8));
     await flip("Star Player");
     await kit.idle();
     assert.equal(kit.note(tab, "Star Player"), "56 / 200");
-    assert.ok(ticks().includes("Lumi_Main:8"));
+    assert.ok(ticks().includes(8));
 });
 
-test("at character select an open page keeps its talents; a new one says there is no character, and nothing to tick", async () => {
+test("All characters: how many each has ticked, and Tick all and Tick none for everyone at once", async () => {
+    await pick("All characters");
+    assert.equal(kit.isHidden(byClass(tab, "picture-row")[1].parentNode), true, "no talent pages of a mix of classes");
+    assert.equal(kit.note(tab, "Lumi_Reaper"), "1 of 118");
+    assert.equal(kit.note(tab, "Lumi_Alt"), "None ticked");
+    const all = /^All ([\d,]+) talents17 ticked$/.exec(title())[1];
+    await kit.button(tab, "Tick all").listeners.click(click);
+    await kit.idle();
+    assert.equal(Object.keys(ticksOf()).length, 11);
+    const total = Object.values(ticksOf()).reduce((n, own) => n + own, 0);
+    assert.equal(total.toLocaleString("en-US"), all);
+    assert.equal(title(), `All ${all} talents${all} ticked`);
+    assert.equal(kit.note(tab, "Lumi_Reaper"), "118 of 118");
+    const side = await kit.thing(tab, "Lumi_Alt");
+    assert.match(text(side), /All its \d+ talents ticked/);
+    await kit.button(side, "Show its talents").listeners.click(click);
+    assert.equal(picked(), "Lumi_Alt");
+    await kit.askAndConfirm(tab, "Tick none", question(tab));
+    assert.equal(ticksOf().Lumi_Alt, undefined);
+    assert.equal(Object.keys(ticksOf()).length, 10);
+    await pick("All characters");
+    await kit.askAndConfirm(tab, "Tick none", question(tab, " of every character"));
+    assert.deepEqual(saved(), []);
+    await pick("Lumi_Main");
+});
+
+test("at character select the page opens on the first character and it can be ticked", async () => {
     bEngine.scene.name = "PlayerSelect";
     try {
         await kit.button(tab, "Refresh").listeners.click(click);
         await kit.idle();
-        assert.match(text(tab), /Lumi_Main was in play last/);
-        assert.ok(kit.tile(tab, "Star Player"));
+        assert.doesNotMatch(text(tab), /Lumi_Main in play/);
         const other = page.component();
-        await until(() => kit.row(other, "Talents"), "its switch");
+        await until(() => kit.tile(other, "Star Player"), "its talents");
         await kit.idle();
-        assert.match(text(other), /No character in play/);
-        assert.equal(status(other, "Talents"), "Off");
-        assert.equal(kit.button(other, "Tick all"), undefined);
+        assert.equal(picked(other), "Lumi_Main");
+        assert.doesNotMatch(text(other), /points? left/);
         await kit.flip(kit.row(other, "Talents"), true);
-        assert.equal(status(other, "Talents"), "Waiting for a character to be in game");
+        assert.match(status(other, "Talents"), /^On, with all 1,118 switched on\. Waiting for a character to be in game$/);
+        assert.equal(Object.keys(ticksOf()).length, 11, "nothing was ticked: everything is, for everyone");
         await kit.flip(kit.row(other, "Talents"), false);
     } finally {
         bEngine.scene.name = "";
@@ -131,9 +207,30 @@ test("at character select an open page keeps its talents; a new one says there i
 });
 
 test("turned on with ticks for another character only, it leaves this one's alone", async () => {
-    await kit.askAndConfirm(tab, "Tick none", "Untick 16 talents?");
-    assert.deepEqual(ticks(), ["Lumi_Reaper:195"]);
+    await kit.button(tab, "Refresh").listeners.click(click);
+    await kit.idle();
+    await pick("All characters");
+    await kit.askAndConfirm(tab, "Tick none", question(tab, " of every character"));
+    await pick("Lumi_Reaper");
+    await flip("Wraith Form");
+    await kit.idle();
     await kit.flip(kit.row(tab, "Talents"), true);
-    assert.deepEqual(ticks(), ["Lumi_Reaper:195"]);
+    assert.deepEqual(saved(), [{ id: "Lumi_Reaper", talents: [195] }]);
     await kit.flip(kit.row(tab, "Talents"), false);
+});
+
+test("without any character it says so, and there is nothing to tick", async () => {
+    const names = gga.GetPlayersUsernames;
+    gga.GetPlayersUsernames = [];
+    bEngine.scene.name = "PlayerSelect";
+    try {
+        const other = page.component();
+        await until(() => kit.row(other, "Talents"), "its switch");
+        await kit.idle();
+        assert.match(text(other), /No character in play/);
+        assert.equal(kit.button(other, "Tick all"), undefined);
+    } finally {
+        bEngine.scene.name = "";
+        gga.GetPlayersUsernames = names;
+    }
 });

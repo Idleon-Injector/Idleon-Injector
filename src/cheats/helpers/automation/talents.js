@@ -12,7 +12,7 @@
  * is spent, also while it is closed: after a change it is told to count again, as the game does when the preset changes.
  * Stats need nothing: the game drops the ones it has worked out every second. A talent on the attack bar stays there; the
  * bar only names it, its level is read as it is used.
- * Settings: cheatConfig.automation.talents, one { id: "character:talent", on } per ticked talent.
+ * Settings: cheatConfig.automation.talents, one { id: the character's name, talents: [its ticked ones] } per character.
  */
 
 import { logDone } from "../../core/automations.js";
@@ -33,9 +33,9 @@ const isLocked = (id) => !(maxOf(id) >= 0);
 const isOpen = (id) => !isLocked(id) && levelOf(id) < maxOf(id);
 const spentOn = (ids) => ids.reduce((sum, id) => sum + levelOf(id), 0);
 
-/** The talent pages of the character in play: { at (its place in the points), classId (0 for Special), ids }. */
-function pages() {
-    const classes = events(12)._customBlock_ReturnClasses(Number(gga.CharacterClass));
+/** A class's talent pages: { at (its place in the points), classId (0 for Special), ids }. */
+function pagesOf(characterClass) {
+    const classes = events(12)._customBlock_ReturnClasses(Number(characterClass) || 0);
     const order = cList.TalentOrder.map(Number);
     return [
         ...classes.map((classId, at) => ({
@@ -46,6 +46,9 @@ function pages() {
         { at: SPECIAL_PAGE, classId: 0, ids: order.slice(SPECIAL) },
     ];
 }
+
+/** Those of the character in play. */
+const pages = () => pagesOf(gga.CharacterClass);
 
 /** The page's talents that exist: the game describes the places it keeps free with "_". */
 const real = (ids) => ids.filter((id) => String(cList.TalentDescriptions[id][0][0])[0] !== "_");
@@ -60,13 +63,11 @@ function pointsLeft() {
         .map((points) => Math.floor(Number(points)) || 0);
 }
 
-const entries = () => [cheatConfig.automation.talents ?? []].flat().filter(Boolean);
-const idFor = (id) => `${gga.UserInfo[0]}:${id}`;
-
 /** The pages with the ids ticked for the character in play. */
 function tickedPages() {
-    const on = new Set(entries().flatMap((entry) => (entry.on ? [String(entry.id)] : [])));
-    return pages().map(({ at, ids }) => ({ at, ids: real(ids).filter((id) => on.has(idFor(id))) }));
+    const lists = [cheatConfig.automation.talents ?? []].flat().filter((list) => list?.id === gga.UserInfo[0]);
+    const on = new Set(lists.flatMap(({ talents }) => talents ?? []));
+    return pages().map(({ at, ids }) => ({ at, ids: real(ids).filter((id) => on.has(id)) }));
 }
 
 /**
@@ -131,7 +132,8 @@ export function runTalents() {
 
 export function talentsWaiting() {
     if (!inMap()) return "Waiting for a character to be in game";
-    if (!tickedPages().some(({ ids }) => ids.length)) return "No talent is ticked for this character";
+    if (!tickedPages().some(({ ids }) => ids.length))
+        return `No talents ticked for ${gga.UserInfo[0]}, so its points stay`;
     // The open menu spends from its own count of the points.
     if (gga.MenuType === TALENT_MENU) return "Waiting for the talent menu to close";
     // There every talent counts as level 50, those that give points too.
@@ -153,8 +155,8 @@ export const talentsPicks = () =>
         ? [
               countOn(
                   "talent",
-                  pages().flatMap(({ ids }) => real(ids).map(idFor)),
-                  entries()
+                  pages().flatMap(({ ids }) => real(ids)),
+                  tickedPages().flatMap(({ ids }) => ids.map((id) => ({ id, on: true })))
               ),
           ]
         : [];
@@ -171,23 +173,37 @@ export function talentsStatus() {
         : "Every ticked talent is full";
 }
 
-/** For Automation › Talents: the character in play (null without one) and its talent pages with the points left. */
+/**
+ * For Automation › Talents: who is in play (null for nobody), and every character with its talent pages, each talent as
+ * [id, level, max]: max null while it is locked, level null where nothing is saved of it. The game works out the points
+ * left only for the character in play, so the others have none (null). `talents` has each one's name and text, once.
+ */
 export function getAutomationTalents() {
     const character = whose();
-    if (!character) return { character, pages: [] };
-    const left = pointsLeft();
-    return {
-        character,
-        pages: pages().flatMap(({ at, classId, ids }) => {
-            const talents = real(ids).map((id) => ({
-                id,
-                name: cList.TalentIconNames[id],
-                about: String(cList.TalentDescriptions[id][0][0]),
-                level: levelOf(id),
-                max: isLocked(id) ? null : maxOf(id),
-            }));
-            const name = classId ? cList.ClassNames[classId] : "Special";
-            return talents.length ? [{ place: at, classId, name, points: left[at], talents }] : [];
-        }),
-    };
+    const left = character && pointsLeft();
+    const talents = {};
+    const characters = gga.GetPlayersUsernames.map((name) => {
+        // The one in play is live, the others are as the game last saved them; one it hasn't saved yet has no record.
+        const { CharacterClass, SkillLevels, SkillLevelsMAX } =
+            name === gga.UserInfo[0] ? gga : (gga.PlayerDATABASE.h[name]?.h ?? {});
+        const row = (id) => {
+            talents[id] ??= { name: cList.TalentIconNames[id], about: String(cList.TalentDescriptions[id][0][0]) };
+            if (!SkillLevels || !SkillLevelsMAX) return [id, null, null];
+            const max = Math.floor(Number(SkillLevelsMAX[id]));
+            return [id, Number(SkillLevels[id]) || 0, max >= 0 ? max : null];
+        };
+        return {
+            name,
+            pages: pagesOf(CharacterClass)
+                .map(({ at, classId, ids }) => ({
+                    place: at,
+                    classId,
+                    name: classId ? cList.ClassNames[classId] : "Special",
+                    points: name === character ? left[at] : null,
+                    talents: real(ids).map(row),
+                }))
+                .filter((page) => page.talents.length),
+        };
+    });
+    return { character, characters, talents };
 }

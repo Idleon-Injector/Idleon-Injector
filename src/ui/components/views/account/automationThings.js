@@ -43,18 +43,11 @@ const LISTS = {
     "automation shops": {
         shops: ["shops", (read) => read.flatMap(({ shop, items }) => items.map(({ item }) => `${shop}:${item}`))],
     },
-    // Those of the character in play; with ticks for another one it isn't empty.
-    "automation talents": {
-        talents: [
-            "talents",
-            ({ character, pages }) => pages.flatMap((page) => idsOf(page.talents).map((id) => `${character}:${id}`)),
-        ],
-    },
     "automation dailygifts": { dailygifts: [null, () => ["claim", "open"]] },
 };
 
 /** Whether turning `cheat` on can switch its things on too. */
-export const hasThings = (cheat) => cheat in LISTS || cheat === "automation farming";
+export const hasThings = (cheat) => cheat in LISTS || ["automation farming", "automation talents"].includes(cheat);
 
 /**
  * What to save so that all of `cheat`'s things are on, from `saved` (cheatConfig.automation): { settings, count }, the
@@ -69,6 +62,18 @@ export const allOnOf = async (cheat, saved, withOn) => {
         const isNone = plots.length > 0 && plots.every((_, i) => out.includes(i + 1));
         return isNone ? { settings: { farmingSkipPlots: [] }, count: plots.length } : null;
     }
+    if (cheat === "automation talents") {
+        // Every character's, in their own shape: { id: its name, talents: [their numbers] }.
+        if ((saved.talents ?? []).some(({ talents }) => talents?.length)) return null;
+        const { characters } = await readComputed("automation", "talents");
+        const talents = characters.map(({ name, pages }) => ({
+            id: name,
+            talents: pages.flatMap((page) => page.talents.map(([id]) => id)),
+        }));
+        const count = talents.reduce((n, own) => n + own.talents.length, 0);
+        // No character yet: nothing to switch on.
+        return count ? { settings: { talents }, count } : null;
+    }
     const lists = Object.entries(LISTS[cheat]);
     if (lists.some(([key]) => (saved[key] ?? []).some(({ on }) => on))) return null;
     const names = [...new Set(lists.map(([, [name]]) => name).filter(Boolean))];
@@ -77,8 +82,6 @@ export const allOnOf = async (cheat, saved, withOn) => {
     );
     const ids = lists.map(([key, [name, of]]) => [key, of(reads[name])]);
     const count = ids.reduce((n, [, own]) => n + own.length, 0);
-    // Talents without a character in play: nothing to switch on yet.
-    if (!count) return null;
     return {
         settings: Object.fromEntries(ids.map(([key, own]) => [key, withOn(saved[key] ?? [], own)])),
         count,
