@@ -198,7 +198,10 @@ test("at character select the page opens on the first character and it can be ti
         assert.equal(picked(other), "Lumi_Main");
         assert.doesNotMatch(text(other), /points? left/);
         await kit.flip(kit.row(other, "Talents"), true);
-        assert.match(status(other, "Talents"), /^On, with all 1,118 switched on\. Waiting for a character to be in game$/);
+        assert.match(
+            status(other, "Talents"),
+            /^On, with all 1,118 switched on\. Waiting for a character to be in game$/
+        );
         assert.equal(Object.keys(ticksOf()).length, 11, "nothing was ticked: everything is, for everyone");
         await kit.flip(kit.row(other, "Talents"), false);
     } finally {
