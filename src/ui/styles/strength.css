@@ -67,6 +67,17 @@
     ); /* "10000× cheaper" shows whole, a bit smaller */
     letter-spacing: -0.01em;
 }
+/* Opened in a list (Home), it stands inside a row that sets its own fields' numbers at the end; these are words. */
+.strength
+    .strength__row.strength__row.strength__row.strength__row
+    > .account-row__controls
+    .number-input-wrapper
+    > input {
+    flex: 1;
+    width: 0;
+    padding: 0;
+    text-align: center;
+}
 .strength__row.is-normal .number-input-wrapper input {
     font-weight: 450;
     color: var(--c-text-muted);
@@ -134,6 +145,16 @@
 }
 .strength__row.can-free.is-changed {
     --over-name: 110px;
+}
+/* "Normal" is wider than "Free". */
+.strength__row.is-floor.can-free .account-row__controls > .strength__reset {
+    right: calc(100% + 80px);
+}
+.strength__row.is-floor.can-free {
+    --over-name: 70px;
+}
+.strength__row.is-floor.can-free.is-changed {
+    --over-name: 136px;
 }
 .strength__row.can-free:hover > .account-row__info,
 .strength__row.can-free:focus-within > .account-row__info,
@@ -360,4 +381,104 @@
     .account-row.strength__row--value .number-input-wrapper.number-input-wrapper:not(.settings-row__text) {
         width: 9rem;
     }
+}
+
+/*
+ * ---- A long list, calm ----
+ * From ten values on: more air, a heading that reads as one, and fields only as wide as their words. They have no − and +
+ * (the arrow keys step). Where the names are the game's own, what a value does stands first.
+ */
+.strength__alls {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 var(--row-pad);
+}
+.strength__alls > .strength__all {
+    flex: none;
+    height: 40px;
+    padding: 0 16px;
+}
+/* All of them are so already. */
+.strength__alls > .strength__all.is-now {
+    color: var(--c-accent);
+}
+/* Why it wasn't saved, in the room beside the buttons. */
+.strength__said {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+}
+.strength__said .said__text {
+    white-space: normal;
+}
+.strength__lead {
+    margin: 10px var(--row-pad) 0;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--c-text-muted);
+}
+.strength--calm .strength__group,
+.strength--calm .strength__group + .strength__group {
+    margin-top: 26px;
+}
+.strength--calm .strength__title {
+    padding: 0 var(--row-pad) 8px;
+    font-size: 1.125rem;
+    color: var(--c-text-main);
+}
+.strength--calm .account-row.strength__row {
+    min-height: 52px;
+    padding-block: 7px;
+}
+.strength--game-names .account-row.strength__row {
+    min-height: 58px;
+}
+.strength--calm .account-row__titles {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+.strength--calm .account-row__bonus,
+.strength--calm .account-row__name {
+    font: 550 1rem/1.3 var(--font-display);
+    letter-spacing: -0.01em;
+    color: var(--c-text-main);
+}
+.strength--calm .account-row__note,
+.strength--calm .account-row__bonus + .account-row__name {
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 450;
+    line-height: 1.35;
+    color: var(--c-text-muted);
+}
+/* Opened over the page its ground is a button's own shade. */
+.row-detail .strength--calm.strength--calm .strength__row:not(:hover) .number-input-wrapper.number-input-wrapper {
+    background: var(--c-btn-hover);
+}
+/* After All normal the whole list would be lavender. */
+.strength--calm .strength__row.is-normal .number-input-wrapper input {
+    color: var(--c-text-muted);
+}
+.strength--calm .strength__row.strength__row .number-input-wrapper > .number-input-btn {
+    display: none;
+}
+.strength--calm.strength--calm.strength--calm
+    .strength__row
+    .account-row__controls
+    > .number-input-wrapper.number-input-wrapper {
+    --words-room: 6.4rem;
+    width: 7rem;
+}
+.strength--calm.strength--floors.strength--floors
+    .strength__row
+    .account-row__controls
+    > .number-input-wrapper.number-input-wrapper {
+    --words-room: 5.1rem;
+    width: 5.75rem;
 }

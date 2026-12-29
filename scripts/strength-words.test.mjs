@@ -18,8 +18,11 @@ const {
     storedOf,
     sayRaw,
     readRaw,
+    sayShort,
     stepRaw,
     codeState,
+    isCalm,
+    isFloors,
     hasStrength,
 } = await importRepo("src/ui/config/strengthWords.js");
 const { configDescriptions } = await importRepo("src/ui/config/configDescriptions.js");
@@ -99,6 +102,32 @@ test("the words fit their row and are the ones players use", () => {
         const names = groups.flatMap(([title, list]) => [...(title ? [title] : []), ...list.map(([, name]) => name)]);
         const lower = names.map((name) => name.toLowerCase());
         assert.equal(new Set(lower).size, lower.length, `${command}: two things of one name`);
+    }
+});
+
+test("in a long list every value stands under a heading that holds it", () => {
+    const calm = Object.keys(STRENGTH_WORDS).filter(isCalm);
+    assert.equal(calm.length, 16);
+    assert.deepEqual(
+        problems(({ command, title }) => isCalm(command) && !title),
+        [],
+        "put it in a group of STRENGTH_WORDS"
+    );
+});
+
+test('"If your own value is higher, it stays" stands only over floors; what multiplies says so', () => {
+    const floors = Object.keys(STRENGTH_WORDS).filter((command) => isCalm(command) && isFloors(command));
+    assert.deepEqual(floors, ["w4 mainframe", "w4 chipbonuses"]);
+    for (const { command, key, on } of rows) {
+        if (!floors.includes(command) || on !== undefined) continue;
+        const meaning = meaningOf(key, configDescriptions[key], valueOf(key));
+        assert.ok(meaning === "times" || meaning.startsWith("least"), key);
+        const raw = rawOf(meaning, valueOf(key));
+        if (raw === null) continue;
+        const said = sayShort(meaning, raw);
+        assert.equal(/ yours$/.test(said), meaning === "times", said);
+        assert.equal(Number(readRaw(meaning, said)), raw, `"${said}" reads back`);
+        assert.equal(sayShort(meaning, said), said);
     }
 });
 

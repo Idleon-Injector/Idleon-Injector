@@ -632,7 +632,7 @@ export const SystemCheats = (page, content) => {
     let taken = null; // the side it stands in now
     const fit = () => {
         const box = openId.rawVal && side.rawVal ? panel.closest(".press-side") : null;
-        if (taken && taken !== box) taken.classList.remove("is-cheat", "is-cheat-full");
+        if (taken && taken !== box) taken.removeAttribute("data-cheat-over");
         taken = box;
         pane.style.cssText = "";
         if (!box) return;
@@ -641,8 +641,8 @@ export const SystemCheats = (page, content) => {
         const from = Math.max(0, panel.getBoundingClientRect().top - box.getBoundingClientRect().top);
         const isFull = from + pane.offsetHeight > room;
         const top = isFull ? 0 : from;
-        box.classList.add("is-cheat");
-        box.classList.toggle("is-cheat-full", isFull);
+        // An attribute: the side writes its classes anew as its page reads the game.
+        box.setAttribute("data-cheat-over", isFull ? "full" : "part");
         pane.style.top = `${box.scrollTop + top}px`;
         pane.style.maxHeight = `${room - top}px`;
     };
@@ -651,7 +651,7 @@ export const SystemCheats = (page, content) => {
     // Another thing pressed on the page shows where it stands, or over it out of sight: the side is that one's again.
     content.addEventListener("click", ({ target }) => {
         if (!taken || taken.contains(target)) return;
-        if (taken.scrollTop || taken.classList.contains("is-cheat-full")) openId.val = null;
+        if (taken.scrollTop || taken.getAttribute("data-cheat-over") === "full") openId.val = null;
     });
 
     // Beside the page when the room right of it holds the panel, else under its title. Measured, not a media query: the

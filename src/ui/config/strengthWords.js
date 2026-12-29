@@ -248,45 +248,65 @@ export const STRENGTH_WORDS = {
     ]),
     "w4 mainframe": at("w4.mainframe", [
         [
-            "Bonuses",
+            "Fighting",
             [
                 [0, "Animal Farm", "More damage.", "least%"],
-                [1, "Wired In", "More from printing.", "least×"],
-                [2, "Gilded Cyclical Tubing", "Faster refinery.", "least×"],
-                [3, "No Bubble Left Behind", "Bubble levels a day.", "least"],
-                [4, "Killer's Brightside", "Portal and Death Note kills.", "least×"],
-                [5, "Shrine World Tour", "Shrines in town reach the whole world.", 1],
-                [6, "Viaduct of the Gods", "Higher liquid cap.", "least×"],
-                [7, "Certified Stamp Book", "Stamps 2×, except Misc.", 2],
-                [8, "Spelunker Obol", "Stronger jewels.", "least×"],
-                [9, "Fungi Finger Pocketer", "Cash from mushroom kills."],
-                [10, "My 1st Chemistry Set", "Stronger vials.", "least×"],
+                [101, "Purple Navette", "More damage per kind of mob.", "least%"],
+                [110, "Pyrite Pyramite", "More damage.", "least%"],
                 [11, "Banking Fury", "Damage from green stacks."],
-                [12, "Sigils of Olden Alchemy", "Sigils can level up.", 1],
-                [13, "Viral Connection", "Longer range.", "least%"],
+                [117, "Black Diamond Ulthurite", "More damage per green stack.", "least%"],
+                [104, "Sapphire Navette", "More of all stats.", "least%"],
+                [4, "Killer's Brightside", "Portal and Death Note kills.", "least×"],
+                [108, "Pyrite Navette", "Food lasts longer.", "least×"],
             ],
         ],
         [
-            "Jewels",
+            "Skills, cash and stamps",
+            [
+                [112, "Emerald Navette", "More efficiency.", "least"],
+                [9, "Fungi Finger Pocketer", "Cash from mushroom kills."],
+                [113, "Emerald Rhombol", "More cash per million mushroom kills.", "least%"],
+                [7, "Certified Stamp Book", "Stamps 2×, except Misc.", 2],
+            ],
+        ],
+        [
+            "Lab",
+            [
+                [102, "Purple Rhombol", "More Lab XP.", "least%"],
+                [8, "Spelunker Obol", "Stronger jewels.", "least×"],
+                [13, "Viral Connection", "Longer range.", "least%"],
+                [109, "Pyrite Rhombol", "Longer range.", "least%"],
+            ],
+        ],
+        [
+            "Cooking and Breeding",
             [
                 [100, "Amethyst Rhinestone", "Faster meals.", "least×"],
-                [101, "Purple Navette", "More from Animal Farm per mob.", "least%"],
-                [102, "Purple Rhombol", "More Lab XP.", "least%"],
-                [103, "Sapphire Rhinestone", "Trims all 8 building slots."],
-                [104, "Sapphire Navette", "More of all stats.", "least%"],
-                [105, "Sapphire Rhombol", "More Breeding XP.", "least%"],
-                [106, "Sapphire Pyramite", "Kitchen levels a day.", "least"],
-                [107, "Pyrite Rhinestone", "Levels from No Bubble Left Behind.", "least"],
-                [108, "Pyrite Navette", "Food lasts longer, 98% kept at most.", "least%"],
-                [109, "Pyrite Rhombol", "Longer range.", "least%"],
-                [110, "Pyrite Pyramite", "More damage.", "least%"],
-                [111, "Emerald Rhinestone", "Faster eggs.", "least%"],
-                [112, "Emerald Navette", "More efficiency.", "least"],
-                [113, "Emerald Rhombol", "More from Fungi Finger.", "least%"],
                 [114, "Emerald Pyramite", "Meal speed per 25 kitchen levels."],
-                [115, "Emerald Ulthurite", "Faster shiny mobs.", "least%"],
                 [116, "Black Diamond Rhinestone", "Bigger meal bonuses.", "least%"],
-                [117, "Black Diamond Ulthurite", "More from Banking Fury.", "least%"],
+                [106, "Sapphire Pyramite", "Kitchen levels a day.", "least"],
+                [111, "Emerald Rhinestone", "Faster eggs.", "least%"],
+                [115, "Emerald Ulthurite", "Faster shiny mobs.", "least%"],
+                [105, "Sapphire Rhombol", "More Breeding XP.", "least%"],
+            ],
+        ],
+        [
+            "Alchemy",
+            [
+                [3, "No Bubble Left Behind", "Bubble levels a day.", "least"],
+                [107, "Pyrite Rhinestone", "Extra bubble levels a day.", "least"],
+                [6, "Viaduct of the Gods", "Higher liquid cap.", "least×"],
+                [10, "My 1st Chemistry Set", "Stronger vials.", "least×"],
+                [12, "Sigils of Olden Alchemy", "Sigils can level up.", 1],
+            ],
+        ],
+        [
+            "Buildings",
+            [
+                [1, "Wired In", "More from printing.", "least×"],
+                [2, "Gilded Cyclical Tubing", "Faster refinery.", "least×"],
+                [103, "Sapphire Rhinestone", "Trims all 8 building slots."],
+                [5, "Shrine World Tour", "Shrines in town reach the whole world.", 1],
             ],
         ],
     ]),
@@ -310,22 +330,32 @@ export const STRENGTH_WORDS = {
             [
                 ["toteff", "Galvanic Motherboard", "More efficiency.", "least%"],
                 ["eff", "Galvanic Processor", "More base efficiency.", "least"],
-                ["labexp", "Conductive Nanochip", "More Lab XP.", "least%"],
-                ["linewidth", "Conductive Motherboard", "Longer lab lines.", "least%"],
                 ["safk", "Conductive Processor", "More skill AFK gains.", "least%"],
             ],
         ],
         [
-            "Gear and drops",
+            "Lab",
+            [
+                ["labexp", "Conductive Nanochip", "More Lab XP.", "least%"],
+                ["linewidth", "Conductive Motherboard", "Longer lab lines.", "least%"],
+            ],
+        ],
+        [
+            "Drops and speed",
             [
                 ["dr", "Grounded Processor", "More drop rate.", "least%"],
                 ["move", "Grounded Motherboard", "Move faster.", "least%"],
-                ["star", "Silkrode Nanochip", "Star signs 2×.", 1],
+            ],
+        ],
+        [
+            "Gear, cards and star signs",
+            [
                 ["troph", "Silkrode Motherboard", "Trophy 2×.", 1],
-                ["key1", "Silkrode Software", "First keychain 2×.", 1],
                 ["pend", "Silkrode Processor", "Pendant 2×.", 1],
+                ["key1", "Silkrode Software", "First keychain 2×.", 1],
                 ["card1", "Omega Nanochip", "Top left card 2×.", 1],
                 ["card2", "Omega Motherboard", "Bottom right card 2×.", 1],
+                ["star", "Silkrode Nanochip", "Star signs 2×.", 1],
             ],
         ],
     ]),
@@ -366,11 +396,16 @@ export const STRENGTH_WORDS = {
             [
                 ["Seff", "Skill efficiency"],
                 ["Sprow", "Skilling prowess"],
-                ["Lib", "Library speed"],
-                ["VIP", "Library points"],
                 ["Critter", "Critters from traps"],
                 ["TDpts", "Tower defence points"],
-                ["TPpete", "Max levels for TPPST"],
+            ],
+        ],
+        [
+            "Library and talents",
+            [
+                ["Lib", "Library speed"],
+                ["VIP", "Library points"],
+                ["TPpete", "Toilet Paper Postage", "The talent's highest level."],
             ],
         ],
         [
@@ -922,7 +957,7 @@ export const STRENGTH_WORDS = {
     "w7 bigfish": at("w7.bigfish", [["", [["BigFishCost", "Upgrade prices", "", "price"]]]]),
     "w7 bubba": at("w7.bubba", [
         [
-            "Meat",
+            "Meat and upgrades",
             [
                 ["MeatsliceRate", "Meat Slices"],
                 ["SmokeMeat_Multi", "Smoked Meat"],
@@ -985,7 +1020,7 @@ export const STRENGTH_WORDS = {
             ],
         ],
         [
-            "Gains",
+            "Rewards and prices",
             [
                 ["CurrencyGain", "Currency"],
                 ["Button_BonusMULTI", "The Button bonuses"],
@@ -1009,6 +1044,7 @@ export const STRENGTH_WORDS = {
                 ["ResearchEXPrateObj", "Research XP"],
                 ["ObservationInsightExpRate", "Insight XP"],
                 ["AFKgainsRatePCT", "AFK gains", "100% at most."],
+                ["MSA_BonusRewards", "Worship XP and souls"],
             ],
         ],
         [
@@ -1028,12 +1064,11 @@ export const STRENGTH_WORDS = {
             ],
         ],
         [
-            "Other",
+            "Tiny Cogs",
             [
                 ["TinyCogsPerDay", "Tiny Cogs a day"],
                 ["SmallCogBonus", "Each Tiny Cog's bonus"],
                 ["SmallCogBonusTOTAL", "Tiny Cog bonuses", "On top of each cog's own."],
-                ["MSA_BonusRewards", "Worship XP and souls"],
             ],
         ],
     ]),
@@ -1104,6 +1139,19 @@ export const LEFT_OUT = {
     "cheatConfig.w1.companion.current": { why: "Text: which pet.", page: "w1.pets" },
 };
 
+/** From this many values on a cheat's list is a calm one (Strength.js), and each of its groups needs a heading. */
+const CALM_FROM = 10;
+const rowsOf = (command) => (STRENGTH_WORDS[command] ?? []).flatMap(([, rows]) => rows);
+export const isCalm = (command) => rowsOf(command).length >= CALM_FROM;
+/** The lists whose names are the game's own ("Animal Farm"), which say nothing: what the value does stands first there. */
+const GAME_NAMES = ["w4 mainframe", "w4 chipbonuses"];
+export const hasGameNames = (command) => GAME_NAMES.includes(command);
+/** A list where most numbers are a floor: that is said once over it, so its fields say only the number. */
+export const isFloors = (command) => {
+    const numbers = rowsOf(command).filter(([, , , onValue]) => onValue === undefined);
+    return numbers.filter(([, , , , meaning]) => meaning?.startsWith("least")).length > numbers.length / 2;
+};
+
 const ROWS = new Map(
     Object.entries(STRENGTH_WORDS).flatMap(([command, groups]) =>
         groups.flatMap(([title, rows]) =>
@@ -1113,6 +1161,11 @@ const ROWS = new Map(
 );
 /** A setting's row: `{ command, title, name, meaning }` (its cheat, its group, its plain name), or undefined. */
 export const strengthRow = (key) => ROWS.get(key);
+/** A calm list's settings nobody gave words yet (a test asks for them), so a new one still shows. */
+export const wordless = (command, keys) => {
+    const base = rowsOf(command)[0][0].replace(/[^.]+$/, "");
+    return keys.filter((key) => key.startsWith(base) && !ROWS.has(key) && !LEFT_OUT[key]);
+};
 /** The settings of a cheat that are only in Raw settings. */
 export const rawOnly = (command) => Object.keys(LEFT_OUT).filter((key) => LEFT_OUT[key].cheat === command);
 /** Whether a cheat has a strength to set. */
@@ -1182,6 +1235,11 @@ export const sayRaw = (meaning, raw) => {
     const n = Number(text);
     return meaning === "number" ? String(n) : n === normalOf(meaning) ? "Normal" : SAYS[meaning](n);
 };
+/** The same in a list of floors: "At least" is said over it, and what multiplies the player's own says so. */
+export const sayShort = (meaning, raw) =>
+    sayRaw(meaning, raw)
+        .replace("At least ", "")
+        .replace(/×$/, isLeast(meaning) ? "×" : "× yours");
 /**
  * What was typed ("8", "8×", "8× faster", "10,000", "free", "normal") as the row's number in text; null for anything
  * else, so "0,5" or "1e6" is refused, not read as another number.
@@ -1191,7 +1249,7 @@ export const readRaw = (meaning, text) => {
     if (words === "free" && meaning === "price") return "0";
     if (words === "normal" && meaning !== "number") return String(normalOf(meaning));
     if (isLeast(meaning)) return words.match(/^(?:at least\s+)?(\d*\.?\d+)\s*[%×x]?$/)?.[1] ?? null;
-    return words.match(/^(\d*\.?\d+)(\s*[×x](\s*(cheaper|faster|lower|shorter|slower))?)?$/)?.[1] ?? null;
+    return words.match(/^(\d*\.?\d+)(\s*[×x](\s*(cheaper|faster|lower|shorter|slower|yours))?)?$/)?.[1] ?? null;
 };
 
 /** One press of − or +: halves while small, then ones, then fives. Below the game's own there is nothing to step to. */

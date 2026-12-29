@@ -1189,16 +1189,16 @@
 .press-side__cheats .strength-pane__body::-webkit-scrollbar {
     width: 0;
 }
-.press-side.is-cheat {
+.press-side[data-cheat-over] {
     overflow: hidden;
 }
-.press-side.is-cheat .press-side__stage {
+.press-side[data-cheat-over] .press-side__stage {
     position: static;
 }
-.press-side.is-cheat-full > * {
+.press-side[data-cheat-over="full"] > * {
     visibility: hidden;
 }
-.press-side.is-cheat-full .strength-pane {
+.press-side[data-cheat-over="full"] .strength-pane {
     visibility: visible;
 }
 
