@@ -200,7 +200,8 @@ export function fillFields(doc, on = true) {
         longest.push([input, capOf(field)]);
     }
     for (const [input, cap] of longest) {
-        const times = /×|^(Normal|Free)$/.test(input.value);
+        // What multiplies has its × beside the number; at rest the field can say Normal or Free instead.
+        const times = Boolean(input.closest(".strength__row")) || /×|^(Normal|Free)$/.test(input.value);
         before.set(input, input.value);
         type(input, cap ?? (times ? "10000" : "2147483647"));
     }
@@ -292,7 +293,7 @@ export function rowsToPoint(doc, seen) {
 export const rowPlaces = (doc) =>
     [
         ...doc.querySelectorAll(
-            ".account-row, .account-row .number-input-wrapper > input, .account-row .toggle-switch, .account-row .value-cell"
+            ".account-row, .account-row .number-input-wrapper > input, .account-row .number-input__number, .account-row .toggle-switch, .account-row .value-cell"
         ),
     ].map((el) => {
         const { left, right, top, bottom } = el.getBoundingClientRect();

@@ -57,13 +57,19 @@ const merge = (into, part) => {
 };
 const openRaw = (key) => store.openMenu({ view: "RAW", setting: key });
 
+/**
+ * What the injector gives a setting. One it only names in a comment (`SF_costo`) has no default: a player who put it in
+ * config.custom.js starts from the game's own.
+ */
+const defaultOf = (file, key) => at(file.defaultConfig, key) ?? (typeof at(file, key) === "boolean" ? false : NORMAL);
+
 // What a switch or All normal turned off, so On and Boost all bring back a value of the player's own, not the injector's.
 const turnedOff = new Map();
 
 /** `config`: the state holding the config as last read (`useCheatsConfig`); a save puts the one read after it there. */
 export const Strength = ({ command, config }) => {
     const stored = (key) => at(config.val, key);
-    const fallback = (key) => at(config.val.defaultConfig, key);
+    const fallback = (key) => defaultOf(config.val, key);
     /** Saves what `plan(config)` gives, `[[key, value]...]`, in one go, from the config as it is when it's its turn. */
     const save = async (plan) => {
         let changes;
@@ -284,7 +290,7 @@ export const Strength = ({ command, config }) => {
      * or the injector's boost; one the injector leaves alone stays so, and in a list where it leaves all of them alone
      * (Meals) each gets 2×. A value somebody set is boosted already and stays.
      */
-    const own = (key) => at(config.rawVal.defaultConfig, key);
+    const own = (key) => defaultOf(config.rawVal, key);
     const normal = (key) => (typeof own(key) === "boolean" ? false : NORMAL);
     const isNormal = (key, now) => (typeof own(key) === "boolean" ? !at(now, key) : codeState(at(now, key), "") === "");
     const noneBoosted = keys.every((key) => same(own(key), normal(key)));

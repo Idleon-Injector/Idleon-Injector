@@ -426,3 +426,26 @@ test("at rest the game's own is a word, and while its field is open the number b
     price.listeners.blur({ target: price });
     await until(() => shown(price) === "Free", "the word");
 });
+
+test("a setting the injector has no default for starts from the game's own: Boost all leaves it, and says it saved", async () => {
+    // config.js only shows SF_costo in a comment; this player put it in config.custom.js.
+    const key = "w6.royal.SF_costo";
+    await put(key, "(t) => t");
+    await put("w6.royal.RatDMG", "(t) => t");
+    const part = strengthOf("w6 royal");
+    const boost = button(part, "Boost all");
+    assert.equal(shown(part.field(key)), "Normal");
+    press(boost);
+    await until(() => isNow(boost), "all boosted");
+    await until(() => lastBulkAction.val?.action.anchor === boost, "the Undo");
+    assert.doesNotMatch(text(byClass(part.node, "strength__alls")), /Couldn't/);
+    assert.equal(await stored("w6.royal.RatDMG"), "(t) => t * 2");
+    assert.equal(await stored(key), "(t) => t");
+
+    await type(part, key, "4", "success");
+    assert.equal(await stored(key), "(t) => t / 4", "its field sets it");
+    press(button(part, "All normal"));
+    await until(async () => (await stored(key)) === "(t) => t", "all normal");
+    press(boost);
+    await until(async () => (await stored(key)) === "(t) => t / 4", "her own value again");
+});

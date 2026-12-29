@@ -125,7 +125,7 @@ input[type="number"] {
     position: absolute;
     top: 0;
     left: 0;
-    width: calc(100% + 2px); /* room for the caret after the last sign */
+    width: calc(100% + 1px); /* room for the caret after the last sign */
     min-width: 0;
     height: 100%;
     font: inherit;
