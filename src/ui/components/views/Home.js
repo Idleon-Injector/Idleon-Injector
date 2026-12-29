@@ -28,7 +28,10 @@ const saveLine = ({ problems, total }) => {
     return text && count > 1 ? `${text} are broken` : `Your save has ${problems.length}${more ? "+" : ""} problems`;
 };
 
-/** One line while the account check finds something; Fix opens Support, which fixes it. `resting`: no pointer on Home. */
+/**
+ * One line while the account check finds something; Show opens Support, which lists it all. Not "Fix": nothing is fixed by
+ * the press, and a player didn't dare to (2026-12-29). `resting`: no pointer on Home.
+ */
 const SaveProblems = (resting) => {
     const found = van.state("");
     // The line pushes everything down: it comes and goes only while the pointer isn't on something under it.
@@ -74,10 +77,10 @@ const SaveProblems = (resting) => {
             {
                 type: "button",
                 class: "btn-quiet btn-sm",
-                "aria-label": "Fix the save's problems",
+                "aria-label": "Show the save's problems",
                 onclick: () => store.openMenu({ view: "SUPPORT" }),
             },
-            "Fix"
+            "Show"
         )
     );
 };

@@ -14,7 +14,11 @@ const { cheatConfig } = await importRepo("src/cheats/core/state.js");
 const ui = await importRepo("src/ui/components/views/account/automation.js");
 
 const held = (key) => structuredClone(cheatConfig.automation[key]);
-const isOn = (key) => held(key).filter(({ on }) => on).length;
+// Talents has a list per character: its page shows the one in play.
+const isOn = (key) =>
+    key === "talents"
+        ? (held(key).find(({ id }) => id === kit.gga.UserInfo[0])?.talents.length ?? 0)
+        : held(key).filter(({ on }) => on).length;
 const set = (automation) => updateSessionConfig({ cheatConfig: { automation } });
 const ENTRY = { vault: "upgrade-vault", dailygifts: "daily-gifts", advicefish: "advice-fish" };
 const open = async (page) => (await importRepo(`src/ui/pages/automation/${page}/${page}.js`)).default.component();
@@ -74,7 +78,7 @@ for (const [name, automations, lists] of PAGES)
             await kit.idle();
             assert.equal(updates.length - sent, 1, `${automation}: one save to the game, also for two lists`);
             assert.equal(saves.length - written, 2, "its start, then its things");
-            assert.match(kit.status(page, automation), /^On, with all \d+ switched on/);
+            assert.match(kit.status(page, automation), /^On, with all [\d,]+ switched on/);
         }
         await until(
             () => !tiles().some(isBare),
@@ -212,7 +216,7 @@ test("a stop-at kept on a thing that is off stays when all go on, as with Enable
 test("its line says all are on only while they are", async () => {
     await vaultStartsWith([]);
     await flipMain(vault, "Upgrade Vault", true);
-    await until(() => /^On, with all \d+ switched on/.test(kit.status(vault, "Upgrade Vault")), "its line");
+    await until(() => /^On, with all [\d,]+ switched on/.test(kit.status(vault, "Upgrade Vault")), "its line");
     flipTile(vault, "Natural Talent", false);
     await kit.idle();
     await kit.idle();
@@ -277,7 +281,7 @@ test("the game's answer lost: what it holds is read back, so all shows on and a 
     await vaultStartsWith([]);
     fake.dropNextUpdate = true;
     await flipMain(vault, "Upgrade Vault", true);
-    assert.match(kit.status(vault, "Upgrade Vault"), /^On, with all \d+ switched on/);
+    assert.match(kit.status(vault, "Upgrade Vault"), /^On, with all [\d,]+ switched on/);
     assert.doesNotMatch(text(kit.row(vault, "Upgrade Vault")), /nothing in it is/);
     flipTile(vault, "Natural Talent", false);
     await kit.idle();
@@ -501,11 +505,11 @@ test("every page with Enable all has Choose beside it, but for the Overview, who
         const labels = byClass(page, "tabbed-list__tool-group").map((group) =>
             byClass(group, "account-btn").map((node) => text(node))
         );
-        const both = labels.filter(([first]) => first === "Enable all");
+        const words = name === "talents" ? ["Tick all", "Tick none"] : ["Enable all", "Disable all"];
+        const both = labels.filter(([first]) => first === words[0]);
         if (["dailygifts", "gem-shop", "outposts", "pets"].includes(name)) assert.equal(both.length, 0, name);
         else assert.ok(both.length, name);
-        for (const line of both)
-            assert.deepEqual(line, ["Enable all", "Disable all", ...(name === "overview" ? [] : ["Choose"])], name);
+        for (const line of both) assert.deepEqual(line, [...words, ...(name === "overview" ? [] : ["Choose"])], name);
     }
 });
 

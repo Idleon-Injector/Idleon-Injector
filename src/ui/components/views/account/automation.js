@@ -275,8 +275,9 @@ const switchThingsOn = async (cheat, entry = null) => {
             fileBehind.val = true;
         });
         each(({ sync }, key) => sync(all.settings[key]));
-        if (entry) Object.assign(switchesOf(entry), { why: `${WITH_ALL} ${all.count} switched on`, marked: null });
-        announce(`All ${all.count} switched on`);
+        const many = `${all.count.toLocaleString("en-US")} switched on`;
+        if (entry) Object.assign(switchesOf(entry), { why: `${WITH_ALL} ${many}`, marked: null });
+        announce(`All ${many}`);
         await sendToFile(["automation"], all.settings);
         fileBehind.val = fileBehindSaid.val = false;
         return true;
@@ -361,9 +362,16 @@ export const switchAll = (on, entryOf = () => null, onLate = null, only = null) 
  * One row per automation: its name, what it is doing, and its switch. `entry` is a state holding the game's
  * entry; `onSwitched(withThings)` reads it back after a switch (queue it: it then reads what the switch did), with true
  * when its things went on with it. `what` ends the switch's name for screen readers ("Refinery automation", "Ballot &
- * Meritocracy bonuses"). `art`: its picture, before its name.
+ * Meritocracy bonuses"). `art`: its picture, before its name. `picked()`: how many things its line says are picked while it
+ * is off, where the page counts otherwise than the game (Talents, a character at a time).
  */
-export const AutomationRow = ({ entry, onSwitched = null, what = "automation", art = null }) => {
+export const AutomationRow = ({
+    entry,
+    onSwitched = null,
+    what = "automation",
+    art = null,
+    picked: countPicked = () => pickedIn(entry.val),
+}) => {
     const { status, run } = useWriteStatus();
     const said = useSaid();
     // The notice while any of this row's clicks still waits for the game; then the newest outcome shows.
@@ -409,8 +417,8 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
         const { on, status: said, whenOff } = entry.val;
         if (!on) {
             // Picking things starts nothing: said here, so nobody wonders why (#412).
-            const picked = pickedIn(entry.val);
-            if (picked) return `Off. ${picked} picked, turn it on to start.`;
+            const picked = countPicked();
+            if (picked) return `Off. ${picked.toLocaleString("en-US")} picked, turn it on to start.`;
             return whenOff ? `Off. ${whenOff}` : "Off";
         }
         // Switched on with all its things (or by a Ballot bonus): say so, so it isn't a surprise.
@@ -425,8 +433,8 @@ export const AutomationRow = ({ entry, onSwitched = null, what = "automation", a
         if (on === null) return span("Unknown: press Refresh");
         const now = String(doing());
         if (on && failed && failed === now) return span({ class: "is-failed" }, now);
-        // A tick's error stays until the automation is switched on again, so it follows what it's doing instead of
-        // hiding it (Lumi 2026-12-05: one Open Gift error hid "Saving for Fun Gifts", and Bubba looked stuck).
+        // A tick's error stays until the automation does something again or is switched on again, so it follows what
+        // it's doing instead of hiding it (Lumi 2026-12-05: one Open Gift error hid "Saving for Fun Gifts", and Bubba looked stuck).
         const trouble = failed ?? error;
         if (!trouble) return span(now);
         return span(
@@ -514,7 +522,8 @@ const toConfig = (list) =>
  * switches an item on first turns that cheat on (now and at start; the list isn't sent when that fails), and its line
  * says `item` did.
  * `fromConfig(held)` turns what the config holds into the list, on every read (a page's sync and a save's read-back):
- * Ballot & Meritocracy's "all" into each id.
+ * Ballot & Meritocracy's "all" into each id. `forConfig(list)` is the way back, where the config has another shape
+ * (Talents' numbers per character).
  */
 export const createAutomationPicks = (
     group,
@@ -525,6 +534,7 @@ export const createAutomationPicks = (
         item = "",
         path = ["automation", group],
         fromConfig = (held) => held,
+        forConfig = (list) => list,
     } = {}
 ) => {
     const items = new Map(); // id -> the states its row shows
@@ -594,7 +604,7 @@ export const createAutomationPicks = (
                     await toggle(cheat, true, entry);
                     await changeStartup(cheat, true);
                 }
-                const list = toConfig(next);
+                const list = forConfig(toConfig(next));
                 // From here until the file is written, the game may hold what the file doesn't: even a failed answer
                 // can come after the game applied the list. Enter on the same value then saves it again.
                 fileBehind.val = true;
@@ -930,6 +940,14 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
     return { field, draft, parse };
 };
 
+// Enable all and Disable all, in the words most pages have (usePicksBulk's `labels`).
+const SWITCHES = {
+    on: "Enable all",
+    off: "Disable all",
+    question: (n, noun) => `Disable ${n} ${noun}?`,
+    confirm: (n) => (n === 1 ? "Disable it" : "Disable them"),
+};
+
 /**
  * Enable all and Disable all for a list's picks, as one tool in its tray: Enable all runs on one press, Disable all
  * asks in the tray first. `targets()` gives the [picks, ids] pairs they cover, saved one after another (a save ends with
@@ -938,7 +956,8 @@ export const useSettingField = ({ setting, index = null, min = 0, max = 100, mod
  * names one and many items (["Orion upgrade", "Orion upgrades"], or a function giving them); `afterAll()`, when given,
  * is a queued read the page runs after every bulk save. `selects` are the rows' picks (automationPress.js' pickThings): each gets an All to
  * beside them ("All to Materials | Particles"). `retry` says what saves the config file again after its save failed, on a
- * page without values to press Enter on. Returns { tools(ask, more), label(), said, busy }: `tools` (`more`: a button after the two) and `label` go to
+ * page without values to press Enter on. `labels`: other words for the two buttons (Talents' Tick all and Tick none).
+ * Returns { tools(ask, more), label(), said, busy }: `tools` (`more`: a button after the two) and `label` go to
  * the list's tray, `said` holds a bulk failure, for the page's top line.
  */
 export const usePicksBulk = ({
@@ -950,6 +969,7 @@ export const usePicksBulk = ({
     afterAll = null,
     selects = [],
     retry = "Press Enter on a value to save it again.",
+    labels = SWITCHES,
 }) => {
     const bulk = useWriteStatus();
     const bulkSaid = useSaid();
@@ -989,7 +1009,7 @@ export const usePicksBulk = ({
     const label = () => (isSearching() ? `${total()} matching ${noun(total())}` : `All ${total()} ${noun(total())}`);
     const tools = (ask, more = null) => {
         const disableAll = ActionButton({
-            label: "Disable all",
+            label: labels.off,
             variant: "danger",
             status: bulk.status,
             // No row on: nothing to switch off, unless a file save is still pending (even with every row hidden).
@@ -1000,11 +1020,12 @@ export const usePicksBulk = ({
                 // Only a resave of the file is left: nothing is switched off, so there is nothing to ask.
                 if (!n) return void setAll(false);
                 ask({
-                    question: `Disable ${n} ${noun(n)}?`,
-                    confirmLabel: n === 1 ? "Disable it" : "Disable them",
+                    question: labels.question(n, noun(n)),
+                    confirmLabel: labels.confirm(n),
                     from: disableAll,
                     // The answer isn't the Disable all button, so the outcome is said for screen readers here.
-                    onConfirm: () => setAll(false).then(({ ok }) => announce(`Disable all: ${ok ? "done" : "failed"}`)),
+                    onConfirm: () =>
+                        setAll(false).then(({ ok }) => announce(`${labels.off}: ${ok ? "done" : "failed"}`)),
                 });
             },
         });
@@ -1036,7 +1057,7 @@ export const usePicksBulk = ({
         const switches = div(
             { class: joinClasses("tabbed-list__tool-group", more && "is-three") },
             ActionButton({
-                label: "Enable all",
+                label: labels.on,
                 status: bulk.status,
                 disabled: () => loading() || busy() || (!total() && !behind()) || (done(count(), total()) && !behind()),
                 onClick: (e) => {
@@ -1088,8 +1109,17 @@ export const followCheats = (isOn) => (isCheatOn = isOn);
  * tab is open (its `switches`, or one of `shownIn`, is on screen) and one of its automations runs, it reads again by
  * itself, as `afterSave` (readWhileRunning); with `always`, while they are off too (the cogs' rates and Undo follow
  * what the player does in the game). `apart` names the ones whose switch the page puts elsewhere: not in `switches`.
+ * `picked` as for AutomationRow.
  */
-export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = false, apart = [] }) => {
+export const useAutomationTab = ({
+    label,
+    cheats,
+    read,
+    shownIn = [],
+    always = false,
+    apart = [],
+    picked = undefined,
+}) => {
     const entries = cheats.map(() => van.state(null));
     const startup = van.state([]);
     const waiting = useStillWaiting();
@@ -1112,7 +1142,7 @@ export const useAutomationTab = ({ label, cheats, read, shownIn = [], always = f
             switches.append(
                 ...entries
                     .filter((_, i) => !apart.includes(cheats[i]))
-                    .map((entry) => AutomationRow({ entry, onSwitched: switched }))
+                    .map((entry) => AutomationRow({ entry, onSwitched: switched, picked }))
             );
         // Only a read of the game itself is taken. The server's copy may hold an edit the game refused (after a save,
         // its own read-back already kept that out), and taken as the first read it would let a later save overwrite

@@ -105,6 +105,12 @@ export const holdsControls = () => {
     };
 };
 
+/** What setup colours the game's own bar with (keepBarColour in src/cheats/ui/overlay.js). */
+const barParts = () => ({
+    head: { appendChild() {} },
+    documentElement: { classList: { toggle() {} }, style: { setProperty() {} } },
+});
+
 /** Lets work that takes turns (the search, then its list, then the page) come to its end. */
 export const turns = async () => {
     for (let i = 0; i < 12; i++) await new Promise((resolve) => setTimeout(resolve, 2));
@@ -320,7 +326,7 @@ export async function loadGame({ ready = true, setupDone = ready } = {}) {
     };
     // The game page's document: setup listens for the Steam shell's X on it (core/setup.js). A UI test may have put a
     // fuller fake document there already.
-    globalThis.document ??= { addEventListener() {} };
+    globalThis.document ??= { addEventListener() {}, createElement: () => ({}), ...barParts() };
     // The game's console only reaches the injector's debug log; keep it out of the test output.
     console.log = console.error = () => {};
     const state = await importRepo("src/cheats/core/state.js");
@@ -669,6 +675,7 @@ export async function loadUi(router, { pagesEnd: ends = false } = {}) {
     globalThis.document = {
         nodeType: 9,
         body,
+        ...barParts(),
         createElement: (name) => new Element(name),
         createElementNS: (_, name) => new Element(name),
         // Page-wide keys (a tabbed list's Escape); no test presses one on the document.

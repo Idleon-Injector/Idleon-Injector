@@ -41,7 +41,8 @@
 .press-page[data-press-sheet] > div > .warning-banner:last-child {
     margin-bottom: 12px;
 }
-.press-page:not([data-press-sheet]) .account-page-toolbar > .picture-row {
+.press-page:not([data-press-sheet]) .account-page-toolbar > .picture-row,
+.press-page:not([data-press-sheet]) .account-page-toolbar > .picture-rows {
     max-width: calc(100% - var(--press-side, 0px) - var(--press-gap, 0px) + var(--row-pad));
 }
 .press-side::-webkit-scrollbar {
@@ -290,6 +291,11 @@
 .press-tile:focus-visible .press-tile__tick,
 .press-tile[data-on-circle] .press-tile__tick {
     opacity: 1;
+}
+/* Talents: ticks are what its page is for, so they stand on every tile, for a finger too. */
+.auto-ticks .press-tile__tick {
+    opacity: 1;
+    pointer-events: auto;
 }
 /* The room around it that takes the press: 36 px, less where the next tile starts. */
 .press-tile__tick::before {

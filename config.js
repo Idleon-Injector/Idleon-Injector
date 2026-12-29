@@ -83,6 +83,7 @@ exports.cheatConfig = {
         farmingBeanHarvest: true, // Automation: Farming harvests the picked crop (farmingFinalCrop) when that gives the most crops over time, for the bean trade. false leaves it to overgrow.
         farmingFinalCrop: 229, // Automation: the crop Farming grows on every plot it uses once every crop has the GMO goal, by its number (229 is the last Glassy crop). null or a negative number leaves the plots as they are.
         outposts: [{ id: "collect", on: true }], // Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, save true is "Save for it".
+        talents: [], // Automation: the talents each character's free points go into, { id: "its name", talents: [0, 8] } per character; the numbers are the game's own for its talents.
     },
     godlike: {
         respawn: (t) => Math.min(t, 1), // Mob respawn time (lower is faster)

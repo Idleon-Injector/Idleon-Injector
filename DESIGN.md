@@ -838,6 +838,13 @@ the automation's own switch in the same place on all of them. What an automation
     - One or two things need no "Choose": the circle in the picture's corner does it (What you press shows on the right).
     - Not on the Overview, whose rows have their switch, nor where there is no Enable all (Gem shop, Outposts, Pets, Daily
       Gifts); there the pictures have no circle either. _test (automation-turn-on, tile-circle)_
+- **Talents shows its ticks at rest** (Lumi, 2026-12-29: ticks and "40 / 125" under each talent), on every tile, for a
+  finger too: they are what its page is for. Its buttons say Tick all and Tick none (`usePicksBulk`'s `labels`), its row
+  starts with "All talents", and over each talent page stand its points left and what they go into ("430 points left for
+  6 ticked talents"). A tick belongs to one
+  character, and every character can be ticked without playing it: the picker opens on the one in play and stays where
+  the player puts it. Points show only for the one in play, as nobody knows the others'; those say "3 ticked". "All
+  characters" shows how many each has ticked, and there both buttons are for everyone. _test (automation-talents-page)_
 - **Only an automation's own switch starts it** (Lumi, 2026-12-27: items clicked on to try them had Shops buying; before,
   picking one turned it on, #412): on its page, "Turn on", the Overview, Home, a pin in the game's bar. Picking never does,
   in no way of picking, and never puts it in the startup cheats. While it is off its line says so: "Off. 5 picked, turn it

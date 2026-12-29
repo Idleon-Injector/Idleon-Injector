@@ -168,6 +168,7 @@ const PICTURES = {
     Compass: { page: "ClassIcons29", light: "#b0ca5c" },
     Tesseract: { page: "ClassIcons40", light: "#c25acd" },
     Outposts: { page: "RAupg42", light: "#c9a24a" }, // the Royal Armory upgrade with an outpost on it
+    Talents: { talent: "8", light: "#d6b851" }, // Star Player
     "Royal Armory": { page: "ClassIcons16", light: "#6994be" },
     Shops: { item: "Quest52", light: "#d6b851" },
     "Gem shop": { item: "PremiumGem", light: "#51c6d6" },
@@ -189,7 +190,7 @@ export const lightOf = (name) => LIGHTS[name] ?? PICTURES[placeOf(name)]?.light 
 // A place's kind and name in the game; a picture named by them is its own.
 const partsOf = (name) => {
     if (!(name in PICTURES)) return name.split(":");
-    const kind = ["town", "page", "item", "card", "cog"].find((one) => PICTURES[name][one]);
+    const kind = ["town", "page", "item", "card", "cog", "talent"].find((one) => PICTURES[name][one]);
     return [kind, PICTURES[name][kind]];
 };
 const keyOf = (name) => partsOf(name).join(":");

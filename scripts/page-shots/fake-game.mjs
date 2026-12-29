@@ -37,9 +37,10 @@ export async function createFakeGame(fixture = fakeGameData()) {
 
     const gga = fixture.gga;
     const computed = fixture.computed ?? {};
-    // Every events(N) method answers from `computed` (a value, or a function of the call's other arguments),
-    // 0 when the fixture has nothing.
+    // Every events(N) method answers from `computed` (a value, or a function of the call's other arguments; the method
+    // itself a function where its first argument is no name), 0 when the fixture has nothing.
     const answer = (method, name, ...args) => {
+        if (typeof computed[method] === "function") return computed[method](name, ...args);
         const value = computed[method]?.[name];
         return (typeof value === "function" ? value(...args) : value) ?? 0;
     };

@@ -68,6 +68,7 @@ defineCheat({
             name: "outposts",
             message: "collect every resource node with your depots and spend outpost points on switched-on upgrades",
         },
+        { name: "talents", message: "spend the character's free talent points on the talents ticked for it" },
         { name: "traps", message: "claim done critter traps with whoever is in play, as the Trapper Drone does" },
         {
             name: "farming",
@@ -309,6 +310,11 @@ defineCheat({
         outposts: {
             default: [{ id: "collect", on: true }],
             description: `Automation: what Outposts does, { id: "collect", on } to collect the resource nodes, and what it spends points on, { id: 0 Barracks, 1 Logistics, 2 Education, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
+        },
+        talents: {
+            default: [],
+            description:
+                "Automation: the talents each character's free points go into, { id: \"its name\", talents: [0, 8] } per character; the numbers are the game's own for its talents.",
         },
     },
 });

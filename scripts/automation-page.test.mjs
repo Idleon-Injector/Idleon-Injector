@@ -221,6 +221,7 @@ const shopsOn = () => getAutomations().find(({ cheat }) => cheat === "automation
 
 // Every automation the game declares with a label, in the sidebar's order, as the overview shows them.
 const ALL_LABELS = [
+    "Talents",
     "Pets",
     "Resource Fund",
     "Bubbles",
@@ -278,6 +279,7 @@ const ALL_CHEATS = [
     "automation sneaking",
     "automation summoning",
     "automation summonplay",
+    "automation talents",
     "automation tesseract",
     "automation traps",
     "automation vault",

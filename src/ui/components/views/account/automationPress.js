@@ -211,11 +211,14 @@ const useFlip = ({ name, isOn, flip, save }) => {
     };
 };
 
-/** A page's things and its pressed one. `box` is the most room a picture gets, `scale` its step where it isn't by size. */
-export const useAutomationPress = ({ box = TILE, scale = null } = {}) => {
+/**
+ * A page's things and its pressed one. `box` is the most room a picture gets, `scale` its step where it isn't by size.
+ * `whose`: usePress', where the page shows one character's things: another one's end an open question.
+ */
+export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT } = {}) => {
     const things = new Map(); // tile id -> thing
     const pictures = van.state(false);
-    const press = usePress({ want: loadKeys, whose: ACCOUNT });
+    const press = usePress({ want: loadKeys, whose });
     const made = van.state(0); // goes up as tiles are made: a page whose groups follow the game counts them again
     // Whether its things go on and off from their pictures: AutomationPress says.
     const page = { press, pictures, side: null, canFlip: false };
@@ -1023,7 +1026,14 @@ export const AutomationPress = ({
                 return [...looks.values()];
             },
             tools: (ask) =>
-                bulk ? [bulk.tools(ask, ChooseButton({ press, choose, disabled: () => !shown().length }))].flat() : [],
+                bulk
+                    ? [
+                          bulk.tools(
+                              ask,
+                              ChooseButton({ press, choose, disabled: () => !shown().some(({ flip }) => flip) })
+                          ),
+                      ].flat()
+                    : [],
             activeId,
             className: "auto-rest",
             hidden: () => open() !== view,

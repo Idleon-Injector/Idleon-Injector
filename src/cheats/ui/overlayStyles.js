@@ -528,7 +528,7 @@ const HANGING = `
 }
 `;
 
-const BAR = `
+export const BAR = `
 /* The game's own bar in the player's colour. */
 html.cheat-ui-bar-colour #menuBarBg {
     background-color: var(--cheat-bar-base) !important;
