@@ -33,7 +33,7 @@ const AUTOMATION_PAGES = {
     advicefish: ["automation.advicefish", "Advice Fish"],
     traps: ["automation.traps", "Critter Traps"],
     outposts: ["automation.outposts", "Outposts"],
-    talents: ["automation.overview", "Overview"],
+    talents: ["automation.talents", "Talents"],
 };
 /** `[page id, name]` for an automation setting ("gamingSaving"), or undefined. */
 export const automationPageOf = (name) =>
