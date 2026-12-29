@@ -208,6 +208,23 @@ test("Raw settings keeps what was typed, but no edit that was taken back", async
     assert.equal(value(), "(t) => t * 3", "what is saved now");
 });
 
+test("the Cheats button's place and pins are away while the menu in the game is off; the bar's colour stays", async () => {
+    const away = (name) => Boolean(row(`cheatConfig.${name}`).hidden);
+    const flip = async (checked) => {
+        elements(row("cheatConfig.ingameUI"))
+            .find((n) => n.nodeName === "input")
+            .listeners.change({ target: { checked } });
+        await until(async () => (await fetchConfig()).cheatConfig.ingameUI === checked, "the save");
+        await until(() => away("barPlace") === !checked, "the rows to follow");
+    };
+    assert.equal(away("barPlace") || away("barPins"), false);
+    await flip(false);
+    assert.equal(away("barPins"), true);
+    assert.equal(away("barColor"), false);
+    await flip(true);
+    assert.equal(away("barPins"), false);
+});
+
 test("Bar colour: six swatches in the bar's own colours, each with its name, the picked one named beside them", async () => {
     const steps = elements(row("cheatConfig.barColor")).filter((n) => n.attributes?.role === "radio");
     assert.deepEqual(

@@ -238,6 +238,9 @@ Alternative: the game's own frame time (`framePeriod`), which skips whole rounds
 
 Trade-off: less is saved than with whole rounds left out, because the steps and overlays still run each time.
 
+While the limit is on, the Steam game's title bar holds its endless fade still. That fade redraws the whole window at the
+screen's own rate, so the window kept redrawing about 85 times a second while the game drew 60.
+
 A minimized game draws once a second in the same way, not never: the game lets go of removed pictures only while it
 draws. A window that is only covered isn't told so on Steam, so it draws as usual.
 

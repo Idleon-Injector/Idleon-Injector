@@ -7,7 +7,7 @@
  */
 
 import { cheatConfig, onCheatNews, webPort } from "../core/state.js";
-import { STYLES } from "./overlayStyles.js";
+import { BAR, STYLES } from "./overlayStyles.js";
 import { barColours, createStrip } from "./strip.js";
 
 // The menu (src/ui, App.js) posts these to the game page: it has started, or its Close was pressed.
@@ -114,6 +114,26 @@ function readBar() {
     return document.querySelector("#app iframe") && !document.getElementById("menuBar2") ? false : null;
 }
 
+/** The game's bar in the player's colour, or its own; `style` is the game's number for its colour. The two it has now. */
+function colourBar(style) {
+    const root = document.documentElement;
+    const colours = barColours(style);
+    root.classList.toggle("cheat-ui-bar-colour", cheatConfig.barColor !== "game");
+    root.style.setProperty("--cheat-bar-from", colours[0]);
+    root.style.setProperty("--cheat-bar-base", colours[1]);
+    return colours;
+}
+
+/** With the menu in the game off, only the bar's colour is left of all this. The web game has no bar to colour. */
+export function keepBarColour() {
+    const style = document.createElement("style");
+    style.textContent = BAR;
+    document.head.appendChild(style);
+    const colour = () => colourBar(null);
+    colour();
+    onCheatNews(colour);
+}
+
 /** Puts the strip where it belongs now: in the bar, or hanging where there is none. False for a bar it doesn't know. */
 function placeStrip() {
     const bar = readBar();
@@ -125,11 +145,8 @@ function placeStrip() {
     uiContainer.style.setProperty("--bar", bar ? `${bar.height}px` : "");
     if (!bar) uiContainer.style.removeProperty("--bar");
 
-    const own = bar && cheatConfig.barColor !== "game";
-    const colours = barColours(bar ? bar.style : null);
-    root.classList.toggle("cheat-ui-bar-colour", !!own);
-    root.style.setProperty("--cheat-bar-from", colours[0]);
-    root.style.setProperty("--cheat-bar-base", colours[1]);
+    const colours = colourBar(bar ? bar.style : null);
+    if (!bar) root.classList.remove("cheat-ui-bar-colour");
 
     const corner = document.getElementById("menuBar2")?.offsetWidth ?? 0;
     const at = strip.place({
@@ -188,7 +205,8 @@ const follow = () => {
  * Creates a toggleable iframe overlay that loads the cheat UI.
  */
 export function injectWebUI() {
-    if (uiContainer || webPort === undefined || webPort === null) return;
+    if (uiContainer) return;
+    if (webPort === undefined || webPort === null) return keepBarColour();
 
     const style = document.createElement("style");
     style.id = "cheat-ui-style";

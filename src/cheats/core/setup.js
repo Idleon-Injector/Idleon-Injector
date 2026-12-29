@@ -14,7 +14,7 @@ import { getHookFailures, installHooks } from "./hooks.js";
 import "./freezeGuard.js";
 import "./actorParts.js";
 import "./sharedTints.js";
-import { injectWebUI, onMenuMessage } from "../ui/overlay.js";
+import { injectWebUI, keepBarColour, onMenuMessage } from "../ui/overlay.js";
 import { monitor } from "./valueMonitor.js";
 import "./smallSave.js";
 import "./fpsLimit.js";
@@ -83,7 +83,7 @@ async function runSetup(context) {
                 injectWebUI();
                 // The menu's Close is inside its frame, which can only ask the game page to slide it away.
                 window.addEventListener("message", onMenuMessage);
-            }
+            } else keepBarColour();
         }
 
         console.log("Exiting setup function successfully");

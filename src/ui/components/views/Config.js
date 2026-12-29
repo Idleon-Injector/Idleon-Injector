@@ -96,6 +96,14 @@ export const Config = () => {
             startedWith,
         });
     const Bar = (name, note = "") => SettingRow({ part: "cheatConfig", name, label: BAR_NAMES[name], note, config });
+    // The Cheats button's own rows are away while there is no button, unless one of them was looked for.
+    const lookedFor = van.state(false);
+    const WithButton = (row) => {
+        van.derive(
+            () => (row.hidden = config.val?.cheatConfig?.ingameUI === false && !lookedFor.val && !isSearching())
+        );
+        return row;
+    };
     const phoneNote = () => {
         const port = config.val?.injectorConfig?.webPort ?? 8080;
         const how = app.val?.address
@@ -125,8 +133,8 @@ export const Config = () => {
                     "The game",
                     Own("target"),
                     Switch("ingameUI", "Cheats, at the top of the game, opens this menu."),
-                    Bar("barPlace"),
-                    Bar("barPins", "The rest are behind +N."),
+                    WithButton(Bar("barPlace")),
+                    WithButton(Bar("barPins", "The rest are behind +N.")),
                     Bar("barColor", "Only on Steam."),
                     Switch("unban", "It can't stop every kind of ban."),
                     Switch("steamachieve", "Off: nothing new unlocks on Steam."),
@@ -163,6 +171,7 @@ export const Config = () => {
             const row = page.querySelector(`[data-config-key="${CSS.escape(key)}"]`);
             if (!row) return;
             if (behindMore.contains(row)) more.val = true;
+            if (row.hidden) lookedFor.val = true;
             revealFound(() => row, focus);
         });
         return page;

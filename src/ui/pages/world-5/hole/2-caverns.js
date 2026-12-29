@@ -7,6 +7,8 @@
  *
  * Data sources (gga.Holes is one list per system):
  *   Holes[9]            - resources: layer resources [0..9], harp notes [10..19], rupies [20..29], fountain coins [30..]
+ *   Holes[7][c]         - opals found in cavern c, by its place in CAVERNS; the game counts them apart from the layers,
+ *                         runs and kills that give one, and the Villagers' Opals tab has the same numbers
  *   Holes[8]            - the Well's bars filled
  *   Holes[11]           - counters: Motherlode [0, 1], Hive [2, 3], Evertree [4, 5], Trench [6, 7], Den [8],
  *                         monument runs [11..13], lamp bonuses [24], Grotto [26..28], white/black rupies [38, 39],
@@ -674,12 +676,27 @@ const readCaverns = async () => {
 // A cavern as it stands in the Hole, by its place there (HolePOI<n>); the Jars by how many of them stand, 10_0 the first.
 const doorOf = (_, n) => `POI${n === 10 ? "10_0" : n}`;
 
+// The opals found in the cavern, over what else it has: raising its layers or runs here gives none (Lumi, 2026-12-29).
+const opals = (data, n, label) => ({
+    id: "opals",
+    small: true,
+    things: [
+        {
+            id: "opals",
+            name: "Opals",
+            search: label,
+            picture: "page:Opal",
+            fields: [amount(`Holes[7][${n}]`, data.holes[7]?.[n])],
+        },
+    ],
+});
+
 // A cavern's groups as the page takes them: on its own tab, each id its own, its picture where a thing has none.
 const groupsOf = (data, page) =>
-    CAVERNS.flatMap(({ id, groups }, n) => {
+    CAVERNS.flatMap(({ id, label, groups }, n) => {
         const own = (key) => `${id}-${key}`;
         const holds = (thing, key) => page.held(own(thing), key);
-        return groups(data, { ...page, held: holds }).map((group) => ({
+        return [opals(data, n, label), ...groups(data, { ...page, held: holds })].map((group) => ({
             ...group,
             id: own(group.id),
             tab: id,
