@@ -389,3 +389,8 @@
         clip-path: inset(50%);
     }
 }
+
+/* The Cheats button's rows, while there is no button. */
+.settings-row[hidden] {
+    display: none;
+}
