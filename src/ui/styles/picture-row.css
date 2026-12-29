@@ -13,15 +13,13 @@
     min-width: 0;
     max-width: 100%;
 }
-/* The longest class name (Journeyman) on one line. */
-.talent-row {
-    --row-least: 90px;
-}
 /* Fourteen regions and "All regions" beside the right side at 1920 px. */
 .region-row {
     --row-least: 73px;
 }
-.region-row .picture-row__name {
+/* And the longest class name (Journeyman) on one line. */
+.region-row .picture-row__name,
+.talent-row .picture-row__name {
     font-size: 0.8125rem;
     letter-spacing: -0.02em;
 }

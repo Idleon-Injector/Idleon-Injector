@@ -10,6 +10,8 @@
  *
  * The + press sits inline in the menu's click handler, so its steps are copied here. That menu keeps its own count of what
  * is spent, also while it is closed: after a change it is told to count again, as the game does when the preset changes.
+ * Stats need nothing: the game drops the ones it has worked out every second. A talent on the attack bar stays there; the
+ * bar only names it, its level is read as it is used.
  * Settings: cheatConfig.automation.talents, one { id: "character:talent", on } per ticked talent.
  */
 
