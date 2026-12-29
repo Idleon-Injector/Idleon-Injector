@@ -288,12 +288,13 @@ export function rowsToPoint(doc, seen) {
 
 /**
  * Runs in the browser: where every row stands, and every number, switch and table cell in them. The number, not its box:
- * a box may take in its − and + as they come up, as long as the number stays.
+ * a box may take in its − and + as they come up, as long as the number stays. One with a unit is as wide as its text, which
+ * a longest number leaves a moment after it is put back, so there it is the fixed room the two stand in.
  */
 export const rowPlaces = (doc) =>
     [
         ...doc.querySelectorAll(
-            ".account-row, .account-row .number-input-wrapper > input, .account-row .number-input__number, .account-row .toggle-switch, .account-row .value-cell"
+            ".account-row, .account-row .number-input-wrapper > input, .account-row .number-input__said, .account-row .toggle-switch, .account-row .value-cell"
         ),
     ].map((el) => {
         const { left, right, top, bottom } = el.getBoundingClientRect();
