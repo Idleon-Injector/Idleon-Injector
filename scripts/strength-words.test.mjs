@@ -115,7 +115,7 @@ test("in a long list every value stands under a heading that holds it", () => {
     );
 });
 
-test('"If your own value is higher, it stays" stands only over floors; what multiplies says so', () => {
+test('"If your own value is higher, it stays" stands only over floors, whose fields say only the number', () => {
     const floors = Object.keys(STRENGTH_WORDS).filter((command) => isCalm(command) && isFloors(command));
     assert.deepEqual(floors, ["w4 mainframe", "w4 chipbonuses"]);
     for (const { command, key, on } of rows) {
@@ -125,7 +125,7 @@ test('"If your own value is higher, it stays" stands only over floors; what mult
         const raw = rawOf(meaning, valueOf(key));
         if (raw === null) continue;
         const said = sayShort(meaning, raw);
-        assert.equal(/ yours$/.test(said), meaning === "times", said);
+        assert.match(said, /^(Normal|[\d.,]+[%×]?)$/, said);
         assert.equal(Number(readRaw(meaning, said)), raw, `"${said}" reads back`);
         assert.equal(sayShort(meaning, said), said);
     }

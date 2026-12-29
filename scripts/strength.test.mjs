@@ -274,7 +274,7 @@ test("a long list is calm: what a value does stands before the game's name, and 
     const row = part.row("w4.mainframe.0");
     assert.equal(text(byClass(row, "account-row__titles")), "More damageAnimal Farm");
     assert.equal(part.field("w4.mainframe.0").attributes["aria-label"], "More damage, Animal Farm");
-    assert.equal(shown(part.field("w4.mainframe.11")), "1.2× yours", "one that multiplies says so under that line");
+    assert.equal(shown(part.field("w4.mainframe.11")), "1.2×");
     const holes = strengthOf("w5 holes");
     assert.ok(button(holes, "Boost all"));
     assert.doesNotMatch(text(holes.node), /it stays/, "its values multiply the player's own");

@@ -1235,11 +1235,8 @@ export const sayRaw = (meaning, raw) => {
     const n = Number(text);
     return meaning === "number" ? String(n) : n === normalOf(meaning) ? "Normal" : SAYS[meaning](n);
 };
-/** The same in a list of floors: "At least" is said over it, and what multiplies the player's own says so. */
-export const sayShort = (meaning, raw) =>
-    sayRaw(meaning, raw)
-        .replace("At least ", "")
-        .replace(/×$/, isLeast(meaning) ? "×" : "× yours");
+/** The same in a list of floors, where "At least" is said over it. */
+export const sayShort = (meaning, raw) => sayRaw(meaning, raw).replace("At least ", "");
 /**
  * What was typed ("8", "8×", "8× faster", "10,000", "free", "normal") as the row's number in text; null for anything
  * else, so "0,5" or "1e6" is refused, not read as another number.
@@ -1249,7 +1246,7 @@ export const readRaw = (meaning, text) => {
     if (words === "free" && meaning === "price") return "0";
     if (words === "normal" && meaning !== "number") return String(normalOf(meaning));
     if (isLeast(meaning)) return words.match(/^(?:at least\s+)?(\d*\.?\d+)\s*[%×x]?$/)?.[1] ?? null;
-    return words.match(/^(\d*\.?\d+)(\s*[×x](\s*(cheaper|faster|lower|shorter|slower|yours))?)?$/)?.[1] ?? null;
+    return words.match(/^(\d*\.?\d+)(\s*[×x](\s*(cheaper|faster|lower|shorter|slower))?)?$/)?.[1] ?? null;
 };
 
 /** One press of − or +: halves while small, then ones, then fives. Below the game's own there is nothing to step to. */

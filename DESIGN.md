@@ -1173,7 +1173,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
   Alchemy), with more air, and its fields have no − and + (the arrow keys step) but still their ground. Where the names
   are the game's own (Mainframe, Chips), what a value does is the name and the game's name stands small under it.
 - **Where most of a list's values are a floor,** one line over it says so ("If your own value is higher, it stays.") and
-  its fields say only the number; what multiplies there says "1.2× yours". Any other list has no such line.
+  its fields say only the number: "100%", "1.2×" (never "1.2× yours"; Lumi, 2026-12-29). Any other list has no such line.
 - **Boost all and All normal** stand over a calm list; the one that holds now is lavender. All normal gives every value back
   to the game. Boost all changes only what is at normal: to the player's own value from before All normal, else to the
   injector's boost. A value the injector leaves alone (Room for chests) stays; where it leaves the whole list alone (Meals)
