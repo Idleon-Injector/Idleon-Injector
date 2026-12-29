@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importRepo, loadGame } from "../known-bugs/index.mjs";
-import { didOf, standsOf } from "./did.mjs";
+import { didOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
@@ -236,8 +236,7 @@ test("switched off it spends nothing; on again it goes on", () => {
 
 test("what it did: one or two by name with their level, more counted", () => {
     start({ points: { 0: 12 } }, tickFor([0, 1, 2, 3, 4, 5]));
-    assert.equal(didOf(ID)[0], "Raised 6 talents");
-    standsOf(ID);
+    assert.equal(didOf("classes.automation.talents")[0], "Raised 6 talents");
 });
 
 test("the page reads the character's talent pages with their points, without the free places", () => {

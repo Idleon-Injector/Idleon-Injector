@@ -14,7 +14,12 @@ import { isSearching } from "../../../menu/pageSearch.js";
 import { readComputed } from "../../../services/api.js";
 import { setIfChanged } from "../../../utils/index.js";
 import { EmptyState } from "../../../components/EmptyState.js";
-import { bonusText, getOrCreateState, normalCase } from "../../../components/views/account/accountShared.js";
+import {
+    NO_CHARACTER,
+    bonusText,
+    getOrCreateState,
+    normalCase,
+} from "../../../components/views/account/accountShared.js";
 import {
     AutomationStats,
     createAutomationPicks,
@@ -90,7 +95,7 @@ const TalentsAutomationTab = () => {
         ),
         () =>
             character.val === null
-                ? EmptyState({ title: "No character in play", subtitle: "Its talents show here once one is in game." })
+                ? EmptyState({ title: NO_CHARACTER, subtitle: "Its talents show here once one is in game." })
                 : span({ hidden: true })
     );
 
