@@ -271,6 +271,7 @@ export const PAGE_PARTS = {
         ["Rubber duckies", ""],
         ["Upgrades bought today", ""],
         ["Crystal Glunko kills", ""],
+        ["Opals", ""],
     ],
     "w5.sailing": [["Davey Jones Training", ""]],
     "w6.emperor": [
