@@ -1108,3 +1108,53 @@ test("drop and bulk refuse an amount the game can't use, and read 1,000 as 1000"
     assert.equal(dropAmount("0", "SmithingRecipes7"), 0);
     assert.throws(() => dropAmount("-1", "SmithingRecipes7"), /0 or more/);
 });
+
+test("Research previews one magnifier repair, backs up both values and restores them", async () => {
+    const research = gga.Research;
+    const kept = Array.from({ length: 80 }, (_, i) => [700 + i, 301, i - 1, i % 3]).flat();
+    const row = kept.slice();
+    for (let i = 80; i < 640; i++) row[4 * i + 3] = i % 3;
+    try {
+        gga.Research = Array.from({ length: 8 }, () => []);
+        gga.Research[5] = row;
+        gga.Research[7] = [0, 0, 0, 0, 0, 0, 0, 640];
+        const path = "Research[5][320…2559]";
+        const found = () => checkSave().problems.filter((p) => p.path.startsWith("Research"));
+        assert.deepEqual(
+            found().map((p) => [p.path, p.count]),
+            [[path, 1]]
+        );
+        const page = await opened();
+        const problem = rowOf(page, path);
+        assert.match(text(problem), /Research has 560 incomplete magnifiers/);
+        assert.match(text(problem), /backs up.*640 to 80/);
+        assert.equal(gga.Research[5].length, 2560);
+        const previous = new Set((await listCopies(dir)).map((copy) => copy.id));
+        await fixOf(problem).listeners.click({});
+        await until(() => !rowOf(page, path), "the repaired magnifiers");
+        assert.deepEqual([...gga.Research[5]], kept);
+        assert.equal(gga.Research[7][7], 80);
+        assert.deepEqual(found(), []);
+        const copy = (await listCopies(dir)).find((entry) => entry.label?.kind === "fix" && !previous.has(entry.id));
+        assert.ok(copy);
+        assert.equal((await restoreSaveCopy(copy.id, ["Research"])).ok, true);
+        assert.equal(gga.Research[7][7], 640);
+        assert.equal(JSON.stringify(gga.Research[5]), JSON.stringify(row));
+        assert.equal(found()[0].path, path);
+        // A real position, an unknown type, a broken original or a different counter rules out the repair.
+        for (const [part, i, value] of [
+            [5, 320, 0],
+            [5, 323, 3],
+            [5, 0, null],
+            [7, 7, 80],
+        ]) {
+            const old = gga.Research[part][i];
+            gga.Research[part][i] = value;
+            assert.ok(found().some((p) => p.what === "is empty"));
+            assert.ok(!found().some((p) => p.path === path));
+            gga.Research[part][i] = old;
+        }
+    } finally {
+        gga.Research = research;
+    }
+});

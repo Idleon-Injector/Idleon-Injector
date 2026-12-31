@@ -77,7 +77,9 @@ export const problemWords = (problem) => {
     const { what } = problem;
     const slot = Boolean(SLOT_WORDS[kind]);
     let line = `${text} ${what}`;
-    if (WINDOW_LINES[what]) {
+    if (problem.path.startsWith("Research[5][") && what.includes("incomplete magnifier")) {
+        line = `Research ${what}`;
+    } else if (WINDOW_LINES[what]) {
         const owner = /^PlayerDATABASE\.h\.([^.]+)\./.exec(problem.path)?.[1];
         line = WINDOW_LINES[what](owner ? `${owner}'s` : "Your");
     } else if (/^holds an item /.test(what))
