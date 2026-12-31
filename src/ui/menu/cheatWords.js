@@ -293,9 +293,7 @@ export const CHEAT_WORDS = {
     // World 4 › Rift
     "unlock rifts": {
         line: "The current Rift task counts as complete.",
-        more: [
-            "You still need to go through each portal yourself. Switch this off when the game says there are no more Rifts.",
-        ],
+        more: ["You still need to go through each portal yourself. This stops at the last available Rift."],
     },
 
     // Account

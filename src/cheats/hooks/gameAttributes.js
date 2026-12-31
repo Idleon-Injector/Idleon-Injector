@@ -76,16 +76,14 @@ defineHook(
     { get: (stored) => (cheatState.w5.divinity && cheatConfig.w5.divinity.unlinks ? 1 : stored) }
 );
 
-// Rift - unlock (W5)
+// Rift (W4): the game lists task IDs as strings. Task 9 means there are no more Rifts.
 defineHook(
     { id: "unlock.rifts", target: () => gga.Rift, property: 1 },
     {
         get(stored) {
-            const riftIndex = gga.Rift[0];
-            if (cheatState.unlock.rifts && cList.RiftStuff[4][riftIndex] !== 9) {
-                return 1e8;
-            }
-            return stored;
+            if (!cheatState.unlock.rifts) return stored;
+            const task = Number(cList.RiftStuff?.[4]?.[gga.Rift[0]] ?? NaN);
+            return Number.isInteger(task) && task !== 9 ? 1e8 : stored;
         },
     }
 );
