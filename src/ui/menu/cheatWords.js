@@ -378,6 +378,67 @@ export const CHEAT_WORDS = {
         more: ["Choose a gem and enter how many to add. Pick All to add that many of each gem."],
     },
 
+    // World 6 › Farming
+    "w6 farming": {
+        line: "Crops grow faster and each harvest gives more.",
+        more: [
+            "Crops evolve more often. Once you unlock overgrowth, it's more likely too.",
+            "You get extra plots, up to 36. Market upgrades cost fewer crops and Exotic Market purchases give more levels.",
+        ],
+    },
+
+    // World 6 › Sneaking
+    "w6 ninja": {
+        line: "Ninjas act faster and get caught less often.",
+        more: [
+            "They recover sooner after a knockout and find items more often. Items give better stats.",
+            "Jade Emporium prices drop. Ninja Knowledge prices stay the same unless you change them here.",
+        ],
+    },
+    "w6 sneaksymbol": {
+        line: "Each symbol you use raises its slot by a level.",
+        more: ["You still need to find the symbol. Each slot stops at level 7."],
+    },
+    "w6 ninjaItem": {
+        line: "Get an item from the chosen twin's floor.",
+        stays: "The item stays in your ninjas' inventory.",
+        more: [
+            "Enter 0 for the first twin, 1 for the second and so on.",
+            "For several items, put the amount after the twin. Type 0 3 to roll three items from the first twin's floor.",
+            "Each item needs an empty slot in the shared inventory.",
+        ],
+    },
+
+    // World 6 › Summoning
+    "w6 summoning": {
+        line: "Your units hit harder and cost less mana.",
+        more: [
+            "Your units have more health and dodge more often. Enemies have less health and deal less damage.",
+            "Mana fills faster and Re-Draw is free.",
+            "You can play Endless, earn essence faster and buy upgrades for less.",
+        ],
+    },
+    "w6 endless": {
+        line: "Both bases start with 1 HP in Endless.",
+        more: [
+            "Either side can win with one hit. Other Summoning battles can change too.",
+            "To unlock Endless, switch on Summoning boosts.",
+        ],
+    },
+    "w6 sumunit": {
+        line: "Every new draw gives the unit you choose.",
+        more: ["Choose a unit such as bloomy and press Run. Choose reset and press Run to draw normally again."],
+    },
+
+    // World 6 › Emperor
+    "w6 emperor": {
+        line: "Fight the Emperor without spending an entry.",
+        more: [
+            "Switch this off to see your saved entries again.",
+            "Your Emperor tries upgrade from the Gem Shop stays the same.",
+        ],
+    },
+
     // Account
     "multiply classexp": {
         line: "Faster class levels. Over 2,999 you get shadowbanned.",

@@ -15,7 +15,7 @@ const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 
 /** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
-const NOT_WRITTEN = ["account", "classes", "6", "7"];
+const NOT_WRITTEN = ["account", "classes", "7"];
 // One line beside a page at 960 px holds about 46 letters; two are the most.
 const LONGEST = 56;
 
@@ -104,11 +104,12 @@ test("Run carries the save note on permanent commands", () => {
     }
 });
 
-test("chips, ribbons and jar gems keep their fields and save notes above Run", () => {
+test("commands with values keep their fields and save notes above Run", () => {
     for (const [world, system, command, field] of [
         [4, "Laboratory", "w4 chips", "value-fields"],
         [4, "Cooking", "w4 ribbon", "system-cheats__value"],
         [5, "Hole", "w5 jargems", "value-fields"],
+        [6, "Sneaking", "w6 ninjaItem", "system-cheats__value"],
     ]) {
         const row = rowOf(panelOf(system, world), command);
         const [run] = byClass(row, "system-cheats__run");
@@ -119,9 +120,17 @@ test("chips, ribbons and jar gems keep their fields and save notes above Run", (
     }
 });
 
+test("the Summoning unit picker changes draws without a permanent save note", () => {
+    const row = rowOf(panelOf("Summoning", 6), "w6 sumunit");
+    assert.equal(wordsIn(row, "name"), cheatWordsOf("w6 sumunit").line);
+    assert.equal(byClass(row, "value-fields").length, 1);
+    assert.equal(byClass(row, "system-cheats__run").length, 1);
+    assert.deepEqual(byClass(row, "account-row__note"), []);
+});
+
 test("a cheat whose world isn't written keeps its command under its name", () => {
-    const row = rowOf(panelOf("Emperor", 6), "w6 emperor");
-    assert.equal(wordsIn(row, "name"), "w6 emperor");
+    const row = rowOf(panelOf("Zenith Market", 7), "w7 fastclusters");
+    assert.equal(wordsIn(row, "name"), "w7 fastclusters");
     assert.deepEqual(byClass(row, "row-opener"), [], "nothing to open");
 });
 

@@ -152,15 +152,15 @@ export const PAGE_CHEATS = {
     "6:Farming": [{ cheat: "w6 farming", label: "Farming boosts" }],
     "6:Sneaking": [
         { cheat: "w6 ninja", label: "Sneaking boosts" },
-        { cheat: "w6 sneaksymbol", label: "Symbols always found" },
+        { cheat: "w6 sneaksymbol", label: "Guaranteed symbol upgrades" },
         { cheat: "w6 ninjaItem", label: "Make a ninja item", hint: "twin" },
     ],
     "6:Summoning": [
         { cheat: "w6 summoning", label: "Summoning boosts" },
-        { cheat: "w6 endless", label: "Easy endless runs" },
+        { cheat: "w6 endless", label: "One-hit Endless battles" },
         { cheat: "w6 sumunit", label: "Always the same unit" },
     ],
-    "6:Emperor": [{ cheat: "w6 emperor", label: "Unlimited emperor tries" }],
+    "6:Emperor": [{ cheat: "w6 emperor", label: "Unlimited Emperor entries" }],
 
     "7:Spelunking": [
         { cheat: "w7 spelunk", label: "Spelunking boosts" },

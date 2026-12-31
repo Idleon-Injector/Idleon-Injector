@@ -662,7 +662,7 @@ export const STRENGTH_WORDS = {
             ],
         ],
     ]),
-    "w6 sneaksymbol": at("w6.sneaksymbol", [["", [["SneakSymbolChanceBase", "Symbol every time", "", 1]]]]),
+    "w6 sneaksymbol": at("w6.sneaksymbol", [["", [["SneakSymbolChanceBase", "Symbols always work", "", 1]]]]),
     "w6 summoning": at("w6.summoning", [
         [
             "Your units",
