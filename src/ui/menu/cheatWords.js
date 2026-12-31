@@ -205,6 +205,99 @@ export const CHEAT_WORDS = {
     },
     "w3 saltlick": { line: "Salt Lick upgrades cost no salts." },
 
+    // World 4 › Breeding
+    "w4 eggcap": {
+        line: "The incubator holds at least 13 eggs.",
+        more: ["You can fill the extra slots with eggs from your inventory."],
+    },
+    "w4 fasteggs": { line: "The next egg is ready sooner." },
+    "w4 petchance": {
+        line: "Your eggs are more likely to hatch a new mob.",
+        more: ["This also raises your odds when breeding Shiny mobs."],
+    },
+    "w4 petrng": {
+        line: "Eggs roll power as if they were rarity 8.",
+        more: ["This applies even to rarer eggs. Power still varies a little.", "Shiny mobs keep their usual power."],
+    },
+    "w4 genes": {
+        line: "Raise a mob's DNA level without spending DNA.",
+        more: ["The limit is still level 100 for each mob."],
+    },
+    "w4 petupgrades": { line: "Spend fewer dead cells and meals on upgrades." },
+    "w4 fenceyard": { line: "The Fenceyard holds at least 27 mobs.", more: ["Your mob storage stays the same size."] },
+    "w4 battleslots": {
+        line: "Take 6 mobs into battle from the start.",
+        more: ["Normally you start with 2 slots and earn the rest in the Arena."],
+    },
+    "w4 fastforaging": {
+        line: "Your mobs gather spices faster.",
+        more: ["Your team still needs enough power to forage in that territory."],
+    },
+    "w4 arena": { line: "Enter the Arena again without waiting a day." },
+    "w4 superpets": { line: "Your mobs hit harder and block more often." },
+
+    // World 4 › Laboratory
+    "w4 labpx": {
+        line: "Lab connections reach farther.",
+        more: ["Characters can link to each other, bonuses and jewels from farther away."],
+    },
+    "w4 mainframe": {
+        line: "Boost Lab bonuses and jewel effects.",
+        more: ["Some bonuses work even without a connection. Others multiply a bonus you already have."],
+    },
+    "w4 chipbonuses": {
+        line: "Get chip bonuses even with empty slots.",
+        more: ["Your equipped chips stay where they are."],
+    },
+    "w4 chips": {
+        line: "Add copies of one chip or all of them.",
+        stays: "The extra chips stay in your save.",
+        more: ["Choose a chip and enter how many to add. Pick All to add that many of each chip."],
+    },
+
+    // World 4 › Cooking
+    "w4 mealspeed": {
+        line: "Kitchens finish each meal sooner.",
+        more: ["Use Faster recipes to discover new meals sooner."],
+    },
+    "w4 recipespeed": {
+        line: "The fire for a new recipe levels up faster.",
+        more: ["A higher flame improves your odds of discovering a new meal."],
+    },
+    "w4 luckychef": {
+        line: "Kitchens are more likely to find a new meal.",
+        more: ["Your choice of spices still decides which meals are possible."],
+    },
+    "w4 kitchensdiscount": {
+        line: "Pay less for kitchens and their upgrades.",
+        more: ["New kitchens cost fewer coins. Upgrades cost fewer spices."],
+    },
+    "w4 meals": {
+        line: "Choose which meal bonuses to boost.",
+        more: ["Bonuses stay the same until you change them here. Meal levels don't change."],
+    },
+    "w4 platesdiscount": {
+        line: "Each plate takes fewer meals to level up.",
+        more: ["The highest level you can reach stays the same."],
+    },
+    "w4 ribbon": {
+        line: "Choose a ribbon level from 1 to 25.",
+        stays: "The ribbon stays in your save.",
+        more: ["The ribbon goes in the first empty storage slot. You can put it on a meal later."],
+    },
+    "w4 spiceclaim": {
+        line: "Collect spices as often as you like.",
+        more: ["Your mobs still have to gather the spices first."],
+    },
+
+    // World 4 › Rift
+    "unlock rifts": {
+        line: "The current Rift task counts as complete.",
+        more: [
+            "You still need to go through each portal yourself. Switch this off when the game says there are no more Rifts.",
+        ],
+    },
+
     // Account
     "multiply classexp": {
         line: "Faster class levels. Over 2,999 you get shadowbanned.",

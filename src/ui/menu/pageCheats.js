@@ -100,7 +100,7 @@ export const PAGE_CHEATS = {
         { cheat: "w4 eggcap", label: "All egg slots", tab: "Eggs" },
         { cheat: "w4 fasteggs", label: "Faster incubation", tab: "Eggs" },
         { cheat: "w4 petchance", label: "Better new mob chance", tab: "Eggs" },
-        { cheat: "w4 petrng", label: "Strongest mobs for their level", tab: "Eggs" },
+        { cheat: "w4 petrng", label: "Higher mob power rolls", tab: "Eggs" },
         { cheat: "w4 genes", label: "Free gene upgrades", tab: "Upgrades" },
         { cheat: "w4 petupgrades", label: "Cheaper mob upgrades", tab: "Upgrades" },
         { cheat: "w4 fenceyard", label: "All Fenceyard slots", tab: "Fenceyard" },

@@ -488,7 +488,7 @@ export const PINS = {
     "w4 meals": ["Meal boosts", "meal:0", "Cooking", ""],
     "w4 mealspeed": ["Faster cooking", "town:Kitchen", "Cooking", ""],
     "w4 petchance": ["Better new mob chance", "", "More", ""],
-    "w4 petrng": ["Strongest mobs for their level", "", "More", ""],
+    "w4 petrng": ["Higher mob power rolls", "", "More", ""],
     "w4 petupgrades": ["Cheaper mob upgrades", "", "Free", ""],
     "w4 platesdiscount": ["Cheaper dinner plates", "", "Free", ""],
     "w4 recipespeed": ["Faster recipes", "", "Faster", ""],
