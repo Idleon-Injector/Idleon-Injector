@@ -15,7 +15,7 @@ const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 
 /** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
-const NOT_WRITTEN = ["account", "classes", "1", "2", "4", "5", "6", "7"];
+const NOT_WRITTEN = ["account", "classes", "2", "4", "5", "6", "7"];
 // One line beside a page at 960 px holds about 46 letters; two are the most.
 const LONGEST = 56;
 

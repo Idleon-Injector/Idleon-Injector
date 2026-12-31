@@ -12,6 +12,36 @@
  * here keeps its command under its name. scripts/cheat-words.test.mjs checks them and names the worlds still to write.
  */
 export const CHEAT_WORDS = {
+    // World 1 › Stamps and Star Signs
+    "w1 stampcost": {
+        line: "Stamp levels cost fewer coins and caps cost fewer items.",
+    },
+    "wide star": {
+        line: "Unlock signs without spending star points.",
+        more: ["You still need to reach each sign on the chart."],
+    },
+
+    // World 1 › Anvil
+    "w1 anvil": {
+        line: "Anvil points are free. Items finish sooner.",
+        more: [
+            "Buying points uses no coins or monster drops. The usual point limits still apply.",
+            "To craft without materials, switch on Free smithing.",
+        ],
+    },
+    "w1 smith": {
+        line: "Craft without materials after changing maps.",
+        more: ["Change maps after switching this on or off. You still need to unlock the recipe."],
+    },
+    "unlock storagecrafting": {
+        line: "Use stored materials even for your first craft.",
+        stays: "This stays in your save.",
+        more: ["Works for every recipe you know. Locked recipes stay locked."],
+    },
+
+    // World 1 › Forge
+    "w1 forge": { line: "The forge holds more ore and makes bars faster." },
+
     // World 3 › Refinery
     "w3 refinery": {
         line: "Refinery cycles use up no materials.",

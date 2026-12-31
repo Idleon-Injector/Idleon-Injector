@@ -1152,7 +1152,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
   can be set, and the command last. Beside a page it takes the list's place, as a cheat's strength does.
 - **The searches find a cheat by its command and by its words.** The menu's search doesn't show the words, and lists what
   it found by them alone under In descriptions.
-- **A world is written whole.** The test has the list of worlds still to write, which only gets shorter: World 3 is done.
+- **A world is written whole.** The test tracks the worlds still to write. Worlds 1 and 3 are done.
   _test (cheat-words)_
 
 ### Settings, and how strong a cheat is (decided 2026-12-22)
