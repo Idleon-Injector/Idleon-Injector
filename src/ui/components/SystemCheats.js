@@ -331,6 +331,7 @@ export const CheatRow = (
                 buttons && "has-more",
                 words && "has-words",
                 kind.val === "run" && "has-run",
+                words?.stays && kind.val === "run" && !field && !fields && "has-save-note",
                 fields && "system-cheats__row--value",
                 field && "system-cheats__row--field",
                 said.val && "is-said",
@@ -375,6 +376,7 @@ export const CheatRow = (
                             {
                                 type: "button",
                                 class: `${cheat.dangerous ? "btn-danger" : "btn-quiet"} btn-sm system-cheats__run`,
+                                ...(words?.stays && { "aria-label": `Run ${cheat.label}. ${words.stays}` }),
                                 onclick: run,
                             },
                             "Run"

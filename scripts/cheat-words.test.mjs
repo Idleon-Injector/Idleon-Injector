@@ -15,7 +15,7 @@ const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 
 /** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
-const NOT_WRITTEN = ["account", "classes", "2", "4", "5", "6", "7"];
+const NOT_WRITTEN = ["account", "classes", "4", "5", "6", "7"];
 // One line beside a page at 960 px holds about 46 letters; two are the most.
 const LONGEST = 56;
 
@@ -85,6 +85,22 @@ test("a row says what the cheat does, its details the rest, how strong it is and
         said.lastIndexOf(part)
     );
     assert.ok(places[0] >= 0 && places[0] < places[1] && places[1] < places[2], said);
+});
+
+test("Run carries the save note on permanent commands", () => {
+    for (const [world, system, command] of [
+        [1, "Anvil", "unlock storagecrafting"],
+        [2, "Arcade Shop", "jackpot"],
+        [2, "Killroy", "w2 killroyreset"],
+        [2, "Islands", "unlock islands"],
+        [3, "Construction", "unlock construct"],
+    ]) {
+        const row = rowOf(panelOf(system, world), command);
+        const [run] = byClass(row, "system-cheats__run");
+        const note = wordsIn(row, "note");
+        assert.ok(note && run.attributes["aria-label"].includes(note), command);
+        assert.equal(byClass(row, "has-save-note").length, 1, command);
+    }
 });
 
 test("a cheat whose world isn't written keeps its command under its name", () => {

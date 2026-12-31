@@ -42,6 +42,63 @@ export const CHEAT_WORDS = {
     // World 1 › Forge
     "w1 forge": { line: "The forge holds more ore and makes bars faster." },
 
+    // World 2 › Alchemy
+    "w2 alchemy": {
+        line: "Brew faster and find new bubbles more often.",
+        more: [
+            "Vials cost less to upgrade. Cauldrons need less XP to level up.",
+            "Liquids refill faster and you can store more.",
+            "Bubble costs and the bonuses from bubbles and vials stay the same until you change them here.",
+        ],
+    },
+    "w2 vialrng": {
+        line: "Even a roll of 1 unlocks the vial.",
+        more: ["You still need the right item and a vial attempt."],
+    },
+    "w2 vialattempt": {
+        line: "Roll for vials without using up attempts.",
+        more: ["You can roll even if you've run out. Switch it off to see how many attempts you had left."],
+    },
+    "w2 sigilspeed": { line: "Characters fill the sigil bar faster." },
+
+    // World 2 › Arcade Shop
+    "wide arcade": {
+        line: "Buy upgrades without spending arcade balls.",
+        more: ["This includes Golden, Cosmic and Omega Balls."],
+    },
+    "w2 arcadespeed": {
+        line: "Balls drop faster, even in the bonus round.",
+        more: ["The die rolls at its usual speed. Your odds stay the same."],
+    },
+    jackpot: {
+        line: "Get 2,000 gems plus Golden Balls.",
+        stays: "The rewards stay in your save.",
+        more: [
+            "Open the Arcade first. Your bonuses affect how many Golden Balls you get.",
+            "Each press counts toward your jackpot total.",
+        ],
+    },
+
+    // World 2 › Post Office, Killroy, Islands and Weekly Bosses
+    "wide post": {
+        line: "New orders ask for no items.",
+        more: ["Orders already on the board keep their cost."],
+    },
+    "w2 killroyreset": {
+        line: "Play this week's Killroy fights again.",
+        stays: "The reset stays in your save.",
+        more: ["You keep your skulls and upgrades. If you already used the Airhorn, it stays used."],
+    },
+    "unlock islands": {
+        line: "Open the fishing islands without bottles.",
+        stays: "This stays in your save.",
+        more: ["Your island upgrades and currencies stay the same."],
+    },
+    "w2 boss": {
+        line: "After character 10, start again with your first.",
+        more: ["With fewer than 10 characters, you still run out of turns."],
+    },
+
     // World 3 › Refinery
     "w3 refinery": {
         line: "Refinery cycles use up no materials.",
