@@ -688,7 +688,8 @@ export const pickThings = ({
             ((width) => levelNote(own.level(), { stopAt: item.stopAt.val, max: own.max?.() ?? null, width }));
         return {
             ...own,
-            note: (width) => (!item.on.val ? span("Off") : own.shut?.() ? span("Locked") : says(width)),
+            note: (width) =>
+                !item.on.val ? span(own.offNote?.() ?? "Off") : own.shut?.() ? span("Locked") : says(width),
             bare: () => !item.on.val,
             trouble,
             flip: useFlip({
