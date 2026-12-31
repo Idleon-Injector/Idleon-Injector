@@ -84,9 +84,10 @@ defineHook(
             if (!cheatState.unlock.rifts) return stored;
             const tasks = cList.RiftStuff?.[4];
             const index = gga.Rift[0];
-            if (tasks?.[index] == null) return stored;
+            const task = tasks?.[index];
+            if (task === undefined || task === null || task === "") return stored;
             // Zero is a playable task before the first 9 and padding after it.
-            const end = tasks.findIndex((task) => Number(task) === 9);
+            const end = tasks.findIndex((id) => Number(id) === 9);
             return end === -1 || index < end ? 1e8 : stored;
         },
     }
