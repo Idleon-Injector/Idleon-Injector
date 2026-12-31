@@ -14,6 +14,7 @@ import { didOf, standsOf } from "./did.mjs";
 mock.timers.enable({ apis: ["setInterval"] });
 const { gga, context, cheat, state } = await loadGame();
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
+const { farmingStatus } = await importRepo("src/cheats/helpers/automation/farming.js");
 
 // [name, row, first crop, last crop, farming level, base chance, chance kept a step]: seed 0 grows crops 0-3, seed 1
 // crops 4-6, seeds 2-4 (level 999) can't be planted, seed 5 grows 22-24 and the Medal seed 9-14, its chance × 0.1 a
@@ -610,6 +611,7 @@ test("the page reads each plot's crop and growth, and what the account can grow"
         instagrows: 7,
         level: 50,
         medalSeeds: false,
+        exotic: null,
         plots: [
             { seed: 1, crop: 5, grown: 0.4 },
             { seed: 0, crop: 0, grown: 1 },
@@ -686,4 +688,281 @@ test("leaving out every plot gives its locks back, and another account's locks a
     gga.FarmPlot = [plot(0, 0, { locked: 1 })];
     await turnOff();
     assert.equal(gga.FarmPlot[0][3], 1, "stopped right after the other account opened: that lock is the player's");
+});
+
+// ---- The Exotic Market ----
+// Rows of MarketExoticInfo: [name, text, crop, ...]. The fake Rand rolls the row its seed asks for in `rolls`.
+const WEEK = 604800;
+const market = ({
+    picks = [],
+    crops = {},
+    levels = {},
+    used = 0,
+    week = 10,
+    at = 1000,
+    open = 1,
+    plots = [plot(0, 0)],
+} = {}) => {
+    setGame({ plots, crops });
+    gga.CustomLists.h.MarketExoticInfo = Array.from({ length: 61 }, (_, i) =>
+        i === 60 ? ["NAME_MAGNI", "x", "99"] : [`UPGRADE_${i}`, "+{%_and_}x_and_$", String(i % 25), "5", "1", "2"]
+    );
+    gga.FarmUpg = [...gga.FarmUpg.slice(0, 20), ...Array(80).fill(0)];
+    for (const [row, level] of Object.entries(levels)) gga.FarmUpg[20 + Number(row)] = level;
+    gga.TimeAway = { h: { GlobalTime: week * WEEK + at } };
+    Object.assign(gga.OptionsListAccount, { 416: used, 481: week });
+    // Slot s rolls row s + 1, but slot 1 first repeats slot 0's.
+    context.Rand = function (seed) {
+        const slot = seed % 100;
+        this.rand = () =>
+            ((slot === 1 && seed % 1000 < 100 + slot && Math.floor((seed - week * 100) / 1000) === 0 ? 0 : slot) +
+                1.5) /
+            60;
+    };
+    const farmStuff = context["scripts.ActorEvents_579"]._customBlock_FarmingStuffs;
+    context["scripts.ActorEvents_579"]._customBlock_FarmingStuffs = (what, a, b) => {
+        if (what === "ExoticPurchasesAllowed") return 10;
+        if (what === "PCTofExoticPurchasesFREE") return 50;
+        if (what === "ExoticLVQTY") return a > 1 ? 100 + b : 0;
+        if (what === "ExoticBonusQTY") return a === 39 ? 0 : 12.345;
+        return farmStuff(what, a, b);
+    };
+    context["scripts.ActorEvents_579"]._customBlock_Spelunk = () => open;
+    settings({ farmingExotic: picks, farmingFinalCrop: -1 });
+};
+const mark = (id, stopAt, on = true) => ({ id: String(id), on, stopAt });
+const levels = (...rows) => rows.map((row) => gga.FarmUpg[20 + row]);
+const lots = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [i, 1e6]));
+
+// In the week's last hour the buys left are made at once, one a tick, with the crops there are.
+const LAST_HOUR = WEEK - 3000;
+
+test("exotic: a free buy skips a crop worth no levels in the last hour", async () => {
+    for (const empty of [0, 1]) {
+        market({ picks: [mark(2, 500), mark(3)], crops: { ...lots, 2: empty }, at: LAST_HOUR });
+        await turnOn();
+        tick();
+        assert.deepEqual(levels(2, 3), [0, 103]);
+        assert.equal(farming().error, null);
+        await turnOff();
+    }
+});
+
+test("exotic: ignore undiscovered crops and select the target before touching a plot", async () => {
+    const crops = { ...lots };
+    delete crops[2];
+    market({ picks: [mark(2, 500), mark(3)], crops, plots: [plot(0, 3, { growth: 45 })] });
+    settings({ farmingFinalCrop: 5 });
+    await turnOn();
+    tick();
+    assert.deepEqual(gga.FarmPlot[0].slice(0, 4), [0, 45, 3, 1]);
+    await turnOff();
+});
+
+test("exotic: marked upgrades on offer rise together, each up to its goal, and nothing else is bought", async () => {
+    // 3's goal is twice 2's; 5 isn't marked, 40 isn't on offer.
+    market({ picks: [mark(2, 300), mark(3, 600), mark(5, 900, false), mark(40, 900)], crops: lots, at: LAST_HOUR });
+    await turnOn();
+    for (let i = 0; i < 20; i++) {
+        tick();
+        Object.assign(gga.FarmCrop.h, lots); // grown back
+    }
+    assert.deepEqual(levels(2, 3, 5, 40), [306, 618, 0, 0], "stopped once at the goal");
+    assert.equal(gga.OptionsListAccount[416], 9);
+    await turnOff();
+});
+
+test("exotic: the free buys leave the crop, the ones after take it, and an empty one buys nothing", async () => {
+    market({ picks: [mark(2)], crops: lots, used: 4, at: LAST_HOUR });
+    await turnOn();
+    tick();
+    assert.deepEqual([levels(2), gga.FarmCrop.h[2]], [[102], 1e6], "the last free one");
+    tick();
+    assert.deepEqual([levels(2), gga.FarmCrop.h[2]], [[204], 0]);
+    tick();
+    assert.deepEqual(levels(2), [204]);
+    gga.FarmCrop.h[2] = 50;
+    tick();
+    assert.deepEqual(levels(2), [306]);
+    await turnOff();
+});
+
+test("exotic: before the last hour it doesn't buy at once: every plot grows the crop, then goes back", async () => {
+    market({ picks: [mark(2)], crops: lots, plots: [grown(1, 1), grown(1, 1)] });
+    await turnOn();
+    tick();
+    tick();
+    assert.deepEqual([levels(2), gga.OptionsListAccount[416]], [[0], 0]);
+    for (let i = 0; i < 4; i++) {
+        grow();
+        tick();
+    }
+    assert.deepEqual(
+        gga.FarmPlot.map(([seed, , step, locked]) => [seed, step, locked]),
+        [
+            [0, 2, 1],
+            [0, 2, 1],
+        ],
+        "locked on crop 2"
+    );
+    assert.equal(farmingStatus(), "Growing a crop for the next Exotic Market buy");
+    settings({ farmingExotic: [mark(2, null, false)], farmingFinalCrop: 5 });
+    tick();
+    tick();
+    assert.deepEqual([gga.FarmPlot[0][0], levels(2)], [1, [0]], "back on the crop for after");
+    await turnOff();
+});
+
+test("exotic: a crop it emptied for a buy is no GMO target while it buys", async () => {
+    market({ picks: [mark(2), mark(3)], crops: { ...lots, 3: 0 }, plots: [plot(0, 0)] });
+    await turnOn();
+    tick();
+    tick();
+    assert.equal(farmingStatus(), "Growing a crop for the next Exotic Market buy");
+    await turnOff();
+});
+
+test("exotic: it stops at the week's limit, and starts the new week outside the town, as the game does in it", async () => {
+    market({ picks: [mark(2)], crops: lots, used: 10, at: LAST_HOUR });
+    await turnOn();
+    tick();
+    assert.deepEqual(levels(2), [0]);
+    gga.OptionsListAccount[481] = 9; // the count is last week's
+    tick();
+    assert.deepEqual([levels(2), gga.OptionsListAccount[416], gga.OptionsListAccount[481]], [[102], 1, 10]);
+    assert.deepEqual(actor._GenINFO[181], [1, 2, 3, 4, 5, 6, 7, 8]);
+    await turnOff();
+});
+
+test("exotic: one without a goal waits for those with one, and a closed market sells nothing", async () => {
+    market({ picks: [mark(2), mark(3, 100)], crops: lots, levels: { 3: 50 }, at: LAST_HOUR });
+    await turnOn();
+    tick();
+    assert.deepEqual(levels(2, 3), [0, 153]);
+    tick();
+    assert.deepEqual(levels(2, 3), [102, 153]);
+    market({ picks: [mark(2)], crops: lots, open: 0, at: LAST_HOUR });
+    tick();
+    assert.deepEqual(levels(2), [0]);
+    await turnOff();
+});
+
+test("exotic: with the week's buys spent it grows for the marked upgrades of next week, and buys none of them", async () => {
+    const { exoticCrop, exoticCrops } = await importRepo("src/cheats/helpers/automation/exotic.js");
+    const setup = (used, picks) => {
+        market({ picks, crops: lots, used });
+        const { Rand } = context;
+        context.Rand = function (seed) {
+            const its = new Rand(seed);
+            this.rand = () => (Math.floor(seed / 100) === 11 ? (20.5 + (seed % 100)) / 60 : its.rand()); // rows 20 to 27
+        };
+    };
+    setup(10, [mark(2), mark(23), mark(30)]);
+    await turnOn();
+    tick();
+    assert.deepEqual([exoticCrop(), exoticCrops()], [23, []], "its crop; this week's emptied ones are targets again");
+    tick();
+    assert.deepEqual([levels(2, 23), gga.FarmCrop.h[23]], [[0, 0], 1e6]);
+    // Buys left, but the one marked is at its goal.
+    setup(3, [mark(2, 50), mark(23)]);
+    gga.FarmUpg[22] = 50;
+    tick();
+    assert.deepEqual([exoticCrop(), gga.OptionsListAccount[416]], [23, 3]);
+    setup(9, [mark(2), mark(23)]);
+    tick();
+    assert.equal(exoticCrop(), 2, "a buy left this week comes first");
+    await turnOff();
+});
+
+// A farm that grows SPEED of the asked crop a second once the plots have climbed to it, over what is left of a week.
+const SPEED = 1e10;
+const CLIMB = 300;
+const LEVELS = (crops) => (crops >= 1 ? 35 * Math.log10(crops) : 0); // the live formula, about
+async function playWeek({ from, used, step = 30, online = () => true, reachable = () => true, ...given }) {
+    const { buyExotic, exoticCrop, exoticGrew, forgetExotic } = await importRepo("src/cheats/helpers/automation/exotic.js"); // prettier-ignore
+    market({ ...given, used, at: from });
+    const stuffs = context["scripts.ActorEvents_579"]._customBlock_FarmingStuffs;
+    context["scripts.ActorEvents_579"]._customBlock_FarmingStuffs = (what, a, b) =>
+        what === "ExoticLVQTY" ? LEVELS(a) : what === "ExoticPurchasesAllowed" ? 21 : what === "PCTofExoticPurchasesFREE" ? 55 : stuffs(what, a, b); // prettier-ignore
+    forgetExotic();
+    let on = null;
+    let climb = 0;
+    const times = [];
+    for (let at = from; at < WEEK; at += step) {
+        if (!online(at)) continue;
+        gga.TimeAway.h.GlobalTime = 10 * WEEK + at;
+        const crop = exoticCrop();
+        if (crop !== on) [on, climb] = [crop, CLIMB];
+        else if (crop !== null && reachable(crop) && (climb -= step) < 0) {
+            gga.FarmCrop.h[crop] += SPEED * step;
+            exoticGrew(crop, SPEED * step);
+        }
+        const before = gga.OptionsListAccount[416];
+        buyExotic({ canGrow: () => true, on: (crop) => crop === on && climb <= 0, gather() {} });
+        if (gga.OptionsListAccount[416] > before) times.push(at);
+    }
+    return { total: gga.FarmUpg.slice(20).reduce((sum, level) => sum + level, 0), times };
+}
+
+test("exotic: the paid buys share a short time left, close to the most levels there are", async () => {
+    const hours = 9 * 3600;
+    const picks = [1, 2, 3, 4, 5].map((id) => mark(id, 10000));
+    const { total, times } = await playWeek({ from: WEEK - hours, used: 12, picks, crops: lots });
+    assert.equal(times.length, 9, "none is lost");
+    const most = 9 * LEVELS(((hours - 3600) / 9 - CLIMB) * SPEED);
+    assert.ok(total > 0.985 * most && total <= most * 1.01, `${total} of ${most}`);
+    assert.ok(total > 2 * (5 * LEVELS(1e6) + 4 * LEVELS(1e5)) * 0.9, "far more than buying at once");
+});
+
+test("exotic: four hours a day with no final day still spends the week's buys", async () => {
+    const { total, times } = await playWeek({
+        from: 0,
+        used: 0,
+        picks: [mark(1), mark(2)],
+        crops: lots,
+        online: (at) => at < 6 * 86400 && at % 86400 < 4 * 3600,
+    });
+    assert.equal(times.length, 21);
+    assert.ok(times[11] - times[0] <= 12 * 30, "the 12 free ones, one after another");
+    assert.ok(times[0] < 4 * 3600, "free buys in the first session");
+    assert.ok(total >= 0.99 * 21 * LEVELS(3600 * SPEED), "still grows an hour's worth for each buy");
+});
+
+test("exotic: a crop the plots never reach doesn't hold up other buys", async () => {
+    const { times } = await playWeek({
+        from: 0,
+        used: 0,
+        picks: [mark(1), mark(2)],
+        crops: { ...lots, 1: 0 },
+        reachable: (crop) => crop !== 1,
+        online: (at) => at < 86400,
+    });
+    assert.equal(times.length, 21);
+});
+
+test("exotic: a small goal caps the wait too, and marking a crop with plenty buys soon", async () => {
+    const few = await playWeek({ from: WEEK - 26 * 3600, used: 12, picks: [mark(1, 900)], crops: lots });
+    assert.equal(few.times.length, 2, "two buys do it");
+    assert.ok(few.times[0] < WEEK - 24 * 3600);
+    const plenty = { ...lots, 1: 1e16 };
+    const rich = await playWeek({ from: WEEK - 26 * 3600, used: 12, picks: [mark(1), mark(2)], crops: plenty });
+    assert.ok(rich.times[0] < WEEK - 24.5 * 3600, "no longer than measuring takes");
+});
+
+test("exotic: the page reads each upgrade, what is on offer and the buys used", async () => {
+    const { getAutomationFarming } = await importRepo("src/cheats/helpers/automation/farming.js");
+    market({ crops: lots, levels: { 2: 70 }, used: 3 });
+    const { used, allowed, upgrades: list } = getAutomationFarming().exotic;
+    assert.deepEqual([used, allowed, list.length], [3, 10, 60]);
+    assert.deepEqual(list[2], { id: 2, name: "UPGRADE_2", bonus: "+12.35%_and_1.12x_and_13", crop: 2, crops: 1e6, level: 70, offered: true, weeks: 1 }); // prettier-ignore
+    assert.deepEqual([list[40].offered, list[40].weeks], [false, null], "never rolled here");
+    // Three weeks on, slot 7 rolls row 40.
+    const { Rand } = context;
+    context.Rand = function (seed) {
+        const its = new Rand(seed);
+        this.rand = () => (seed === 1407 ? 40.5 / 60 : its.rand());
+    };
+    gga.TimeAway.h.GlobalTime += WEEK;
+    const next = getAutomationFarming().exotic;
+    assert.deepEqual([next.upgrades[40].weeks, next.weekStart], [3, 11 * WEEK * 1000]);
 });

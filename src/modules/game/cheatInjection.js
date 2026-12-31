@@ -13,6 +13,7 @@ const { objToString } = require("../utils/helpers");
 const { gameKey, automationSwitched } = require("../server/wsServer");
 const { createLogger } = require("../utils/logger");
 const { noteCommand, noteGameError } = require("../supportReport");
+const { saveConfiguration } = require("../config/configManager");
 
 const log = createLogger("Injection");
 
@@ -82,6 +83,11 @@ async function intercept(client, config, startupCheats, cheatConfig) {
             noteCommand(entry.args[1]?.value, entry.args[2]?.value);
             void automationSwitched();
         }
+        // A mark on the Exotic Market's cards (src/cheats/hooks/exoticMarket.js): the game holds it, the file doesn't yet.
+        if (entry.args[0]?.value === "[Cheats] setting" && entry.args[1]?.value === "farmingExotic")
+            saveConfiguration({
+                cheatConfig: { automation: { farmingExotic: JSON.parse(entry.args[2].value) } },
+            }).catch((error) => log.error("An Exotic Market mark wasn't saved:", error.message));
         if (entry.type === "error")
             noteGameError(
                 entry.args.map((arg) => arg.value ?? arg.description ?? arg.type).join(" "),
