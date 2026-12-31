@@ -1,12 +1,21 @@
 // Automation › Farming (#792) on the fake game: the farm's plots as its field has them, a press leaves one out or takes it
 // back in (cheatConfig.automation.farmingSkipPlots, plain plot numbers), and the crop, Instagrow and bean settings.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { importRepo } from "./known-bugs/index.mjs";
 import { automationTabKit } from "./automation-tab-kit.mjs";
 
 const kit = await automationTabKit();
 const { text, sent, status, until, note } = kit;
+// The Exotic Market is open and rolls rows 0 to 7 this week.
+const { gameContext } = await importRepo("src/cheats/core/globals.js");
+gameContext.Rand = function (seed) {
+    this.rand = () => ((seed % 100) + 0.5) / 60;
+};
+kit.gga.TimeAway.h.GlobalTime = 10 * 604800;
+kit.fixture.computed._customBlock_Spelunk.DoWeHaveLoreN1 = 1;
+Object.assign(kit.fixture.computed._customBlock_FarmingStuffs, { ExoticPurchasesAllowed: 21 });
 const PLOTS = kit.gga.FarmPlot.length;
 const tab = (await importRepo("src/ui/pages/automation/farming/farming.js")).default.component();
 await until(() => kit.tile(tab, "Plot 1"), "the page to load");
@@ -15,7 +24,10 @@ const isIn = (number) => kit.tile(tab, `Plot ${number}`).attributes["aria-presse
 
 test("the page shows every plot in the field's order, how far each has grown, and the settings", () => {
     assert.equal(status(tab, "Farming"), "Off");
-    const names = kit.byClass(tab, "press-tile__name").map(text);
+    const names = kit
+        .byClass(tab, "press-tile__name")
+        .map(text)
+        .filter((name) => name.startsWith("Plot "));
     assert.equal(names.length, PLOTS);
     assert.deepEqual([names[0], names.at(-9), names.at(-1)], ["Plot 28", "Plot 1", "Plot 9"], "the top line first");
     assert.equal(note(tab, "Plot 1"), "Ripe");
@@ -80,4 +92,61 @@ test("the crop is picked by its name, and Nothing leaves the plots", async () =>
     await until(() => sent("farmingFinalCrop") === -1, "no crop saved");
     await kit.idle();
     assert.match(text(opener), /Nothing/);
+});
+
+// The game side of the Exotic Market comes in a PR of its own (#858): the tab's own test runs once it is there.
+const buying = existsSync(new URL("../src/cheats/helpers/automation/exotic.js", import.meta.url));
+
+test("Exotic Market: without its game side, the tab says so and the plots still load", { skip: buying }, () => {
+    const said = kit.byClass(tab, "press-switch__note").filter((line) => !line.hidden);
+    assert.ok(said.some((line) => text(line) === "This version can't buy from the Exotic Market yet"));
+    assert.ok(kit.tile(tab, "Plot 1"));
+});
+
+const offered =
+    "Exotic Market: what is on offer stands first, and a press and a stop-at save its mark, not starting Farming";
+test(offered, { skip: !buying && "needs the game side (#858)" }, async () => {
+    const parts = kit
+        .byClass(tab, "press-part")
+        .map((part) => kit.byClass(part, "press-tile__name").map((name) => text(name).replace(/\u00a0/g, " ")));
+    assert.deepEqual([parts[0].length, parts[0][0], parts[0].at(-1)], [8, "Sproutluck I", "Geneology IV"], "on offer");
+    assert.deepEqual([parts.at(-1).length, parts.at(-1).at(-1)], [52, "Pommelion Seed"]);
+    assert.equal(note(tab, "Sproutluck III"), "On offer");
+    const side = await kit.thing(tab, "Sproutluck III");
+    assert.match(text(side), /On offer now, then again .+, in 1 week/);
+    await kit.type(side, "12000");
+    await until(() => sent("farmingExotic")?.length === 1, "the goal saved");
+    const box = kit.byClass(side, "press-switch")[0];
+    kit.checkbox(box).listeners.change({ target: { checked: true } });
+    await until(() => sent("farmingExotic")[0].on, "the mark saved");
+    assert.deepEqual(sent("farmingExotic"), [{ id: "2", on: true, stopAt: 12000 }]);
+    await kit.idle();
+    assert.deepEqual(kit.fileSent("farmingExotic"), [{ id: "2", on: true, stopAt: 12000 }]);
+    assert.equal(kit.running("automation farming"), false);
+    // With Farming on, it says what it grows for the next buy.
+    gameContext["com.stencyl.Engine"].engine.scene = { name: "Town" };
+    kit.gga.CustomLists.h.MapName = ["Town"];
+    Object.assign(kit.gga, { CurrentMap: 0 });
+    kit.fixture.computed._customBlock_FarmingStuffs.ExoticLVQTY = 390;
+    kit.gga.FarmCrop.h[6] = 5e10;
+    const { buyExotic, forgetExotic } = await importRepo("src/cheats/helpers/automation/exotic.js");
+    buyExotic({ canGrow: () => true, on: () => false, gather() {} });
+    await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
+    await until(() => /Growing .+ for Sproutluck III: \+.+ levels now, measuring/.test(text(tab)), "what it grows for");
+    forgetExotic();
+});
+
+test("Exotic Market: changing a switch keeps marks and goals edited in the game", { skip: !buying }, async () => {
+    const { cheatConfig } = await importRepo("src/cheats/core/state.js");
+    const other = { id: "4", on: true, stopAt: 700 };
+    cheatConfig.automation.farmingExotic = [{ id: "2", on: true, stopAt: 900 }, other];
+    const side = await kit.thing(tab, "Sproutluck III");
+    const box = kit.byClass(side, "press-switch")[0];
+    await kit.flip(box, false);
+    assert.deepEqual(kit.fileSent("farmingExotic"), [{ id: "2", on: false, stopAt: 900 }, other]);
+    kit.fake.serverCopyOnly = true;
+    const before = kit.updates.length;
+    await kit.flip(box, true);
+    assert.equal(kit.updates.length, before, "don't overwrite the game from a stale server copy");
+    kit.fake.serverCopyOnly = false;
 });

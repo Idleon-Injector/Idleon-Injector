@@ -74,6 +74,7 @@ defineCheat({
             name: "farming",
             message: "grow every crop you found up to your top GMO upgrade's goal, then your picked crop on every plot",
         },
+        { name: "jelly", message: "play the Jelly Operator's operations, buying what its planner picks" },
     ],
     config: {
         // On: switching Pets on pulls the daily free pet, which is what it's for.
@@ -300,6 +301,11 @@ defineCheat({
             default: true,
             description:
                 "Automation: Farming harvests the picked crop (farmingFinalCrop) when that gives the most crops over time, for the bean trade. false leaves it to overgrow.",
+        },
+        farmingExotic: {
+            default: [],
+            description:
+                'Automation: Exotic Market upgrades Farming buys while on offer, { id: "row", on, stopAt }. No stopAt means no limit. The furthest from its goal goes first. Farming uses available plots to grow up to an hour’s worth of each crop before buying. Paid buys use the whole stock of that crop.',
         },
         farmingFinalCrop: {
             default: 229,

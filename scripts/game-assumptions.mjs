@@ -711,6 +711,18 @@ export const ASSUMPTIONS = [
         expected: 16,
     },
     {
+        where: "src/cheats/helpers/automation/exotic.js (UPGRADES)",
+        what: "Exotic Market upgrades the week's offers are rolled from, and the row that saves a buy (cList.MarketExoticInfo)",
+        actual: (game) => {
+            const list = readList(game, "MarketExoticInfo");
+            return [
+                list.filter(([name]) => name !== "NAME_MAGNI").length,
+                list.findIndex(([name]) => name === "FREEXOTIC"),
+            ];
+        },
+        expected: [60, 39],
+    },
+    {
         where: "src/cheats/helpers/automation/farming.js (GMO)",
         what: "the market's GMO upgrades, by row (cList.MarketInfo; FarmUpg is 2 + row), and the crops each asks for",
         actual: (game) =>

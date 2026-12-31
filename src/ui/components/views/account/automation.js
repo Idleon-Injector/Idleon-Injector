@@ -533,6 +533,7 @@ export const createAutomationPicks = (
         afterSave = null,
         item = "",
         path = ["automation", group],
+        editedInGame = false,
         fromConfig = (held) => held,
         forConfig = (list) => list,
     } = {}
@@ -594,8 +595,18 @@ export const createAutomationPicks = (
                 throw new Error(NOT_READ);
             }
             let failure = null;
-            const next = withEdits(accepted, patches);
+            let next;
             try {
+                // Market cards can change the list without going through this page's queue.
+                // Apply only this edit to a fresh game read, never to the server's fallback.
+                if (editedInGame) {
+                    const read = await readConfig();
+                    const held = configAt(read.cheatConfig, path);
+                    if (!read.gameRead || !Array.isArray(held))
+                        throw new Error("Couldn't read the marks from the game. Try again.");
+                    sync(held);
+                }
+                next = withEdits(accepted, patches);
                 // The cheat goes on, now and at start, before the list is saved: a step cut short then never leaves an
                 // item picked with its cheat off, and the same click finishes it. A switch the player clicks after the
                 // item still wins, as it queues after this step.

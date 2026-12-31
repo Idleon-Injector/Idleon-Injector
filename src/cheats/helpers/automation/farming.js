@@ -1,6 +1,7 @@
 /**
  * Farming: grows every crop up to the top GMO goal bought, so each GMO upgrade counts every crop, then grows the crop
- * picked for after on every plot.
+ * picked for after on every plot. It also buys the Exotic Market upgrades marked for it (exotic.js): while one waits for
+ * its crop, that crop takes the place of the one picked for after, and is harvested for the most crops.
  *
  * The Market's GMO upgrades each count the crops you have at least so many of: EVOLUTION 200, SPEED 1,000, EXP 2,500,
  * VALUE 10,000 and SUPER 100,000 (MarketInfo; the count is ActorEvents_623's "h", FarmUpg[11|12|14|16|17] > 0 is
@@ -46,6 +47,7 @@ import { logDone } from "../../core/automations.js";
 import { events, gga } from "../../core/globals.js";
 import { cheatConfig } from "../../core/state.js";
 import { comma, inMap, notate } from "./engine.js";
+import { buyExotic, exoticCrop, exoticCrops, exoticGrew, forgetExotic, readExotic } from "./exotic.js";
 
 /** The GMO upgrades: FarmUpg index (2 + MarketInfo row) and the crops it asks for. */
 const GMO = [
@@ -80,8 +82,9 @@ const seeds = () => gga.CustomLists.h.SeedInfo;
 const crops = () => gga.FarmCrop.h;
 const instagrowOn = () => cheatConfig.automation.farmingInstagrow === true;
 const beanHarvest = () => cheatConfig.automation.farmingBeanHarvest !== false;
-/** The crop for after, or -1 to leave the plots (none, or a negative number). */
+/** The crop for after, or -1 to leave the plots (none, or a negative number); first the one an Exotic Market buy needs. */
 const finalCrop = () => {
+    if (exoticCrop() !== null) return exoticCrop();
     const crop = cheatConfig.automation.farmingFinalCrop;
     return crop === null || crop === undefined || crop === "" || Number(crop) < 0 ? -1 : Math.round(Number(crop));
 };
@@ -135,11 +138,13 @@ function medalTop() {
 function targets(need = goal(), medal = plantable(MEDAL) ? medalTop() : -1) {
     const bySeed = new Map();
     if (!need) return bySeed;
+    const later = exoticCrop() === null ? [] : exoticCrops();
     seeds().forEach((_, seed) => {
         if (!plantable(seed)) return;
         const top = seed === MEDAL ? medal : last(seed);
         const ids = [];
         for (let id = first(seed); id <= top; id++) {
+            if (later.includes(id)) continue;
             if (has(id) ? Number(crops()[id]) < need : seed === MEDAL) ids.push(id);
         }
         if (ids.length) bySeed.set(seed, ids);
@@ -232,6 +237,7 @@ function harvest(i) {
     const map = crops();
     const total = Number(map[crop] ?? 0) + Number(plot[4]) * farm("OGmulti", i) * farm("CropsBonusValue", i);
     if (!Number.isFinite(total)) throw new Error(`The game gave no amount for plot ${i + 1}'s crops`);
+    exoticGrew(crop, total - Number(map[crop] ?? 0));
     map[crop] = total;
     // The crops are in: the plot is reset even if the exp throws, or the next tick would harvest them again.
     try {
@@ -316,7 +322,7 @@ function growFinal(i) {
     if (Number(plot[2]) === step) {
         plot[3] = 1;
         locked.delete(i);
-        if (beanHarvest() && ready(i) && beanHarvestDue(i)) harvest(i);
+        if ((beanHarvest() || crop === exoticCrop()) && ready(i) && beanHarvestDue(i)) harvest(i);
         return;
     }
     lock(i, false);
@@ -373,7 +379,30 @@ export function blocker() {
     return null;
 }
 
+/** What the Exotic Market's buying asks of the farm (exotic.js). */
+const farmer = {
+    canGrow(crop) {
+        const seed = seedOf(crop);
+        return has(crop) && seed >= 0 && seed !== MEDAL && plantable(seed) && !blocker();
+    },
+    on(crop) {
+        const used = usedPlots();
+        return used.filter((i) => Number(gga.FarmPlot[i][0]) >= 0 && cropOf(i) === crop).length * 2 > used.length;
+    },
+    gather: (crop) =>
+        usedPlots().forEach((i) => Number(gga.FarmPlot[i][0]) >= 0 && cropOf(i) === crop && ready(i) && harvest(i)),
+};
+
 export function runFarming() {
+    // Select the market crop before the first plot can be replanted for the normal final crop.
+    try {
+        buyExotic(farmer);
+    } finally {
+        farmAll();
+    }
+}
+
+function farmAll() {
     ownLocks();
     // A plot left out since gets its lock back as it was, as all do when it stops.
     if (locked.size) {
@@ -394,7 +423,7 @@ export function runFarming() {
 
 function farmPlots() {
     const medal = plantable(MEDAL) ? medalTop() : -1;
-    const farmer = isFarmer();
+    const best = isFarmer();
     let wanted = targets(goal(), medal);
     const before = harvests;
     const column = wanted.has(MEDAL) ? medalColumn() : [];
@@ -404,7 +433,7 @@ function farmPlots() {
         // with none: it would never be ready again.
         const plot = gga.FarmPlot[i];
         if (Number(plot[4]) > 0 && !ripe(i)) plot[4] = 0;
-        if (!farmer && Number(plot[0]) === MEDAL) growMedal(i);
+        if (!best && Number(plot[0]) === MEDAL) growMedal(i);
         else if (column.includes(i)) {
             // Planted again, too, once it is past every Medal target: a bean trade empties the crops below it.
             const past = wanted.has(MEDAL) && !working(wanted, i);
@@ -435,6 +464,7 @@ export const startFarming = () => {
 };
 
 export const stopFarming = () => {
+    forgetExotic();
     ownLocks();
     for (const i of locked) if (gga.FarmPlot?.[i]) gga.FarmPlot[i][3] = 0;
     locked.clear();
@@ -447,6 +477,8 @@ export function farmingStatus() {
     if (reason) return reason;
     const need = notate(goal());
     const below = [...targets().values()].reduce((sum, ids) => sum + ids.length, 0);
+    const market = exoticCrop();
+    if (market !== null && (!below || farmer.on(market))) return "Growing a crop for the next Exotic Market buy";
     if (below) return `Growing ${plural(below, "crop")} to ${need}${below === 1 ? "" : " each"}`;
     const done = `Every crop has ${need}`;
     const crop = finalCrop();
@@ -464,6 +496,7 @@ export const getAutomationFarming = () => ({
     instagrows: Number(gga.FarmUpg[INSTAGROWS]) || 0,
     level: farmingLevel(),
     medalSeeds: plantable(MEDAL),
+    exotic: readExotic(farmer),
     plots: gga.FarmPlot.map((plot, i) => {
         const seed = Number(plot[0]);
         if (seed < 0) return { seed, crop: null, grown: 0 };
