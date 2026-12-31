@@ -272,14 +272,14 @@ test("the page reads every character's talent pages, with points only for the on
     assert.deepEqual(talents[1], { name: "TALENT_1", about: "Gives_+{" });
     const first = characters.map(({ name, pages }) => [name, pages.map(({ points }) => points), pages[0].talents[0]]);
     assert.deepEqual(first, [
-        ["Ann", [2, 0, 2], [0, 3, 10]],
-        ["Bob", [null, null, null], [0, 7, 20]],
-        ["Cid", [null, null, null], [0, null, null]],
-        ["Dot", [null], [615, null, null]],
+        ["Ann", [2, 0, 2], [0, 3, 10, 0]],
+        ["Bob", [null, null, null], [0, 7, 20, 0]],
+        ["Cid", [null, null, null], [0, null, null, 0]],
+        ["Dot", [null], [615, null, null, 0]],
     ]);
     assert.deepEqual(characters[1].pages[0].talents.slice(1, 3), [
-        [1, 0, null],
-        [2, 0, null],
+        [1, 0, null, 1],
+        [2, 0, null, 2],
     ]);
     // New ones: a Beginner has its one page.
     gga.PlayerDATABASE.h.Dot = { h: { CharacterClass: 1, SkillLevels: [], SkillLevelsMAX: [] } };

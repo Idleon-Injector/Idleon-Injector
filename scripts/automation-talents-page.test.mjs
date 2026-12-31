@@ -56,6 +56,36 @@ test("the character's talent pages, their points, and each talent's level, ticke
     assert.doesNotMatch(side, /Stop at/, "a talent goes to its max");
 });
 
+test("the five-column talent grid keeps an empty game slot without making it selectable", async () => {
+    const { cList } = await importRepo("src/cheats/core/globals.js");
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const first = () => byClass(tab, "auto-five")[0];
+    const before = [...first().childNodes].map(nameOfTile);
+    assert.equal(before.length, 15);
+    assert.equal(before[1], "Mana Booster");
+    const old = cList.TalentDescriptions[1];
+    const reload = async () => {
+        await kit.button(tab, "Refresh").listeners.click(click);
+        await kit.idle();
+    };
+    try {
+        cList.TalentDescriptions[1] = [["_"]];
+        await reload();
+        const cells = [...first().childNodes];
+        assert.equal(cells.length, 15);
+        assert.equal(cells[1].attributes["aria-hidden"], "true");
+        assert.equal(byClass(first(), "press-tile").length, 14);
+        assert.deepEqual(cells.slice(2).map(nameOfTile), before.slice(2));
+        searchHits.val = new Set([cells[2]]);
+        await kit.settle();
+        assert.ok(kit.isHidden(cells[1]));
+    } finally {
+        searchHits.val = null;
+        cList.TalentDescriptions[1] = old;
+        await reload();
+    }
+});
+
 test("a tick saves for this character, says where the points go, and starts nothing", async () => {
     await flip("Mana Booster");
     await kit.idle();

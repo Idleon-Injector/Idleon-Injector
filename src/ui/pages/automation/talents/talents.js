@@ -80,7 +80,7 @@ const TalentsAutomationTab = () => {
     // "Untick 73 talents?" is about this character's talent page: another one ends it.
     const page = useAutomationPress({ whose: () => `${who.val}|${picked.val}` });
     const characters = page.group("characters");
-    const grids = PLACES.map((at) => page.group(`page-${at}`));
+    const grids = PLACES.map((at) => page.group(`page-${at}`, { five: true }));
 
     // The search looks on every page.
     const open = () => (isSearching() ? ALL : picked.val);
@@ -136,8 +136,9 @@ const TalentsAutomationTab = () => {
             classId,
             left,
             name: normalCase(name),
-            own: own.map(([talent, level, max]) => ({
+            own: own.map(([talent, level, max, slot]) => ({
                 id: `${character}:${talent}`,
+                slot,
                 name: normalCase(about[talent].name),
                 about: about[talent].about,
                 picture: `talent:${talent}`,
@@ -248,7 +249,7 @@ const TalentsAutomationTab = () => {
     });
     const things = pickThings({ picks, tab, verb: "Spend points on it", stopAt: null });
 
-    const talentThing = ({ id, name, about, picture }) => {
+    const talentThing = ({ id, name, about, picture, slot }) => {
         const now = () => talents.get(id).val;
         const isKnown = () => now().level !== null;
         const isLocked = () => isKnown() && now().max === null;
@@ -265,6 +266,7 @@ const TalentsAutomationTab = () => {
                 ],
                 waits: () => (isLocked() ? "Starts once it unlocks." : isFull(now()) ? "At its max." : ""),
             }),
+            slot,
             // Its level also while it isn't ticked: that is what the player picks by.
             note: (width) =>
                 !isKnown() ? span() : isLocked() ? span("Locked") : levelNote(now().level, { max: now().max, width }),
