@@ -487,6 +487,34 @@ for (const [name, key] of [
         assert.deepEqual(line.ran, ["drop 5"]);
     });
 
+test("Page Up and Page Down reach the whole last answer under the fixed board", async (t) => {
+    const message = Array.from({ length: 64 }, (_, i) => `row-${i + 1}!`).join("\n");
+    const line = await cheatLine(t, { rows: 24, run: async () => ({ ok: true, message }) });
+    line.type("wide candy\r");
+    await until(() => line.replies.length, "the answer");
+    await line.opened();
+    await settle();
+    const bottom = screenOf(line.out, line.size);
+    assert.match(bottom.text, /row-64!/);
+    assert.match(bottom.text, /PgUp \/ PgDn/);
+    const seen = new Set();
+    for (let i = 0; i < 12; i++) {
+        const screen = i ? (await press(line, "\x1b[5~")).screen : bottom;
+        assert.deepEqual(screen.lines.slice(0, 6), bottom.lines.slice(0, 6));
+        for (const match of screen.text.matchAll(/row-(\d+)!/g)) seen.add(Number(match[1]));
+    }
+    assert.equal(seen.size, 64);
+    line.board.log("warn", "a later warning");
+    assert.match(screenOf(line.out, line.size).text, /row-1!/);
+    const down = (await press(line, "\x1b[6~".repeat(12))).screen;
+    assert.match(down.text, /row-64!/);
+    assert.match(down.text, /a later warning/);
+    await press(line, "\x1b[5~");
+    await press(line, "reach");
+    assert.equal(line.prompt().input, "reach");
+    assert.deepEqual(line.ran, ["wide candy"]);
+});
+
 test("Page Up and Page Down leave the list as it is, so the cheat line stays in the window", async (t) => {
     const line = await cheatLine(t, { choices: MANY, rows: 20 });
     const { text } = (await press(line, "reach")).screen;

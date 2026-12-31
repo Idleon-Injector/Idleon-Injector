@@ -42,6 +42,7 @@ let on = null; // { cheats, automations }: the names of what is on, once the gam
 let update = null;
 let prompt = null;
 let history = []; // lines printed under the block, reprinted after a resize: text, or a function giving its rows
+let lastResult = null; // the last command's wrapped rows, kept even when warnings follow it
 let pinned = []; // [style, text] held at the window's bottom (the stop screen's support lines), wrapped to fit
 let drawn = [];
 let layout = null; // set by redraw()
@@ -309,9 +310,12 @@ function redraw() {
     blockHeight = Math.min(layout.rows, Math.max(0, rows - Math.max(6, stopRows()) - pinnedRows().length));
     const top = blockHeight ? blockHeight + 2 : 1; // no room for the block at all: the whole window scrolls
     drawn = [];
-    const room = Math.max(0, rows - top + 1 - pinnedRows().length - (prompt ? 3 : 1));
-    const lines = room ? history.flatMap(rowsOf).slice(-room) : [];
     const next = liveNow();
+    const room = Math.max(0, rows - top + 1 - pinnedRows().length - next.rows.length);
+    // Older answers can be thousands of rows. Stop wrapping once the visible area is full.
+    const lines = [];
+    for (let i = history.length - 1; !next.paging && i >= 0 && lines.length < room; i--)
+        lines.unshift(...rowsOf(history[i]).slice(lines.length - room));
     live = BLANK;
     const out = [
         `\x1b[r${sgr()}\x1b[2J`,
@@ -378,6 +382,7 @@ function start({ isWeb = false } = {}) {
     on = null;
     live = BLANK;
     history = [];
+    lastResult = null;
     pinned = [];
     stopped = handedOff = false;
     const tty = process.stdout.isTTY && process.stdin.isTTY && process.env.TERM !== "dumb" && !process.env.NO_COLOR;
@@ -447,7 +452,9 @@ function print(text = "", next = null) {
     if (mode === "off" || handedOff) return;
     history.push(text);
     if (history.length > 200) history.shift();
-    if (mode === "tty") return send(liveOut(rowsOf(text), next ?? liveNow()));
+    // Keep new warnings in history without moving the page being read.
+    if (live.paging) return;
+    if (mode === "tty") return send(liveOut(rowsOf(text).slice(-screenRows()), next ?? liveNow()));
     // The cheat prompt moves below the line, plain lines too (NO_COLOR, TERM=dumb); redirected output gets no controls.
     const p = process.stdout.isTTY ? prompt : null;
     if (p) {
@@ -478,7 +485,7 @@ function result(command, text, ok = true) {
         print(`   › ${name}${lines[0]}`);
         return lines.slice(1).forEach((more) => print(" ".repeat(indent) + more));
     }
-    const rows = () => {
+    const wrapAnswer = () => {
         const lead = `   ${paint("f", "›")} `;
         const style = ok ? "m" : "e";
         // Beside the command, or under it when that leaves too little room.
@@ -490,6 +497,8 @@ function result(command, text, ok = true) {
         return [lead + paint("body", clip(command, cols() - 6)), ...answer];
     };
     // It takes the place of the command, which stood there while it ran.
+    const rows = () => (lastResult?.rows === rows && lastResult.width === cols() ? lastResult.lines : wrapAnswer());
+    lastResult = { rows, width: cols(), lines: wrapAnswer() };
     print(rows, live.running ? BLANK : null);
 }
 
@@ -583,7 +592,11 @@ function drawBy(p, frame, answered) {
         }
         drawing ??= setImmediate(() => {
             drawing = null;
-            if (!this.state.submitted && !stopped && !handedOff) send(liveOut([], this.frame()));
+            if (this.state.submitted || stopped || handedOff) return;
+            const next = this.frame();
+            // Closing a list of suggestions leaves some rows of the answer above the scroll region.
+            if (next.resultHint && live.rows.length > 2) redraw();
+            else send(liveOut([], next));
         });
     };
 }
@@ -603,6 +616,40 @@ function choiceRow(picked, name, column = 0, about = "") {
 /** Give the cheat prompt (an Enquirer autocomplete) the board's look; without the board it keeps Enquirer's. */
 function stylePrompt(p) {
     if (mode !== "tty") return;
+    // The prompt and the paging hint take one row each. Count wrapped rows so a single
+    // long value is just as readable as a multi-line listing. Only the newest answer is cached.
+    const capacity = () => Math.max(1, screenRows() - blockHeight - 3);
+    let following = null;
+    const answer = () => {
+        if (!lastResult) return [];
+        if (lastResult.width !== cols()) {
+            lastResult.lines = lastResult.rows();
+            lastResult.width = cols();
+        }
+        // Include warnings that pushed the end of the answer off screen. Freeze them while paging.
+        const after = following ?? history.slice(history.lastIndexOf(lastResult.rows) + 1);
+        return after.length ? lastResult.lines.concat(after.flatMap(rowsOf)) : lastResult.lines;
+    };
+    let offset = 0; // rows back from the end, zero follows normal output
+    const keypress = p.keypress;
+    p.keypress = function (char, key) {
+        if (!this.answered && !this.input && (key?.name === "pageup" || key?.name === "pagedown")) {
+            const step = capacity();
+            const next = Math.max(0, Math.min(answer().length - step, offset + (key.name === "pageup" ? step : -step)));
+            if (next === offset) return;
+            if (!offset) following = history.slice(history.lastIndexOf(lastResult.rows) + 1);
+            if (!next) following = null;
+            offset = next;
+            return redraw();
+        }
+        if (offset) {
+            offset = 0;
+            following = null;
+            redraw();
+            if (key?.name === "escape") return;
+        }
+        return keypress.call(this, char, key);
+    };
     const frame = function () {
         const input = this.input || "";
         const n = cols() - 1;
@@ -640,8 +687,21 @@ function stylePrompt(p) {
         const view = beginning(input.slice(from), n - 5);
         const line = `   ${paint("a", "›")} ${input ? paint("x", view) : paint("f", "Type a cheat")}`;
         const lead = history.length ? [""] : [];
+        if (!input && lastResult) {
+            const lines = answer();
+            const room = capacity();
+            offset = Math.max(0, Math.min(offset, lines.length - room));
+            if (!offset) following = null;
+            if (lines.length > room) {
+                const end = lines.length - offset;
+                const range = `${end - room + 1}–${end} of ${lines.length}`;
+                lead[0] = paint("m", clip(`   PgUp / PgDn   ${range}${offset ? "   Esc to return" : ""}`, n));
+                if (offset) return { ...BLANK, paging: true, rows: [...lines.slice(end - room, end), ...lead, line] };
+            }
+        }
         return {
             rows: [...lead, line, ...(rows.length ? ["", ...rows] : [])],
+            resultHint: Boolean(lead[0]),
             at: lead.length,
             col: 6 + columnsOf(input.slice(from, cursor)),
             cursor: true,
