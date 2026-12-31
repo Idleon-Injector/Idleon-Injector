@@ -11,13 +11,13 @@ import { cheatOf } from "./cheatIndex.js";
 
 export const PAGE_CHEATS = {
     "account:Cards": [
-        { cheat: "wide cardcopy", label: "Copy card preset to everyone" },
+        { cheat: "wide cardcopy", label: "Copy all card presets" },
         { cheat: "wide cardpassive", label: "Every card counts as passive" },
     ],
     "account:Event Shop": [
         { cheat: "unlock eventshop", label: "Unlock every event shop item" },
-        { cheat: "wide eventitems", label: "Unlimited event item drops" },
-        { cheat: "wide eventspins", label: "Unlimited event spins" },
+        { cheat: "wide eventitems", label: "Unlimited event box drops" },
+        { cheat: "wide eventspins", label: "Unlimited event plays" },
     ],
     "account:Task Board": [{ cheat: "wide task", label: "Free tasks" }],
     "account:Bundles": [

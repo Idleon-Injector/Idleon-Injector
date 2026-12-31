@@ -13,9 +13,10 @@ globalThis.CSS = { escape: (s) => s };
 await store.loadCheats();
 const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
+const { rowCommandsOf } = await importRepo("src/ui/menu/cheatIndex.js");
 
 /** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
-const NOT_WRITTEN = ["account", "classes"];
+const NOT_WRITTEN = ["classes"];
 // One line beside a page at 960 px holds about 46 letters; two are the most.
 const LONGEST = 56;
 
@@ -37,7 +38,8 @@ test("a world with all its lines is off the list of those still to write", () =>
 });
 
 test("every line is for a cheat that exists", () => {
-    const cheats = new Set(store.data.cheats.map((cheat) => cheat.value));
+    // The list has one entry per pack ("buy bun_a"), but the words belong to their shared row ("buy").
+    const cheats = new Set(rowCommandsOf(store.data.cheats));
     assert.deepEqual(
         Object.keys(CHEAT_WORDS).filter((command) => !cheats.has(command)),
         []
@@ -96,6 +98,9 @@ test("Run carries the save note on permanent commands", () => {
         [3, "Construction", "unlock construct"],
         [5, "Hole", "w5 lanternreset"],
         [7, "Research", "fix_magnifier"],
+        ["account", "Cards", "wide cardcopy"],
+        ["account", "Event Shop", "unlock eventshop"],
+        ["account", "Bundles", "unbuy"],
     ]) {
         const row = rowOf(panelOf(system, world), command);
         const [run] = byClass(row, "system-cheats__run");
@@ -111,6 +116,9 @@ test("commands with values keep their fields and save notes above Run", () => {
         [4, "Cooking", "w4 ribbon", "system-cheats__value"],
         [5, "Hole", "w5 jargems", "value-fields"],
         [6, "Sneaking", "w6 ninjaItem", "system-cheats__value"],
+        ["account", "Bundles", "buy", "value-fields"],
+        ["account", "Daily Gifts", "giftcode", "system-cheats__value"],
+        ["account", "Daily Gifts", "giftbox", "system-cheats__value"],
     ]) {
         const row = rowOf(panelOf(system, world), command);
         const [run] = byClass(row, "system-cheats__run");
@@ -149,10 +157,10 @@ test("Set the depth runs once with the number in its field", async (t) => {
     assert.deepEqual(actions, ["w7 spelunkdepth 12", "w7 spelunkdepth 0"]);
 });
 
-test("a cheat whose world isn't written keeps its command under its name", () => {
-    const row = rowOf(panelOf("Cards", "account"), "wide cardpassive");
-    assert.equal(wordsIn(row, "name"), "wide cardpassive");
-    assert.deepEqual(byClass(row, "row-opener"), [], "nothing to open");
+test("a cheat still waiting for its words shows the command and keeps its strength settings", () => {
+    const row = rowOf(panelOf("Compass", "classes"), "w6 windwalker");
+    assert.equal(wordsIn(row, "name"), "w6 windwalker");
+    assert.equal(byClass(row, "row-opener").length, 1);
 });
 
 test("a switch that fails says why, and the words stay", async (t) => {

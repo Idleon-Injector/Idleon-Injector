@@ -168,7 +168,7 @@ export const STRENGTH_WORDS = {
             [
                 ["RooCatchRate_S", "Shiny catching", "", "speed"],
                 ["RooCatchREQ_S", "Needed per shiny", "", "lower"],
-                ["RooShinyMulti", "Shiny bonuses", "Stacks with itself, 2× does far more."],
+                ["RooShinyMulti", "Shiny bonuses", "Applies once to the combined bonus."],
             ],
         ],
         [

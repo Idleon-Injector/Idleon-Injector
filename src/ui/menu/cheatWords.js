@@ -554,6 +554,100 @@ export const CHEAT_WORDS = {
     "multiply classexp": {
         line: "Faster class levels. Over 2,999 you get shadowbanned.",
     },
+
+    // Account › Cards
+    "wide cardcopy": {
+        line: "Give everyone this character's card presets.",
+        stays: "This overwrites all their saved card presets.",
+        more: ["Each character keeps their selected preset number. Someone using preset 2 equips your preset 2."],
+    },
+    "wide cardpassive": {
+        line: "Get bonuses from unequipped cards you own.",
+        more: [
+            "The bonuses apply when the game recalculates card bonuses. Cards you already have equipped or passive count only once.",
+        ],
+    },
+
+    // Account › Event Shop
+    "unlock eventshop": {
+        line: "Get the shop items without spending event points.",
+        stays: "The items and their gifts stay in your save.",
+        more: [
+            "New unlocks can also give you 6 Star Cardifiers, Menagerie Shells and Omega Balls.",
+            "If the game can't read a gift's count, that item stays locked. The other items still unlock.",
+        ],
+    },
+    "wide eventitems": {
+        line: "Monsters can drop event boxes past the daily cap.",
+        more: [
+            "The game sees zero boxes collected today. Drops still depend on luck.",
+            "You miss the extra play for reaching 50 boxes while this is on.",
+        ],
+    },
+    "wide eventspins": {
+        line: "You can play freely, but new plays won't count.",
+        more: [
+            "The event shows 10 plays left. Switch this off to see your saved count again.",
+            "Switch it off before claiming or buying more plays. Even plays from gift codes and packs won't be added.",
+        ],
+    },
+
+    // Account › Task Board
+    "wide task": {
+        line: "Each task stage needs zero progress.",
+        more: ["You still need to claim the stages on the Task Board. Each task keeps its usual number of stages."],
+    },
+
+    // Account › Bundles
+    buy: {
+        line: "Get the pack's items and account bonuses.",
+        stays: "The game saves the pack as received.",
+        more: [
+            "Make room in your inventory first. Take off your outfit before choosing a pack that equips one.",
+            "Pets, pet crystals and the upfront gems are left out. Some packs still give daily gems.",
+            "Restoring a pack you removed brings back its bonuses without giving its items again.",
+        ],
+    },
+    unbuy: {
+        line: "Lose the pack's bonuses and slots. Keep its items.",
+        stays: "The game saves the pack as unowned.",
+        more: [
+            "Paid packs stay locked. The game must load your server save to check which packs you paid for.",
+            "Items in lost storage slots stay saved. Restore the pack to reach them again.",
+        ],
+    },
+
+    // Account › Daily Gifts
+    giftcode: {
+        line: "Claim a Daily Gifts code once per account.",
+        stays: "The code stays marked as used.",
+        more: ["Enter the code in upper or lower case. Codes used in the game count here too."],
+    },
+    giftbox: {
+        line: "Add unopened mining boxes to Daily Gifts.",
+        stays: "The boxes stay in your save until you open them.",
+        more: ["Enter a whole number above 0. You can have up to 10,000 unopened boxes in total."],
+    },
+
+    // Account › Clickers
+    "w1 owl": {
+        line: "Earn feathers faster and spend fewer on upgrades.",
+        more: ["Orion's bonuses are stronger too."],
+    },
+    "w2 roo": {
+        line: "Catch more fish faster. Upgrades cost less.",
+        more: [
+            "Shiny fish and Tar Pit catches come faster too. Shiny fish give a bigger bonus.",
+            "Tar Pit upgrade prices stay the same.",
+        ],
+    },
+    "w7 bubba": {
+        line: "Get more Meat Slices and pet Bubba more often.",
+        more: [
+            "Upgrades cost less. Petting and upgrades give more happiness, and it fades more slowly.",
+            "You earn more Smoked Meat and Spare Coins. Charisma grows faster, gifts give bigger bonuses and dice roll higher.",
+        ],
+    },
 };
 
 /** A cheat's words by its command, or null while its world isn't written. */
