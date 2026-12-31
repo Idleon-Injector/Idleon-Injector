@@ -15,7 +15,7 @@ const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 
 /** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
-const NOT_WRITTEN = ["account", "classes", "5", "6", "7"];
+const NOT_WRITTEN = ["account", "classes", "6", "7"];
 // One line beside a page at 960 px holds about 46 letters; two are the most.
 const LONGEST = 56;
 
@@ -94,6 +94,7 @@ test("Run carries the save note on permanent commands", () => {
         [2, "Killroy", "w2 killroyreset"],
         [2, "Islands", "unlock islands"],
         [3, "Construction", "unlock construct"],
+        [5, "Hole", "w5 lanternreset"],
     ]) {
         const row = rowOf(panelOf(system, world), command);
         const [run] = byClass(row, "system-cheats__run");
@@ -103,12 +104,13 @@ test("Run carries the save note on permanent commands", () => {
     }
 });
 
-test("chips and ribbons keep their fields and save notes above Run", () => {
-    for (const [system, command, field] of [
-        ["Laboratory", "w4 chips", "value-fields"],
-        ["Cooking", "w4 ribbon", "system-cheats__value"],
+test("chips, ribbons and jar gems keep their fields and save notes above Run", () => {
+    for (const [world, system, command, field] of [
+        [4, "Laboratory", "w4 chips", "value-fields"],
+        [4, "Cooking", "w4 ribbon", "system-cheats__value"],
+        [5, "Hole", "w5 jargems", "value-fields"],
     ]) {
-        const row = rowOf(panelOf(system, 4), command);
+        const row = rowOf(panelOf(system, world), command);
         const [run] = byClass(row, "system-cheats__run");
         const note = wordsIn(row, "note");
         assert.ok(note && run.attributes["aria-label"].includes(note), command);
@@ -118,8 +120,8 @@ test("chips and ribbons keep their fields and save notes above Run", () => {
 });
 
 test("a cheat whose world isn't written keeps its command under its name", () => {
-    const row = rowOf(panelOf("Sailing", 5), "w5 endercaptains");
-    assert.equal(wordsIn(row, "name"), "w5 endercaptains");
+    const row = rowOf(panelOf("Emperor", 6), "w6 emperor");
+    assert.equal(wordsIn(row, "name"), "w6 emperor");
     assert.deepEqual(byClass(row, "row-opener"), [], "nothing to open");
 });
 

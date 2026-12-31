@@ -296,6 +296,88 @@ export const CHEAT_WORDS = {
         more: ["You still need to go through each portal yourself. This stops at the last available Rift."],
     },
 
+    // World 5 › Sailing
+    "w5 sailing": {
+        line: "Boats return sooner with more loot.",
+        more: [
+            "Hiring captains and unlocking boat and captain slots are free. Boat upgrades cost less.",
+            "Chests are more likely to contain artifacts.",
+            "The chest limit stays the same unless you raise it. Setting it too high can break cloud saves.",
+        ],
+    },
+    "w5 endercaptains": {
+        line: "Only Endercaptains appear as new recruits.",
+        more: [
+            "You need Sailing level 50 and The Endercaptain from the Jade Emporium.",
+            "Captains already on offer stay the same.",
+        ],
+    },
+
+    // World 5 › Divinity
+    "w5 divinity": {
+        line: "Earn more Divinity points and EXP. Unlink any time.",
+        more: [
+            "Offerings are free and always succeed. You can use any meditation style at any level.",
+            "Blessings and minor bonuses are stronger. Turn on All major bonuses to give them to every character.",
+        ],
+    },
+    "unlock divinitypearl": {
+        line: "Each pearl gives 40% of a skill level.",
+        stays: "The EXP stays when you switch it off.",
+        more: [
+            "Use a Divinity Pearl on the skill you're training, even past level 50.",
+            "In town the EXP goes to Smithing in World 1, Alchemy in World 2 and Construction in World 3.",
+        ],
+    },
+
+    // World 5 › Gaming
+    "w5 gaming": {
+        line: "Sprouts grow faster. Mutation rolls always succeed.",
+        more: [
+            "Fertilizer, mutation upgrades, imports and Acorn Shop upgrades are free.",
+            "Snail upgrades always succeed and never reset its level.",
+        ],
+    },
+    "w5 betternuggets": {
+        line: "You're more likely to dig up a big nugget.",
+        more: ["The biggest possible nugget stays the same. A roll you set with the RNG cheat takes priority."],
+    },
+    "w5 instantnuggets": {
+        line: "See all the nuggets from one dig at once.",
+        more: ["You still have to wait 6 seconds to use the shovel again."],
+    },
+
+    // World 5 › Hole
+    "w5 holes": {
+        line: "Villagers level faster and buildings cost less.",
+        more: [
+            "Buckets and fountain bars fill faster. Monuments give bigger rewards.",
+            "You need less efficiency at the Motherlode, Undying Hive, Evertree and Trench.",
+        ],
+    },
+    "w5 lantern": {
+        line: "Use more than 12 Blinding Lanterns a day.",
+        more: ["You still need a lantern for each use."],
+    },
+    "w5 lanternreset": {
+        line: "Get all 12 lantern uses back for today.",
+        stays: "This resets the count in your save.",
+        more: ["You still need the lanterns."],
+    },
+    "w5 skillcaverns": {
+        line: "Clear more than 6 cavern layers a day.",
+        more: ["Normally the Motherlode, Undying Hive, Evertree and Trench share those 6 layers."],
+    },
+    "w5 instantjars": {
+        line: "Break all opens every jar at once.",
+        more: ["The flying shards and rupies disappear. You still get the rewards and see the collectibles."],
+    },
+    "w5 jargems": {
+        line: "Add to one jar gem or all of them.",
+        stays: "The new counts stay in your save.",
+        more: ["Choose a gem and enter how many to add. Pick All to add that many of each gem."],
+    },
+
     // Account
     "multiply classexp": {
         line: "Faster class levels. Over 2,999 you get shadowbanned.",
