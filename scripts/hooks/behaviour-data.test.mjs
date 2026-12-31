@@ -41,7 +41,7 @@ function customLists() {
         AlchemyVialItemsPCT: [5, 10, 20],
         CardStuff: [[[0, 0, 0, "Dmg", "1.5"]]],
         ArtifactInfo: [[0, 0, 40]],
-        RiftStuff: [0, 0, 0, 0, [0, "0", "14", 9, "9"]],
+        RiftStuff: [0, 0, 0, 0, [0, "0", "14", 9, "0"]],
         ItemToCraftEXP: {},
     };
 }
@@ -134,8 +134,10 @@ test("W5 values: snail mail, divinity unlinks, rift progress and the blinding la
 
     set("unlock.rifts");
     assert.equal(gga.Rift[1], 50, "the numeric end marker keeps the saved progress");
-    gga.Rift[0] = 4;
+    gga.CustomLists.h.RiftStuff[4][3] = "9";
     assert.equal(gga.Rift[1], 50, "the live game's text end marker also keeps the saved progress");
+    gga.Rift[0] = 4;
+    assert.equal(gga.Rift[1], 50, "zeroes after the end marker are padding");
     gga.Rift[0] = 5;
     assert.equal(gga.Rift[1], 50, "no task beyond the list");
     gga.Rift[0] = 1;
