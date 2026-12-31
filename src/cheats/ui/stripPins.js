@@ -90,6 +90,12 @@ export const PINS = {
         "",
     ],
     "automation grimoire": ["Buy switched-on Grimoire upgrades with bones", "page:ClassIcons14", "Grimoire", ""],
+    "automation jelly": [
+        "Play the Jelly Operator's operations, buying what its planner picks",
+        "town:JellyCube",
+        "Jelly Operator",
+        "",
+    ],
     "automation orion": ["Buy switched-on Orion upgrades with feathers", "town:Owl", "Clickers", ""],
     "automation outposts": [
         "Collect every resource node with your depots and spend outpost points on switched-on upgrades",
@@ -615,6 +621,8 @@ export const LINES = {
         '<path d="M7 5h10l3.5 4.5L12 19.5 3.5 9.5z"></path><path d="M3.5 9.5h17"></path><path d="M9.5 5 8 9.5l4 10 4-10L14.5 5"></path>',
     Grimoire:
         '<path d="M6.5 3.5h11A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"></path><path d="M19 10.5h-2v3h2"></path><path d="M9 11.2a3 3 0 0 1 6 0c0 1.1-.5 1.8-1.2 2.2v1.3h-3.6v-1.3C9.5 13 9 12.3 9 11.2z"></path><path d="M11 14.7v1M13 14.7v1"></path>',
+    "Jelly Operator":
+        '<circle cx="12" cy="12" r="8"></circle><circle cx="10.4" cy="10.6" r="2.6"></circle><circle cx="15.2" cy="15" r="0.9"></circle>',
     Outposts: '<path d="M5 20.5V7h3.5v2.5h2V7h3v2.5h2V7H19v13.5z"></path><path d="M10 20.5v-4a2 2 0 0 1 4 0v4"></path>',
     Pets: '<circle cx="6" cy="10.5" r="1.7"></circle><circle cx="9.5" cy="6.5" r="1.7"></circle><circle cx="14.5" cy="6.5" r="1.7"></circle><circle cx="18" cy="10.5" r="1.7"></circle><path d="M12 12c-2.8 0-5 3.1-5 5.2 0 1.6 1.3 2.3 2.6 2.3 1 0 1.6-.6 2.4-.6s1.4.6 2.4.6c1.3 0 2.6-.7 2.6-2.3 0-2.1-2.2-5.2-5-5.2z"></path>',
     Refinery:
@@ -709,8 +717,6 @@ export const LINES = {
     Gallery:
         '<path d="M8 4.5h8V9a4 4 0 0 1-8 0z"></path><path d="M8 6.5H5.8a2.6 2.6 0 0 0 2.6 3.6"></path><path d="M16 6.5h2.2a2.6 2.6 0 0 1-2.6 3.6"></path><path d="M12 13v4"></path><path d="M8.5 19.5h7"></path>',
     Glimbo: '<path d="M5 9h13"></path><path d="M15.5 6 18.5 9l-3 3"></path><path d="M19 15H6"></path><path d="M8.5 12 5.5 15l3 3"></path>',
-    "Jelly Operator":
-        '<circle cx="12" cy="12" r="8"></circle><circle cx="10.4" cy="10.6" r="2.6"></circle><circle cx="15.2" cy="15" r="0.9"></circle>',
     Menagerie:
         '<path d="M5.5 12a6.5 6.5 0 0 1 13 0z"></path><path d="M8.5 12v3q0 2.2-1.2 4"></path><path d="M12 12v7"></path><path d="M15.5 12v3q0 2.2 1.2 4"></path>',
     Research:

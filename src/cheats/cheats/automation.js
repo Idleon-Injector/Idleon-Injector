@@ -74,6 +74,7 @@ defineCheat({
             name: "farming",
             message: "grow every crop you found up to your top GMO upgrade's goal, then your picked crop on every plot",
         },
+        { name: "jelly", message: "play the Jelly Operator's operations, buying what its planner picks" },
     ],
     config: {
         // On: switching Pets on pulls the daily free pet, which is what it's for.
