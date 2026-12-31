@@ -1,0 +1,157 @@
+/* World 7 > Jelly Operator, the Planner tab: the dish as the game lays it out (18 by 10), and the operations. */
+.jelly-planner {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    padding: 16px;
+}
+
+.jelly-planner__failure {
+    color: var(--c-danger);
+}
+
+.jelly-planner__failure:empty {
+    display: none;
+}
+
+.jelly-planner p {
+    max-width: 65ch;
+    margin: 0;
+}
+
+.jelly-plan {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+}
+
+.jelly-plan__summary {
+    color: var(--c-text-main);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.jelly-steps {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 12px 0;
+    list-style: none;
+}
+
+.jelly-steps ul {
+    margin: 4px 0;
+    padding-left: 20px;
+}
+
+.jelly-dish {
+    display: grid;
+    grid-template-columns: repeat(18, minmax(0, 1fr));
+    width: 100%;
+    max-width: 666px;
+    margin: 12px 0;
+}
+
+.jelly-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 32px;
+    border: 1px solid var(--c-void);
+    color: var(--c-accent-ink);
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.jelly-slot.is-open {
+    background: var(--c-panel-dim);
+}
+
+.jelly-slot.is-shut {
+    background: transparent;
+}
+
+.jelly-slot.is-new {
+    box-shadow: inset 0 0 0 2px var(--c-white);
+}
+
+/* A core to keep Revival Shots for. */
+.jelly-slot.is-revive {
+    background-image: radial-gradient(circle, transparent 54%, var(--c-white) 56% 64%, transparent 66%);
+}
+
+.jelly-slot.joins-up {
+    border-top-color: transparent;
+}
+
+.jelly-slot.joins-down {
+    border-bottom-color: transparent;
+}
+
+.jelly-slot.joins-left {
+    border-left-color: transparent;
+}
+
+.jelly-slot.joins-right {
+    border-right-color: transparent;
+}
+
+.jelly-slot--0 {
+    background: #8fd694;
+}
+
+.jelly-slot--1 {
+    background: #7cc4f5;
+}
+
+.jelly-slot--2 {
+    background: #f5c26b;
+}
+
+.jelly-slot--3 {
+    background: #c9a2f7;
+}
+
+.jelly-slot--4 {
+    background: #f29ac0;
+}
+
+.jelly-slot--5 {
+    background: #f58b7c;
+}
+
+.jelly-slot--6 {
+    background: #6fd8cf;
+}
+
+.jelly-slot--7 {
+    background: #dfe27a;
+}
+
+.jelly-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+.jelly-legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.jelly-legend .jelly-slot {
+    width: 24px;
+    height: 24px;
+}
+
+@media (max-width: 760px) {
+    .jelly-dish .jelly-slot {
+        height: 18px;
+        font-size: 0.625rem;
+    }
+}

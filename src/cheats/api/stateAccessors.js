@@ -19,6 +19,7 @@ import { attireStatus } from "../helpers/attire/outfits.js";
 import { voteBonusStatus } from "../helpers/voteBonus.js";
 import { eventShopGifts, planEventShop, writeEventShop } from "../helpers/eventShop.js";
 import { oreMunchFoods } from "../helpers/oreMunch.js";
+import { jellyState } from "../helpers/jelly.js";
 import { mapPlaces } from "../helpers/mapPlaces.js";
 import { addableItems, planStorage, storageSlots, storageStatus } from "../helpers/storageSlots.js";
 import { getAutomationBubba } from "../helpers/automation/bubba.js";
@@ -233,6 +234,15 @@ export function readComputed(namespace, name, args = []) {
     if (namespace === "royal" && name === "outpostRules") {
         try {
             return { value: outpostRules() };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }
+
+    // The Jelly Operator as the game works it out now, for the planner in World 7 > Jelly Operator.
+    if (namespace === "jelly" && name === "state") {
+        try {
+            return { value: jellyState() };
         } catch (error) {
             return { error: error.message };
         }

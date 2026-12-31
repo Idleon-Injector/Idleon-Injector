@@ -10,6 +10,7 @@ import van from "../../../vendor/van-1.6.0.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { deleteGga, gga, readCList } from "../../../services/api.js";
 import { toIndexedArray } from "../../../utils/index.js";
+import { CELL_NAMES as CELLS, JellyPlanner } from "../../../components/views/account/JellyPlanner.js";
 import { useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
 import {
@@ -25,9 +26,9 @@ import {
 const TABS = [
     { id: "upgrades", label: "Upgrades", keywords: ["Jelly Upgrades", "Bloodcells", "Operations", "Doublers"] },
     { id: "cells", label: "Cells", keywords: ["Jelly Cells"] },
+    { id: "planner", label: "Planner", keywords: ["Jelly layout", "Best layout", "Obstruction", "Upgrade path"] },
 ];
-// The first eight upgrades unlock one cell each, in this order.
-const CELLS = ["Amoeba", "Plasmid", "Ribosome", "Organelle", "Immunoid", "Virus", "Mitochondria", "Gigacyst"];
+// The first eight upgrades unlock one cell each, in the order of CELLS.
 // The highest level whose needed XP is a number the game can still hold.
 const CELL_LEVEL_LIMIT = Math.floor(Math.log(Number.MAX_VALUE / 20) / Math.log(1.3)) - 1;
 // These two change how many slots there are; the game counts them again once its own count is gone.
@@ -192,9 +193,12 @@ const JellyPage = () => {
     };
     return UpgradesPage({
         title: "Jelly Operator",
-        description: "Bloodcells, upgrades and cells.",
+        description: "Bloodcells, upgrades, cells and a planner.",
         page: "w7.jellyoperator",
-        tabs: TABS,
+        // The planner reads the game when it is pressed, not with the page.
+        tabs: TABS.map((tab) =>
+            tab.id === "planner" ? { ...tab, part: { content: JellyPlanner(), load: async () => {} } } : tab
+        ),
         word: (n) => (n === 1 ? "upgrade" : "upgrades"),
         read,
     });
@@ -212,7 +216,8 @@ export default definePage({
     id: "w7.jellyoperator",
     world: 7,
     system: "Jelly Operator",
-    description: "Bloodcells, operations left, upgrade and cell levels, and which upgrades are doubled.",
+    description:
+        "Bloodcells, operations left, upgrade and cell levels, doubled upgrades, and the best layout and upgrade path.",
     keywords: ["Jelly", "Bloodcells", "Upgrades", "Cells"],
     tabs: TABS,
     lines,
