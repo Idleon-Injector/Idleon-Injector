@@ -100,7 +100,6 @@ test("Run carries the save note on permanent commands", () => {
         [7, "Research", "fix_magnifier"],
         ["account", "Cards", "wide cardcopy"],
         ["account", "Event Shop", "unlock eventshop"],
-        ["account", "Bundles", "unbuy"],
     ]) {
         const row = rowOf(panelOf(system, world), command);
         const [run] = byClass(row, "system-cheats__run");
@@ -117,6 +116,7 @@ test("commands with values keep their fields and save notes above Run", () => {
         [5, "Hole", "w5 jargems", "value-fields"],
         [6, "Sneaking", "w6 ninjaItem", "system-cheats__value"],
         ["account", "Bundles", "buy", "value-fields"],
+        ["account", "Bundles", "unbuy", "value-fields"],
         ["account", "Daily Gifts", "giftcode", "system-cheats__value"],
         ["account", "Daily Gifts", "giftbox", "system-cheats__value"],
     ]) {
@@ -127,6 +127,45 @@ test("commands with values keep their fields and save notes above Run", () => {
         assert.equal(byClass(row, field).length, 1, command);
         assert.deepEqual(byClass(row, "has-save-note"), [], "Run stays with the fields");
     }
+});
+
+test("Buy and Un-buy offer the same packs and each runs with its own selection", async (t) => {
+    const panel = panelOf("Bundles", "account");
+    const picker = (command) => {
+        const row = rowOf(panel, command);
+        const [field] = byClass(row, "value-fields__choice");
+        const [run] = byClass(row, "system-cheats__run");
+        const names = elements(row)
+            .filter((node) => node.nodeName === "option")
+            .map((node) => node.attributes.value);
+        return {
+            names,
+            pick: (value) => field.listeners.input({ target: { value } }),
+            run: () => run.listeners.click({ currentTarget: run }),
+        };
+    };
+    const buy = picker("buy");
+    const unbuy = picker("unbuy");
+    assert.ok(buy.names.includes("Lava Supporter Pack"));
+    assert.deepEqual(unbuy.names, buy.names);
+    const actions = [];
+    const { executeCheat } = store;
+    t.after(() => (store.executeCheat = executeCheat));
+    store.executeCheat = async (action) => {
+        actions.push(action);
+        return { ok: true, message: "Done." };
+    };
+    await unbuy.run();
+    unbuy.pick("No such pack");
+    await unbuy.run();
+    assert.deepEqual(actions, []);
+    buy.pick("bun_b");
+    unbuy.pick("Lava Supporter Pack");
+    await unbuy.run();
+    await buy.run();
+    unbuy.pick("bun_b");
+    await unbuy.run();
+    assert.deepEqual(actions, ["unbuy bun_a", "buy bun_b", "unbuy bun_b"]);
 });
 
 test("the Summoning unit picker changes draws without a permanent save note", () => {

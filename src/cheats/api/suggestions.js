@@ -109,12 +109,13 @@ export function getAutoCompleteSuggestions() {
         });
     }
 
-    // buy bundle codes
+    // Both pack pickers use the same catalog. Un-buy checks ownership and paid packs when it runs.
     for (const [name, code] of allBundles) {
         choices.push({
             value: `buy ${code}`,
             message: name + " (One Time Use, does not provide gems and pets)",
         });
+        choices.push({ value: `unbuy ${code}`, message: name });
     }
 
     addCommandSuggestions("class");
