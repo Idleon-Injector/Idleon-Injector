@@ -129,6 +129,26 @@ test("the Summoning unit picker changes draws without a permanent save note", ()
     assert.deepEqual(byClass(row, "account-row__note"), []);
 });
 
+test("Set the depth runs once with the number in its field", async (t) => {
+    const row = rowOf(panelOf("Spelunking", 7), "w7 spelunkdepth");
+    const [field] = byClass(row, "system-cheats__value");
+    const [run] = byClass(row, "system-cheats__run");
+    assert.equal(field.attributes.placeholder, "Depth");
+    assert.equal(field.attributes.inputmode, "decimal");
+    const actions = [];
+    const { executeCheat } = store;
+    t.after(() => (store.executeCheat = executeCheat));
+    store.executeCheat = async (action) => {
+        actions.push(action);
+        return { ok: true, message: "Done." };
+    };
+    for (const value of ["", "abc", "12", "0"]) {
+        field.value = value;
+        await run.listeners.click({ currentTarget: run });
+    }
+    assert.deepEqual(actions, ["w7 spelunkdepth 12", "w7 spelunkdepth 0"]);
+});
+
 test("a cheat whose world isn't written keeps its command under its name", () => {
     const row = rowOf(panelOf("Cards", "account"), "wide cardpassive");
     assert.equal(wordsIn(row, "name"), "wide cardpassive");

@@ -165,7 +165,7 @@ export const PAGE_CHEATS = {
     "7:Spelunking": [
         { cheat: "w7 spelunk", label: "Spelunking boosts" },
         { cheat: "w7 spelunkmana", label: "No stamina cost" },
-        { cheat: "w7 spelunkdepth", label: "Set the depth", tab: "Caves" },
+        { cheat: "w7 spelunkdepth", label: "Set the depth", tab: "Caves", hint: "depth" },
     ],
     "7:Gallery": [{ cheat: "w7 gallery", label: "Gallery boosts" }],
     "7:Coral Reef": [

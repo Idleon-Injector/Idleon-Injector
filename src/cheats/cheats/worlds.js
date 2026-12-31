@@ -1236,8 +1236,16 @@ defineCheat({
         { name: "spelunkmana", message: "no stamina cost in spelunking" },
         {
             name: "spelunkdepth",
-            message: "Sets the current spelunking depth. Needs a layer change to activate",
-            configurable: true,
+            message: "Set the depth for the next layer change. Use 0 to cancel.",
+            needsParam: true,
+            fn: (params) => {
+                const depth = Number(params[1]);
+                if (params.length !== 2 || !/^\d+$/.test(params[1]) || !Number.isSafeInteger(depth)) {
+                    return { ok: false, message: "Enter a whole number above 0, or 0 to cancel." };
+                }
+                cheatConfig.w7.spelunkdepth = depth;
+                return depth ? `Next layer set to depth ${depth}.` : "Depth change cancelled.";
+            },
         },
     ],
     config: {

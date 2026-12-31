@@ -451,8 +451,11 @@ export const CHEAT_WORDS = {
         line: "Using tools in a cave costs no stamina.",
     },
     "w7 spelunkdepth": {
-        line: "Jump to a chosen depth on the next layer change.",
-        more: ["The depth applies once. For example, w7 spelunkdepth 12 takes you to depth 12."],
+        line: "Set the depth of the next cave layer.",
+        more: [
+            "Enter a whole number and press Run. It applies once, when you enter a cave or descend to the next layer.",
+            "To cancel before then, enter 0 and press Run.",
+        ],
     },
 
     // World 7 › Gallery

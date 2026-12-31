@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadHookGame } from "./game-double.mjs";
 
-const { game, events, actor, set, setup, state, gga, context } = await loadHookGame();
+const { game, events, actor, set, setup, state, gga, context, cheat } = await loadHookGame();
 const { cheatState, cheatConfig } = state;
 const script = context["com.stencyl.behavior.Script"];
 const echo = (...args) => args; // a game method that returns the arguments it got
@@ -507,19 +507,41 @@ test("hide names: name tags under players are made invisible as they init and up
     set("wide.hidenames", false);
 });
 
-test("spelunk depth: the next dive starts at the configured depth once, only in the spelunking menu", () => {
-    const menu = actor(713, { _GenINFO: [] });
-    cheatConfig.w7.spelunkdepth = 5;
-    menu._customEvent_SpelunkStuff();
+test("spelunk depth: only building a cave layer uses the depth, before the game draws it", async () => {
+    const menu = actor(713, { _GenINFO: [], _TRIGGEREDtext: "qrta" });
+    game.returns._customEvent_InsideCavernStuff = function () {
+        return this._GenINFO[70] + 1; // the depth the player sees
+    };
+    assert.equal((await cheat("w7 spelunkdepth 5")).ok, true);
+    assert.equal(cheatState.w7.spelunkdepth, false, "no switch stays on");
+    menu._customEvent_InsideCavernStuff();
     assert.equal(menu._GenINFO[70], undefined, "not in the menu");
     gga.MenuType2 = 82;
-    assert.equal(menu._customEvent_SpelunkStuff(), game.base);
-    assert.equal(menu._GenINFO[70], 4);
+    menu._TRIGGEREDtext = "r";
+    menu._customEvent_InsideCavernStuff();
+    assert.equal(cheatConfig.w7.spelunkdepth, 5, "a refresh keeps the pending depth");
+    menu._GenINFO[70] = 0;
+    menu._TRIGGEREDtext = "qrta";
+    assert.equal(menu._customEvent_InsideCavernStuff(), 5, "entering a cave");
     assert.equal(cheatConfig.w7.spelunkdepth, 0);
-    menu._GenINFO[70] = 1;
-    menu._customEvent_SpelunkStuff();
-    assert.equal(menu._GenINFO[70], 1);
+    await cheat("w7 spelunkdepth 12");
+    menu._TRIGGEREDtext = "q";
+    menu._GenINFO[70]++;
+    assert.equal(menu._customEvent_InsideCavernStuff(), 12, "descending inside a cave");
+    menu._GenINFO[70]++;
+    assert.equal(menu._customEvent_InsideCavernStuff(), 13, "the next layer advances normally");
+    delete game.returns._customEvent_InsideCavernStuff;
     gga.MenuType2 = 0;
+});
+
+test("spelunk depth: a bad input keeps the pending depth and zero cancels it", async () => {
+    await cheat("w7 spelunkdepth 12");
+    for (const value of ["", "true", "-1", "1.5", "3 4", "9007199254740992"]) {
+        assert.equal((await cheat(`w7 spelunkdepth ${value}`.trim())).ok, false, value);
+        assert.equal(cheatConfig.w7.spelunkdepth, 12);
+    }
+    assert.equal((await cheat("w7 spelunkdepth 0")).ok, true);
+    assert.equal(cheatConfig.w7.spelunkdepth, 0);
 });
 
 test("card passive: owned cards that aren't equipped add their missing passive bonus when talents rebuild", () => {

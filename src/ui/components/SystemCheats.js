@@ -58,7 +58,7 @@ const kindOf = (command) => {
 };
 
 // The hints whose value is a number; any other value is words (a skill, an attribute).
-const NUMBERS = ["1-25", "amount", "minutes", "number", "points", "size", "slot", "speed", "times"];
+const NUMBERS = ["1-25", "amount", "depth", "minutes", "number", "points", "size", "slot", "speed", "times"];
 
 /** A command's value field (a ribbon level, a twin's number), for a value the panel has no list of. */
 const ValueField = (cheat) =>

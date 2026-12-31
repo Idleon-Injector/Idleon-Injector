@@ -1,7 +1,7 @@
 /**
  * ActorEvents_713 hooks (W7 spelunking)
  *
- * - SpelunkStuff (start the next dive at a chosen depth)
+ * - InsideCavernStuff (build the next layer at a chosen depth)
  * - Bubbathings (Bubba's buy event, run by automation bubba with the menu closed)
  */
 
@@ -9,18 +9,22 @@ import { events, gga } from "../core/globals.js";
 import { cheatConfig } from "../core/state.js";
 import { defineHook } from "../core/hooks.js";
 
+// Around: the game resets or increments the depth before building the layer ("qrta" on entry, "q" on descent).
+// Set its zero-based depth here, before the game places any rocks, and leave other cave events alone.
 defineHook(
-    { id: "w7.spelunkdepth", target: () => events(713).prototype, method: "_customEvent_SpelunkStuff" },
-    function (base) {
-        // Only apply when spelunking menu is active (MenuType2 === 82)
-        if (gga.MenuType2 !== 82) return base;
-
+    {
+        id: "w7.spelunkdepth",
+        target: () => events(713).prototype,
+        method: "_customEvent_InsideCavernStuff",
+        around: true,
+    },
+    function (callOriginal) {
         const targetDepth = cheatConfig.w7.spelunkdepth;
-        if (targetDepth && targetDepth > 0 && this._GenINFO) {
+        if (targetDepth > 0 && gga.MenuType2 === 82 && this._TRIGGEREDtext?.includes("q") && this._GenINFO) {
             this._GenINFO[70] = targetDepth - 1;
             cheatConfig.w7.spelunkdepth = 0;
         }
-        return base;
+        return callOriginal();
     }
 );
 
