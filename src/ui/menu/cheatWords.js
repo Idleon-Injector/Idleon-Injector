@@ -439,6 +439,114 @@ export const CHEAT_WORDS = {
         ],
     },
 
+    // World 7 › Spelunking
+    "w7 spelunk": {
+        line: "Break rocks faster and find more amber.",
+        more: [
+            "You have more stamina and recover it faster. You keep all your loot at the toll exit.",
+            "Escape ropes, rare drops and Grand Discoveries are easier to find.",
+        ],
+    },
+    "w7 spelunkmana": {
+        line: "Using tools in a cave costs no stamina.",
+    },
+    "w7 spelunkdepth": {
+        line: "Jump to a chosen depth on the next layer change.",
+        more: ["The depth applies once. For example, w7 spelunkdepth 12 takes you to depth 12."],
+    },
+
+    // World 7 › Gallery
+    "w7 gallery": {
+        line: "Gallery and Premium Hat Rack bonuses are stronger.",
+        more: ["The game also counts more level 4 podiums while this is on."],
+    },
+
+    // World 7 › Coral Reef
+    "w7 reef": {
+        line: "Level up your reef without spending Coral.",
+        more: ["Each coral still stops at its max level."],
+    },
+    "w7 coralkid": {
+        line: "Spend no Divinity points or Singularity Spirals.",
+    },
+    "w7 bigfish": {
+        line: "Big Fish upgrades cost no coins.",
+        more: ["You still need to unlock each upgrade."],
+    },
+
+    // World 7 › Clam Work
+    "w7 clam": {
+        line: "Pearls are worth more. Clam upgrades cost less.",
+        more: [
+            "Black pearls are worth more too. More clams appear and promotions are more likely.",
+            "Scurge upgrades still cost the usual points.",
+        ],
+    },
+
+    // World 7 › Zenith Market
+    "w7 zenith": {
+        line: "Upgrades cost less and give bigger bonuses.",
+    },
+    "w7 fastclusters": {
+        line: "Statues turn into clusters 20 times as often.",
+        more: [
+            "Each cluster still takes a million statues from a single stack.",
+            "The game runs at its usual pace unless your bag has an empty slot or a stack of clusters.",
+        ],
+    },
+
+    // World 7 › Research
+    "w7 research": {
+        line: "Earn more Research EXP and get more daily rolls.",
+        more: [
+            "You can roll higher numbers, earn more Insight EXP and get more Tiny Cogs each day.",
+            "You keep your usual number of magnifiers unless you change it in the settings.",
+        ],
+    },
+    fix_magnifier: {
+        line: "Restore the correct mix of magnifier types.",
+        stays: "The new magnifier order stays in your save.",
+        more: [
+            "Switch off Research boosts first.",
+            "The first magnifier is plain, followed by your Optical Monocles, then your Kaleidoscopes. The rest are plain.",
+        ],
+    },
+
+    // World 7 › Sushi Station
+    "w7 sushi": {
+        line: "Earn more Bucks and Fuel. Upgrades cost less.",
+        more: [
+            "You can store more Fuel and spend less per purchase.",
+            "Knowledge levels come faster and you can buy upgrades at lower levels.",
+        ],
+    },
+
+    // World 7 › Minehead
+    "w7 minehead": {
+        line: "Get more daily tries, health and damage.",
+        more: ["Upgrades cost less. You get more instant reveals and better odds of a jackpot or Blue Crown."],
+    },
+
+    // World 7 › Glimbo
+    "w7 glimbo": {
+        line: "Glimbo asks for fewer items. Your drop rate goes up.",
+    },
+
+    // World 7 › Jelly Operator
+    "w7 jelly": {
+        line: "Cells hit harder and faster. Get more daily tries.",
+        more: [
+            "Cells level up faster and you get more Bloodcells each day.",
+            "Upgrades cost fewer Bloodcells and have no Research level requirement. You still need the previous upgrade on the shelf.",
+        ],
+    },
+
+    // World 7 › Menagerie
+    "w7 menagerie": {
+        line: "Earn Lumi faster and level up Scurge sooner.",
+        more: ["Pink and Silver Jellyfish cost less. Scurge earns more EXP per kill and needs less per level."],
+    },
+
     // Account
     "multiply classexp": {
         line: "Faster class levels. Over 2,999 you get shadowbanned.",

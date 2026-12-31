@@ -15,7 +15,7 @@ const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 
 /** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
-const NOT_WRITTEN = ["account", "classes", "7"];
+const NOT_WRITTEN = ["account", "classes"];
 // One line beside a page at 960 px holds about 46 letters; two are the most.
 const LONGEST = 56;
 
@@ -95,6 +95,7 @@ test("Run carries the save note on permanent commands", () => {
         [2, "Islands", "unlock islands"],
         [3, "Construction", "unlock construct"],
         [5, "Hole", "w5 lanternreset"],
+        [7, "Research", "fix_magnifier"],
     ]) {
         const row = rowOf(panelOf(system, world), command);
         const [run] = byClass(row, "system-cheats__run");
@@ -129,8 +130,8 @@ test("the Summoning unit picker changes draws without a permanent save note", ()
 });
 
 test("a cheat whose world isn't written keeps its command under its name", () => {
-    const row = rowOf(panelOf("Zenith Market", 7), "w7 fastclusters");
-    assert.equal(wordsIn(row, "name"), "w7 fastclusters");
+    const row = rowOf(panelOf("Cards", "account"), "wide cardpassive");
+    assert.equal(wordsIn(row, "name"), "wide cardpassive");
     assert.deepEqual(byClass(row, "row-opener"), [], "nothing to open");
 });
 
