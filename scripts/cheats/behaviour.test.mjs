@@ -149,7 +149,7 @@ test("the cheats command lists every command", async () => {
     const lines = (await run("cheats")).message.split("\n");
     assert.equal(lines.length, 329);
     assert.ok(
-        lines.includes("w6 bettersneaking (Collect Sneaking gemstones as they drop and roll higher item levels)")
+        lines.includes("w6 bettersneaking (Collect Sneaking gemstones as they drop and roll higher gear levels)")
     );
     assert.ok(lines.includes("automation shops (buy switched-on town shop items into the chest with chest coins)"));
     assert.ok(

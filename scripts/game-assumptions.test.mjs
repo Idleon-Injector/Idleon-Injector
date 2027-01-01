@@ -83,7 +83,8 @@ test("assumptions: Sneaking checks the inventory range, level roll, gem collecti
     const game = [
         'm._customBlock_Ninja=function(d){if("InvSpace"==d)return 39;',
         'if("GenerateItem"==d){if("Blank"==a.getGameAttribute("Ninja")[60+i][0]){',
-        "x=c.randomFloat();r.h.NjaDN2=x;}}};",
+        "x=c.randomFloat();r.h.NjaDN2=x;lv=Math.pow(c.asNumber(r.h.NjaDN2),2)*max;",
+        "trash=c.asNumber(r.h.NjaDN2)<.8;}}};",
         'a.getGameAttribute("OptionsListAccount")[Math.round(233+\nparse(id,"NjGem",""))]+=1+m._customBlock_Ninja("NLbonuses",22,0)/100;',
     ].join("");
     const check = (text) => checkAssumptions(text, { assumptions, ...none });
@@ -91,6 +92,8 @@ test("assumptions: Sneaking checks the inventory range, level roll, gem collecti
     for (const token of ["39", "60", "NjaDN2", "233", "22"]) {
         assert.equal(check(game.replace(token, "999")).length, 1, token);
     }
+    assert.equal(check(game.replace("lv=", "early=r.h.NjaDN2;lv=")).length, 1);
+    assert.equal(check(game.replace("trash=c.asNumber(r.h.NjaDN2)", "trash=other")).length, 1);
 });
 
 test("assumptions: the bags the game gives are read from Steam's code and the web game's, which quotes them", () => {

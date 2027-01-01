@@ -408,12 +408,12 @@ export const CHEAT_WORDS = {
         ],
     },
     "w6 bettersneaking": {
-        line: "Auto-collects gemstones and rolls higher item levels.",
-        stays: "Collected gems and item levels stay in your save.",
+        line: "Auto-collects gemstones and rolls higher gear levels.",
+        stays: "Collected gems and gear levels stay in your save.",
         more: [
-            "Each gemstone goes into your collection before the next find, even after time away. Double Gemstones still applies.",
-            "When the inventory fills up, one stored gemstone makes room for the next find. Gear and symbols stay put.",
-            "The boost moves each level roll closer to its maximum. The odds of finding each item stay the same.",
+            "Each gem adds its normal amount to your collection, even after time away. Double Gemstones still applies.",
+            "If your bag is full, a stored gemstone frees a slot. If you have none, free a slot yourself. Gear and symbols stay put.",
+            "Only weapons, gloves and charms roll higher. Drop odds stay the same. Auto Trash checks the original roll.",
         ],
     },
     "w6 sneaksymbol": {

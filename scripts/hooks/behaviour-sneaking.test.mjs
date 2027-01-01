@@ -20,9 +20,14 @@ game.returns._customBlock_Ninja = (key, index) => {
         gga.Ninja[i][0] = item;
         if (roll === undefined) gga.Ninja[i][1] = level;
         else {
-            // GenerateItem picks a kind, then uses a separate roll for its level before Auto Trash.
+            // GenerateItem reads the roll for the level, then again for Auto Trash (here at Lv0[17] = 0).
             gga.DNSM.h.NjaDN2 = roll;
-            gga.Ninja[i][1] = Math.ceil(gga.DNSM.h.NjaDN2 ** 2 * level);
+            const gem = item.startsWith("NjGem");
+            gga.Ninja[i][1] = Math.ceil(gga.DNSM.h.NjaDN2 ** (gem ? 3 : 2) * level);
+            if (gga.Ninja[102][5] === 1 && gga.DNSM.h.NjaDN2 < 0.8 && !gem) {
+                gga.Ninja[i][0] = "Blank";
+                gga.Ninja[i][1] = 0;
+            }
         }
         gga.Ninja[106].push(item);
         break;
@@ -91,6 +96,34 @@ test("the same level roll goes from 25 to 99 with Better Sneaking, with room for
     assert.equal(state.cheatState.w6.ninja, false);
     gga.DNSM.h.NjaDN2 = 0.2; // The game's detection calculation reuses the same temporary.
     assert.equal(gga.DNSM.h.NjaDN2, 0.2);
+});
+
+test("Auto Trash sees the original roll and frees the last slot for a better find", () => {
+    set("w6.bettersneaking");
+    gga.Ninja[102][5] = 1;
+    drops = [
+        ["NjGl1", 100, 0.5],
+        ["NjTr23", 100, 0.8],
+    ];
+    ninja("GenerateItem");
+    assert.deepEqual(gga.Ninja[98], ["Blank", 0]);
+    ninja("GenerateItem");
+    assert.deepEqual(gga.Ninja[98], ["NjTr23", 100]);
+    assert.equal(gga.DNSM.h.NjaDN2, 0.8);
+});
+
+test("gemstones use the original level roll for both normal and doubled payouts", () => {
+    set("w6.bettersneaking");
+    drops = [
+        ["NjGem0", 100, 0.5],
+        ["NjGem7", 100, 0.5],
+    ];
+    ninja("GenerateItem");
+    twice = 100;
+    ninja("GenerateItem");
+    assert.equal(gga.OptionsListAccount[233], 14);
+    assert.equal(gga.OptionsListAccount[240], 28);
+    assert.deepEqual(gga.Ninja[98], ["Blank", 0]);
 });
 
 test("if an update changes the inventory bounds, keep every slot and let the game handle the drop", () => {

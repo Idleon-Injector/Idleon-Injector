@@ -35,14 +35,18 @@ defineHook(
     configLookup([{ state: "w6.ninja" }])
 );
 
-// GenerateItem stores its level roll here after choosing the item. The game then applies the normal
-// level curve, cap and Auto Trash. Detection uses the same temporary outside GenerateItem.
-let rolling = false;
+// GenerateItem fills the slot, then reads the roll once for the level and again for Auto Trash.
+// Only boost the first read for weapons, gloves and charms. Keep the stored roll untouched.
+let levelSlot = null;
 defineHook(
     { id: "w6.bettersneaking", target: () => gga.DNSM.h, property: "NjaDN2" },
     {
-        set(value) {
-            if (!rolling || cheatState.rngF || !Number.isFinite(value) || value < 0 || value > 1) return value;
+        get(value) {
+            if (!levelSlot) return value;
+            const [item] = levelSlot;
+            levelSlot = null;
+            if (!/^Nj(?:Wep|Gl|Tr)\d+$/.test(item)) return value;
+            if (cheatState.rngF || !Number.isFinite(value) || value < 0 || value > 1) return value;
             const boost = cheatConfig.w6.bettersneaking;
             if (!Number.isFinite(boost) || boost <= 0) return value;
             return value + (1 - value) * Math.min(1, boost / 100);
@@ -66,13 +70,13 @@ defineHook(
             slot = FIRST_SLOT;
             while (slot < end && !collect(gga.Ninja[slot])) slot++;
         }
-        const previous = rolling;
-        rolling = true;
+        const previous = levelSlot;
+        levelSlot = slot < end ? gga.Ninja[slot] : null;
         let result;
         try {
             result = callOriginal();
         } finally {
-            rolling = previous;
+            levelSlot = previous;
         }
         if (slot < end) collect(gga.Ninja[slot]);
         return result;

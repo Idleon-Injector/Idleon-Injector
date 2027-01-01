@@ -462,7 +462,7 @@ exports.cheatConfig = {
             // TotalStickers: (t) => t,
             // NumberOfBigStickers: (t) => t,
         },
-        bettersneaking: 98, // Sneaking: percentage of the gap to a perfect item roll to close. 0 keeps normal rolls, 100 gives the maximum.
+        bettersneaking: 98, // Sneaking: percentage of the gap to a perfect gear roll to close. 0 keeps normal rolls, 100 gives the maximum.
         ninja: {
             EmporiumCost: (t) => t / 5, // Ninja: Emporium upgrade costs. (lower is better)
             KOtime: (t) => t / 5, // Ninja: Knockout duration. (lower is better)
