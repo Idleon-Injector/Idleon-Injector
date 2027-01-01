@@ -139,6 +139,8 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
             action = starts[0];
         } else if (empty) action = kept;
         if (!action) return refuse(refusal);
+        // Zero cancels a pending layer in this session. There is nothing to cancel at startup.
+        if (next && /^w7 spelunkdepth 0+$/.test(action)) return say("refused", "Autostart needs a depth above 0.");
         if (!next) kept = action;
         setAutostart(cheat, next, action).then(
             () => said.val?.text === AUTOSTART_FAILED && clear(),

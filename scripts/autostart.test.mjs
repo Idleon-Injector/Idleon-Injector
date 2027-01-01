@@ -225,6 +225,17 @@ test("Update already checks at startup, so the only Autostart action is removing
     await until(() => autoOf(row).attributes.hidden === true, "no second check offered");
 });
 
+test("an old depth cancellation can be removed but cannot be restored from an empty field", async () => {
+    await hold("w7 spelunkdepth 0");
+    const row = rowFor("w7 spelunkdepth", { hint: "depth" });
+    press(row);
+    await until(async () => !(await startup()).length, "old cancellation removed");
+    row.querySelector(".system-cheats__value").value = "";
+    press(row);
+    await until(() => said(row).includes("above 0"), "a cancellation isn't kept for re-enabling");
+    assert.deepEqual(await startup(), []);
+});
+
 test("a save that fails goes back to what the file holds and says so on its row; the next that works clears it", async () => {
     await hold();
     const row = rowFor(ON);

@@ -198,7 +198,7 @@ test("the Summoning unit picker changes draws without a permanent save note", ()
     assert.deepEqual(byClass(row, "account-row__note"), []);
 });
 
-test("Set the depth accepts whole depths and zero, and refuses invalid values for Run and Autostart", async (t) => {
+test("Set the depth accepts whole depths, with zero only for Run to cancel", async (t) => {
     takeStartup({ startupCheats: [] });
     const row = rowOf(panelOf("Spelunking", 7), "w7 spelunkdepth");
     const [field] = byClass(row, "system-cheats__value");
@@ -218,9 +218,18 @@ test("Set the depth accepts whole depths and zero, and refuses invalid values fo
         await run.listeners.click({ currentTarget: run });
     }
     assert.deepEqual(actions, ["w7 spelunkdepth 12", "w7 spelunkdepth 0"]);
+    for (const value of ["0", "000"]) {
+        field.value = value;
+        auto.listeners.click({ currentTarget: auto, detail: 1 });
+        assert.deepEqual(startup.val, [], "a cancellation cannot start with the game");
+    }
+    await until(() => text(row).includes("Autostart needs a depth above 0."), "reason for refusing zero");
     field.value = "12";
     auto.listeners.click({ currentTarget: auto, detail: 1 });
     assert.deepEqual(startup.val, ["w7 spelunkdepth 12"]);
+    field.value = "0";
+    auto.listeners.click({ currentTarget: auto, detail: 1 });
+    assert.deepEqual(startup.val, [], "a zero in the field never blocks removal");
 });
 
 test("each class boost opens its details with the strength settings and no save warning", async () => {
