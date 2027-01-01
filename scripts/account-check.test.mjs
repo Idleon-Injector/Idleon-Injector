@@ -1109,52 +1109,121 @@ test("drop and bulk refuse an amount the game can't use, and read 1,000 as 1000"
     assert.throws(() => dropAmount("-1", "SmithingRecipes7"), /0 or more/);
 });
 
-test("Research previews one magnifier repair, backs up both values and restores them", async () => {
+const magnifierPath = "Research[5][320…2559]";
+const researchProblems = () => checkSave().problems.filter((p) => p.path.startsWith("Research"));
+const extraMagnifiers = (t, count) => {
     const research = gga.Research;
+    t.after(() => (gga.Research = research));
     const kept = Array.from({ length: 80 }, (_, i) => [700 + i, 301, i - 1, i % 3]).flat();
     const row = kept.slice();
-    for (let i = 80; i < 640; i++) row[4 * i + 3] = i % 3;
-    try {
-        gga.Research = Array.from({ length: 8 }, () => []);
-        gga.Research[5] = row;
-        gga.Research[7] = [0, 0, 0, 0, 0, 0, 0, 640];
-        const path = "Research[5][320…2559]";
-        const found = () => checkSave().problems.filter((p) => p.path.startsWith("Research"));
+    for (let i = 80; i < 640; i++) row[4 * i + 3] = 2;
+    gga.Research = Array.from({ length: 8 }, () => []);
+    // Saving and reloading turns the three gaps per extra magnifier into nulls.
+    gga.Research[5] = count === 80 ? JSON.parse(JSON.stringify(row)) : row;
+    gga.Research[7] = [0, 0, 0, 0, 0, 0, 0, count];
+    return { kept, row };
+};
+
+for (const count of [640, 80]) {
+    test(`Research previews, backs up and restores the magnifier repair with the count at ${count}`, async (t) => {
+        const { kept, row } = extraMagnifiers(t, count);
         assert.deepEqual(
-            found().map((p) => [p.path, p.count]),
-            [[path, 1]]
+            researchProblems().map((p) => [p.path, p.count]),
+            [[magnifierPath, 1]]
         );
         const page = await opened();
-        const problem = rowOf(page, path);
+        const problem = rowOf(page, magnifierPath);
         assert.match(text(problem), /Research has 560 incomplete magnifiers/);
-        assert.match(text(problem), /backs up.*640 to 80/);
+        if (count === 80) {
+            assert.match(text(problem), /backs up.*keeps the count at 80/);
+            assert.doesNotMatch(text(problem), /reset|640 to 80/i);
+        } else assert.match(text(problem), /backs up.*640 to 80/);
         assert.equal(gga.Research[5].length, 2560);
+        assert.equal(gga.Research[7][7], count);
         const previous = new Set((await listCopies(dir)).map((copy) => copy.id));
         await fixOf(problem).listeners.click({});
-        await until(() => !rowOf(page, path), "the repaired magnifiers");
+        await until(() => !rowOf(page, magnifierPath), "the repaired magnifiers");
         assert.deepEqual([...gga.Research[5]], kept);
         assert.equal(gga.Research[7][7], 80);
-        assert.deepEqual(found(), []);
+        assert.deepEqual(researchProblems(), []);
         const copy = (await listCopies(dir)).find((entry) => entry.label?.kind === "fix" && !previous.has(entry.id));
         assert.ok(copy);
         assert.equal((await restoreSaveCopy(copy.id, ["Research"])).ok, true);
-        assert.equal(gga.Research[7][7], 640);
+        assert.equal(gga.Research[7][7], count);
         assert.equal(JSON.stringify(gga.Research[5]), JSON.stringify(row));
-        assert.equal(found()[0].path, path);
-        // A real position, an unknown type, a broken original or a different counter rules out the repair.
+        assert.equal(researchProblems()[0].path, magnifierPath);
+    });
+
+    test(`Research refuses other damage and mismatched magnifier counts starting at ${count}`, (t) => {
+        extraMagnifiers(t, count);
         for (const [part, i, value] of [
             [5, 320, 0],
+            [5, 321, 1],
+            [5, 322, -1],
             [5, 323, 3],
             [5, 0, null],
-            [7, 7, 80],
+            [5, 318, 80],
+            [7, 7, 79],
+            [7, 7, 81],
+            [7, 7, 639],
+            [7, 7, "80"],
         ]) {
             const old = gga.Research[part][i];
             gga.Research[part][i] = value;
-            assert.ok(found().some((p) => p.what === "is empty"));
-            assert.ok(!found().some((p) => p.path === path));
+            const problems = researchProblems();
+            assert.ok(problems.some((p) => p.what === "is empty"));
+            assert.ok(!problems.some((p) => p.path === magnifierPath));
             gga.Research[part][i] = old;
         }
-    } finally {
-        gga.Research = research;
+    });
+}
+
+test("Research won't reset a count that was already 80 at preview, or trim a changed row", async (t) => {
+    t.mock.method(console, "error", () => {});
+    extraMagnifiers(t, 80);
+    const page = await opened();
+    const copies = await listCopies(dir);
+    for (const [part, i, value] of [
+        [7, 7, 640],
+        [5, 323, 1],
+    ]) {
+        gga.Research[part][i] = value;
+        const changed = structuredClone(gga.Research);
+        await fixOf(rowOf(page, magnifierPath)).listeners.click({});
+        await until(() => /Couldn't fix/.test(text(rowOf(page, magnifierPath))), "a new preview");
+        assert.deepEqual(gga.Research, changed);
     }
+    assert.deepEqual(await listCopies(dir), copies);
+});
+
+test("Research leaves all magnifier slots in place if the backup fails", async (t) => {
+    t.mock.method(console, "error", () => {});
+    extraMagnifiers(t, 80);
+    const page = await opened();
+    const original = structuredClone(gga.Research);
+    const write = fs.promises.writeFile;
+    const disk = t.mock.method(fs.promises, "writeFile", async (file, ...args) => {
+        if (path.dirname(file) === dir) throw new Error("the disk is full");
+        return write(file, ...args);
+    });
+    await fixOf(rowOf(page, magnifierPath)).listeners.click({});
+    await until(() => /Couldn't fix/.test(text(rowOf(page, magnifierPath))), "the backup failure");
+    assert.ok(disk.mock.calls.some(({ arguments: [file] }) => path.dirname(file) === dir));
+    assert.deepEqual(gga.Research, original);
+});
+
+test("Research checks the count again after the backup, even when it was already 80", async (t) => {
+    t.mock.method(console, "error", () => {});
+    extraMagnifiers(t, 80);
+    const page = await opened();
+    const original = structuredClone(gga.Research[5]);
+    const write = game.page.writeGamePaths;
+    t.mock.method(game.page, "writeGamePaths", (...args) => {
+        gga.Research[7][7] = 81;
+        return write(...args);
+    });
+    await fixOf(rowOf(page, magnifierPath)).listeners.click({});
+    await until(() => /Couldn't fix/.test(headSaid(page)), "the count changed during the backup");
+    assert.deepEqual(gga.Research[5], original);
+    assert.equal(gga.Research[7][7], 81);
 });

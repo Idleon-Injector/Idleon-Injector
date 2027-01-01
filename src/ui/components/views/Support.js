@@ -105,7 +105,10 @@ const SaveCheck = () => {
         // too; clearing a total nothing changed only makes the game build it again.
         const clear = () => clearCaches(problem.fix.map((write) => write.path.replace(/^gga\./, "")));
         try {
-            const answer = await fixAccountProblem(problem.path, character);
+            // The same extra slots can mean either keeping the player's count or resetting it.
+            const expected =
+                problem.fix[0]?.path === "gga.Research[5]" ? problem.fix.map((write) => write.expect) : undefined;
+            const answer = await fixAccountProblem(problem.path, character, expected);
             const cleared = await clear();
             await read();
             // The game sets its windows up again on each map, once nothing stops that any more. The fix's own check says
