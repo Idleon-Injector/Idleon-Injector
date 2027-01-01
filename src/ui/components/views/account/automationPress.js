@@ -579,7 +579,7 @@ const useTurnOn = (tab, entry, trouble, wanted) => {
  *
  * `thing` takes { id, name, label (its full name where the short one isn't enough), picture, scale, bonus(), facts (quiet
  * lines: functions), level(), max(), note(width) (in the level's place under the tile's name), shut() (it is locked), placeholder, waits() (why it
- * isn't bought now), search }.
+ * isn't bought now), search }. For switches sharing a queue with a group, `queueFlip(on)` queues each edit immediately.
  * @returns {{ thing: Function, picks: object, troubleOf: Function, clear: () => void }} `picks` for usePicksBulk: its Enable all takes back
  *   what a switch it covers couldn't save; `clear` is for the player's own Refresh.
  */
@@ -642,7 +642,9 @@ export const pickThings = ({
             action: turnOn.action,
             checked: () => item.on.val,
             failed: trouble.flip,
+            queueEach: Boolean(own.queueFlip),
             onFlip: async (on) => {
+                if (own.queueFlip) return own.queueFlip(on);
                 const outcome = trouble.keep(await write("on", { on }));
                 if (outcome.ok && on) trouble.refused.val = "";
                 return outcome;

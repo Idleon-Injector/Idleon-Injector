@@ -29,6 +29,41 @@ const search = async (value) => {
 const saved = () => Object.fromEntries(kit.fileSent("talents").map(({ id, talents }) => [id, talents]));
 const selected = (talent) => Object.keys(saved()).filter((name) => saved()[name].includes(talent));
 
+const power = "Power Strike";
+for (const [issue, lost, missedReads] of [
+    ["a full disk", false, 0],
+    ["a lost answer followed by a confirmed game read", true, 0],
+    ["a lost answer confirmed only by the page reload", true, 1],
+]) {
+    test(`Save again clears the roster error after ${issue}`, async (t) => {
+        await pick("All characters");
+        const [count] = byClass(tile(roster, power), "talent-count");
+        await search(power);
+        // A browser disconnects the old note when filtering replaces the tiles.
+        count.isConnected = false;
+        kit.fake.failSave = !lost;
+        kit.fake.dropNextUpdate = lost;
+        kit.fake.failConfigReads = missedReads;
+        t.after(() => {
+            kit.fake.failSave = false;
+            kit.fake.failConfigReads = 0;
+        });
+        await tick(power);
+        assert.equal(kit.note(roster, power), "Not saved");
+        const detail = await kit.thing(tab, power);
+        assert.match(text(detail), lost ? /not saved to the file/ : /disk is full/);
+        kit.fake.failSave = false;
+        await kit.button(detail, "Save again").listeners.click({ preventDefault() {} });
+        await idle();
+        assert.equal(selected(90).length, 5);
+        assert.deepEqual(kit.fake.fileLacks, []);
+        assert.equal(kit.note(roster, power), "5 / 5");
+        assert.doesNotMatch(text(detail), /disk is full|may have saved|not saved to the file/i);
+        await tick(power);
+        await search("");
+    });
+}
+
 test("the corner fills a mixed talent in one save, then clears only that talent", async () => {
     await pick("All characters");
     assert.equal(kit.note(roster, "Cash Money"), "0 / 11");
@@ -95,7 +130,6 @@ test("a shared locked talent respects the family and name filters, including Tic
     assert.deepEqual(selected(0), warriors.slice(1));
 });
 
-const power = "Power Strike";
 const preparePower = async () => {
     await pick("Lumi_Main");
     await pick("All characters");
@@ -151,31 +185,43 @@ test("a later corner click clears an earlier refusal even when both were in flig
     assert.equal(kit.note(roster, power), "0 / 5");
 });
 
-test("Save again clears the roster's file error on the tile and in its details", async (t) => {
-    await preparePower();
-    kit.fake.failSave = true;
-    t.after(() => (kit.fake.failSave = false));
-    await tick(power);
-    assert.equal(kit.note(roster, power), "Not saved");
-    const detail = await kit.thing(tab, power);
-    assert.match(text(detail), /disk is full/);
-    kit.fake.failSave = false;
-    await kit.button(detail, "Save again").listeners.click({ preventDefault() {} });
-    await idle();
-    assert.equal(selected(90).length, 5);
-    assert.equal(kit.note(roster, power), "5 / 5");
-    assert.doesNotMatch(text(detail), /disk is full/);
-});
+for (const everyone of [true, false]) {
+    const last = everyone ? "fill everyone" : "switch back on";
+    test(`two quick flips on one character before a later request to ${last}`, async (t) => {
+        await preparePower();
+        await pick("Lumi_Main");
+        const one = await kit.thing(tab, power);
+        const { started, release } = holdChanges(t, false);
+        const first = kit.flip(one, true);
+        await started();
+        const second = kit.flip(one, false);
+        if (everyone) await pick("All characters");
+        const third = everyone ? tick(power) : kit.flip(one, true);
+        release();
+        await Promise.all([first, second, third]);
+        await idle();
+        assert.equal(selected(90).length, everyone ? 5 : 1);
+        assert.ok(selected(90).includes("Lumi_Main"));
+    });
+}
 
-test("a missing answer and failed read-back leave the roster result unknown until Refresh", async (t) => {
-    await preparePower();
-    kit.fake.dropNextUpdate = true;
-    kit.fake.failConfigReads = 2;
-    t.after(() => (kit.fake.failConfigReads = 0));
-    await tick(power);
-    assert.equal(kit.note(roster, power), "May have saved");
-    assert.match(text(await kit.thing(tab, power)), /may have saved/i);
-    await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
-    await idle();
-    assert.equal(kit.note(roster, power), "5 / 5");
-});
+for (const serverOnly of [false, true]) {
+    const read = serverOnly ? "only the server's copy" : "no read-back";
+    test(`a missing answer with ${read} leaves the roster result unknown until Refresh`, async (t) => {
+        await preparePower();
+        kit.fake.dropNextUpdate = true;
+        kit.fake.serverCopyOnly = serverOnly;
+        kit.fake.failConfigReads = serverOnly ? 0 : 2;
+        t.after(() => {
+            kit.fake.failConfigReads = 0;
+            kit.fake.serverCopyOnly = false;
+        });
+        await tick(power);
+        assert.equal(kit.note(roster, power), "May have saved");
+        assert.match(text(await kit.thing(tab, power)), /may have saved/i);
+        kit.fake.serverCopyOnly = false;
+        await kit.button(tab, "Refresh").listeners.click({ preventDefault() {} });
+        await idle();
+        assert.equal(kit.note(roster, power), "5 / 5");
+    });
+}

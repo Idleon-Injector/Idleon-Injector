@@ -316,6 +316,28 @@ const TalentsAutomationTab = () => {
     });
     const things = pickThings({ picks, tab, verb: "Spend points on it", stopAt: null });
 
+    const save = useWriteStatus();
+    // The circle, individual switches and Tick all share one queue and the same per-character failures.
+    // A later click can supersede only some of the characters in an earlier request.
+    const write = async (targets, on) => {
+        for (const id of targets) things.troubleOf(id).clear();
+        const saving = save.run(() => things.picks.setAll(targets, on, tab.waiting.onLate));
+        const asked = targets.map((id) => picks.bulkAsks(id));
+        const result = await saving;
+        const current = targets.filter((id, i) => picks.bulkAsks(id) === asked[i]);
+        if (!current.length) return { cancelled: true };
+        const { error } = result;
+        if (error) {
+            if (error.unknown) error.message = NO_ANSWER;
+            for (const id of current) {
+                const trouble = things.troubleOf(id);
+                trouble.keep(result);
+                trouble.flip.val = { reason: saveFailureReason(error), on: isTicked(id) };
+            }
+        }
+        return result;
+    };
+
     const talentThing = ({ id, name, about, picture, slot }) => {
         const now = () => talents.get(id).val;
         const isKnown = () => now().level !== null;
@@ -327,6 +349,7 @@ const TalentsAutomationTab = () => {
             picture,
             bonus,
             search: bonus,
+            queueFlip: (on) => write([id], on),
             facts: [() => (!isKnown() ? "" : isLocked() ? "Not unlocked yet" : `Level ${now().level} of ${now().max}`)],
             waits: () => (isLocked() ? "Starts once it unlocks." : isFull(now()) ? "At its max." : ""),
         });
@@ -347,31 +370,12 @@ const TalentsAutomationTab = () => {
     // class's starting grid. Within the selected family, every copy acts on exactly the same character/talent pairs.
     const rosterThing = ({ talent, name, about, picture, slot }, owners, scope) => {
         const ids = [...owners.keys()];
+        // Create the file-save listeners outside the tile's note. Filtering replaces that DOM binding.
+        const troubles = ids.map(things.troubleOf);
         const count = () => tickedOf(ids);
         const full = () => count() === ids.length;
         const mixed = () => count() > 0 && !full();
         const summary = () => `${count()} of ${ids.length} ticked · ${scope}`;
-        const save = useWriteStatus();
-        // The circle, individual switches and Tick all share one queue and the same per-character failures.
-        // A later click can supersede only some of the characters in an earlier request.
-        const write = async (targets, on) => {
-            for (const id of targets) things.troubleOf(id).clear();
-            const saving = save.run(() => things.picks.setAll(targets, on, tab.waiting.onLate));
-            const asked = targets.map((id) => picks.bulkAsks(id));
-            const result = await saving;
-            const current = targets.filter((id, i) => picks.bulkAsks(id) === asked[i]);
-            if (!current.length) return { cancelled: true };
-            const { error } = result;
-            if (error) {
-                if (error.unknown) error.message = NO_ANSWER;
-                for (const id of current) {
-                    const trouble = things.troubleOf(id);
-                    trouble.keep(result);
-                    trouble.flip.val = { reason: saveFailureReason(error), on: isTicked(id) };
-                }
-            }
-            return result;
-        };
         return factThing({
             id: String(talent),
             ids,
@@ -387,7 +391,7 @@ const TalentsAutomationTab = () => {
                     `${count()} / ${ids.length}`
                 ),
             facts: [bonusText(about), summary],
-            trouble: { says: () => ids.map((id) => things.troubleOf(id).says()).find(Boolean) },
+            trouble: { says: () => troubles.map((trouble) => trouble.says()).find(Boolean) },
             onTile: (node) => {
                 for (const id of ids) picks.get(id).row = node;
                 van.add(

@@ -596,6 +596,7 @@ export const createAutomationPicks = (
             }
             let failure = null;
             let next;
+            let list;
             try {
                 // Market cards can change the list without going through this page's queue.
                 // Apply only this edit to a fresh game read, never to the server's fallback.
@@ -615,7 +616,7 @@ export const createAutomationPicks = (
                     await toggle(cheat, true, entry);
                     await changeStartup(cheat, true);
                 }
-                const list = forConfig(toConfig(next));
+                list = forConfig(toConfig(next));
                 // From here until the file is written, the game may hold what the file doesn't: even a failed answer
                 // can come after the game applied the list. Enter on the same value then saves it again.
                 fileBehind.val = true;
@@ -652,7 +653,16 @@ export const createAutomationPicks = (
             if (cheat && entry && switched.length && !switched.some((id) => accepted.get(id)?.on))
                 switchesOf(entry).why = null;
             // Several switched one after another: the last one's step reads the page for all of them.
-            if (!queued.length) await readAfter(afterSave);
+            const refreshed = queued.length ? null : await readAfter(afterSave);
+            // Either read can confirm a lost answer. Only trust the game itself, never the server's fallback.
+            const confirmed = refreshed?.gameRead ? refreshed : read;
+            if (failure?.unknown && confirmed?.gameRead && list) {
+                const actual = configAt(confirmed.cheatConfig, path);
+                if (JSON.stringify(actual) === JSON.stringify(list)) {
+                    if (!confirmed.unsavedSettings.includes(path.join("."))) return;
+                    throw Object.assign(new Error("in the game, but not saved to the file"), { fileOnly: true });
+                }
+            }
             if (failure) throw failure;
         }, onLate);
     };
@@ -1164,6 +1174,7 @@ export const useAutomationTab = ({
         }
         await read(config.cheatConfig.automation, config.cheatConfig);
         error.val = null; // this read, the newest to run, worked: an older one's failure goes
+        if (afterSave) return config;
     };
     const afterSave = () =>
         readTab(true).catch((caught) => {
