@@ -1,7 +1,7 @@
 // What boxes.mjs calls a break, on made-up boxes; the page shots measure the real ones in a browser.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boxBreaks, moved, pageBoxBreaks, sidewaysLists } from "./boxes.mjs";
+import { boxBreaks, moved, pageBoxBreaks, sidewaysLists, unevenColumns } from "./boxes.mjs";
 
 let ids = 0;
 const box = (kind, name, left, right, more = {}) => {
@@ -121,6 +121,34 @@ test("a button that opens nothing is a break; one that opens is measured, then c
         [redrawn, true],
         [redrawn, false],
     ]);
+});
+
+test("columns compare whole grids, including the buttons that already line up within a grid", () => {
+    const page = { children: [], querySelectorAll: () => page.children.flatMap((grid) => grid.children) };
+    const doc = { body: page, querySelector: () => null };
+    const cell = (parent, name, left) => {
+        const node = {
+            parentElement: parent,
+            children: [],
+            classList: [name],
+            className: name,
+            textContent: name,
+            closest: () => null,
+            matches: (selector) => selector === "button",
+            getBoundingClientRect: () => ({ left, right: left + 40, width: 40, height: 40 }),
+        };
+        parent.children.push(node);
+        return node;
+    };
+    // Special talents have five, five, then three centred buttons. Only the last page has four in total.
+    for (const n of [13, 13, 13, 4]) {
+        const grid = cell(page, "group", 0);
+        for (let i = 0; i < n; i++) cell(grid, "talent", ((i % 5) + Number(i >= 10)) * 50);
+    }
+    assert.deepEqual(unevenColumns(doc), []);
+    const shifted = page.children[1].children[2];
+    shifted.getBoundingClientRect = () => ({ left: 108, right: 148, width: 40, height: 40 });
+    assert.match(unevenColumns(doc).join(), /8px apart/);
 });
 
 test("a list wider than its place counts only where it can be scrolled sideways", () => {
