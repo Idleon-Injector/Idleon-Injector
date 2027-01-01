@@ -6,7 +6,7 @@
  */
 
 import { events, gga } from "../core/globals.js";
-import { cheatConfig } from "../core/state.js";
+import { takeSpelunkDepth } from "../helpers/spelunkDepth.js";
 import { defineHook } from "../core/hooks.js";
 
 // Around: set the depth after entry or descent resets it, before the game places the rocks.
@@ -18,10 +18,9 @@ defineHook(
         around: true,
     },
     function (callOriginal) {
-        const targetDepth = cheatConfig.w7.spelunkdepth;
-        if (targetDepth > 0 && gga.MenuType2 === 82 && this._TRIGGEREDtext?.includes("q") && this._GenINFO) {
-            this._GenINFO[70] = targetDepth - 1;
-            cheatConfig.w7.spelunkdepth = 0;
+        if (gga.MenuType2 === 82 && this._TRIGGEREDtext?.includes("q") && this._GenINFO) {
+            const depth = takeSpelunkDepth();
+            if (depth) this._GenINFO[70] = depth - 1;
         }
         return callOriginal();
     }

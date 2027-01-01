@@ -466,7 +466,7 @@ export const CHEAT_WORDS = {
         stays: "Leaving the cave can save a new depth record.",
         more: [
             "Enter a whole number and press Run. It applies once, when you enter a cave or descend to the next layer.",
-            "To cancel before then, enter 0 and press Run.",
+            "To cancel before then, enter 0 and press Run. Only Autostart repeats the change on each restart.",
         ],
     },
 

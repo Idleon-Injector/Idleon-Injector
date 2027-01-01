@@ -755,7 +755,6 @@ export const configDescriptions = {
     "cheatConfig.w7.research.MSA_BonusRewards": "Research: Multiplier for Worship XP and souls",
     "cheatConfig.w7.research.SmallCogBonus": "Research: Small cog bonuses",
     "cheatConfig.w7.research.SmallCogBonusTOTAL": "Research: Total small cog bonuses",
-    "cheatConfig.w7.spelunkdepth": "Spelunking: Current depth (one-shot, resets to 0 after use)",
     "injectorConfig.logLevel": "Log verbosity level: debug, info, warn, or error",
     "injectorConfig.injreg": "Regex pattern used to find the injection point in the game code",
     "injectorConfig.interceptPattern": "Script filename pattern to intercept (N.js)",

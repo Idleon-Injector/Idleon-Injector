@@ -17,6 +17,7 @@ import { summonUnits } from "../constants.js";
 import { cheatConfig, cheatState } from "../core/state.js";
 import { getJarGemCatalog } from "../helpers/jarGems.js";
 import { setFollower } from "../helpers/petFollower.js";
+import { setSpelunkDepth } from "../helpers/spelunkDepth.js";
 
 defineCheat({
     name: "w1",
@@ -1238,14 +1239,7 @@ defineCheat({
             name: "spelunkdepth",
             message: "Set the depth for the next layer change. Use 0 to cancel.",
             needsParam: true,
-            fn: (params) => {
-                const depth = Number(params[1]);
-                if (params.length !== 2 || !/^\d+$/.test(params[1]) || !Number.isSafeInteger(depth)) {
-                    return { ok: false, message: "Enter a whole number above 0, or 0 to cancel." };
-                }
-                cheatConfig.w7.spelunkdepth = depth;
-                return depth ? `Next layer set to depth ${depth}.` : "Depth change cancelled.";
-            },
+            fn: setSpelunkDepth,
         },
     ],
     config: {
@@ -1779,6 +1773,5 @@ defineCheat({
             Grid_ShapeVertices: { example: (t) => t },
             Grid_CanWeSelect: { example: (t) => t },
         },
-        spelunkdepth: { description: "Spelunking: Current depth (one-shot, resets to 0 after use)" },
     },
 });

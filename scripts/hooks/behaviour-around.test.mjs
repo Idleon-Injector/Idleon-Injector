@@ -519,11 +519,11 @@ test("spelunk depth: only building a cave layer uses the depth, before the game 
     gga.MenuType2 = 82;
     menu._TRIGGEREDtext = "r";
     menu._customEvent_InsideCavernStuff();
-    assert.equal(cheatConfig.w7.spelunkdepth, 5, "a refresh keeps the pending depth");
+    assert.equal(menu._GenINFO[70], undefined, "a refresh keeps the pending depth");
     menu._GenINFO[70] = 0;
     menu._TRIGGEREDtext = "qrta";
     assert.equal(menu._customEvent_InsideCavernStuff(), 5, "entering a cave");
-    assert.equal(cheatConfig.w7.spelunkdepth, 0);
+    assert.equal(JSON.parse(state.readCheatConfig()).w7.spelunkdepth, undefined);
     await cheat("w7 spelunkdepth 12");
     menu._TRIGGEREDtext = "q";
     menu._GenINFO[70]++;
@@ -535,13 +535,20 @@ test("spelunk depth: only building a cave layer uses the depth, before the game 
 });
 
 test("spelunk depth: a bad input keeps the pending depth and zero cancels it", async () => {
+    const menu = actor(713, { _GenINFO: [], _TRIGGEREDtext: "q" });
+    gga.MenuType2 = 82;
     await cheat("w7 spelunkdepth 12");
     for (const value of ["", "true", "-1", "1.5", "3 4", "9007199254740992"]) {
         assert.equal((await cheat(`w7 spelunkdepth ${value}`.trim())).ok, false, value);
-        assert.equal(cheatConfig.w7.spelunkdepth, 12);
     }
+    menu._customEvent_InsideCavernStuff();
+    assert.equal(menu._GenINFO[70], 11, "the valid depth still applies");
+    await cheat("w7 spelunkdepth 7");
     assert.equal((await cheat("w7 spelunkdepth 0")).ok, true);
-    assert.equal(cheatConfig.w7.spelunkdepth, 0);
+    menu._GenINFO[70] = 3;
+    menu._customEvent_InsideCavernStuff();
+    assert.equal(menu._GenINFO[70], 3, "the game chooses the depth after cancellation");
+    gga.MenuType2 = 0;
 });
 
 test("card passive: owned cards that aren't equipped add their missing passive bonus when talents rebuild", () => {

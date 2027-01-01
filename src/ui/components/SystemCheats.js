@@ -58,14 +58,16 @@ const kindOf = (command) => {
 };
 
 // The hints whose value is a number; any other value is words (a skill, an attribute).
-const NUMBERS = ["1-25", "amount", "depth", "minutes", "number", "points", "size", "slot", "speed", "times"];
+const NUMBERS = ["1-25", "amount", "minutes", "number", "points", "size", "slot", "speed", "times"];
+const isDepth = (cheat) => cheat.cheat === "w7 spelunkdepth";
+const needsNumber = (cheat) => isDepth(cheat) || NUMBERS.includes(cheat.hint);
 
 /** A command's value field (a ribbon level, a twin's number), for a value the panel has no list of. */
 const ValueField = (cheat) =>
     input({
         type: "text",
         class: "system-cheats__value",
-        ...(NUMBERS.includes(cheat.hint) && { inputmode: cheat.hint === "depth" ? "numeric" : "decimal" }),
+        ...(needsNumber(cheat) && { inputmode: isDepth(cheat) ? "numeric" : "decimal" }),
         placeholder: cheat.hint.charAt(0).toUpperCase() + cheat.hint.slice(1),
         "aria-label": `${cheat.label}: ${cheat.hint}`,
     });
@@ -239,7 +241,7 @@ export const CheatRow = (
     // What a press runs now, with its value, or why it can't yet (the field to pulse, the reason, whether nothing is typed).
     const command = () => {
         if (field) {
-            const number = NUMBERS.includes(cheat.hint);
+            const number = needsNumber(cheat);
             if (!value())
                 return {
                     at: field,
@@ -248,7 +250,7 @@ export const CheatRow = (
                 };
             if (number && notANumber(value())) return { at: field, reason: notANumber(value()) };
             // Autostart saves the command without running it. Apply the same depth rule as the game here.
-            if (cheat.hint === "depth" && (!/^\d+$/.test(value()) || !Number.isSafeInteger(Number(value()))))
+            if (isDepth(cheat) && (!/^\d+$/.test(value()) || !Number.isSafeInteger(Number(value()))))
                 return { at: field, reason: "Enter a whole number above 0, or 0 to cancel." };
         }
         const read = fields?.read();
