@@ -1147,7 +1147,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
 - **The line is what the code does,** checked in the hook and in the game, never taken from an old description. Plain
   words, one line beside a page at 960 px where it can be, no number that comes from a setting.
 - **A second line only when something stays** after the cheat is off ("This stays in your save."), a tone brighter, and only
-  where the code writes it to the save.
+  where the cheat writes it or the game can save the changed value while the cheat is on.
 - **The name opens the rest:** the words in full, how the game does it without the cheat, how strong it is where that
   can be set, and the command last. Beside a page it takes the list's place, as a cheat's strength does.
 - **The searches find a cheat by its command and by its words.** The menu's search doesn't show the words, and lists what

@@ -4,7 +4,8 @@
  * - Gems (freeze gems)
  * - HP (infinite health)
  * - Values map (free revives)
- * - W5: gaming snail mail, divinity unlinks, rift unlock, blinding lantern
+ * - W4: Rift unlock
+ * - W5: gaming snail mail, divinity unlinks, blinding lantern
  * - Currencies (teleports, tickets, obol fragments, silver pens)
  * - Cloud save (pause cloud saving, seconds of play for the cloud save watch)
  * - Monster respawn time
@@ -82,7 +83,7 @@ defineHook(
     {
         get(stored) {
             if (!cheatState.unlock.rifts) return stored;
-            const tasks = cList.RiftStuff?.[4];
+            const tasks = cList.RiftStuff[4];
             const index = gga.Rift[0];
             const task = tasks?.[index];
             if (task === undefined || task === null || task === "") return stored;

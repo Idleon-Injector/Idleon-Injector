@@ -9,8 +9,7 @@ import { events, gga } from "../core/globals.js";
 import { cheatConfig } from "../core/state.js";
 import { defineHook } from "../core/hooks.js";
 
-// Around: the game resets or increments the depth before building the layer ("qrta" on entry, "q" on descent).
-// Set its zero-based depth here, before the game places any rocks, and leave other cave events alone.
+// Around: set the depth after entry or descent resets it, before the game places the rocks.
 defineHook(
     {
         id: "w7.spelunkdepth",

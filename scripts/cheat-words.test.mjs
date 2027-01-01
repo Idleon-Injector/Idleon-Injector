@@ -11,6 +11,7 @@ const { store } = await loadUi(router);
 globalThis.CSS = { escape: (s) => s };
 await store.loadCheats();
 const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
+const { takeStartup, startup } = await importRepo("src/ui/menu/autostart.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 const { rowCommandsOf } = await importRepo("src/ui/menu/cheatIndex.js");
 const { cheatSearchEntries, searchMenu } = await importRepo("src/ui/menu/menuModel.js");
@@ -104,12 +105,32 @@ test("Run carries the save note on permanent commands", () => {
     }
 });
 
+test("switches whose changed values can reach a save warn before the player switches them on", () => {
+    for (const [world, system, command] of [
+        [2, "Alchemy", "w2 vialattempt"],
+        [2, "Weekly Bosses", "w2 boss"],
+        [4, "Breeding", "w4 arena"],
+        [4, "Cooking", "w4 spiceclaim"],
+        [4, "Rift", "unlock rifts"],
+        [5, "Divinity", "w5 divinity"],
+        [5, "Hole", "w5 lantern"],
+        [5, "Hole", "w5 skillcaverns"],
+        [6, "Emperor", "w6 emperor"],
+        ["account", "Event Shop", "wide eventitems"],
+        ["account", "Event Shop", "wide eventspins"],
+    ]) {
+        const row = rowOf(panelOf(system, world), command);
+        assert.match(wordsIn(row, "note"), /save/, command);
+    }
+});
+
 test("commands with values keep their fields and save notes above Run", () => {
     for (const [world, system, command, field] of [
         [4, "Laboratory", "w4 chips", "value-fields"],
         [4, "Cooking", "w4 ribbon", "system-cheats__value"],
         [5, "Hole", "w5 jargems", "value-fields"],
         [6, "Sneaking", "w6 ninjaItem", "system-cheats__value"],
+        [7, "Spelunking", "w7 spelunkdepth", "system-cheats__value"],
         ["account", "Bundles", "buy", "value-fields"],
         ["account", "Bundles", "unbuy", "value-fields"],
         ["account", "Daily Gifts", "giftcode", "system-cheats__value"],
@@ -123,6 +144,17 @@ test("commands with values keep their fields and save notes above Run", () => {
         assert.deepEqual(byClass(row, "has-save-note"), [], "Run stays with the fields");
     }
 });
+
+const captureActions = (t) => {
+    const actions = [];
+    const { executeCheat } = store;
+    t.after(() => (store.executeCheat = executeCheat));
+    store.executeCheat = async (action) => {
+        actions.push(action);
+        return { ok: true, message: "Done." };
+    };
+    return actions;
+};
 
 test("Buy and Un-buy offer the same packs and each runs with its own selection", async (t) => {
     const panel = panelOf("Bundles", "account");
@@ -143,13 +175,7 @@ test("Buy and Un-buy offer the same packs and each runs with its own selection",
     const unbuy = picker("unbuy");
     assert.ok(buy.names.includes("Lava Supporter Pack"));
     assert.deepEqual(unbuy.names, buy.names);
-    const actions = [];
-    const { executeCheat } = store;
-    t.after(() => (store.executeCheat = executeCheat));
-    store.executeCheat = async (action) => {
-        actions.push(action);
-        return { ok: true, message: "Done." };
-    };
+    const actions = captureActions(t);
     await unbuy.run();
     unbuy.pick("No such pack");
     await unbuy.run();
@@ -171,24 +197,29 @@ test("the Summoning unit picker changes draws without a permanent save note", ()
     assert.deepEqual(byClass(row, "account-row__note"), []);
 });
 
-test("Set the depth runs once with the number in its field", async (t) => {
+test("Set the depth accepts whole depths and zero, and refuses invalid values for Run and Autostart", async (t) => {
+    takeStartup({ startupCheats: [] });
     const row = rowOf(panelOf("Spelunking", 7), "w7 spelunkdepth");
     const [field] = byClass(row, "system-cheats__value");
     const [run] = byClass(row, "system-cheats__run");
     assert.equal(field.attributes.placeholder, "Depth");
-    assert.equal(field.attributes.inputmode, "decimal");
-    const actions = [];
-    const { executeCheat } = store;
-    t.after(() => (store.executeCheat = executeCheat));
-    store.executeCheat = async (action) => {
-        actions.push(action);
-        return { ok: true, message: "Done." };
-    };
-    for (const value of ["", "abc", "12", "0"]) {
+    assert.equal(field.attributes.inputmode, "numeric");
+    const [auto] = byClass(row, "auto-start");
+    const actions = captureActions(t);
+    for (const value of ["", "abc", "-1", "1.5", "1e2", "0x10", "9007199254740992"]) {
+        field.value = value;
+        await run.listeners.click({ currentTarget: run });
+        auto.listeners.click({ currentTarget: auto, detail: 1 });
+        assert.deepEqual(startup.val, [], value);
+    }
+    for (const value of ["12", "0"]) {
         field.value = value;
         await run.listeners.click({ currentTarget: run });
     }
     assert.deepEqual(actions, ["w7 spelunkdepth 12", "w7 spelunkdepth 0"]);
+    field.value = "12";
+    auto.listeners.click({ currentTarget: auto, detail: 1 });
+    assert.deepEqual(startup.val, ["w7 spelunkdepth 12"]);
 });
 
 test("each class boost opens its details with the strength settings and no save warning", async () => {

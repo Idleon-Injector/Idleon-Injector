@@ -65,7 +65,7 @@ const ValueField = (cheat) =>
     input({
         type: "text",
         class: "system-cheats__value",
-        ...(NUMBERS.includes(cheat.hint) && { inputmode: "decimal" }),
+        ...(NUMBERS.includes(cheat.hint) && { inputmode: cheat.hint === "depth" ? "numeric" : "decimal" }),
         placeholder: cheat.hint.charAt(0).toUpperCase() + cheat.hint.slice(1),
         "aria-label": `${cheat.label}: ${cheat.hint}`,
     });
@@ -247,6 +247,9 @@ export const CheatRow = (
                     empty: true,
                 };
             if (number && notANumber(value())) return { at: field, reason: notANumber(value()) };
+            // Autostart saves the command without running it. Apply the same depth rule as the game here.
+            if (cheat.hint === "depth" && (!/^\d+$/.test(value()) || !Number.isSafeInteger(Number(value()))))
+                return { at: field, reason: "Enter a whole number above 0, or 0 to cancel." };
         }
         const read = fields?.read();
         if (read?.refuse) return { at: read.field, reason: read.refuse, empty: read.empty };

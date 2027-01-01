@@ -4,7 +4,7 @@
  *
  * - `line`: one short line under the cheat's name, in its command's place. It says what happens, not how much where the
  *   player sets how much (Strength.js).
- * - `stays`: a second line, only when the cheat itself writes something to the save that is there after it is off.
+ * - `stays`: a second line for lasting changes, including values the game can save while a switch is on.
  * - `more`: what else is good to know, on the cheat's details: what it costs still, what is left out, what the game does
  *   without it.
  *
@@ -57,7 +57,8 @@ export const CHEAT_WORDS = {
     },
     "w2 vialattempt": {
         line: "Roll for vials without using up attempts.",
-        more: ["You can roll even if you've run out. Switch it off to see how many attempts you had left."],
+        stays: "The game can save a full set of attempts.",
+        more: ["You can roll even if you've run out. Switching this off restores the old count in this session."],
     },
     "w2 sigilspeed": { line: "Characters fill the sigil bar faster." },
 
@@ -96,6 +97,7 @@ export const CHEAT_WORDS = {
     },
     "w2 boss": {
         line: "After character 10, start again with your first.",
+        stays: "The game can save the restart at character 1.",
         more: ["With fewer than 10 characters, you still run out of turns."],
     },
 
@@ -233,7 +235,10 @@ export const CHEAT_WORDS = {
         line: "Your mobs gather spices faster.",
         more: ["Your team still needs enough power to forage in that territory."],
     },
-    "w4 arena": { line: "Enter the Arena again without waiting a day." },
+    "w4 arena": {
+        line: "Enter the Arena again without waiting a day.",
+        stays: "The game can save an extra Arena entry.",
+    },
     "w4 superpets": { line: "Your mobs hit harder and block more often." },
 
     // World 4 › Laboratory
@@ -287,12 +292,14 @@ export const CHEAT_WORDS = {
     },
     "w4 spiceclaim": {
         line: "Collect spices as often as you like.",
+        stays: "The game can save zero claims for today.",
         more: ["Your mobs still have to gather the spices first."],
     },
 
     // World 4 › Rift
     "unlock rifts": {
         line: "The current Rift task counts as complete.",
+        stays: "The game can save the task as complete.",
         more: ["You still need to go through each portal yourself. This stops at the last available Rift."],
     },
 
@@ -316,6 +323,7 @@ export const CHEAT_WORDS = {
     // World 5 › Divinity
     "w5 divinity": {
         line: "Earn more Divinity points and EXP. Unlink any time.",
+        stays: "The game can save an extra unlink.",
         more: [
             "Offerings are free and always succeed. You can use any meditation style at any level.",
             "Blessings and minor bonuses are stronger. Turn on All major bonuses to give them to every character.",
@@ -357,6 +365,7 @@ export const CHEAT_WORDS = {
     },
     "w5 lantern": {
         line: "Use more than 12 Blinding Lanterns a day.",
+        stays: "The game can save zero uses for today.",
         more: ["You still need a lantern for each use."],
     },
     "w5 lanternreset": {
@@ -366,6 +375,7 @@ export const CHEAT_WORDS = {
     },
     "w5 skillcaverns": {
         line: "Clear more than 6 cavern layers a day.",
+        stays: "The game can save zero layers cleared today.",
         more: ["Normally the Motherlode, Undying Hive, Evertree and Trench share those 6 layers."],
     },
     "w5 instantjars": {
@@ -433,8 +443,9 @@ export const CHEAT_WORDS = {
     // World 6 › Emperor
     "w6 emperor": {
         line: "Fight the Emperor without spending an entry.",
+        stays: "The game can save the changed entry count.",
         more: [
-            "Switch this off to see your saved entries again.",
+            "Switching this off restores the old count in this session. A save made while it's on can keep the extra entries.",
             "Your Emperor tries upgrade from the Gem Shop stays the same.",
         ],
     },
@@ -452,6 +463,7 @@ export const CHEAT_WORDS = {
     },
     "w7 spelunkdepth": {
         line: "Set the depth of the next cave layer.",
+        stays: "Leaving the cave can save a new depth record.",
         more: [
             "Enter a whole number and press Run. It applies once, when you enter a cave or descend to the next layer.",
             "To cancel before then, enter 0 and press Run.",
@@ -579,6 +591,7 @@ export const CHEAT_WORDS = {
     },
     "wide eventitems": {
         line: "Monsters can drop event boxes past the daily cap.",
+        stays: "The game can save zero boxes collected today.",
         more: [
             "The game sees zero boxes collected today. Drops still depend on luck.",
             "You miss the extra play for reaching 50 boxes while this is on.",
@@ -586,8 +599,9 @@ export const CHEAT_WORDS = {
     },
     "wide eventspins": {
         line: "You can play freely, but new plays won't count.",
+        stays: "The game can save 10 plays left.",
         more: [
-            "The event shows 10 plays left. Switch this off to see your saved count again.",
+            "The event shows 10 plays left. Switching this off restores the old count in this session.",
             "Switch it off before claiming or buying more plays. Even plays from gift codes and packs won't be added.",
         ],
     },

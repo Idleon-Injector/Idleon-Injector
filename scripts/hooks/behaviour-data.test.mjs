@@ -112,7 +112,7 @@ test("revives: always 10 and never used while on", () => {
     assert.equal(values.InstaRevives, 1);
 });
 
-test("W5 values: snail mail, divinity unlinks, rift progress and the blinding lantern", () => {
+test("W4 and W5 values: snail mail, divinity unlinks, rift progress and the blinding lantern", () => {
     cheatConfig.w5.gaming.SnailMail = 7;
     cheatState.w5.gaming = false;
     assert.equal(gga.Gaming[13], 5);
