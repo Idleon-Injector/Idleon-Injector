@@ -664,6 +664,18 @@ export const ASSUMPTIONS = [
         expected: [680, "65 from 615"],
     },
     {
+        where: "src/ui/pages/automation/talents/talents.js (specialPages)",
+        what: "where the Special talent menu skips the first arrow and how many talents it advances per page",
+        // TalentOrder[cell - floor(cell / 10) + 615 + 13 * (0 - SkillTabSelected)]
+        actual: (game) =>
+            game
+                .replace(/\n/g, "")
+                .match(/TalentOrder\[[\w.]+-Math\.floor\([\w.]+\/(\d+)\)\+615\+(\d+)\*\(0-/)
+                ?.slice(1)
+                .map(Number),
+        expected: [10, 13],
+    },
+    {
         where: "src/ui/pages/world-7/legend-talents/legend-talents.js (LATER)",
         what: "the Legend Talents a Menagerie unlock names, and that unlock's number",
         actual: (game) => {

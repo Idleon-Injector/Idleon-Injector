@@ -341,7 +341,9 @@ export function unevenColumns(doc) {
     const boxes = new Map();
     const boxOf = (el) => boxes.get(el) ?? boxes.set(el, el.getBoundingClientRect()).get(el);
     const rowOf = (el) => {
-        for (let at = el; at.parentElement && at !== page; at = at.parentElement) {
+        // A button can't be its own row. Skipping those that already line up within a grid
+        // would compare the remaining buttons with different columns of a shorter grid.
+        for (let at = el.parentElement; at && at !== page; at = at.parentElement) {
             const under = [...at.parentElement.children].filter(
                 (c) =>
                     c.classList[0] === at.classList[0] &&
@@ -360,7 +362,7 @@ export function unevenColumns(doc) {
         )
             continue;
         const row = rowOf(el);
-        if (!row || row === el) continue;
+        if (!row) continue;
         const kind = el.matches("button") ? "buttons" : "switches";
         const of = rows.get(row) ?? rows.set(row, { buttons: [], switches: [] }).get(row);
         of[kind].push(el);

@@ -41,7 +41,7 @@ export async function automationTabKit() {
         fileLacks: [],
     };
     const gameTook = (body) => {
-        const took = Object.keys(body.cheatConfig?.automation ?? {});
+        const took = Object.keys(body.cheatConfig?.automation ?? {}).map((key) => `automation.${key}`);
         if (body.cheatConfig?.wide?.votebonus) took.push("wide.votebonus");
         fake.fileLacks = [...new Set([...fake.fileLacks, ...took])];
     };

@@ -25,7 +25,7 @@ import { art, artReady, loadArt, NOTHING } from "../../../services/gamePictures.
 import { pageDrawing, picturesReady, wantPicture } from "../../../services/pagePictures.js";
 import { aboutOf } from "../../../menu/automations.js";
 import { ago, formatNumber } from "../../../utils/numberFormat.js";
-import { shownBySearch } from "../../../menu/pageSearch.js";
+import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { NumberInput } from "../../NumberInput.js";
 import { Said, announce } from "../../inPlace.js";
 import { joinClasses, resolveValue, useWriteStatus } from "./accountShared.js";
@@ -258,7 +258,8 @@ export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT }
      * A grid of things: { id, name, picture ("kind:name", or a function), note, bare, trouble, search, detail(page),
      * onTile(node), scale (its own step), whole (never cut), draw(box) (its picture's URL, where it is several), onPress (it is a switch itself) and flip (on or off while the
      * player chooses): PressTile's }. `three`: its part holds three, beside other such parts; `nine`: it has nine, on one line where
-     * there is room; `field`: nine to a line at any width, as a farm's plots; `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
+     * there is room; `field`: nine to a line at any width, as a farm's plots; `five`: five across as on talent pages,
+     * where a thing's zero-based slot counts empty places too. `words`: its tiles are their names alone, where the game has no picture of what they are (a kitchen's
      * Fire), and a thing's own picture stands on the right. `show(list)` makes the tiles again only when they are others, `ids` are the things' own ids.
      */
     page.group = (
@@ -268,19 +269,22 @@ export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT }
             three = false,
             nine = false,
             field = false,
+            five = false,
             words = false,
             box: most = small ? SMALL : box,
             scale: step = scale,
         } = {}
     ) => {
-        const tileWide = (width) => (field ? (width - 8 * GAP) / 9 : tileWidth(width, { three, most: nine ? 9 : 8 }));
+        const across = field ? 9 : five ? 5 : 0;
+        const tileWide = (width) =>
+            across ? (width - (across - 1) * GAP) / across : tileWidth(width, { three, most: nine ? 9 : 8 });
         const ids = van.state([]);
         const pictureOf = (thing) => resolveValue(thing.picture) || null;
         const own = van.derive(() => {
             const { width } = press.room.val;
             if (small || !width) return most;
             const wide = Math.min(most[0], Math.floor(tileWide(width)) - 6);
-            return [wide, field ? Math.round((most[1] * wide) / most[0]) : most[1]];
+            return [wide, across ? Math.round((most[1] * wide) / most[0]) : most[1]];
         });
         // One step for the whole grid, so its pictures are as big as in the game beside each other: the biggest one at
         // which nearly all of them fit. One that is bigger still takes its own.
@@ -304,7 +308,9 @@ export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT }
         };
         const node = BoxGrid({
             box: () => own.val,
+            wraps: five,
             className: joinClasses(
+                five && "auto-five",
                 small ? "auto-small" : three ? "auto-three" : field ? "auto-plots" : nine && "auto-nine",
                 words && "auto-words"
             ),
@@ -321,6 +327,7 @@ export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT }
                 search: thing.search ?? "",
                 failed: () => thing.trouble?.says() ?? "",
                 bare: () => thing.bare?.() ?? false,
+                mixed: thing.mixed,
                 small,
                 onPress: thing.onPress ?? null,
                 flip: (page.canFlip && thing.flip) || null,
@@ -332,7 +339,7 @@ export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT }
             return tile;
         };
         const show = (list) => {
-            const now = JSON.stringify(list.map(({ id, name }) => [id, name]));
+            const now = JSON.stringify(list.map(({ id, name, slot }) => [id, name, slot]));
             if (now === signature) return;
             signature = now;
             const old = [...things.keys()].filter((tile) => tile.startsWith(`${key}/`));
@@ -340,7 +347,14 @@ export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT }
             for (const thing of list) things.set((thing.tile = `${key}/${thing.id}`), thing);
             if (press.open.rawVal?.startsWith(`${key}/`) && !things.has(press.open.rawVal)) press.close();
             page.side.forget(old);
-            node.replaceChildren(...list.map(tileOf));
+            const cells = [];
+            for (const thing of list) {
+                // Empty places are layout only. They can't be picked and search results close the gaps.
+                while (five && cells.length < thing.slot)
+                    cells.push(span({ "aria-hidden": "true", hidden: isSearching }));
+                cells.push(tileOf(thing));
+            }
+            node.replaceChildren(...cells);
             ids.val = list.map(({ id }) => id);
             made.val++;
         };
@@ -565,8 +579,8 @@ const useTurnOn = (tab, entry, trouble, wanted) => {
  *
  * `thing` takes { id, name, label (its full name where the short one isn't enough), picture, scale, bonus(), facts (quiet
  * lines: functions), level(), max(), note(width) (in the level's place under the tile's name), shut() (it is locked), placeholder, waits() (why it
- * isn't bought now), search }.
- * @returns {{ thing: Function, picks: object, clear: () => void }} `picks` for usePicksBulk: its Enable all takes back
+ * isn't bought now), search }. For switches sharing a queue with a group, `queueFlip(on)` queues each edit immediately.
+ * @returns {{ thing: Function, picks: object, troubleOf: Function, clear: () => void }} `picks` for usePicksBulk: its Enable all takes back
  *   what a switch it covers couldn't save; `clear` is for the player's own Refresh.
  */
 export const pickThings = ({
@@ -628,7 +642,9 @@ export const pickThings = ({
             action: turnOn.action,
             checked: () => item.on.val,
             failed: trouble.flip,
+            queueEach: Boolean(own.queueFlip),
             onFlip: async (on) => {
+                if (own.queueFlip) return own.queueFlip(on);
                 const outcome = trouble.keep(await write("on", { on }));
                 if (outcome.ok && on) trouble.refused.val = "";
                 return outcome;
@@ -713,6 +729,7 @@ export const pickThings = ({
     };
     return {
         thing,
+        troubleOf,
         clear: () => troubles.forEach((trouble) => trouble.clear()),
         picks: {
             ...picks,

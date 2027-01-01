@@ -845,7 +845,9 @@ the automation's own switch in the same place on all of them. What an automation
   6 ticked talents"). A tick belongs to one
   character, and every character can be ticked without playing it: the picker opens on the one in play and stays where
   the player puts it. Points show only for the one in play, as nobody knows the others'; those say "3 ticked". "All
-  characters" shows how many each has ticked, and there both buttons are for everyone. _test (automation-talents-page)_
+  characters" shows each talent's ticked and eligible counts. A dash fills in the missing characters, a full tick clears
+  that talent, and its picture opens individual switches. The family and name filters also narrow Tick all and Tick none.
+  Special keeps its pages of thirteen, with three centred in the bottom row. _test (automation-talents-page, automation-talents-roster)_
 - **Only an automation's own switch starts it** (Lumi, 2026-12-27: items clicked on to try them had Shops buying; before,
   picking one turned it on, #412): on its page, "Turn on", the Overview, Home, a pin in the game's bar. Picking never does,
   in no way of picking, and never puts it in the startup cheats. While it is off its line says so: "Off. 5 picked, turn it

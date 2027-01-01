@@ -24,8 +24,13 @@ const pick = async (label, place = tab) => {
     await kit.settle();
 };
 /** What Tick none asks with what the title says is ticked. */
-const question = (place, whose = "") =>
-    `Untick ${/([\d,]+) ticked$/.exec(text(byClass(place, "auto-rest__title")[0]))[1]} talents${whose}?`;
+const question = (place) => {
+    const title = text(byClass(place, "auto-rest__title")[0]);
+    const roster = /shown([\d,]+) \/ /.exec(title);
+    return roster
+        ? `Clear ${roster[1]} ticks for the talents shown?`
+        : `Untick ${/([\d,]+) ticked$/.exec(title)[1]} talents?`;
+};
 const picked = (place = tab) => nameOf(items(0, place).find((node) => node.classList.contains("is-picked")));
 const flip = (name) => kit.tile(tab, name).listeners.click({ detail: 1, target: { closest: () => ({}) } });
 const nameOfTile = (tile) => text(byClass(tile, "press-tile__name")[0]);
@@ -54,6 +59,104 @@ test("the character's talent pages, their points, and each talent's level, ticke
     const side = text(await kit.thing(tab, "Mana Booster"));
     assert.match(side, /Level 7 of 150/);
     assert.doesNotMatch(side, /Stop at/, "a talent goes to its max");
+});
+
+const reload = async () => {
+    await kit.button(tab, "Refresh").listeners.click(click);
+    await kit.idle();
+};
+
+test("the five-column talent grid keeps an empty game slot without making it selectable", async () => {
+    const { cList } = await importRepo("src/cheats/core/globals.js");
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const first = () => byClass(tab, "auto-five")[0];
+    const before = [...first().childNodes].map(nameOfTile);
+    assert.equal(before.length, 15);
+    assert.equal(before[1], "Mana Booster");
+    const old = cList.TalentDescriptions[1];
+    try {
+        cList.TalentDescriptions[1] = [["_"]];
+        await reload();
+        const cells = [...first().childNodes];
+        assert.equal(cells.length, 15);
+        assert.equal(cells[1].attributes["aria-hidden"], "true");
+        assert.equal(byClass(first(), "press-tile").length, 14);
+        assert.deepEqual(cells.slice(2).map(nameOfTile), before.slice(2));
+        searchHits.val = new Set([cells[2]]);
+        await kit.settle();
+        assert.ok(kit.isHidden(cells[1]));
+    } finally {
+        searchHits.val = null;
+        cList.TalentDescriptions[1] = old;
+        await reload();
+    }
+});
+
+test("Special keeps the game's page order, empty corners and shared points across the four populated pages", async () => {
+    const [special] = byClass(tab, "talent-special");
+    const boards = byClass(special, "talent-page__grid");
+    assert.deepEqual(byClass(special, "talent-page__label").map(text), ["Page 1", "Page 2", "Page 3", "Page 4"]);
+    assert.deepEqual(
+        boards.map((board) => byClass(board, "press-tile").length),
+        [13, 13, 13, 4]
+    );
+    assert.deepEqual(
+        boards.map((board) => nameOfTile(board.childNodes[0])),
+        ["Cash Money", "Just EXP", "Tiptoe Quickness", "Monolithialism"]
+    );
+    for (const board of boards) {
+        assert.equal(board.childNodes.length, 15);
+        for (const at of [10, 14]) assert.equal(board.childNodes[at].attributes["aria-hidden"], "true");
+    }
+    assert.deepEqual(boards[0].childNodes.slice(11, 14).map(nameOfTile), [
+        "Beginner Best Class",
+        "EXP Converter",
+        "Goblet Of Hemoglobin",
+    ]);
+    assert.equal(byClass(boards[3], "talent-empty").length, 9);
+    assert.equal(byClass(special, "auto-doing").length, 1);
+    assert.equal(line("Special"), "430 points left, nothing ticked");
+
+    await pick("Special");
+    const last = boards[3].childNodes[3];
+    assert.equal(nameOfTile(last), "Bored To Death");
+    assert.match(text(await kit.thing(tab, "Bored To Death")), /Level 5 of 100/);
+    assert.deepEqual(ticks(), [], "opening details does not tick it");
+    await flip("Bored To Death");
+    await kit.idle();
+    assert.deepEqual(ticks(), [615]);
+    assert.equal(line("Special"), "430 points left for Bored To Death");
+    assert.equal(kit.tile(tab, "Bored To Death"), last, "a save keeps the same tile");
+    await flip("Bored To Death");
+    await kit.idle();
+    await pick("All talents");
+});
+
+test("Special keeps gaps, reveals a newly populated fifth page, and hides empty places during search", async () => {
+    const { cList } = await importRepo("src/cheats/core/globals.js");
+    const { searchHits } = await importRepo("src/ui/menu/pageSearch.js");
+    const descriptions = cList.TalentDescriptions;
+    const [second, future] = [descriptions[658], descriptions[667]];
+    try {
+        descriptions[658] = [["_"]];
+        descriptions[667] = second;
+        await reload();
+        const boards = byClass(tab, "talent-page__grid");
+        assert.equal(boards.length, 5);
+        assert.equal(boards[0].childNodes[1].attributes["aria-hidden"], "true");
+        assert.equal(nameOfTile(boards[0].childNodes[2]), "Studious Quester");
+        assert.equal(nameOfTile(boards[1].childNodes[0]), "Just EXP");
+        assert.equal(byClass(boards[4], "press-tile").length, 1);
+        assert.equal(boards[4].childNodes[0], byClass(boards[4], "press-tile")[0]);
+        searchHits.val = new Set([boards[4].childNodes[0]]);
+        await kit.settle();
+        assert.ok(kit.isHidden(boards[0].childNodes[1]));
+        assert.ok(kit.isHidden(boards[4].childNodes[10]));
+    } finally {
+        searchHits.val = null;
+        [descriptions[658], descriptions[667]] = [second, future];
+        await reload();
+    }
 });
 
 test("a tick saves for this character, says where the points go, and starts nothing", async () => {
@@ -120,8 +223,8 @@ test("another character or talent page ends Tick none's question; Choose goes on
     await kit.idle();
     assert.deepEqual([ticks().length, ticks("Lumi_Reaper").length], [73, 117]);
     await pick("All characters");
-    assert.ok(!isChoosing(), "no character can be chosen, so it is over");
-    await kit.askAndConfirm(tab, "Tick none", question(tab, " of every character"));
+    assert.ok(!isChoosing(), "a wider selection starts with individual details on click");
+    await kit.askAndConfirm(tab, "Tick none", question(tab));
     assert.deepEqual(saved(), before);
     await pick("Lumi_Main");
 });
@@ -205,29 +308,27 @@ test("a refused save goes back and says so on its tile; the next one works", asy
     assert.ok(ticks().includes(8));
 });
 
-test("All characters: how many each has ticked, and Tick all and Tick none for everyone at once", async () => {
+test("All characters counts each talent once and each character's picks separately", async () => {
     await pick("All characters");
-    assert.equal(kit.isHidden(byClass(tab, "picture-row")[1].parentNode), true, "no talent pages of a mix of classes");
-    assert.equal(kit.note(tab, "Lumi_Reaper"), "1 of 118");
-    assert.equal(kit.note(tab, "Lumi_Alt"), "None ticked");
-    const all = /^All ([\d,]+) talents17 ticked$/.exec(title())[1];
+    assert.equal(kit.isHidden(byClass(tab, "talent-filters")[0]), false);
+    assert.equal(kit.tile(tab, "Lumi_Reaper"), undefined, "the picker already lists the roster");
+    assert.equal(kit.note(tab, "Power Strike"), "1 / 5");
+    const all = /^304 talents shown17 \/ ([\d,]+) ticked$/.exec(title())[1];
     await kit.button(tab, "Tick all").listeners.click(click);
     await kit.idle();
     assert.equal(Object.keys(ticksOf()).length, 11);
     const total = Object.values(ticksOf()).reduce((n, own) => n + own, 0);
     assert.equal(total.toLocaleString("en-US"), all);
-    assert.equal(title(), `All ${all} talents${all} ticked`);
-    assert.equal(kit.note(tab, "Lumi_Reaper"), "118 of 118");
+    assert.equal(title(), `304 talents shown${all} / ${all} ticked`);
+    assert.equal(kit.note(tab, "Power Strike"), "5 / 5");
     assert.equal(status(tab, "Talents"), `Off. ${all} picked, turn it on to start.`);
-    const side = await kit.thing(tab, "Lumi_Alt");
-    assert.match(text(side), /All its \d+ talents ticked/);
-    await kit.button(side, "Show Lumi_Alt's talents").listeners.click(click);
+    await pick("Lumi_Alt");
     assert.equal(picked(), "Lumi_Alt");
     await kit.askAndConfirm(tab, "Tick none", question(tab));
     assert.equal(ticksOf().Lumi_Alt, undefined);
     assert.equal(Object.keys(ticksOf()).length, 10);
     await pick("All characters");
-    await kit.askAndConfirm(tab, "Tick none", question(tab, " of every character"));
+    await kit.askAndConfirm(tab, "Tick none", question(tab));
     assert.deepEqual(saved(), []);
     await pick("Lumi_Main");
 });
@@ -259,7 +360,7 @@ test("turned on with ticks for another character only, it leaves this one's alon
     await kit.button(tab, "Refresh").listeners.click(click);
     await kit.idle();
     await pick("All characters");
-    await kit.askAndConfirm(tab, "Tick none", question(tab, " of every character"));
+    await kit.askAndConfirm(tab, "Tick none", question(tab));
     await pick("Lumi_Reaper");
     await flip("Wraith Form");
     await kit.idle();

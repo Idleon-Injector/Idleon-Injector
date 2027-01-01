@@ -384,6 +384,7 @@ const breakable = (name) =>
  *   it, there while the tile is pointed at or has the keys (PressSide's); while the player chooses (usePress'
  *   `choosing`) it stands on every tile, and a press anywhere on one flips it. One without it only stands there meanwhile
  * @param {() => boolean} [opts.on] what the circle says, where the picture's being clear isn't it (tileSwitch)
+ * @param {() => boolean} [opts.mixed] a group with some but not all of its members ticked
  * @param {() => boolean} [opts.shut] whether it can't be flipped as it is now (no empty slot left): no circle then
  */
 export const PressTile = ({
@@ -403,11 +404,13 @@ export const PressTile = ({
     onPress = null,
     flip = null,
     on = () => !bare(),
+    mixed = null,
     shut = () => false,
 }) => {
     const canChoose = Boolean(onPress || flip);
     const near = van.state(false);
     const called = () => (typeof name === "function" ? name() : name);
+    const checked = () => (mixed?.() ? "mixed" : String(on()));
     const flipHere = () => {
         press.flipping.val = true;
         return flip();
@@ -429,7 +432,8 @@ export const PressTile = ({
                         failed() && "is-failed",
                         bare() && "is-bare"
                     ),
-                "aria-pressed": () => String(onPress || (flip && press.choosing.val) ? on() : press.open.val === id),
+                "aria-pressed": () =>
+                    onPress || (flip && press.choosing.val) ? checked() : String(press.open.val === id),
                 "aria-disabled": () => String(!canChoose && press.choosing.val),
                 "data-search": () => `${called()} ${resolveValue(search)}`,
                 tabindex: "-1",
@@ -466,7 +470,7 @@ export const PressTile = ({
     // What History calls it. One that draws itself is a mob, or says what it is ("sigil:3").
     const keyed = (own) => (own.includes(":") ? own : `mob:${own}`);
     const about = () => ({ name: called(), picture: drawn && picture ? keyed(picture) : pictureOf(art) });
-    const tile = { node, picture, near, about, circle: flip && { called, on, shut, flip: flipHere } };
+    const tile = { node, picture, near, about, circle: flip && { called, checked, mixed, shut, flip: flipHere } };
     press.tiles.set(id, tile);
     press.watch(node, tile);
     // The menu's search opens what it found.
@@ -512,10 +516,10 @@ const useCircle = () => {
     const circleOf = ({ node: tile, circle }) =>
         button({
             type: "button",
-            role: "switch",
+            role: circle.mixed ? "checkbox" : "switch",
             class: "press-tile__switch",
             "aria-label": circle.called,
-            "aria-checked": () => String(circle.on()),
+            "aria-checked": circle.checked,
             hidden: circle.shut,
             onkeydown: (e) => {
                 ignoreHeldKey(e);

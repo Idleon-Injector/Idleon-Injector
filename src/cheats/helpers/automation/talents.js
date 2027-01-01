@@ -51,7 +51,8 @@ function pagesOf(characterClass) {
 const pages = () => pagesOf(gga.CharacterClass);
 
 /** The page's talents that exist: the game describes the places it keeps free with "_". */
-const real = (ids) => ids.filter((id) => String(cList.TalentDescriptions[id][0][0])[0] !== "_");
+const isTalent = (id) => String(cList.TalentDescriptions[id][0][0])[0] !== "_";
+const real = (ids) => ids.filter(isTalent);
 
 /** The points left on each page, by its place, as the talent menu counts them. */
 function pointsLeft() {
@@ -181,7 +182,7 @@ export function talentsStatus() {
 
 /**
  * For Automation › Talents: who is in play (null for nobody), and every character with its talent pages, each talent as
- * [id, level, max]: max null while it is locked, level null where nothing is saved of it. The game works out the points
+ * [id, level, max, slot]: slot counts empty places too. Max is null while locked, level null where unsaved. The game works out the points
  * left only for the character in play, so the others have none (null). `talents` has each one's name and text, once.
  */
 export function getAutomationTalents() {
@@ -190,11 +191,11 @@ export function getAutomationTalents() {
     const talents = {};
     const characters = gga.GetPlayersUsernames.map((name) => {
         const { CharacterClass, SkillLevels, SkillLevelsMAX } = recordOf(name);
-        const row = (id) => {
+        const row = (id, slot) => {
             talents[id] ??= { name: cList.TalentIconNames[id], about: String(cList.TalentDescriptions[id][0][0]) };
-            if (!SkillLevels || !SkillLevelsMAX) return [id, null, null];
+            if (!SkillLevels || !SkillLevelsMAX) return [id, null, null, slot];
             const max = Math.floor(Number(SkillLevelsMAX[id]));
-            return [id, Number(SkillLevels[id]) || 0, max >= 0 ? max : null];
+            return [id, Number(SkillLevels[id]) || 0, max >= 0 ? max : null, slot];
         };
         return {
             name,
@@ -204,7 +205,7 @@ export function getAutomationTalents() {
                     classId,
                     name: classId ? cList.ClassNames[classId] : "Special",
                     points: name === character ? left[at] : null,
-                    talents: real(ids).map(row),
+                    talents: ids.flatMap((id, slot) => (isTalent(id) ? [row(id, slot)] : [])),
                 }))
                 .filter((page) => page.talents.length),
         };

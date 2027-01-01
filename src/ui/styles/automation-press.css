@@ -160,6 +160,17 @@
     margin-right: -1px;
     margin-left: -1px;
 }
+/* Keep the same five positions on each line as the game's talent pages. */
+.viewport .auto-press .press-grid.auto-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.viewport .auto-press .auto-five .press-tile .press-tile__name {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
 /* Nine of a kind (a row of the construction menu) on one line. */
 .viewport .auto-press .press-grid.auto-nine {
     grid-template-columns: repeat(auto-fill, minmax(max(80px, calc((100% - 8 * 2px) / 9)), 1fr));
