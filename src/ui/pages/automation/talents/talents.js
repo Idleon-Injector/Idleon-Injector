@@ -11,10 +11,11 @@
 import van from "../../../vendor/van-1.6.0.js";
 import { Icons } from "../../../assets/icons.js";
 import { announce } from "../../../components/inPlace.js";
+import { saveFailureReason } from "../../../components/views/account/autoSave.js";
 import { PressSwitch } from "../../../components/views/account/components/PressPage.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
-import { readComputed } from "../../../services/api.js";
+import { NO_ANSWER, readComputed } from "../../../services/api.js";
 import { setIfChanged } from "../../../utils/index.js";
 import { EmptyState } from "../../../components/EmptyState.js";
 import { withTooltip } from "../../../components/Tooltip.js";
@@ -351,8 +352,26 @@ const TalentsAutomationTab = () => {
         const mixed = () => count() > 0 && !full();
         const summary = () => `${count()} of ${ids.length} ticked · ${scope}`;
         const save = useWriteStatus();
-        const failed = van.state("");
-        const write = (targets, on) => save.run(() => things.picks.setAll(targets, on, tab.waiting.onLate));
+        // The circle, individual switches and Tick all share one queue and the same per-character failures.
+        // A later click can supersede only some of the characters in an earlier request.
+        const write = async (targets, on) => {
+            for (const id of targets) things.troubleOf(id).clear();
+            const saving = save.run(() => things.picks.setAll(targets, on, tab.waiting.onLate));
+            const asked = targets.map((id) => picks.bulkAsks(id));
+            const result = await saving;
+            const current = targets.filter((id, i) => picks.bulkAsks(id) === asked[i]);
+            if (!current.length) return { cancelled: true };
+            const { error } = result;
+            if (error) {
+                if (error.unknown) error.message = NO_ANSWER;
+                for (const id of current) {
+                    const trouble = things.troubleOf(id);
+                    trouble.keep(result);
+                    trouble.flip.val = { reason: saveFailureReason(error), on: isTicked(id) };
+                }
+            }
+            return result;
+        };
         return factThing({
             id: String(talent),
             ids,
@@ -361,13 +380,14 @@ const TalentsAutomationTab = () => {
             slot,
             search: bonusText(about),
             bare: () => !full(),
+            mixed,
             note: () =>
                 span(
                     { class: () => (count() ? "talent-count is-picked" : "talent-count") },
                     `${count()} / ${ids.length}`
                 ),
             facts: [bonusText(about), summary],
-            trouble: { says: () => failed.val },
+            trouble: { says: () => ids.map((id) => things.troubleOf(id).says()).find(Boolean) },
             onTile: (node) => {
                 for (const id of ids) picks.get(id).row = node;
                 van.add(
@@ -382,14 +402,9 @@ const TalentsAutomationTab = () => {
                 );
             },
             flip: async () => {
-                const on = !full();
-                failed.val = "";
-                const { ok } = await write(
-                    ids.filter((id) => isTicked(id) !== on),
-                    on
-                );
-                if (!ok) failed.val = "Not saved";
-                announce(`${name}: ${failed.val || summary()}`);
+                // Include pending ticks too. A previous edit may still be refused by the game.
+                const { error, cancelled } = await write(ids, !full());
+                if (!cancelled) announce(`${name}: ${error ? saveFailureReason(error) : summary()}`);
             },
             lines: () => [
                 div(
@@ -403,15 +418,14 @@ const TalentsAutomationTab = () => {
                                 label: character,
                                 thing: name,
                                 checked: () => isTicked(id),
+                                failed: things.troubleOf(id).flip,
+                                queueEach: true,
                                 note: () => {
                                     const { level, max } = talents.get(id).val;
                                     const status = level === null ? "" : max === null ? "Locked" : `${level} / ${max}`;
                                     return [label, status].filter(Boolean).join(" · ");
                                 },
-                                onFlip: (on) => {
-                                    failed.val = "";
-                                    return write([id], on);
-                                },
+                                onFlip: (on) => write([id], on),
                             })
                         );
                     })

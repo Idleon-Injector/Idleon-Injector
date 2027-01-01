@@ -327,6 +327,7 @@ export const useAutomationPress = ({ box = TILE, scale = null, whose = ACCOUNT }
                 search: thing.search ?? "",
                 failed: () => thing.trouble?.says() ?? "",
                 bare: () => thing.bare?.() ?? false,
+                mixed: thing.mixed,
                 small,
                 onPress: thing.onPress ?? null,
                 flip: (page.canFlip && thing.flip) || null,
@@ -579,7 +580,7 @@ const useTurnOn = (tab, entry, trouble, wanted) => {
  * `thing` takes { id, name, label (its full name where the short one isn't enough), picture, scale, bonus(), facts (quiet
  * lines: functions), level(), max(), note(width) (in the level's place under the tile's name), shut() (it is locked), placeholder, waits() (why it
  * isn't bought now), search }.
- * @returns {{ thing: Function, picks: object, clear: () => void }} `picks` for usePicksBulk: its Enable all takes back
+ * @returns {{ thing: Function, picks: object, troubleOf: Function, clear: () => void }} `picks` for usePicksBulk: its Enable all takes back
  *   what a switch it covers couldn't save; `clear` is for the player's own Refresh.
  */
 export const pickThings = ({
@@ -726,6 +727,7 @@ export const pickThings = ({
     };
     return {
         thing,
+        troubleOf,
         clear: () => troubles.forEach((trouble) => trouble.clear()),
         picks: {
             ...picks,

@@ -124,7 +124,12 @@
     height: 14px;
 }
 .talent-boards .press-tile__tick::before {
-    inset: -5px -2px -7px -7px;
+    /* Grow into the tile, leaving the middle of the picture free to open the details. */
+    inset: -3px -1px auto auto;
+    --tick-room: clamp(24px, calc(var(--art-w) * 0.75px), 36px);
+    width: var(--tick-room);
+    height: var(--tick-room);
+    border-radius: 0 0 0 100%;
 }
 .viewport .auto-press .talent-boards .press-tile .press-tile__note {
     min-height: 1rem;
@@ -138,6 +143,9 @@
 }
 .talent-boards .press-tile:not(.is-bare):not(.is-failed) .press-tile__note {
     color: var(--c-text-body);
+}
+.viewport .auto-press .talent-boards .press-tile.is-failed .press-tile__note {
+    white-space: normal;
 }
 .talent-boards .auto-five > span[aria-hidden="true"]::before {
     content: "";
@@ -155,8 +163,16 @@
     display: block;
     margin: 2px 0;
     padding: 0 2px;
-    font-size: 0.75rem;
+    font-size: clamp(0.6875rem, 3vw, 0.75rem);
     line-height: 1rem;
+    hyphens: auto;
+    text-wrap: balance;
+}
+@media (max-width: 360px) {
+    .viewport .auto-press .talent-boards .press-tile .press-tile__note {
+        font-size: 0.6875rem;
+        word-spacing: -2px;
+    }
 }
 
 /* Special spans the list. Its pages have one heading and one count across all of them. */
@@ -304,6 +320,9 @@
     .talent-boards .press-tile__tick {
         top: 1px;
         left: min(calc(50% + 10px), calc(100% - 18px));
+    }
+    .talent-boards .press-tile__tick::before {
+        top: -1px;
     }
     .talent-boards .press-grid {
         row-gap: 2px;

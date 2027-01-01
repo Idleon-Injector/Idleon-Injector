@@ -13,13 +13,13 @@ const inHand = new WeakMap();
  * The saves of a switch's flips: `ask(on)` saves the newest one, `pending` what is asked for while saves run (null once
  * they settle). StateSwitch says the rest. `ask` resolves to false where a save that ran already takes the flip along.
  */
-export const useFlips = ({ checked, onFlip, failed }) => {
+export const useFlips = ({ checked, onFlip, failed, queueEach = false }) => {
     if (!inHand.has(failed))
         inHand.set(failed, {
             pending: van.state(null),
             own: van.state(null),
             timer: null,
-            saving: false,
+            saving: null,
             wanted: null,
         });
     const hand = inHand.get(failed);
@@ -29,8 +29,9 @@ export const useFlips = ({ checked, onFlip, failed }) => {
         // The newest flip, with the click that made it (so its save is named after this switch even when it waits).
         hand.wanted = { on: next, inGesture: captureGesture() };
         pending.val = next;
-        if (hand.saving) return false; // the save running now picks up the newest flip when it ends
-        hand.saving = true;
+        if (hand.saving && !queueEach) return false; // the save running now picks up the newest flip when it ends
+        // A shared queue must receive each click now, before a later click on a different control.
+        const mine = (hand.saving = {});
         let unread = false;
         try {
             while (hand.wanted !== null && (unread || hand.wanted.on !== isOn())) {
@@ -45,6 +46,7 @@ export const useFlips = ({ checked, onFlip, failed }) => {
                 } catch (error) {
                     outcome = { ok: false, error };
                 }
+                if (hand.saving !== mine) return false;
                 if (outcome?.ok === false && outcome.error)
                     failed.val = {
                         reason: saveFailureReason(outcome.error),
@@ -58,9 +60,11 @@ export const useFlips = ({ checked, onFlip, failed }) => {
             // A newer flip the game already holds: the player took the failed one back, so it isn't said.
             if (hand.wanted !== null) failed.val = null;
         } finally {
-            hand.saving = false;
-            hand.wanted = null;
-            pending.val = null;
+            if (hand.saving === mine) {
+                hand.saving = null;
+                hand.wanted = null;
+                pending.val = null;
+            }
         }
         return true;
     };
@@ -88,6 +92,7 @@ export const useFlips = ({ checked, onFlip, failed }) => {
  * @param {[string, string]|(() => string)} opts.words the word for on and for off, or a function for more states
  * @param {string|(() => string)} opts.name what the switch is for, read out by assistive technology (the row's name)
  * @param {(next: boolean) => *} opts.onFlip saves the new state
+ * @param {boolean} [opts.queueEach] onFlip already queues edits in order with other controls and checked includes pending edits
  * @param {*} [opts.disabled] when the game can't be written at all (still loading, failed to read); not while saving
  * @param {*} [opts.status] the row's save status ("loading", "success", "error"), to read out saving and saved
  * @param {boolean} [opts.ownStatus] read out saving and saved from its own saves instead, the saved for as long as the
@@ -104,6 +109,7 @@ export const StateSwitch = ({
     words,
     name,
     onFlip,
+    queueEach = false,
     disabled = false,
     status = null,
     ownStatus = false,
@@ -112,7 +118,7 @@ export const StateSwitch = ({
     title = null,
     className = "",
 }) => {
-    const { isOn, pending, own, ask } = useFlips({ checked, onFlip, failed });
+    const { isOn, pending, own, ask } = useFlips({ checked, onFlip, failed, queueEach });
     // The last failed save's reason and the state the game held then. It goes for good the first time the game holds
     // something else, so a later change back doesn't bring an old failure back.
     const failure = () => {
@@ -128,7 +134,7 @@ export const StateSwitch = ({
         "aria-label": name,
         ...(rowField ? { "data-row-field": "" } : {}),
         // The newest flip asked for while saves run, not the state in between.
-        checked: () => pending.val ?? isOn(),
+        checked: () => (queueEach ? isOn() : (pending.val ?? isOn())),
         disabled: () => Boolean(resolveValue(disabled)),
         onchange: async (e) => {
             if (await ask(e.target.checked)) box.checked = isOn();
