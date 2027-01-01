@@ -395,6 +395,34 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/cheats/hooks/sneaking.js (SLOTS, FIRST_SLOT, item roll, FIRST_GEM, DOUBLE_GEMSTONES)",
+        what: "Sneaking inventory size and start, level roll, first gemstone counter and Double Gemstones upgrade",
+        actual: (game) => {
+            const ninja = functionSource(game, "_customBlock_Ninja").replace(/\s/g, "");
+            const drop = ninja.slice(ninja.indexOf('"GenerateItem"'));
+            const gem = game.match(
+                /getGameAttribute\("OptionsListAccount"\)\[Math\.round\(\s*(\d+)\s*\+[^;]{1,180}?"NjGem"[^;]{0,490}?"NLbonuses"\s*,\s*(\d+)/
+            );
+            return [
+                ninja.match(/"InvSpace"==\w+\)return(\d+)/)?.[1],
+                drop.match(/"Blank"==[\w.]+\.getGameAttribute\("Ninja"\)\[(\d+)\+/)?.[1],
+                drop.match(/\.randomFloat\(\);\w+\.h\.(\w+)=/)?.[1],
+                gem?.[1],
+                gem?.[2],
+            ];
+        },
+        expected: (src) => {
+            const hook = src("src/cheats/hooks/sneaking.js");
+            return [
+                hook.match(/SLOTS = (\d+)/)[1],
+                hook.match(/FIRST_SLOT = (\d+)/)[1],
+                hook.match(/property: "(\w+)"/)[1],
+                hook.match(/FIRST_GEM = (\d+)/)[1],
+                hook.match(/DOUBLE_GEMSTONES = (\d+)/)[1],
+            ];
+        },
+    },
+    {
         where: "src/ui/components/views/account/ninjaItems.js (RELEASED)",
         what: "sneaking items of each kind (before raising a number: does the game drop the new one?)",
         actual: (game) => {

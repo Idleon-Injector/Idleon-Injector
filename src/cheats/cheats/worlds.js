@@ -813,6 +813,7 @@ defineCheat({
     subcheats: [
         { name: "farming", message: "farming cheats" },
         { name: "ninja", message: "ninja cheats" },
+        { name: "bettersneaking", message: "Collect Sneaking gemstones as they drop and roll higher item levels" },
         { name: "summoning", message: "summoning cheats" },
         { name: "grimoire", message: "grimoire cheats" },
         { name: "windwalker", message: "windwalker cheats" },
@@ -921,6 +922,11 @@ defineCheat({
             StickerOddsMulti: { example: (t) => t },
             TotalStickers: { example: (t) => t },
             NumberOfBigStickers: { example: (t) => t },
+        },
+        bettersneaking: {
+            default: 98,
+            description:
+                "Sneaking: percentage of the gap to a perfect item roll to close. 0 keeps normal rolls, 100 gives the maximum.",
         },
         ninja: {
             EmporiumCost: { default: (t) => t / 5, description: "Ninja: Emporium upgrade costs. (lower is better)" },
