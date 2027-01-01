@@ -515,6 +515,7 @@ export const CHEAT_WORDS = {
     // World 7 › Research
     "w7 research": {
         line: "Earn more Research EXP and get more daily rolls.",
+        stays: "Extra magnifiers and their types can stay in your save.",
         more: [
             "You can roll higher numbers, earn more Insight EXP and get more Tiny Cogs each day.",
             "You keep your usual number of magnifiers unless you change it in the settings.",

@@ -117,6 +117,7 @@ test("switches whose changed values can reach a save warn before the player swit
         [5, "Hole", "w5 lantern"],
         [5, "Hole", "w5 skillcaverns"],
         [6, "Emperor", "w6 emperor"],
+        [7, "Research", "w7 research"],
         ["account", "Event Shop", "wide eventitems"],
         ["account", "Event Shop", "wide eventspins"],
     ]) {
