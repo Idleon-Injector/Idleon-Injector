@@ -1190,7 +1190,11 @@ test("Research won't reset a count that was already 80 at preview, or trim a cha
         gga.Research[part][i] = value;
         const changed = structuredClone(gga.Research);
         await fixOf(rowOf(page, magnifierPath)).listeners.click({});
-        await until(() => /Couldn't fix/.test(text(rowOf(page, magnifierPath))), "a new preview");
+        await until(
+            () => /Research changed\. Check the new preview\./.test(text(rowOf(page, magnifierPath))),
+            "a new preview"
+        );
+        assert.match(text(rowOf(page, magnifierPath)), /resets the count from 640 to 80/);
         assert.deepEqual(gga.Research, changed);
     }
     assert.deepEqual(await listCopies(dir), copies);
