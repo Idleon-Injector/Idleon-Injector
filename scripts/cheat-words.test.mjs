@@ -1,5 +1,4 @@
-// What a cheat does, under its name (menu/cheatWords.js): a cheat of a written world can't be without its line, a line can't
-// be for a cheat that isn't there, and it stays short.
+// Every system panel cheat has a short line under its name (menu/cheatWords.js), and every line names a real cheat.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { captureLogger, importRepo, loadUi, until } from "./known-bugs/index.mjs";
@@ -16,26 +15,12 @@ const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 const { rowCommandsOf } = await importRepo("src/ui/menu/cheatIndex.js");
 const { cheatSearchEntries, searchMenu } = await importRepo("src/ui/menu/menuModel.js");
 
-/** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
-const NOT_WRITTEN = ["classes"];
 // One line beside a page at 960 px holds about 46 letters; two are the most.
 const LONGEST = 56;
 
-const worldOf = (key) => key.split(":")[0];
-const missing = (world) =>
-    Object.entries(PAGE_CHEATS)
-        .filter(([key]) => worldOf(key) === world)
-        .flatMap(([, rows]) => rows.map((row) => row.cheat).filter((cheat) => !cheatWordsOf(cheat)));
-
-test("every cheat of a written world says what it does", () => {
-    for (const world of new Set(Object.keys(PAGE_CHEATS).map(worldOf)))
-        if (!NOT_WRITTEN.includes(world))
-            assert.deepEqual(missing(world), [], `write their lines in src/ui/menu/cheatWords.js (world ${world})`);
-});
-
-test("a world with all its lines is off the list of those still to write", () => {
-    for (const world of NOT_WRITTEN)
-        assert.ok(missing(world).length, `every cheat of ${world} has its line: take it off NOT_WRITTEN`);
+test("every system panel cheat says what it does", () => {
+    for (const [page, rows] of Object.entries(PAGE_CHEATS))
+        for (const { cheat } of rows) assert.ok(cheatWordsOf(cheat)?.line, `${page}: write a line for ${cheat}`);
 });
 
 test("every line is for a cheat that exists", () => {
@@ -206,10 +191,20 @@ test("Set the depth runs once with the number in its field", async (t) => {
     assert.deepEqual(actions, ["w7 spelunkdepth 12", "w7 spelunkdepth 0"]);
 });
 
-test("a cheat still waiting for its words shows the command and keeps its strength settings", () => {
-    const row = rowOf(panelOf("Compass", "classes"), "w6 windwalker");
-    assert.equal(wordsIn(row, "name"), "w6 windwalker");
-    assert.equal(byClass(row, "row-opener").length, 1);
+test("each class boost opens its details with the strength settings and no save warning", async () => {
+    for (const [page, rows] of Object.entries(PAGE_CHEATS)) {
+        if (!page.startsWith("classes:")) continue;
+        const panel = panelOf(page.split(":")[1], "classes");
+        for (const { cheat } of rows) {
+            const row = rowOf(panel, cheat);
+            assert.equal(wordsIn(row, "name"), cheatWordsOf(cheat).line);
+            assert.deepEqual(byClass(row, "account-row__note"), []);
+            byClass(row, "row-opener")[0].listeners.click();
+            const [pane] = byClass(panel, "strength-pane");
+            await until(() => byClass(pane, "strength__row").length, cheat);
+            assert.equal(text(byClass(pane, "cheat-words__command")[0]), `Command${cheat}`);
+        }
+    }
 });
 
 test("a switch that fails says why, and the words stay", async (t) => {

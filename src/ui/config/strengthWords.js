@@ -754,7 +754,7 @@ export const STRENGTH_WORDS = {
                 ["TempestWepDropChance", "Weapon odds", "", "leastChance"],
                 ["TempestRingDropChance", "Ring odds", "", "leastChance"],
                 ["TempestStoneDropChance", "Stone odds", "", "leastChance"],
-                ["TempestMedallionDropChance", "Medallion every time", "", 1],
+                ["TempestMedallionDropChance", "Guaranteed medallions", "After unlocking drops. No duplicates.", 1],
             ],
         ],
     ]),
@@ -813,7 +813,7 @@ export const STRENGTH_WORDS = {
             [
                 ["StatueUpgOdds", "Statue odds"],
                 ["StatueBon", "Statue bonuses"],
-                ["Statue_CanAfford", "Roll any time", "Even with too little to pay.", 1],
+                ["Statue_CanAfford", "Roll when short", "Rolls can still use materials.", 1],
             ],
         ],
         [

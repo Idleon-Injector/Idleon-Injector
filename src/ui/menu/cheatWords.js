@@ -9,7 +9,7 @@
  *   without it.
  *
  * Each word is what the hook, automation or command really does; read those before changing one. A cheat without words
- * here keeps its command under its name. scripts/cheat-words.test.mjs checks them and names the worlds still to write.
+ * here keeps its command under its name. scripts/cheat-words.test.mjs checks every row in the system panels.
  */
 export const CHEAT_WORDS = {
     // World 1 › Stamps and Star Signs
@@ -648,7 +648,37 @@ export const CHEAT_WORDS = {
             "You earn more Smoked Meat and Spare Coins. Charisma grows faster, gifts give bigger bonuses and dice roll higher.",
         ],
     },
+
+    // Classes
+    "w6 windwalker": {
+        line: "Get more dust and spend less on Compass upgrades.",
+        more: [
+            "In Tempest Form you move faster, hit harder and fire multiple shots more often. Portals cost less dust.",
+            "Weapons, rings and stones are easier to find. Once you unlock medallions, eligible monsters drop any you're missing.",
+        ],
+    },
+    "w6 grimoire": {
+        line: "Get more bones and pay less for Grimoire upgrades.",
+        more: [
+            "In Wraith Form you have more HP, defence and accuracy. You deal more damage and land stronger critical hits more often.",
+        ],
+    },
+    "w6 royal": {
+        line: "Stronger statues and cheaper Armory upgrades.",
+        more: [
+            "Royal Statue rolls have better odds. You can roll even when you're short on materials, but a roll can still spend shards or parchment.",
+            "You deal more damage to rats and find more marble and parchment.",
+            "Outposts need fewer kills, connect over longer distances and collect resources faster. Support units earn more EXP.",
+        ],
+    },
+    "w6 arcane": {
+        line: "Get more tachyons. Tesseract upgrades cost less.",
+        more: [
+            "In Arcanist Form you attack faster and hit harder. Weapons, rings and Prisma Bubbles drop more often.",
+            "Statues and golden food can drop in larger stacks. The number of Arcane mobs and the time to beat them stay the same unless you change them.",
+        ],
+    },
 };
 
-/** A cheat's words by its command, or null while its world isn't written. */
+/** A cheat's words by its command, or null for a row that shows the command instead. */
 export const cheatWordsOf = (command) => CHEAT_WORDS[command] ?? null;

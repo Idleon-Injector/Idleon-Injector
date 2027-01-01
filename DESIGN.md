@@ -1143,7 +1143,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
 ### Cheat words (Lumi, 2026-12-29: the line always in sight, picked over a hover label)
 
 - **A cheat says what it does in one short line under its name,** the same in a page's panel, the Cheats area and on Home.
-  `menu/cheatWords.js` is the only place the words stand. A cheat whose world isn't written keeps its command there.
+  `menu/cheatWords.js` is the only place the words stand. A cheat without a description shows its command there.
 - **The line is what the code does,** checked in the hook and in the game, never taken from an old description. Plain
   words, one line beside a page at 960 px where it can be, no number that comes from a setting.
 - **A second line only when something stays** after the cheat is off ("This stays in your save."), a tone brighter, and only
@@ -1152,7 +1152,7 @@ and Wardrobe and the three Clickers stay sidebar entries.
   can be set, and the command last. Beside a page it takes the list's place, as a cheat's strength does.
 - **The searches find a cheat by its command and by its words.** The menu's search doesn't show the words, and lists what
   it found by them alone under In descriptions.
-- **A world is written whole.** The test tracks the worlds still to write. Account and Worlds 1 through 7 are done.
+- **Every system panel row has a description.** The test covers Account, Worlds 1 through 7 and Classes.
   _test (cheat-words)_
 
 ### Settings, and how strong a cheat is (decided 2026-12-22)

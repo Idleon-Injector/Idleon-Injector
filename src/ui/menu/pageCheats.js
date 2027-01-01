@@ -34,8 +34,8 @@ export const PAGE_CHEATS = {
         { cheat: "w7 bubba", label: "Bubba boosts", tab: "Bubba" },
     ],
 
-    "classes:Compass": [{ cheat: "w6 windwalker", label: "Windwalker boosts" }],
-    "classes:Grimoire": [{ cheat: "w6 grimoire", label: "Grimoire boosts" }],
+    "classes:Compass": [{ cheat: "w6 windwalker", label: "Wind Walker boosts" }],
+    "classes:Grimoire": [{ cheat: "w6 grimoire", label: "Death Bringer boosts" }],
     "classes:Royal Armory": [{ cheat: "w6 royal", label: "Royal Guardian boosts" }],
     "classes:Tesseract": [{ cheat: "w6 arcane", label: "Arcane Cultist boosts" }],
 
