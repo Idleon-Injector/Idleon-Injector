@@ -790,12 +790,17 @@ export async function fetchAccountCheck() {
 
 /**
  * Fix one problem the check offers a fix for, on the character the page showed: `{ ok, before, check }`, `before`
- * being the "Before fix" save copy (null when it was gone already). Rejects with the reason.
+ * being the "Before fix" save copy (null when it was gone already). With `expected`, the values from the page's
+ * preview must still match the fresh check. Rejects with the reason.
  */
-export async function fixAccountProblem(path, character) {
+export async function fixAccountProblem(path, character, expected) {
     return _request(
         "/account-check/fix",
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, character }) },
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path, character, expected }),
+        },
         { timeoutMs: 30000 }
     );
 }

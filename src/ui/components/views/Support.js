@@ -104,8 +104,11 @@ const SaveCheck = () => {
         // The values that landed change the totals the game keeps built from them. A failed fix may have landed some
         // too; clearing a total nothing changed only makes the game build it again.
         const clear = () => clearCaches(problem.fix.map((write) => write.path.replace(/^gga\./, "")));
+        // The same extra slots can mean either keeping the player's count or resetting it.
+        const expected =
+            problem.fix[0]?.path === "gga.Research[5]" ? problem.fix.map((write) => write.expect) : undefined;
         try {
-            const answer = await fixAccountProblem(problem.path, character);
+            const answer = await fixAccountProblem(problem.path, character, expected);
             const cleared = await clear();
             await read();
             // The game sets its windows up again on each map, once nothing stops that any more. The fix's own check says
@@ -122,7 +125,11 @@ const SaveCheck = () => {
             await clear();
             await read();
             const still = check.val?.problems.some((p) => p.path === problem.path);
-            (still ? rowSaid(problem.path) : headSaid).say("failed", fixFailure(error));
+            const why =
+                still && expected && error?.message === "Check changed. Try again."
+                    ? "Research changed. Check the new preview."
+                    : fixFailure(error);
+            (still ? rowSaid(problem.path) : headSaid).say("failed", why);
         } finally {
             fixing.val = "";
             changesVersion.val++; // a line about what a change broke looks again

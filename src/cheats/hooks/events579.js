@@ -17,6 +17,7 @@ import { cheatConfig, cheatState } from "../core/state.js";
 import { behavior, cList, events, firebase, gga } from "../core/globals.js";
 import { defineHook } from "../core/hooks.js";
 import { configLookup } from "../utils/configLookup.js";
+import { MAX_MAGNIFIERS } from "../helpers/magnifiers.js";
 import { cheatTier } from "../helpers/companionTiers.js";
 import { voteAmount, votePicked } from "../helpers/voteBonus.js";
 
@@ -139,6 +140,14 @@ defineHook(
     }
 );
 
+// The game caps the original result, but a custom setting runs after that cap.
+const researchLookup = configLookup([{ state: "w7.research" }]);
+defineHook({ id: "w7.research", target: () => events(579), method: "_customBlock_ResearchStuff" }, (base, ...args) => {
+    const value = researchLookup(base, ...args);
+    if (args[0] !== "MagnifiersOwned" || !cheatState.w7.research) return value;
+    return Number.isFinite(value) ? Math.min(MAX_MAGNIFIERS, Math.max(0, Math.floor(value))) : base;
+});
+
 // The remaining config lookups: [method, the cheats it answers for]. Each hook is reported under its cheats.
 for (const [method, mappings] of [
     ["_customBlock_GamingStatType", [{ state: "w5.gaming" }]],
@@ -152,7 +161,6 @@ for (const [method, mappings] of [
     ["_customBlock_RoyalG", [{ state: "w6.royal" }]],
     ["_customBlock_Bubbastuff", [{ state: "w7.bubba" }]],
     ["_customBlock_Minehead", [{ state: "w7.minehead" }, { state: "w7.glimbo" }]],
-    ["_customBlock_ResearchStuff", [{ state: "w7.research" }]],
     ["_customBlock_Spelunk", [{ state: "w7.spelunk" }, { state: "w7.bigfish" }, { state: "w7.spelunkmana" }]],
     ["_customBlock_Gallery", [{ state: "w7.gallery" }]],
     ["_customBlock_SushiStuff", [{ state: "w7.sushi" }]],

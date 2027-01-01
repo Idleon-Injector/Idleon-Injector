@@ -90,13 +90,13 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
     });
 
     /**
-     * { path, character } -> { ok, before, check, error? }: fix one problem the check offers a fix for. First a copy of
-     * the save ("Before fix", the way back from History > Save copies), then the check's writes through the game's
+     * { path, character, expected? } -> { ok, before, check, error? }. Fix one problem the check offers to repair.
+     * First a copy of the save ("Before fix", the way back from History > Save copies), then the check's writes through the game's
      * path writer, each guarded by the broken value and read back in that same call, on the character the page showed
      * only. `check` is the save's check after it. One fix runs at a time.
      */
     async function fix(req, res) {
-        const { path, character } = await req.json();
+        const { path, character, expected } = await req.json();
         if (typeof path !== "string" || !path || typeof character !== "string") {
             return res.status(400).json({ error: "path and character must be strings" });
         }
@@ -123,6 +123,12 @@ function setupSupportRoutes(app, gameBridge, config, changes) {
             return res.json({ ok: true, before: null, check });
         }
         if (!problem.fix) return res.status(400).json({ error: "This one has no fix." });
+        // A preview can veto a different fix at the same path. Only the fresh check supplies writes.
+        if (expected !== undefined) {
+            const current = problem.fix.map((write) => write.expect);
+            if (!isDeepStrictEqual(expected, current))
+                return res.status(409).json({ error: "Check changed. Try again." });
+        }
 
         const before = await track(writeCopy(dir, Date.now(), await helper("readSave"), { kind: "fix" }));
         let written;

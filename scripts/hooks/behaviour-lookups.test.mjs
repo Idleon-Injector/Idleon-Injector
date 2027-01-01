@@ -157,6 +157,20 @@ test("every hook these tests use installs", () => {
 
 const call = (number, method, args) => events(number)[method](...args);
 
+test("Research caps even a custom magnifier override without changing other bonuses", (t) => {
+    const config = cheatConfig.w7.research;
+    game.base = BASE;
+    t.mock.method(config, "MagnifiersOwned", () => 640);
+    set("w7.research", true);
+    try {
+        assert.equal(call(579, "_customBlock_ResearchStuff", ["MagnifiersOwned"]), 80);
+        assert.equal(call(579, "_customBlock_ResearchStuff", ["MaxRoll"]), config.MaxRoll(BASE));
+    } finally {
+        set("w7.research", false);
+    }
+    assert.equal(call(579, "_customBlock_ResearchStuff", ["MagnifiersOwned"]), BASE);
+});
+
 for (const [cheat, number, method, args, on] of lookups) {
     test(`${cheat}: ${method}(${args.join(", ")})`, () => {
         game.base = BASE;

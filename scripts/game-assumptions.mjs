@@ -128,6 +128,15 @@ export const ASSUMPTIONS = [
         expected: (src) => sorted(stringsOf(src("src/cheats/core/saveCopy.js"), "SAVE_KEYS")),
     },
     {
+        where: "src/cheats/helpers/magnifiers.js (MAX_MAGNIFIERS)",
+        what: "maximum magnifier count and length of the Research magnifier row",
+        actual: (game) => [
+            Number(game.match(/"MagnifiersOwned"==\w+\)return Math.min\((\d+),/)?.[1]),
+            Number(game.match(/(\d+)>\s*[\w.]+\.getGameAttribute\("Research"\)\[5\]\.length/)?.[1]),
+        ],
+        expected: [80, 320],
+    },
+    {
         where: "src/cheats/helpers/wardrobe/obols.js (STATS, SPECIALS)",
         what: "stats the game adds up from the equipped obols, in its order",
         actual: (game) => [...game.matchAll(/_ItemStatsDisplayOrder\.push\("(\w+)"\)/g)].map((m) => m[1]).slice(2, 11),

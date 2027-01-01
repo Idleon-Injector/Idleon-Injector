@@ -10,6 +10,7 @@ import { behavior, cList, events, gameContext, gga, itemDefs, monsterDefs } from
 import { cheatConfig } from "./state.js";
 import { buildPath } from "../utils/traverse.js";
 import { getPlayerExpRequired } from "../helpers/player.js";
+import { checkMagnifiers } from "../helpers/magnifiers.js";
 
 // What the game's cloud save (_customBlock_CloudSAVE) reads with getGameAttribute, minus its scratch values (DNSM,
 // DummyList, DummyList2, DummyMap, DummyNumber, DummyText, DummyText3) and the two that go in the copy's header
@@ -484,6 +485,8 @@ export function checkSave() {
         if (!(key in gga)) continue;
         const value = gga[key];
         const outposts = key === "RoyalMaps" && Array.isArray(value) ? value : null;
+        // The entire row was checked, including the 80 we keep. Don't count each gap again.
+        if (key === "Research" && Array.isArray(value) && checkMagnifiers(value, add)) visited.add(value[5]);
         // An outpost's row that is broken as a whole is one problem, named below, not one per value.
         walk(
             outposts ? Array.from(outposts, (row) => (isMissing(row) || isHalfBuilt(row) ? [] : row)) : value,
