@@ -1,27 +1,30 @@
 /**
  * Automation › Talents: which talents each character puts its free talent points in, the lowest one first, each up to its
- * max. The line under the title picks the character (the one in play at first; "All characters" for how many talents each
- * has ticked, and to tick all or none for everyone), the row of pictures its talent page ("All talents" first: every page
- * under each other). The ticks show at rest here, as they are what the page is for. Points are spent for the character in
- * play only, and only its points left are known: they stand over its talent pages.
+ * max. Pick a character to see levels and caps, or All characters for each talent's ticks across the roster. A mixed
+ * tick fills in the missing characters. A full one clears that talent. Press its picture for individual switches.
+ * Only the character in play spends points, so only its boards show the remaining points.
  *
  * Reads readComputed("automation", "talents") (who is in play, every character's talent pages, and what each talent is
  * called) and saves cheatConfig.automation.talents: { id: its name, talents: [its ticked ones] } per character.
  */
 
 import van from "../../../vendor/van-1.6.0.js";
+import { Icons } from "../../../assets/icons.js";
+import { announce } from "../../../components/inPlace.js";
+import { PressSwitch } from "../../../components/views/account/components/PressPage.js";
 import { definePage } from "../../../menu/menuModel.js";
 import { isSearching, shownBySearch } from "../../../menu/pageSearch.js";
 import { readComputed } from "../../../services/api.js";
 import { setIfChanged } from "../../../utils/index.js";
 import { EmptyState } from "../../../components/EmptyState.js";
-import { ActionButton } from "../../../components/views/account/components/ActionButton.js";
+import { withTooltip } from "../../../components/Tooltip.js";
 import { FIGURE, createCharacterSelector } from "../../../components/views/account/components/CharacterSelector.js";
 import {
     NO_CHARACTER,
     bonusText,
     getOrCreateState,
     normalCase,
+    useWriteStatus,
 } from "../../../components/views/account/accountShared.js";
 import {
     AutomationStats,
@@ -39,15 +42,17 @@ import {
 } from "../../../components/views/account/automationPress.js";
 import { trayLabel } from "../../../components/views/account/BulkActionBar.js";
 import { GamePicture, loadPictures } from "../../../components/views/account/components/GamePicture.js";
-import { PictureRow, ROW_PICTURE } from "../../../components/views/account/components/PictureRow.js";
+import { PictureRow } from "../../../components/views/account/components/PictureRow.js";
 
-const { div, span } = van.tags;
+const { div, span, input } = van.tags;
 
 const CHEAT = "automation talents";
 const ALL = "all";
 const EVERYONE = "*"; // no character is called that
 // The game's places for a talent page: up to five classes on a character's path, then Special.
-const PLACES = [0, 1, 2, 3, 4, 5];
+const SPECIAL = 5;
+const PLACES = [0, 1, 2, 3, 4, SPECIAL];
+const SPECIAL_SLOTS = 13;
 const talentWord = (n) => `talent${n === 1 ? "" : "s"}`;
 const LABELS = {
     on: "Tick all",
@@ -67,7 +72,34 @@ const forConfig = (list) => {
     return [...lists].map(([id, talents]) => ({ id, talents: talents.sort((a, b) => a - b) }));
 };
 
+// All Special pages share their points and ticks. The game reserves the bottom corners for its page arrows.
+// Keep gaps in TalentOrder, including a partly filled last page, and omit pages without any talents.
+const specialPages = (things) => {
+    const pages = new Map();
+    for (const { slot, node } of things) {
+        const index = Math.floor(slot / SPECIAL_SLOTS);
+        if (!pages.has(index)) pages.set(index, Array(SPECIAL_SLOTS).fill(null));
+        pages.get(index)[slot % SPECIAL_SLOTS] = node;
+    }
+    const corner = () => span({ hidden: isSearching, "aria-hidden": "true" });
+    return [...pages].map(([index, slots]) => {
+        const cells = slots.map(
+            (node) => node ?? span({ class: "talent-empty", "aria-hidden": "true", hidden: isSearching })
+        );
+        return div(
+            { class: "account-section talent-page" },
+            span({ class: "talent-page__label" }, `Page ${index + 1}`),
+            div({ class: "talent-page__grid" }, ...cells.slice(0, 10), corner(), ...cells.slice(10), corner())
+        );
+    });
+};
+
 const TalentsAutomationTab = () => {
+    const family = van.state(ALL);
+    const filter = van.state("");
+    const families = van.state([]);
+    const rosterThings = van.state([]);
+    const rosterBoards = div({ class: "talent-boards talent-roster" });
     const who = van.state(null); // whose talents the page shows: a name, or EVERYONE
     const inPlay = van.state(null); // the name of the character in play
     const everyone = van.state([]); // { name, label (its class), picture, ids ("character:talent") } per character
@@ -78,21 +110,27 @@ const TalentsAutomationTab = () => {
     const points = PLACES.map(() => van.state(null)); // null for a character that isn't in play: nobody knows them
     const talents = new Map(); // "character:talent" -> state of { name, level, max }
     // "Untick 73 talents?" is about this character's talent page: another one ends it.
-    const page = useAutomationPress({ whose: () => `${who.val}|${picked.val}` });
-    const characters = page.group("characters");
-    const grids = PLACES.map((at) => page.group(`page-${at}`, { five: true }));
+    const forEveryone = () => who.val === EVERYONE;
+    const page = useAutomationPress({
+        whose: () => (forEveryone() ? `*|${family.val}|${filter.val}` : `${who.val}|${picked.val}`),
+    });
+    const grids = PLACES.map((at) => page.group(`page-${at}`, { five: true, box: [56, 56] }));
 
     // The search looks on every page.
     const open = () => (isSearching() ? ALL : picked.val);
     const isShown = (at) => open() === ALL || open() === String(at);
-    const forEveryone = () => who.val === EVERYONE;
-    const shownThings = () =>
-        forEveryone() ? characters.things() : grids.flatMap((grid, at) => (isShown(at) ? grid.things() : []));
+    const shownThings = () => {
+        if (forEveryone()) return rosterThings.val;
+        return grids.flatMap((grid, at) => (isShown(at) ? grid.things() : []));
+    };
     /** The talents Tick all and Tick none are about: those on the page, or every character's. */
-    const tickable = () =>
-        (forEveryone() ? everyone.val.flatMap(({ ids }) => ids) : shownThings().map(({ id }) => id)).filter((id) =>
-            shownBySearch(picks.get(id).row)
-        );
+    const tickable = () => {
+        if (forEveryone())
+            return [...new Set(rosterThings.val.filter(({ node }) => shownBySearch(node)).flatMap(({ ids }) => ids))];
+        return shownThings()
+            .map(({ id }) => id)
+            .filter((id) => shownBySearch(picks.get(id).row));
+    };
 
     const isTicked = (id) => picks.get(id).on.val;
     const tickedOf = (ids) => ids.filter(isTicked).length;
@@ -111,18 +149,40 @@ const TalentsAutomationTab = () => {
         return `${many} for ${next.map(({ name }) => name).join(" and ")}`;
     };
 
+    const pictureOf = (picture) => {
+        const [kind, name] = picture.split(":");
+        return GamePicture({ kind, name, shown: pictured, box: 30, size: 28 });
+    };
+    const parts = PLACES.map((at) => {
+        const own = () => pages.val.find((one) => one.place === at);
+        const part = GroupPart(
+            {
+                title: span(
+                    () => (own() ? pictureOf(own().picture) : span({ hidden: true })),
+                    () => own()?.name ?? ""
+                ),
+                note: () => pointsLine(at),
+                hidden: () => !grids[at].ids.val.length || !isShown(at),
+            },
+            grids[at].node
+        );
+        if (at === SPECIAL) part.classList.add("talent-special");
+        const note = part.querySelector(".auto-doing");
+        withTooltip(
+            note,
+            () => pointsLine(at),
+            "top",
+            () => note.scrollWidth > note.clientWidth
+        );
+        return part;
+    });
     const body = div(
-        characters.node,
-        ...PLACES.map((at) =>
-            GroupPart(
-                {
-                    title: span(() => pages.val.find((one) => one.place === at)?.name ?? ""),
-                    note: () => pointsLine(at),
-                    hidden: () => !grids[at].ids.val.length || !isShown(at),
-                },
-                grids[at].node
-            )
+        div(
+            { hidden: () => !forEveryone() },
+            rosterBoards,
+            div({ class: "auto-why", hidden: () => rosterThings.val.length > 0 }, "No talents match this search.")
         ),
+        div({ class: "talent-boards" }, ...parts),
         () =>
             who.val === null
                 ? EmptyState({ title: NO_CHARACTER, subtitle: "Your characters show here once the game has them." })
@@ -138,6 +198,7 @@ const TalentsAutomationTab = () => {
             name: normalCase(name),
             own: own.map(([talent, level, max, slot]) => ({
                 id: `${character}:${talent}`,
+                talent,
                 slot,
                 name: normalCase(about[talent].name),
                 about: about[talent].about,
@@ -152,23 +213,28 @@ const TalentsAutomationTab = () => {
     /** The last class on a character's path is its own; one the game hasn't saved yet has none. */
     const classOf = (name) => latest.get(name).filter(({ classId }) => classId).pop(); // prettier-ignore
     const faceOf = (name) => classOf(name)?.picture ?? `class:${FIGURE}`;
+    const wantedPictures = (name) => {
+        if (name !== EVERYONE) return picturesOf(name);
+        return [...new Set([...latest.keys()].flatMap(picturesOf))];
+    };
 
     /** Puts a character's talents on the page, or everyone's counts. */
     const show = (name) => {
         const rows = latest.get(name) ?? [];
         // The things read these states as they are made, so they hold the game's talents first.
-        for (const { own } of rows)
+        for (const { own } of name === EVERYONE ? [...latest.values()].flat() : rows)
             for (const { id, name: called, level, max } of own)
                 setIfChanged(getOrCreateState(talents, id, {}), { name: called, level, max });
         for (const at of PLACES) {
             const row = rows.find((one) => one.place === at);
             points[at].val = row?.left ?? null;
-            grids[at].show((row?.own ?? []).map(talentThing));
+            const grid = grids[at];
+            const before = grid.ids.rawVal;
+            grid.show((row?.own ?? []).map(talentThing));
+            // Only regroup when show made new tiles. A level change keeps the same buttons and keyboard focus.
+            if (at === SPECIAL && before !== grid.ids.rawVal) grid.node.replaceChildren(...specialPages(grid.things()));
         }
-        characters.show(name === EVERYONE ? everyone.val.map(characterThing) : []);
-        // The search finds a character's talents by its tile here.
-        for (const { id, node } of characters.things())
-            for (const talent of everyone.val.find((one) => one.name === id).ids) picks.get(talent).row = node;
+        showRoster(name === EVERYONE);
         setIfChanged(
             pages,
             rows.map(({ place, name: called, picture }) => ({ place, name: called, picture }))
@@ -179,20 +245,20 @@ const TalentsAutomationTab = () => {
     };
     const pickCharacter = (name) => {
         page.press.close();
-        // Its tiles are the characters, which Choose can't tick.
+        // A single click could now tick several characters. Start the wider selection in inspect mode.
         if (name === EVERYONE) page.press.doneChoosing();
         show(name);
-        void page.ready(name === EVERYONE ? everyone.val.map(({ picture }) => picture) : picturesOf(name));
+        void page.ready(wantedPictures(name));
     };
     const selector = createCharacterSelector({
         id: "talents-character",
-        className: "picture-row--long-info",
+        className: "talent-people",
         selected: { get val() { return who.val ?? ""; } }, // prettier-ignore
         getValue: (name, i) => (i ? name : EVERYONE),
         disabled: () => false,
         onChange: ({ target }) => pickCharacter(target.value),
         info: () => {
-            if (forEveryone()) return "Tick all and Tick none work on every character here.";
+            if (forEveryone()) return "Ticks apply to shown talents. Click an icon to pick characters.";
             if (who.val === null || who.val === inPlay.val) return "";
             const unknown = everyone.val
                 .find(({ name }) => name === who.val)
@@ -218,7 +284,7 @@ const TalentsAutomationTab = () => {
             const own = who.val === EVERYONE || latest.has(who.val) ? who.val : (data.character ?? names[0] ?? null);
             await Promise.all([
                 names.length && selector.setCharacters(["All characters", ...names]),
-                page.ready(own === EVERYONE ? names.map(faceOf) : picturesOf(own)),
+                page.ready(wantedPictures(own)),
                 // Every character's, so another one shows whole at once.
                 ...["class", "talent"].map((kind) => {
                     const all = [...latest.values()].flat().map(({ picture }) => picture.split(":"));
@@ -254,44 +320,210 @@ const TalentsAutomationTab = () => {
         const isKnown = () => now().level !== null;
         const isLocked = () => isKnown() && now().max === null;
         const bonus = bonusText(about);
+        const thing = things.thing({
+            id,
+            name,
+            picture,
+            bonus,
+            search: bonus,
+            facts: [() => (!isKnown() ? "" : isLocked() ? "Not unlocked yet" : `Level ${now().level} of ${now().max}`)],
+            waits: () => (isLocked() ? "Starts once it unlocks." : isFull(now()) ? "At its max." : ""),
+        });
         return {
-            ...things.thing({
-                id,
-                name,
-                picture,
-                bonus,
-                search: bonus,
-                facts: [
-                    () => (!isKnown() ? "" : isLocked() ? "Not unlocked yet" : `Level ${now().level} of ${now().max}`),
-                ],
-                waits: () => (isLocked() ? "Starts once it unlocks." : isFull(now()) ? "At its max." : ""),
-            }),
+            ...thing,
+            onTile: (node) => {
+                thing.onTile(node);
+                withTooltip(node, name, "top", () => !node.classList.contains("is-open"));
+            },
             slot,
             // Its level also while it isn't ticked: that is what the player picks by.
             note: (width) =>
                 !isKnown() ? span() : isLocked() ? span("Locked") : levelNote(now().level, { max: now().max, width }),
         };
     };
-    const characterThing = ({ name, label, picture }) => {
-        const now = () => everyone.val.find((one) => one.name === name)?.ids ?? [];
-        const ticked = () => tickedOf(now());
+
+    // All characters presents existing character picks together. A talent can appear in more than one
+    // class's starting grid. Within the selected family, every copy acts on exactly the same character/talent pairs.
+    const rosterThing = ({ talent, name, about, picture, slot }, owners, scope) => {
+        const ids = [...owners.keys()];
+        const count = () => tickedOf(ids);
+        const full = () => count() === ids.length;
+        const mixed = () => count() > 0 && !full();
+        const summary = () => `${count()} of ${ids.length} ticked · ${scope}`;
+        const save = useWriteStatus();
+        const failed = van.state("");
+        const write = (targets, on) => save.run(() => things.picks.setAll(targets, on, tab.waiting.onLate));
         return factThing({
-            id: name,
+            id: String(talent),
+            ids,
             name,
             picture,
-            search: label,
-            note: () => span(ticked() ? `${ticked()} of ${now().length}` : "None ticked"),
-            bare: () => !ticked(),
-            facts: [
-                label,
-                () =>
-                    ticked() === now().length
-                        ? `All its ${ticked()} talents ticked`
-                        : `${ticked() || "None"} of its ${now().length} talents ticked`,
+            slot,
+            search: bonusText(about),
+            bare: () => !full(),
+            note: () =>
+                span(
+                    { class: () => (count() ? "talent-count is-picked" : "talent-count") },
+                    `${count()} / ${ids.length}`
+                ),
+            facts: [bonusText(about), summary],
+            trouble: { says: () => failed.val },
+            onTile: (node) => {
+                for (const id of ids) picks.get(id).row = node;
+                van.add(
+                    node.querySelector(".press-tile__tick"),
+                    span({ class: "talent-partial", hidden: () => !mixed(), "aria-hidden": "true" })
+                );
+                withTooltip(
+                    node,
+                    () => `${name} · ${summary()}`,
+                    "top",
+                    () => !node.classList.contains("is-open")
+                );
+            },
+            flip: async () => {
+                const on = !full();
+                failed.val = "";
+                const { ok } = await write(
+                    ids.filter((id) => isTicked(id) !== on),
+                    on
+                );
+                if (!ok) failed.val = "Not saved";
+                announce(`${name}: ${failed.val || summary()}`);
+            },
+            lines: () => [
+                div(
+                    { class: "talent-owners" },
+                    ...ids.map((id) => {
+                        const { character, label, face } = owners.get(id);
+                        return div(
+                            { class: "talent-owner" },
+                            pictureOf(face),
+                            PressSwitch({
+                                label: character,
+                                thing: name,
+                                checked: () => isTicked(id),
+                                note: () => {
+                                    const { level, max } = talents.get(id).val;
+                                    const status = level === null ? "" : max === null ? "Locked" : `${level} / ${max}`;
+                                    return [label, status].filter(Boolean).join(" · ");
+                                },
+                                onFlip: (on) => {
+                                    failed.val = "";
+                                    return write([id], on);
+                                },
+                            })
+                        );
+                    })
+                ),
             ],
-            lines: () => [ActionButton({ label: `Show ${name}'s talents`, onClick: () => pickCharacter(name) })],
         });
     };
+    const rosterGroups = new Map();
+    let rosterKey = "";
+    const showRoster = (active) => {
+        const paths = active ? [...latest.values()] : [];
+        const roots = new Map();
+        for (const path of paths) {
+            const classes = path.filter(({ classId }) => classId);
+            if (!classes.length) continue;
+            const [root, base] = classes;
+            if (!roots.has(root.classId) || base)
+                roots.set(root.classId, base && root.name.endsWith(" Basics") ? base.name : root.name);
+        }
+        const options = [
+            { id: ALL, label: "All" },
+            { id: "special", label: "Special" },
+            ...[...roots].sort(([a], [b]) => a - b).map(([id, label]) => ({ id: String(id), label })),
+        ];
+        setIfChanged(families, options);
+        if (active && !options.some(({ id }) => id === family.val)) family.val = ALL;
+        const scope = options.find(({ id }) => id === family.val)?.label ?? "All";
+        const term = filter.val.trim().toLowerCase();
+        const key = active ? JSON.stringify([family.val, term, everyone.val, options]) : "";
+        if (key === rosterKey) return;
+        rosterKey = key;
+        page.press.close();
+        for (const grid of rosterGroups.values()) grid.show([]);
+        const boards = new Map();
+        const members = new Map();
+        if (active)
+            for (const { name: character, label, picture: face } of everyone.val) {
+                const path = latest.get(character);
+                const root = path.find(({ classId }) => classId);
+                for (const row of path) {
+                    if (family.val !== ALL && (row.classId ? String(root.classId) : "special") !== family.val) continue;
+                    const own = row.own.filter(({ name }) => name.toLowerCase().includes(term));
+                    if (!own.length) continue;
+                    if (!boards.has(row.classId)) boards.set(row.classId, { ...row, own });
+                    for (const { id, talent } of own) {
+                        if (!members.has(talent)) members.set(talent, new Map());
+                        members.get(talent).set(id, { character, label, face });
+                    }
+                }
+            }
+        const shown = [];
+        const groups = [...boards.values()].sort((a, b) => (a.classId || Infinity) - (b.classId || Infinity));
+        const sections = groups.map(({ classId, name, picture, own }) => {
+            if (!rosterGroups.has(classId))
+                rosterGroups.set(classId, page.group(`roster-${classId}`, { five: true, box: [56, 56] }));
+            const grid = rosterGroups.get(classId);
+            grid.show(
+                own.map((item, index) =>
+                    rosterThing(
+                        term ? { ...item, slot: index } : item,
+                        members.get(item.talent),
+                        scope === "All" ? "All characters" : scope
+                    )
+                )
+            );
+            const tiles = grid.things();
+            shown.push(...tiles);
+            const ids = tiles.flatMap((thing) => thing.ids);
+            const part = GroupPart(
+                {
+                    title: span(pictureOf(picture), name),
+                    note: () => `${tickedOf(ids)} / ${ids.length} ticked`,
+                },
+                grid.node
+            );
+            if (!classId && !term) {
+                part.classList.add("talent-special");
+                grid.node.replaceChildren(...specialPages(tiles));
+            }
+            return part;
+        });
+        rosterBoards.replaceChildren(...sections);
+        rosterThings.val = shown;
+    };
+    const rosterTools = div(
+        { class: "talent-filters", hidden: () => !forEveryone() },
+        PictureRow({
+            name: "Class family",
+            className: "talent-row talent-shortcuts",
+            options: () => families.val,
+            picked: () => family.val,
+            onPick: (id) => {
+                family.val = id;
+                showRoster(true);
+            },
+        }),
+        div(
+            { class: "search-wrapper" },
+            span({ class: "search-icon" }, Icons.Search()),
+            input({
+                type: "search",
+                "data-name-field": "",
+                placeholder: "Find a talent",
+                "aria-label": "Find a talent",
+                value: () => filter.val,
+                oninput: (e) => {
+                    filter.val = e.target.value;
+                    showRoster(true);
+                },
+            })
+        )
+    );
 
     const bulk = usePicksBulk({
         targets: () => [[things.picks, tickable()]],
@@ -299,39 +531,29 @@ const TalentsAutomationTab = () => {
         labels: {
             ...LABELS,
             question: (n) =>
-                `Untick ${n.toLocaleString("en-US")} ${talentWord(n)}${forEveryone() && !isSearching() ? " of every character" : ""}?`,
+                forEveryone()
+                    ? `Clear ${n.toLocaleString("en-US")} ticks for the talents shown?`
+                    : `Untick ${n.toLocaleString("en-US")} ${talentWord(n)}?`,
         },
         waiting: tab.waiting,
         loading: () => tab.loading.val,
         retry: "Press Save again.",
     });
 
-    const pictureOf = (picture) => {
-        const [kind, name] = picture.split(":");
-        return GamePicture({ kind, name, shown: pictured, ...ROW_PICTURE });
-    };
     const row = PictureRow({
         name: "Talent page",
-        className: "talent-row",
+        className: "talent-row talent-shortcuts",
         options: () => [
             {
                 id: ALL,
                 label: "All talents",
                 note: () => (isSearching() ? "" : `${grids.reduce((n, { ids }) => n + ids.val.length, 0)}`),
-                art: span(
-                    { class: "picture-row__stack" },
-                    ...pages.val
-                        .slice(0, 3)
-                        .reverse()
-                        .map(({ picture }) => pictureOf(picture))
-                ),
             },
-            ...pages.val.map(({ place, name, picture }) => ({
+            ...pages.val.map(({ place, name }) => ({
                 id: String(place),
                 label: name,
                 note: () =>
                     points[place].val === null ? "" : `${Math.max(0, points[place].val).toLocaleString("en-US")} left`,
-                art: pictureOf(picture),
             })),
         ],
         picked: open,
@@ -352,7 +574,8 @@ const TalentsAutomationTab = () => {
         toolbar: div(
             { class: "picture-rows", hidden: () => who.val === null },
             selector.node,
-            div({ hidden: forEveryone }, row)
+            div({ hidden: forEveryone }, row),
+            rosterTools
         ),
         className: "auto-ticks",
         sheetWord: "Tick all or none",
@@ -363,11 +586,21 @@ const TalentsAutomationTab = () => {
                 tab,
                 bulk,
                 title: () => {
+                    if (forEveryone()) {
+                        const n = new Set(
+                            rosterThings.val.filter(({ node }) => shownBySearch(node)).map(({ id }) => id)
+                        ).size;
+                        return `${n} ${talentWord(n)} shown`;
+                    }
                     const only = pages.val.find(({ place }) => String(place) === open());
                     const word = (n) => (only ? `${only.name} ${talentWord(n)}` : talentWord(n));
                     return who.val === null ? "Talents" : trayLabel(tickable().length, word);
                 },
-                where: () => (who.val === null ? "" : `${tickedOf(tickable()).toLocaleString("en-US")} ticked`),
+                where: () => {
+                    if (who.val === null) return "";
+                    const ids = tickable();
+                    return `${tickedOf(ids).toLocaleString("en-US")}${forEveryone() ? " / " + ids.length.toLocaleString("en-US") : ""} ticked`;
+                },
                 things: shownThings,
                 resave: picks.resave,
             },

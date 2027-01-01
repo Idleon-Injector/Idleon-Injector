@@ -1,0 +1,89 @@
+// All characters, on the same fake game as the individual talent boards.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { importRepo } from "./known-bugs/index.mjs";
+import { automationTabKit } from "./automation-tab-kit.mjs";
+
+const kit = await automationTabKit();
+const { byClass, text, idle, settle, until, tile } = kit;
+const { default: page } = await importRepo("src/ui/pages/automation/talents/talents.js");
+const tab = page.component();
+await until(() => tile(tab, "Power Strike"), "the talent page");
+const [roster] = byClass(tab, "talent-roster");
+const [filters] = byClass(tab, "talent-filters");
+const pick = async (label) => {
+    const item = byClass(tab, "picture-row__item").find(
+        (node) => text(byClass(node, "picture-row__name")[0]) === label
+    );
+    item.listeners.click({});
+    await settle();
+};
+const tick = async (name) => {
+    await tile(roster, name).listeners.click({ detail: 1, target: { closest: () => ({}) } });
+    await idle();
+};
+const search = async (value) => {
+    kit.field(filters).listeners.input({ target: { value } });
+    await settle();
+};
+const saved = () => Object.fromEntries(kit.fileSent("talents").map(({ id, talents }) => [id, talents]));
+const selected = (talent) => Object.keys(saved()).filter((name) => saved()[name].includes(talent));
+
+test("the corner fills a mixed talent in one save, then clears only that talent", async () => {
+    await pick("All characters");
+    assert.equal(kit.note(roster, "Cash Money"), "0 / 11");
+    assert.equal(byClass(roster, "talent-page__grid").length, 4);
+    await tick("Cash Money");
+    const detail = await kit.thing(tab, "Power Strike");
+    const owners = byClass(detail, "press-switch");
+    assert.equal(owners.length, 5);
+    await kit.flip(owners[0], true);
+    assert.equal(kit.note(roster, "Power Strike"), "1 / 5");
+    assert.equal(kit.isHidden(byClass(tile(roster, "Power Strike"), "talent-partial")[0]), false);
+    const before = kit.saves.length;
+    await tick("Power Strike");
+    assert.equal(kit.saves.length, before + 1);
+    assert.equal(kit.note(roster, "Power Strike"), "5 / 5");
+    assert.equal(selected(90).length, 5);
+    await tick("Power Strike");
+    assert.deepEqual(selected(90), []);
+    assert.equal(selected(657).length, 11);
+    assert.equal(kit.running("automation talents"), false);
+    await tick("Cash Money");
+});
+
+test("a shared locked talent respects the family and name filters, including Tick all and Tick none", async () => {
+    await pick("All characters");
+    await pick("Warrior");
+    await search("health booster");
+    assert.equal(byClass(roster, "press-tile").length, 1);
+    assert.equal(kit.note(roster, "Health Booster"), "0 / 6");
+    await tick("Health Booster");
+    const warriors = ["Lumi_Main", "Lumi_Third", "Lumi_Knight", "Lumi_Reaper", "Lumi_Berserk", "Lumi_Guard"];
+    assert.deepEqual(selected(0), warriors);
+    await pick("Mage");
+    assert.equal(kit.note(roster, "Health Booster"), "0 / 3");
+    await kit.button(tab, "Tick all").listeners.click({ preventDefault() {} });
+    await idle();
+    assert.equal(selected(0).length, 9);
+    assert.ok(Object.values(saved()).every((ids) => ids.length === 1));
+    await kit.button(tab, "Tick none").listeners.click({ preventDefault() {} });
+    await settle();
+    await pick("Warrior");
+    await byClass(tab, "tabbed-list__yes")[0].listeners.click({});
+    await idle();
+    assert.equal(selected(0).length, 9, "a late confirmation cannot clear a different family");
+    await pick("Mage");
+    await kit.askAndConfirm(tab, "Tick none", "Clear 3 ticks for the talents shown?");
+    assert.deepEqual(selected(0), warriors);
+    await pick("All");
+    assert.equal(kit.note(roster, "Health Booster"), "6 / 11");
+    await search("");
+    await pick("Lumi_Main");
+    assert.equal(kit.note(tab, "Health Booster"), "Locked");
+    await tile(tab, "Health Booster").listeners.click({ detail: 1, target: { closest: () => ({}) } });
+    await idle();
+    await pick("All characters");
+    assert.equal(kit.note(roster, "Health Booster"), "5 / 11");
+    assert.deepEqual(selected(0), warriors.slice(1));
+});
