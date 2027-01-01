@@ -562,11 +562,6 @@ export const CHEAT_WORDS = {
         more: ["Pink and Silver Jellyfish cost less. Scurge earns more EXP per kill and needs less per level."],
     },
 
-    // Account
-    "multiply classexp": {
-        line: "Faster class levels. Over 2,999 you get shadowbanned.",
-    },
-
     // Account › Cards
     "wide cardcopy": {
         line: "Give everyone this character's card presets.",
@@ -690,6 +685,39 @@ export const CHEAT_WORDS = {
         more: [
             "In Arcanist Form you attack faster and hit harder. Weapons, rings and Prisma Bubbles drop more often.",
             "Statues and golden food can drop in larger stacks. The number of Arcane mobs and the time to beat them stay the same unless you change them.",
+        ],
+    },
+
+    // Cheats › Multipliers
+    "multiply classexp": {
+        line: "Faster class levels. Over 2,999 you get shadowbanned.",
+    },
+
+    // Cheats › Display
+    "wide bigmodel": {
+        line: "Set how big players look when they appear.",
+        more: [
+            "Enter a percentage. At 100 players appear at their base size. At 200 they appear twice as big.",
+            "Change maps to see the new size on players already on screen.",
+        ],
+    },
+    "wide hidenames": {
+        line: "Hide the name tags under players on the map.",
+        more: ["This hides your own tag too. Other players can still see your name."],
+    },
+    "wide noanim": {
+        line: "Players and monsters freeze in one pose.",
+        more: ["They still move and fight. Effects with their own timers can still animate."],
+    },
+    "wide nodmg": {
+        line: "Hide the numbers that pop up when a hit lands.",
+        more: ["Hits still deal the same damage."],
+    },
+    "wide nogamingpop": {
+        line: "Hide popups for bits, nuggets, acorns and cactus.",
+        more: [
+            "The game still records your best nugget.",
+            "Poing, level badges, crowns and the number by your cursor stay visible.",
         ],
     },
 };

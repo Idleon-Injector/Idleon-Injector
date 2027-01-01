@@ -56,7 +56,7 @@ test("each group's cheats are sorted A-Z by their command", async () => {
     }
 });
 
-test("every cheat of the area is one row: its short name, its command small under it", () => {
+test("every cheat of the area is one row, with its command under its name until it has words", () => {
     const shown = page.querySelectorAll(".cheats-rows .system-cheats__row").map((row) => row.attributes["data-cheat"]);
     const commands = new Set(area.map((cheat) => valueCommandOf(cheat.value) || cheat.value));
     assert.equal(shown.length, commands.size, "one row each");
@@ -64,6 +64,29 @@ test("every cheat of the area is one row: its short name, its command small unde
     const reach = rowOf("godlike reach");
     assert.equal(text(reach.querySelector(".account-row__bonus")), "Reach 666");
     assert.equal(text(reach.querySelector(".account-row__name")), "godlike reach");
+});
+
+test("Display keeps its switches and size field, with each command in its details", async () => {
+    const { cheatWordsOf } = await importRepo("src/ui/menu/cheatWords.js");
+    const display = area.filter((cheat) => cheat.category === "Display");
+    assert.ok(display.length);
+    for (const { value } of display) {
+        const row = rowOf(value);
+        const words = cheatWordsOf(value);
+        assert.ok(words?.line, value);
+        assert.equal(text(row.querySelector(".account-row__name")), words.line);
+        assert.equal(row.attributes["data-search"], value);
+        assert.ok(row.querySelector('[role="switch"]'), value);
+        assert.equal(row.querySelectorAll(".account-row__note").length, 0);
+        const open = row.querySelector(".row-opener");
+        open.listeners.click();
+        await until(() => row.querySelector(".cheat-words__command"), value);
+        assert.equal(text(row.querySelector(".cheat-words__command")), "Command" + value);
+        assert.ok(text(row.querySelector(".row-detail")).includes(words.more[0]));
+        open.listeners.click();
+        await until(() => !row.querySelector(".cheat-words__command"), "details to close");
+    }
+    assert.equal(rowOf("wide bigmodel").querySelector(".system-cheats__value").attributes.placeholder, "Size");
 });
 
 test("the short names are real cheats of the area, on one line, and a cheat that takes a value has its hint", () => {

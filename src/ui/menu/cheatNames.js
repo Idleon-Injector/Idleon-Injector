@@ -130,9 +130,9 @@ export const CHEAT_NAMES = {
 
     // Display
     "wide nodmg": { label: "No damage numbers" },
-    "wide nogamingpop": { label: "No gaming popups" },
+    "wide nogamingpop": { label: "Fewer Gaming popups" },
     "wide hidenames": { label: "Hide player names" },
-    "wide noanim": { label: "No game animations" },
+    "wide noanim": { label: "Pause animations" },
     "wide bigmodel": { label: "Player model size", hint: "size" },
 
     // Tools

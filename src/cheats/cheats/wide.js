@@ -44,10 +44,10 @@ defineCheat({
         {
             name: "nogamingpop",
             category: "Display",
-            message: "no gaming popups (bits, nuggets, acorns, cactus); nuggets still count",
+            message: "hide gaming popups for bits, nuggets, acorns and cactus",
         },
-        { name: "hidenames", category: "Display", message: "hide player names in world and UI" },
-        { name: "noanim", category: "Display", message: "stop all game animations" },
+        { name: "hidenames", category: "Display", message: "hide player name tags on the map" },
+        { name: "noanim", category: "Display", message: "pause player and monster animations" },
         { name: "bigmodel", category: "Display", message: "set all player model sizes on spawn", configurable: true },
         { name: "eventitems", message: "unlimited event item drops" },
         { name: "autoloot", category: "Items & drops", message: "autoloot immeditely to chest. Check config for more" },
