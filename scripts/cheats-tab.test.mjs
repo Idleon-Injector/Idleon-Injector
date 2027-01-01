@@ -134,6 +134,54 @@ test("no cheat that can be on, or pinned, is called by a whole sentence", () => 
     );
 });
 
+test("Tools checks for updates with the sidebar and waits for Accept before installing", async (t) => {
+    const { UpdateModal } = await importRepo("src/ui/components/UpdateModal.js");
+    const modal = UpdateModal();
+    const row = rowOf("update");
+    const run = row.querySelector(".system-cheats__run");
+    const press = () => run.listeners.click({ currentTarget: run });
+    const said = () => text(row.querySelector(".system-cheats__said"));
+    const original = router.routes.GET.get("/api/update/check");
+    t.after(() => {
+        router.get("/api/update/check", original);
+        store.closeUpdateModal();
+        store.app.updateInfo = null;
+    });
+
+    requests.length = 0;
+    await press();
+    assert.deepEqual(requests, ["GET /api/update/check?force=1"]);
+    assert.equal(store.app.updateModalOpen, false);
+    await until(() => said() === "You have the latest version.", "the current version confirmed");
+
+    router.get("/api/update/check", (req, res) => res.json({ error: "Offline" }));
+    await press();
+    await until(() => said().includes("Offline"), "the reason the check failed");
+    assert.equal(store.app.updateModalOpen, false);
+
+    const { promise, resolve } = Promise.withResolvers();
+    router.get("/api/update/check", async (req, res) => {
+        await promise;
+        res.json({ updateAvailable: true, canApplyUpdate: true, latestVersion: "4.0.0" });
+    });
+    requests.length = 0;
+    const check = press();
+    const sidebar = store.openUpdateModal();
+    await until(() => said() === "Checking for updates…", "the pending check");
+    resolve();
+    await check;
+    assert.equal(await sidebar, true);
+    await until(() => !modal.attributes.class.includes("is-hidden"), "the update dialog");
+    await until(() => said() === "An update is available.", "the check result");
+    assert.match(text(modal), /4\.0\.0/);
+    assert.equal(text(elements(modal).find((el) => el.attributes.id === "modal-accept")), "Accept");
+    elements(modal)
+        .find((el) => el.attributes.id === "modal-cancel")
+        .listeners.click();
+    assert.equal(store.app.updateModalOpen, false);
+    assert.deepEqual(requests, ["GET /api/update/check?force=1"], "one shared check, no install or cheat");
+});
+
 test("Dangerous says what it can do, and its commands ask on their button before they run", async () => {
     assert.match(text(page.querySelector(".cheats-rows .cheats-warning")), /wipe parts of your save/);
     assert.equal(page.querySelectorAll(".warning-banner").length, 0, "a plain line, not a box");

@@ -260,6 +260,18 @@ export const CheatRow = (
         say("refused", reason);
     };
 
+    // The game has no update handler. Use the version button's check and let its dialog handle installation.
+    const runAction = async (action) => {
+        if (action !== "update") return store.executeCheat(action);
+        say("waiting", "Checking for updates…");
+        try {
+            const available = await store.openUpdateModal();
+            return { ok: true, message: available ? "An update is available." : "You have the latest version." };
+        } catch (error) {
+            return { ok: false, message: `The update check failed: ${error.message}` };
+        }
+    };
+
     // A second press while it runs is let go: a command like "add chips" would run twice.
     let running = false;
     const run = async (e) => {
@@ -271,7 +283,7 @@ export const CheatRow = (
         if (cheat.dangerous && !clickAgain(runButton, `run ${asked.action}`, { event: e })) return;
         running = true;
         try {
-            const result = await store.executeCheat(asked.action);
+            const result = await runAction(asked.action);
             if (!result.ok) return say("failed", plainReason(result.message));
             replay(runButton, "confirmed");
             say("done", result.message);

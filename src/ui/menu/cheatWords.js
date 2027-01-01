@@ -1107,9 +1107,10 @@ export const CHEAT_WORDS = {
         more: ["Switch off Never lose HP first. The game handles the death as usual."],
     },
     update: {
-        line: "Click the version in the sidebar to check.",
+        line: "Check for a newer version of the injector.",
         more: [
-            "The Run button here has no effect. In the downloaded injector you can also type update in the console.",
+            "Run only checks. In the packaged app, choose Accept to install a new release or Deny to skip it.",
+            "Installing closes the injector and the game. Restart the injector manually afterward.",
         ],
     },
     "wide autoparty": {
