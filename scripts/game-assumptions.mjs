@@ -132,7 +132,7 @@ export const ASSUMPTIONS = [
         what: "maximum magnifier count and length of the Research magnifier row",
         actual: (game) => [
             Number(game.match(/"MagnifiersOwned"==\w+\)return Math.min\((\d+),/)?.[1]),
-            Number(game.match(/(\d+)>[\w.]+\.getGameAttribute\("Research"\)\[5\]\.length/)?.[1]),
+            Number(game.match(/(\d+)>\s*[\w.]+\.getGameAttribute\("Research"\)\[5\]\.length/)?.[1]),
         ],
         expected: [80, 320],
     },
