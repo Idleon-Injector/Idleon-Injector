@@ -6,7 +6,12 @@ import { importRepo, loadUi, pathsRead, pressField, pressNamed, until } from "./
 import { createFakeApi } from "./page-shots/fake-api.mjs";
 
 const { router, game } = await createFakeApi();
-const { store } = await loadUi(router);
+// An Undo reloads the open page. Pages from earlier tests must not join its reads.
+const { store } = await loadUi(router, { pagesEnd: true });
+// The change log hears a click before the row does. Its root lives for the whole file.
+const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
+const clicks = globalThis.document.createElement("div");
+startChangeLog(store.app, clicks);
 const gga = game.gga;
 globalThis.requestAnimationFrame ??= (fn) => setTimeout(fn, 0);
 
@@ -1021,10 +1026,6 @@ const bossTiles = (root) => mobTiles(root, 0);
 const bossesRead = (n) => (root) => byClass(root, "press-grid").length === 9 && bossTiles(root).length === n;
 const killsRow = (side) => byClass(side, "account-row")[0];
 
-// A click is heard by the change log first, as in the menu: it decides whether a save offers a row Undo.
-const { startChangeLog } = await importRepo("src/ui/services/changeLog.js");
-const clicks = globalThis.document.createElement("div");
-startChangeLog(store.app, clicks);
 const pressed = (node) => {
     clicks.listeners.pointerdown({ target: node });
     return click(node);
@@ -1569,8 +1570,9 @@ test("Equinox: a penguin count saved while the fill rate can't be read says so o
     assert.equal(gga.OptionsListAccount[320], 4);
     await until(() => rowWarning(row) !== "", "the row to say the rate wasn't read");
     globalThis.fetch = realFetch;
-    click(buttonIn(root, "Refresh"));
-    await until(() => rowWarning(row) === "", "a read that works to clear it");
+    const refresh = buttonIn(root, "Refresh");
+    click(refresh);
+    await until(() => !isDisabled(refresh) && rowWarning(row) === "", "a read that works to clear it");
 });
 
 // #228: a Refresh read the count and rate, then waited for the upgrades; a save that finished meanwhile lost its count
@@ -1606,8 +1608,14 @@ test("Equinox: a penguin count saved while a Refresh reads keeps its count and r
     };
     let releaseFirst;
     let releaseSecond;
+    t.after(() => {
+        gate = null;
+        releaseFirst();
+        releaseSecond?.();
+    });
     gate = new Promise((resolve) => (releaseFirst = resolve));
-    click(buttonIn(root, "Refresh"));
+    const refresh = buttonIn(root, "Refresh");
+    click(refresh);
     await until(() => reached === 1, "the Refresh to read the count and wait for the upgrades");
     gate = new Promise((resolve) => (releaseSecond = resolve));
     await typeAndEnter(row, 7);
@@ -1620,7 +1628,7 @@ test("Equinox: a penguin count saved while a Refresh reads keeps its count and r
     assert.match(await barSays(), /Fills 105 an hour/, "the rate read after the save");
     gate = null;
     releaseSecond();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await until(() => !isDisabled(refresh), "the second read to finish");
     assert.equal(shownCount(), "7");
     assert.match(await barSays(), /Fills 105 an hour/);
 });

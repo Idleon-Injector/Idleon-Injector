@@ -168,7 +168,7 @@ export const STRENGTH_WORDS = {
             [
                 ["RooCatchRate_S", "Shiny catching", "", "speed"],
                 ["RooCatchREQ_S", "Needed per shiny", "", "lower"],
-                ["RooShinyMulti", "Shiny bonuses", "Stacks with itself, 2× does far more."],
+                ["RooShinyMulti", "Shiny bonuses", "Applies once to the combined bonus."],
             ],
         ],
         [
@@ -662,7 +662,7 @@ export const STRENGTH_WORDS = {
             ],
         ],
     ]),
-    "w6 sneaksymbol": at("w6.sneaksymbol", [["", [["SneakSymbolChanceBase", "Symbol every time", "", 1]]]]),
+    "w6 sneaksymbol": at("w6.sneaksymbol", [["", [["SneakSymbolChanceBase", "Symbols always work", "", 1]]]]),
     "w6 summoning": at("w6.summoning", [
         [
             "Your units",
@@ -754,7 +754,7 @@ export const STRENGTH_WORDS = {
                 ["TempestWepDropChance", "Weapon odds", "", "leastChance"],
                 ["TempestRingDropChance", "Ring odds", "", "leastChance"],
                 ["TempestStoneDropChance", "Stone odds", "", "leastChance"],
-                ["TempestMedallionDropChance", "Medallion every time", "", 1],
+                ["TempestMedallionDropChance", "Guaranteed medallions", "After unlocking drops. No duplicates.", 1],
             ],
         ],
     ]),
@@ -813,7 +813,7 @@ export const STRENGTH_WORDS = {
             [
                 ["StatueUpgOdds", "Statue odds"],
                 ["StatueBon", "Statue bonuses"],
-                ["Statue_CanAfford", "Roll any time", "Even with too little to pay.", 1],
+                ["Statue_CanAfford", "Roll when short", "Rolls can still use materials.", 1],
             ],
         ],
         [

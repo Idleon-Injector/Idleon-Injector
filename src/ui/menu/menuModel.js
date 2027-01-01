@@ -630,7 +630,8 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
         const where = onPage?.place ?? `Cheats › ${categoryName(cheat.category || "general")}`;
         const message = cheat.message || "";
         // Its line on its row is searched as well, never shown.
-        const about = [message, cheatWordsOf(value)?.line].filter(Boolean).join(" ");
+        const line = cheatWordsOf(value)?.line ?? "";
+        const about = [message, line].filter(Boolean).join(" ");
         // A suggestion for a command the list only has suggestions of ("drop Copper"); an on/off cheat is its own row,
         // its group's switch or not (#23 took those away).
         const hiddenBase = value.includes(" ") && !values.has(base) && !cheat.toggle;
@@ -691,7 +692,8 @@ export const cheatSearchEntries = (cheats, descriptions, tree = null) => {
             label: named ? `${base} · ${message}` : value,
             where: runBy?.place ?? where,
             command: value,
-            description: named ? "" : about,
+            // A named command already has its message in the label. Its panel line still belongs in search.
+            description: named ? line : about,
             target,
         };
     };

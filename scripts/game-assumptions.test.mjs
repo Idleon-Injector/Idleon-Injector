@@ -124,6 +124,23 @@ test("assumptions: every expectation read from the injector's files still reads 
     }
 });
 
+test("assumptions: the Rift task list stays visible to the pin scanner", () => {
+    assert.ok(indexedRows().get("RiftStuff[4]")?.has("src/cheats/hooks/gameAttributes.js"));
+});
+
+test("assumptions: Sneaking reads a wrapped slot formula and a symbol level cap with or without an integer cast", () => {
+    const symbols = ASSUMPTIONS.find((a) => a.where.includes("SYMBOL_MOST"));
+    for (const cast of ["", "|0"]) {
+        const game =
+            'if("ItemIDtoSymbolLVID"==d)return 60>\nb?b:0;list[f("ItemIDtoSymbolLVID",this._DN2,0)' +
+            cast +
+            "]=Math.min(8,level+1)";
+        const [, cap, , slot] = symbols.actual(game);
+        assert.equal(cap, "8");
+        assert.equal(slot, "60>slot?slot:0");
+    }
+});
+
 test("assumptions: every list row the code reads by place is pinned", () => {
     const pinned = JSON.parse(fs.readFileSync(PINS_PATH, "utf8")).rows;
     const unpinned = [...indexedRows().keys()].filter((row) => !(row in pinned));

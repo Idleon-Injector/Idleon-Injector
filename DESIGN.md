@@ -342,7 +342,8 @@ game's.
   least 36 px each way, up to Autostart's room and the switch's, though its picture is 17. _test (home-lists, autostart)_
     - **Autostart:** the cheat turns on each time the injector starts. It is the config file's startup list. On a touch
       screen a cheat that starts by itself but is off now keeps its Autostart in sight. A cheat with a value starts with
-      the one in its field. A dangerous cheat isn't offered it, but one already in the list can be taken out. Beside a page
+      the one in its field. Dangerous cheats and Update aren't offered it, but old entries can be taken out. The menu
+      already checks for updates at startup. The Update pin opens its Run button on Home for a manual check. Beside a page
       both stand on one straight line down the list: a switch, Run and a field under the words all leave them the same
       room. A save that fails says "Couldn't save. Try again." on the row.
     - **The pin** stays, lavender and filled, once pinned (`injectorConfig.pinnedCheats` in the config file, so the in-game
@@ -1143,17 +1144,18 @@ and Wardrobe and the three Clickers stay sidebar entries.
 ### Cheat words (Lumi, 2026-12-29: the line always in sight, picked over a hover label)
 
 - **A cheat says what it does in one short line under its name,** the same in a page's panel, the Cheats area and on Home.
-  `menu/cheatWords.js` is the only place the words stand. A cheat whose world isn't written keeps its command there.
+  `menu/cheatWords.js` is the only place the words stand. A cheat without a description shows its command there.
 - **The line is what the code does,** checked in the hook and in the game, never taken from an old description. Plain
   words, one line beside a page at 960 px where it can be, no number that comes from a setting.
 - **A second line only when something stays** after the cheat is off ("This stays in your save."), a tone brighter, and only
-  where the code writes it to the save.
+  where the cheat writes it or the game can save the changed value while the cheat is on.
 - **The name opens the rest:** the words in full, how the game does it without the cheat, how strong it is where that
   can be set, and the command last. Beside a page it takes the list's place, as a cheat's strength does.
 - **The searches find a cheat by its command and by its words.** The menu's search doesn't show the words, and lists what
   it found by them alone under In descriptions.
-- **A world is written whole.** The test has the list of worlds still to write, which only gets shorter: World 3 is done.
-  _test (cheat-words)_
+- **Every system panel and Cheats row has a description.** This includes Account, Worlds 1 through 7, Classes and
+  all nine groups in Cheats. Home's pin picker also searches these descriptions.
+  _test (cheat-words, cheats-tab, home-lists)_
 
 ### Settings, and how strong a cheat is (decided 2026-12-22)
 

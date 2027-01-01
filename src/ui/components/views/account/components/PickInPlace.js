@@ -21,10 +21,11 @@ const canType = () => window.matchMedia?.("(hover: none)").matches !== true;
  *
  * @param {object} opts
  * @param {*} opts.opener what the opener shows (text, nodes or a function of them)
- * @param {() => {id: string, label: string, note?: string, art?: Node | (() => Node), group?: string,
+ * @param {() => {id: string, label: string, note?: string, keywords?: string, art?: Node | (() => Node), group?: string,
  *   disabled?: boolean}[]} opts.options `note`: a quiet second line ("Death Bringer"); `art`: a picture before the words
  *   (a Death Note skull), quiet for assistive technology; as a function it's made only for the options shown; `group`:
- *   a heading the option sits under, once for each run of options with the same group; `disabled`: shown, not picked
+ *   a heading the option sits under, once for each run of options with the same group; `disabled`: shown, not picked.
+ *   `keywords` adds search words without changing the visible label.
  * @param {() => string} [opts.picked] the id picked now, marked in the list
  * @param {(id: string) => *} opts.onPick
  * @param {string} opts.name what is picked, read out by assistive technology ("Character")
@@ -74,10 +75,12 @@ export const PickInPlace = ({
     };
     const shown = () => {
         const all = options();
-        // An option is found by its quiet line too (a cheat by its command).
+        // Include the quiet line and any extra search words, such as a cheat's description.
         const matching = words()
             ? all.filter((option) =>
-                  `${option.label} ${option.note ?? ""} ${option.group ?? ""}`.toLowerCase().includes(words())
+                  `${option.label} ${option.note ?? ""} ${option.group ?? ""} ${option.keywords ?? ""}`
+                      .toLowerCase()
+                      .includes(words())
               )
             : all;
         if (words() && !all.some((option) => option.group)) matching.sort((a, b) => rank(a) - rank(b));

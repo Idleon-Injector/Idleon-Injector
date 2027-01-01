@@ -171,6 +171,32 @@ test("a startup list with a family switch gets its cheats instead, once, and the
     assert.deepEqual(again.getStartupCheats(), list);
 });
 
+test("old W7 switches and saved depths are retired, but a chosen Autostart depth survives", async (t) => {
+    const dir = useInstallDir(t, {
+        cheatConfig: { w7: { gallery: {} } },
+        custom: 'exports.startupCheats = ["w7", "w7 spelunkdepth", "w7 spelunkdepth 7"]; exports.cheatConfig = {w7: {spelunkdepth: 12}};',
+    });
+    const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": captureLogger() });
+    config.loadConfiguration();
+    await config.startupMigrationDone();
+    const list = config.getStartupCheats();
+    assert.ok(list.includes("w7 gallery"));
+    assert.deepEqual(
+        list.filter((entry) => entry.startsWith("w7 spelunkdepth")),
+        ["w7 spelunkdepth 7"]
+    );
+    assert.equal(config.getCheatConfig().w7.spelunkdepth, undefined);
+    assert.doesNotMatch(readFileSync(join(dir, "config.custom.js"), "utf8"), /"w7 spelunkdepth"/);
+});
+
+test("old individual depth and update entries are skipped even without a family switch", async (t) => {
+    useInstallDir(t, { custom: 'exports.startupCheats = ["update", "w7 spelunkdepth", "godlike crit"];' });
+    const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": captureLogger() });
+    config.loadConfiguration();
+    assert.deepEqual(config.getStartupCheats(), ["godlike crit"]);
+    assert.equal((await game.cheat("update")).ok, false, "direct calls in the game never report a fake success");
+});
+
 test("the family snapshot names only cheats that still exist", () => {
     const groups = loadCommonJs("src/modules/config/removedGroups.js");
     for (const [group, list] of Object.entries(groups))

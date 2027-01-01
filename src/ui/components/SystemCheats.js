@@ -59,13 +59,15 @@ const kindOf = (command) => {
 
 // The hints whose value is a number; any other value is words (a skill, an attribute).
 const NUMBERS = ["1-25", "amount", "minutes", "number", "points", "size", "slot", "speed", "times"];
+const isDepth = (cheat) => cheat.cheat === "w7 spelunkdepth";
+const needsNumber = (cheat) => isDepth(cheat) || NUMBERS.includes(cheat.hint);
 
 /** A command's value field (a ribbon level, a twin's number), for a value the panel has no list of. */
 const ValueField = (cheat) =>
     input({
         type: "text",
         class: "system-cheats__value",
-        ...(NUMBERS.includes(cheat.hint) && { inputmode: "decimal" }),
+        ...(needsNumber(cheat) && { inputmode: isDepth(cheat) ? "numeric" : "decimal" }),
         placeholder: cheat.hint.charAt(0).toUpperCase() + cheat.hint.slice(1),
         "aria-label": `${cheat.label}: ${cheat.hint}`,
     });
@@ -137,6 +139,8 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
             action = starts[0];
         } else if (empty) action = kept;
         if (!action) return refuse(refusal);
+        // Zero cancels a pending layer in this session. There is nothing to cancel at startup.
+        if (next && /^w7 spelunkdepth 0+$/.test(action)) return say("refused", "Autostart needs a depth above 0.");
         if (!next) kept = action;
         setAutostart(cheat, next, action).then(
             () => said.val?.text === AUTOSTART_FAILED && clear(),
@@ -157,8 +161,8 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
             title: () => (startsWithGroup(cheat) ? `Starts with ${startsWithGroup(cheat)}` : ""),
             // Not before the cheat list: without it a value can't be told from a command.
             disabled: () => startup.val === null || !store.data.cheats.length || startsWithGroup(cheat) !== "",
-            // One that can wipe the save isn't offered; one already in the list can be taken out.
-            hidden: () => Boolean(dangerous) && !isAuto(),
+            // The app checks for updates itself. Old entries can still be removed, like dangerous commands.
+            hidden: () => (Boolean(dangerous) || cheat === "update") && !isAuto(),
             onclick: press,
         },
         Icons.Autostart()
@@ -239,7 +243,7 @@ export const CheatRow = (
     // What a press runs now, with its value, or why it can't yet (the field to pulse, the reason, whether nothing is typed).
     const command = () => {
         if (field) {
-            const number = NUMBERS.includes(cheat.hint);
+            const number = needsNumber(cheat);
             if (!value())
                 return {
                     at: field,
@@ -247,6 +251,9 @@ export const CheatRow = (
                     empty: true,
                 };
             if (number && notANumber(value())) return { at: field, reason: notANumber(value()) };
+            // Autostart saves the command without running it. Apply the same depth rule as the game here.
+            if (isDepth(cheat) && (!/^\d+$/.test(value()) || !Number.isSafeInteger(Number(value()))))
+                return { at: field, reason: "Enter a whole number above 0, or 0 to cancel." };
         }
         const read = fields?.read();
         if (read?.refuse) return { at: read.field, reason: read.refuse, empty: read.empty };
@@ -255,6 +262,18 @@ export const CheatRow = (
     const refuse = ({ at, reason }) => {
         replay(at, "refused");
         say("refused", reason);
+    };
+
+    // The game has no update handler. Use the version button's check and let its dialog handle installation.
+    const runAction = async (action) => {
+        if (action !== "update") return store.executeCheat(action);
+        say("waiting", "Checking for updates…");
+        try {
+            const available = await store.openUpdateModal();
+            return { ok: true, message: available ? "An update is available." : "You have the latest version." };
+        } catch (error) {
+            return { ok: false, message: `The update check failed: ${error.message}` };
+        }
     };
 
     // A second press while it runs is let go: a command like "add chips" would run twice.
@@ -268,7 +287,7 @@ export const CheatRow = (
         if (cheat.dangerous && !clickAgain(runButton, `run ${asked.action}`, { event: e })) return;
         running = true;
         try {
-            const result = await store.executeCheat(asked.action);
+            const result = await runAction(asked.action);
             if (!result.ok) return say("failed", plainReason(result.message));
             replay(runButton, "confirmed");
             say("done", result.message);
@@ -331,6 +350,7 @@ export const CheatRow = (
                 buttons && "has-more",
                 words && "has-words",
                 kind.val === "run" && "has-run",
+                words?.stays && kind.val === "run" && !field && !fields && "has-save-note",
                 fields && "system-cheats__row--value",
                 field && "system-cheats__row--field",
                 said.val && "is-said",
@@ -375,6 +395,7 @@ export const CheatRow = (
                             {
                                 type: "button",
                                 class: `${cheat.dangerous ? "btn-danger" : "btn-quiet"} btn-sm system-cheats__run`,
+                                ...(words?.stays && { "aria-label": `Run ${cheat.label}. ${words.stays}` }),
                                 onclick: run,
                             },
                             "Run"

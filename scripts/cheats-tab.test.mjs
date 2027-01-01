@@ -56,14 +56,74 @@ test("each group's cheats are sorted A-Z by their command", async () => {
     }
 });
 
-test("every cheat of the area is one row: its short name, its command small under it", () => {
+test("every Cheats command has one row with its description, save note and control", async () => {
+    const { cheatWordsOf } = await importRepo("src/ui/menu/cheatWords.js");
     const shown = page.querySelectorAll(".cheats-rows .system-cheats__row").map((row) => row.attributes["data-cheat"]);
     const commands = new Set(area.map((cheat) => valueCommandOf(cheat.value) || cheat.value));
     assert.equal(shown.length, commands.size, "one row each");
     assert.deepEqual(new Set(shown), commands, "every cheat is reachable");
-    const reach = rowOf("godlike reach");
-    assert.equal(text(reach.querySelector(".account-row__bonus")), "Reach 666");
-    assert.equal(text(reach.querySelector(".account-row__name")), "godlike reach");
+    for (const row of page.querySelectorAll(".cheats-rows .system-cheats__row")) {
+        const command = row.attributes["data-cheat"];
+        const words = cheatWordsOf(command);
+        assert.ok(words?.line, command);
+        assert.equal(text(row.querySelector(".account-row__name")), words.line, command);
+        assert.equal(text(row.querySelector(".account-row__note")), words.stays ?? "", command);
+        assert.equal(row.attributes["data-search"], command);
+        assert.ok(row.querySelector(".row-opener"), command);
+        const toggle = area.find((cheat) => cheat.value === command)?.toggle;
+        assert.ok(row.querySelector(toggle ? '[role="switch"]' : ".system-cheats__run"), command);
+        if (command.startsWith("wipe ")) {
+            assert.ok(words.stays, command);
+            assert.ok(row.querySelector(".system-cheats__run").attributes["aria-label"].includes(words.stays), command);
+        }
+    }
+});
+
+test("the four currency switches warn what can be saved at zero", () => {
+    for (const [command, saved] of [
+        ["unlock obolfrag", "9,001 fragments"],
+        ["unlock silvpen", "one Silver Pen"],
+        ["unlock teleports", "one World Teleport"],
+        ["unlock tickets", "one ticket"],
+    ]) {
+        const note = text(rowOf(command).querySelector(".account-row__note"));
+        assert.ok(note.includes("zero") && note.includes("save") && note.includes(saved), command);
+    }
+});
+
+test("Set a level warns about shrine progress before Run and explains which progress is lost", async () => {
+    const row = rowOf("lvl");
+    const note = text(row.querySelector(".account-row__note"));
+    assert.match(note, /[Ss]hrine/);
+    assert.ok(row.querySelector(".system-cheats__run").attributes["aria-label"].includes(note));
+    const open = row.querySelector(".row-opener");
+    open.listeners.click();
+    await until(() => text(row.querySelector(".row-detail")).includes("clears all hours"), "shrine progress warning");
+    open.listeners.click();
+    await until(() => !row.querySelector(".cheat-words__command"), "details to close");
+});
+
+test("Display keeps its switches and size field, with each command in its details", async () => {
+    const { cheatWordsOf } = await importRepo("src/ui/menu/cheatWords.js");
+    const display = area.filter((cheat) => cheat.category === "Display");
+    assert.ok(display.length);
+    for (const { value } of display) {
+        const row = rowOf(value);
+        const words = cheatWordsOf(value);
+        assert.ok(words?.line, value);
+        assert.equal(text(row.querySelector(".account-row__name")), words.line);
+        assert.equal(row.attributes["data-search"], value);
+        assert.ok(row.querySelector('[role="switch"]'), value);
+        assert.equal(row.querySelectorAll(".account-row__note").length, 0);
+        const open = row.querySelector(".row-opener");
+        open.listeners.click();
+        await until(() => row.querySelector(".cheat-words__command"), value);
+        assert.equal(text(row.querySelector(".cheat-words__command")), "Command" + value);
+        assert.ok(text(row.querySelector(".row-detail")).includes(words.more[0]));
+        open.listeners.click();
+        await until(() => !row.querySelector(".cheat-words__command"), "details to close");
+    }
+    assert.equal(rowOf("wide bigmodel").querySelector(".system-cheats__value").attributes.placeholder, "Size");
 });
 
 test("the short names are real cheats of the area, on one line, and a cheat that takes a value has its hint", () => {
@@ -96,6 +156,54 @@ test("no cheat that can be on, or pinned, is called by a whole sentence", () => 
         cheatName({ value: "drop X", message: "3rd Anniversary|Ice Cream Topper" }).label.includes("|"),
         false
     );
+});
+
+test("Tools checks for updates with the sidebar and waits for Accept before installing", async (t) => {
+    const { UpdateModal } = await importRepo("src/ui/components/UpdateModal.js");
+    const modal = UpdateModal();
+    const row = rowOf("update");
+    const run = row.querySelector(".system-cheats__run");
+    const press = () => run.listeners.click({ currentTarget: run });
+    const said = () => text(row.querySelector(".system-cheats__said"));
+    const original = router.routes.GET.get("/api/update/check");
+    t.after(() => {
+        router.get("/api/update/check", original);
+        store.closeUpdateModal();
+        store.app.updateInfo = null;
+    });
+
+    requests.length = 0;
+    await press();
+    assert.deepEqual(requests, ["GET /api/update/check?force=1"]);
+    assert.equal(store.app.updateModalOpen, false);
+    await until(() => said() === "You have the latest version.", "the current version confirmed");
+
+    router.get("/api/update/check", (req, res) => res.json({ error: "Offline" }));
+    await press();
+    await until(() => said().includes("Offline"), "the reason the check failed");
+    assert.equal(store.app.updateModalOpen, false);
+
+    const { promise, resolve } = Promise.withResolvers();
+    router.get("/api/update/check", async (req, res) => {
+        await promise;
+        res.json({ updateAvailable: true, canApplyUpdate: true, latestVersion: "4.0.0" });
+    });
+    requests.length = 0;
+    const check = press();
+    const sidebar = store.openUpdateModal();
+    await until(() => said() === "Checking for updates…", "the pending check");
+    resolve();
+    await check;
+    assert.equal(await sidebar, true);
+    await until(() => !modal.attributes.class.includes("is-hidden"), "the update dialog");
+    await until(() => said() === "An update is available.", "the check result");
+    assert.match(text(modal), /4\.0\.0/);
+    assert.equal(text(elements(modal).find((el) => el.attributes.id === "modal-accept")), "Accept");
+    elements(modal)
+        .find((el) => el.attributes.id === "modal-cancel")
+        .listeners.click();
+    assert.equal(store.app.updateModalOpen, false);
+    assert.deepEqual(requests, ["GET /api/update/check?force=1"], "one shared check, no install or cheat");
 });
 
 test("Dangerous says what it can do, and its commands ask on their button before they run", async () => {

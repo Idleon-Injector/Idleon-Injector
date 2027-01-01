@@ -11,13 +11,13 @@ import { cheatOf } from "./cheatIndex.js";
 
 export const PAGE_CHEATS = {
     "account:Cards": [
-        { cheat: "wide cardcopy", label: "Copy card preset to everyone" },
+        { cheat: "wide cardcopy", label: "Copy all card presets" },
         { cheat: "wide cardpassive", label: "Every card counts as passive" },
     ],
     "account:Event Shop": [
         { cheat: "unlock eventshop", label: "Unlock every event shop item" },
-        { cheat: "wide eventitems", label: "Unlimited event item drops" },
-        { cheat: "wide eventspins", label: "Unlimited event spins" },
+        { cheat: "wide eventitems", label: "Unlimited event box drops" },
+        { cheat: "wide eventspins", label: "Unlimited event plays" },
     ],
     "account:Task Board": [{ cheat: "wide task", label: "Free tasks" }],
     "account:Bundles": [
@@ -34,8 +34,8 @@ export const PAGE_CHEATS = {
         { cheat: "w7 bubba", label: "Bubba boosts", tab: "Bubba" },
     ],
 
-    "classes:Compass": [{ cheat: "w6 windwalker", label: "Windwalker boosts" }],
-    "classes:Grimoire": [{ cheat: "w6 grimoire", label: "Grimoire boosts" }],
+    "classes:Compass": [{ cheat: "w6 windwalker", label: "Wind Walker boosts" }],
+    "classes:Grimoire": [{ cheat: "w6 grimoire", label: "Death Bringer boosts" }],
     "classes:Royal Armory": [{ cheat: "w6 royal", label: "Royal Guardian boosts" }],
     "classes:Tesseract": [{ cheat: "w6 arcane", label: "Arcane Cultist boosts" }],
 
@@ -100,7 +100,7 @@ export const PAGE_CHEATS = {
         { cheat: "w4 eggcap", label: "All egg slots", tab: "Eggs" },
         { cheat: "w4 fasteggs", label: "Faster incubation", tab: "Eggs" },
         { cheat: "w4 petchance", label: "Better new mob chance", tab: "Eggs" },
-        { cheat: "w4 petrng", label: "Strongest mobs for their level", tab: "Eggs" },
+        { cheat: "w4 petrng", label: "Higher mob power rolls", tab: "Eggs" },
         { cheat: "w4 genes", label: "Free gene upgrades", tab: "Upgrades" },
         { cheat: "w4 petupgrades", label: "Cheaper mob upgrades", tab: "Upgrades" },
         { cheat: "w4 fenceyard", label: "All Fenceyard slots", tab: "Fenceyard" },
@@ -152,20 +152,20 @@ export const PAGE_CHEATS = {
     "6:Farming": [{ cheat: "w6 farming", label: "Farming boosts" }],
     "6:Sneaking": [
         { cheat: "w6 ninja", label: "Sneaking boosts" },
-        { cheat: "w6 sneaksymbol", label: "Symbols always found" },
+        { cheat: "w6 sneaksymbol", label: "Guaranteed symbol upgrades" },
         { cheat: "w6 ninjaItem", label: "Make a ninja item", hint: "twin" },
     ],
     "6:Summoning": [
         { cheat: "w6 summoning", label: "Summoning boosts" },
-        { cheat: "w6 endless", label: "Easy endless runs" },
+        { cheat: "w6 endless", label: "One-hit Endless battles" },
         { cheat: "w6 sumunit", label: "Always the same unit" },
     ],
-    "6:Emperor": [{ cheat: "w6 emperor", label: "Unlimited emperor tries" }],
+    "6:Emperor": [{ cheat: "w6 emperor", label: "Unlimited Emperor entries" }],
 
     "7:Spelunking": [
         { cheat: "w7 spelunk", label: "Spelunking boosts" },
         { cheat: "w7 spelunkmana", label: "No stamina cost" },
-        { cheat: "w7 spelunkdepth", label: "Set the depth", tab: "Caves" },
+        { cheat: "w7 spelunkdepth", label: "Set the depth", tab: "Caves", hint: "depth" },
     ],
     "7:Gallery": [{ cheat: "w7 gallery", label: "Gallery boosts" }],
     "7:Coral Reef": [
