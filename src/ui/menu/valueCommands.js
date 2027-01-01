@@ -34,6 +34,11 @@ export const VALUE_COMMANDS = {
         name: stripped(/\s*\(One Time Use.*$/),
         says: (name) => `Buy ${name}`,
     },
+    unbuy: {
+        label: "Un-buy a gem shop pack",
+        noun: "pack",
+        says: (name) => `Un-buy ${name}`,
+    },
     bulk: {
         label: "Drop all of a type",
         noun: "type",

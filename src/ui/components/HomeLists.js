@@ -15,6 +15,7 @@ import { AUTOMATIONS } from "../menu/automations.js";
 import { pageRowOf } from "../menu/pageCheats.js";
 import { cheatOf, entriesOf, rowCommandsOf } from "../menu/cheatIndex.js";
 import { cheatName } from "../menu/cheatNames.js";
+import { cheatWordsOf } from "../menu/cheatWords.js";
 import { cheatPicture } from "../menu/cheatPictures.js";
 import { startup } from "../menu/autostart.js";
 import { VALUE_COMMANDS } from "../menu/valueCommands.js";
@@ -201,7 +202,7 @@ const PinACheat = () => {
     const pick = PickInPlace({
         name: "Pin a cheat",
         opener: span({ class: "home-pin-add__words" }, Icons.Pin(), "Pin a cheat"),
-        label: () => "find one by its name or command",
+        label: () => "find one by name, command or description",
         look: "row",
         openerClass: "home-pin-add__opener",
         search: true,
@@ -211,7 +212,12 @@ const PinACheat = () => {
         options: () =>
             rowCommandsOf(store.data.cheats)
                 .filter((command) => !isPinned(command))
-                .map((command) => ({ id: command, label: labelOf(command), note: command })),
+                .map((command) => ({
+                    id: command,
+                    label: labelOf(command),
+                    note: command,
+                    keywords: cheatWordsOf(command)?.line,
+                })),
         onPick: (command) =>
             setPinned(command, true).then(
                 () => said.val?.text === PIN_FAILED && clear(),

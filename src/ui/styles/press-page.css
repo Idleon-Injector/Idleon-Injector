@@ -1134,6 +1134,12 @@
     max-height: none;
     margin-top: 38px;
 }
+/* Leave room for the last row's save note in a short game window. */
+@media (max-height: 600px) {
+    .press-side__cheats .system-cheats.is-side {
+        margin-top: 10px;
+    }
+}
 .press-side__cheats .system-cheats.is-side .system-cheats__rows {
     padding-bottom: 0;
     overflow: visible;

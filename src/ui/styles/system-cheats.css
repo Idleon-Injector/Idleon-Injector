@@ -425,6 +425,14 @@
         align-self: start;
         height: 21px;
     }
+    /* Keep Run beside the save note, so the end of a short window can't hide the note below it. */
+    .system-cheats .has-save-note > .account-row__controls {
+        align-self: end;
+    }
+    .is-side .has-save-note.has-words .account-row__note {
+        margin-top: 6px;
+        margin-right: 66px;
+    }
     /* The ring goes round the name's place, not round the signs and the switch as well. */
     .is-side .system-cheats__row .row-opener:focus-visible {
         outline: none;
@@ -554,6 +562,14 @@
     }
     .system-cheats__row .system-cheats__controls {
         margin-left: auto;
+    }
+    /* The controls wrapper is display: contents here. Keep Run and the dots together by the note. */
+    .system-cheats .has-save-note .system-cheats__controls,
+    .system-cheats .has-save-note > .row-more {
+        align-self: flex-end;
+    }
+    .system-cheats .has-save-note > .row-more {
+        margin-bottom: -6px;
     }
     .system-cheats__said {
         order: 3;

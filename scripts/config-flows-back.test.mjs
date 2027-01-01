@@ -58,6 +58,24 @@ test("in-game settings are saved and come back after a restart, and runtime-only
     assert.ok(injected.nomore.items[0].test("Copper"), "the game gets a working pattern");
 });
 
+test("a pending cave depth never follows an unrelated save into the next game", async (t) => {
+    const dir = useInstallDir(t, { cheatConfig: { w7: { gallery: {} } } });
+    const start = () => {
+        const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": captureLogger() });
+        config.loadConfiguration();
+        return config;
+    };
+    const config = start();
+    const game = await loadGame();
+    assert.equal((await game.cheat("w7 spelunkdepth 12")).ok, true);
+    const bridge = { callHelper: async () => ({ value: game.state.readCheatConfig() }) };
+    assert.equal(await config.pullGameConfig(bridge, config.getCheatConfig()), true);
+    await config.saveConfiguration({ startupCheats: ["godlike crit"] });
+    assert.equal(requireFresh(join(dir, "config.custom.js")).cheatConfig.w7?.spelunkdepth, undefined);
+    await game.cheat("w7 spelunkdepth 0");
+    assert.equal(start().getCheatConfig().w7.spelunkdepth, undefined);
+});
+
 test("Save settings reaches the game, so the next settings read keeps it and the next save writes it", async (t) => {
     const dir = useInstallDir(t, { cheatConfig: { godlike: { speed: 2 }, skipWhale: true } });
     const config = require("../src/modules/config/configManager");

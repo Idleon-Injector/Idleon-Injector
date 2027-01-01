@@ -4,7 +4,8 @@
  * - Gems (freeze gems)
  * - HP (infinite health)
  * - Values map (free revives)
- * - W5: gaming snail mail, divinity unlinks, rift unlock, blinding lantern
+ * - W4: Rift unlock
+ * - W5: gaming snail mail, divinity unlinks, blinding lantern
  * - Currencies (teleports, tickets, obol fragments, silver pens)
  * - Cloud save (pause cloud saving, seconds of play for the cloud save watch)
  * - Monster respawn time
@@ -76,16 +77,19 @@ defineHook(
     { get: (stored) => (cheatState.w5.divinity && cheatConfig.w5.divinity.unlinks ? 1 : stored) }
 );
 
-// Rift - unlock (W5)
+// Rift (W4): the game lists task IDs as strings. Task 9 means there are no more Rifts.
 defineHook(
     { id: "unlock.rifts", target: () => gga.Rift, property: 1 },
     {
         get(stored) {
-            const riftIndex = gga.Rift[0];
-            if (cheatState.unlock.rifts && cList.RiftStuff[4][riftIndex] !== 9) {
-                return 1e8;
-            }
-            return stored;
+            if (!cheatState.unlock.rifts) return stored;
+            const tasks = cList.RiftStuff[4];
+            const index = gga.Rift[0];
+            const task = tasks?.[index];
+            if (task === undefined || task === null || task === "") return stored;
+            // Zero is a playable task before the first 9 and padding after it.
+            const end = tasks.findIndex((id) => Number(id) === 9);
+            return end === -1 || index < end ? 1e8 : stored;
         },
     }
 );

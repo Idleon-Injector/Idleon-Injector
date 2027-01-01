@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadHookGame } from "./game-double.mjs";
+import { importRepo } from "../known-bugs/index.mjs";
 
 const { game, set, setup, state, gga, context } = await loadHookGame();
 const { cheatState, cheatConfig } = state;
@@ -41,7 +42,7 @@ function customLists() {
         AlchemyVialItemsPCT: [5, 10, 20],
         CardStuff: [[[0, 0, 0, "Dmg", "1.5"]]],
         ArtifactInfo: [[0, 0, 40]],
-        RiftStuff: [0, 0, 0, 0, [0, 0, 0, 9]],
+        RiftStuff: [0, 0, 0, 0, [0, "0", "14", 9, "0"]],
         ItemToCraftEXP: {},
     };
 }
@@ -112,7 +113,7 @@ test("revives: always 10 and never used while on", () => {
     assert.equal(values.InstaRevives, 1);
 });
 
-test("W5 values: snail mail, divinity unlinks, rift progress and the blinding lantern", () => {
+test("W4 and W5 values: snail mail, divinity unlinks, rift progress and the blinding lantern", () => {
     cheatConfig.w5.gaming.SnailMail = 7;
     cheatState.w5.gaming = false;
     assert.equal(gga.Gaming[13], 5);
@@ -133,7 +134,15 @@ test("W5 values: snail mail, divinity unlinks, rift progress and the blinding la
     set("w5.divinity", false);
 
     set("unlock.rifts");
-    assert.equal(gga.Rift[1], 50, "rift 3 is a 9 in RiftStuff, so it stays");
+    assert.equal(gga.Rift[1], 50, "the numeric end marker keeps the saved progress");
+    gga.CustomLists.h.RiftStuff[4][3] = "9";
+    assert.equal(gga.Rift[1], 50, "the live game's text end marker also keeps the saved progress");
+    gga.Rift[0] = 4;
+    assert.equal(gga.Rift[1], 50, "zeroes after the end marker are padding");
+    gga.Rift[0] = 5;
+    assert.equal(gga.Rift[1], 50, "no task beyond the list");
+    gga.Rift[0] = 1;
+    assert.equal(gga.Rift[1], 1e8, "task zero is playable");
     gga.Rift[0] = 2;
     assert.equal(gga.Rift[1], 1e8);
     set("unlock.rifts", false);
@@ -171,6 +180,23 @@ test("currencies: teleports, tickets, obol fragments and silver pens", () => {
     owned().WorldTeleports = 7;
     owned().SilverPens = 1;
     assert.deepEqual([owned().WorldTeleports, owned().SilverPens], [7, 1]);
+});
+
+test("the save can contain replacement balances for Snail Mail and empty currencies", async () => {
+    const { readSave } = await importRepo("src/cheats/core/saveCopy.js");
+    const owned = gga.CurrenciesOwned.h;
+    const previous = { ...owned };
+    const balances = { WorldTeleports: 1, ColosseumTickets: 1, ObolFragments: 9001, SilverPens: 1 };
+    for (const key of Object.keys(balances)) owned[key] = 0;
+    const cheats = ["w5.gaming", "unlock.teleports", "unlock.tickets", "unlock.obolfrag", "unlock.silvpen"];
+    cheatConfig.w5.gaming.SnailMail = 7;
+    for (const command of cheats) set(command);
+    const { save } = JSON.parse(readSave());
+    for (const command of cheats) set(command, false);
+    cheatConfig.w5.gaming.SnailMail = false;
+    Object.assign(owned, previous);
+    assert.equal(save.Gaming[13], 7);
+    for (const [key, count] of Object.entries(balances)) assert.equal(save.CurrenciesOwned.h[key], count, key);
 });
 
 test("cloud save pause: the cooldown reads and stays at 235", () => {

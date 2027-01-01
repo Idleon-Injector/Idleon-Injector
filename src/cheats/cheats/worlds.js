@@ -17,6 +17,7 @@ import { summonUnits } from "../constants.js";
 import { cheatConfig, cheatState } from "../core/state.js";
 import { getJarGemCatalog } from "../helpers/jarGems.js";
 import { setFollower } from "../helpers/petFollower.js";
+import { setSpelunkDepth } from "../helpers/spelunkDepth.js";
 
 defineCheat({
     name: "w1",
@@ -1236,8 +1237,9 @@ defineCheat({
         { name: "spelunkmana", message: "no stamina cost in spelunking" },
         {
             name: "spelunkdepth",
-            message: "Sets the current spelunking depth. Needs a layer change to activate",
-            configurable: true,
+            message: "Set the depth for the next layer change. Use 0 to cancel.",
+            needsParam: true,
+            fn: setSpelunkDepth,
         },
     ],
     config: {
@@ -1771,6 +1773,5 @@ defineCheat({
             Grid_ShapeVertices: { example: (t) => t },
             Grid_CanWeSelect: { example: (t) => t },
         },
-        spelunkdepth: { description: "Spelunking: Current depth (one-shot, resets to 0 after use)" },
     },
 });

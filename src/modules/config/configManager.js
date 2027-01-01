@@ -255,17 +255,23 @@ function applyCustomConfig(config, customConfig) {
         // The caps are gone (2026-12-02): a file from before still has them, so they'd show as settings that
         // do nothing. Dropped here; the next save writes the file without them.
         delete customConfig.cheatConfig.maxval;
+        // A pending cave layer used to leak into saves. Only an explicit Autostart command should replay it.
+        if (customConfig.cheatConfig.w7) delete customConfig.cheatConfig.w7.spelunkdepth;
         validateConfig(config.cheatConfig, customConfig.cheatConfig, "");
         config.cheatConfig = deepMerge(config.cheatConfig, customConfig.cheatConfig);
     }
 
     config.startupCheats = migrateColliderStartup(config.startupCheats);
     const expanded = expandRemovedGroups(config.startupCheats);
-    if (expanded) config.startupCheats = expanded;
+    // Both old W7 group expansions and individual switches could include a depth without a value.
+    // The menu already checks for releases at startup. The game cannot run that check.
+    config.startupCheats = (expanded ?? config.startupCheats).filter(
+        (entry) => entry !== "w7 spelunkdepth" && entry !== "update"
+    );
     omitStartupFilters(config.cheatConfig, config.startupCheats);
     migrateAutomationShape(config.cheatConfig.automation);
     migrateAutomationPriority(config.cheatConfig);
-    return expanded;
+    return expanded ? config.startupCheats : null;
 }
 
 /**
