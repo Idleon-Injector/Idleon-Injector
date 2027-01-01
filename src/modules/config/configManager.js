@@ -264,7 +264,10 @@ function applyCustomConfig(config, customConfig) {
     config.startupCheats = migrateColliderStartup(config.startupCheats);
     const expanded = expandRemovedGroups(config.startupCheats);
     // Both old W7 group expansions and individual switches could include a depth without a value.
-    config.startupCheats = (expanded ?? config.startupCheats).filter((entry) => entry !== "w7 spelunkdepth");
+    // The menu already checks for releases at startup. The game cannot run that check.
+    config.startupCheats = (expanded ?? config.startupCheats).filter(
+        (entry) => entry !== "w7 spelunkdepth" && entry !== "update"
+    );
     omitStartupFilters(config.cheatConfig, config.startupCheats);
     migrateAutomationShape(config.cheatConfig.automation);
     migrateAutomationPriority(config.cheatConfig);

@@ -216,6 +216,15 @@ test("a dangerous cheat isn't offered Autostart, but one in the list can be take
     await until(() => autoOf(kept).attributes.hidden === true, "and not offered again");
 });
 
+test("Update already checks at startup, so the only Autostart action is removing an old entry", async () => {
+    await hold("update");
+    const row = rowFor("update");
+    assert.equal(autoOf(row).attributes.hidden, false);
+    press(row);
+    await until(async () => !(await startup()).length, "old entry removed");
+    await until(() => autoOf(row).attributes.hidden === true, "no second check offered");
+});
+
 test("a save that fails goes back to what the file holds and says so on its row; the next that works clears it", async () => {
     await hold();
     const row = rowFor(ON);

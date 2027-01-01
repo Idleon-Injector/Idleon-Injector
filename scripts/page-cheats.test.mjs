@@ -189,6 +189,14 @@ test("old W7 switches and saved depths are retired, but a chosen Autostart depth
     assert.doesNotMatch(readFileSync(join(dir, "config.custom.js"), "utf8"), /"w7 spelunkdepth"/);
 });
 
+test("old individual depth and update entries are skipped even without a family switch", async (t) => {
+    useInstallDir(t, { custom: 'exports.startupCheats = ["update", "w7 spelunkdepth", "godlike crit"];' });
+    const config = loadCommonJs("src/modules/config/configManager.js", { "../utils/logger": captureLogger() });
+    config.loadConfiguration();
+    assert.deepEqual(config.getStartupCheats(), ["godlike crit"]);
+    assert.equal((await game.cheat("update")).ok, false, "direct calls in the game never report a fake success");
+});
+
 test("the family snapshot names only cheats that still exist", () => {
     const groups = loadCommonJs("src/modules/config/removedGroups.js");
     for (const [group, list] of Object.entries(groups))

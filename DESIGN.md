@@ -342,7 +342,8 @@ game's.
   least 36 px each way, up to Autostart's room and the switch's, though its picture is 17. _test (home-lists, autostart)_
     - **Autostart:** the cheat turns on each time the injector starts. It is the config file's startup list. On a touch
       screen a cheat that starts by itself but is off now keeps its Autostart in sight. A cheat with a value starts with
-      the one in its field. A dangerous cheat isn't offered it, but one already in the list can be taken out. Beside a page
+      the one in its field. Dangerous cheats and Update aren't offered it, but old entries can be taken out. The menu
+      already checks for updates at startup. The Update pin opens its Run button on Home for a manual check. Beside a page
       both stand on one straight line down the list: a switch, Run and a field under the words all leave them the same
       room. A save that fails says "Couldn't save. Try again." on the row.
     - **The pin** stays, lavender and filled, once pinned (`injectorConfig.pinnedCheats` in the config file, so the in-game

@@ -159,8 +159,8 @@ const AutostartButton = ({ cheat, label, dangerous }, { said, say, clear, asked,
             title: () => (startsWithGroup(cheat) ? `Starts with ${startsWithGroup(cheat)}` : ""),
             // Not before the cheat list: without it a value can't be told from a command.
             disabled: () => startup.val === null || !store.data.cheats.length || startsWithGroup(cheat) !== "",
-            // One that can wipe the save isn't offered; one already in the list can be taken out.
-            hidden: () => Boolean(dangerous) && !isAuto(),
+            // The app checks for updates itself. Old entries can still be removed, like dangerous commands.
+            hidden: () => (Boolean(dangerous) || cheat === "update") && !isAuto(),
             onclick: press,
         },
         Icons.Autostart()

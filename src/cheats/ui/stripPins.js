@@ -2,7 +2,7 @@
 // menu's lists (src/ui/menu); don't edit it.
 //
 // PINS: command: [name, "kind:name" of its picture (see getGamePictures), its line icon in LINES, flags, the picture's box].
-// Flags: "?" needs a value or a second press, or answers with a list, so the menu opens; "1" only the picture's largest part.
+// Flags: "?" opens the menu for input, a list or a dialog; "1" only the picture's largest part.
 
 export const PINS = {
     "automation advicefish": [
@@ -431,7 +431,7 @@ export const PINS = {
     "unlock storagecrafting": ["Craft from storage", "town:Anvil", "Anvil", ""],
     "unlock teleports": ["Free teleports", "item:Quest67", "Cheats", ""],
     "unlock tickets": ["Free colosseum tickets", "item:TixCol", "Cheats", ""],
-    update: ["Update the injector", "", "Again", ""],
+    update: ["Update the injector", "", "Again", "?"],
     "upstones misc": ["Mystery stones hit misc", "", "Sure", ""],
     "upstones rng": ["Upgrade stones always work", "", "Sure", ""],
     "upstones use": ["Upgrade stones use no slot", "", "Free", ""],

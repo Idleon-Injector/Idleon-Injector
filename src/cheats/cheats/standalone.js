@@ -157,7 +157,7 @@ defineCheat({
     name: "update",
     category: "Tools",
     message: "update (Check for updates and install the latest version)",
-    fn: () => {},
+    fn: () => ({ ok: false, message: "Check for updates from the injector menu or console." }),
 });
 
 // Stop dropping items from monsters

@@ -108,7 +108,11 @@ test("only a press on an automation's pin has the menu do the rest of its switch
     setCheatConfig({});
     const asked = [];
     const container = element();
-    const { place, sayFailed } = createStrip(container, { tellSwitched: (...said) => asked.push(said) });
+    const opened = [];
+    const { place, sayFailed } = createStrip(container, {
+        tellSwitched: (...said) => asked.push(said),
+        openAt: (command) => opened.push(command),
+    });
     place({ width: 960, height: 572, inBar: true, top: 28, left: 100, right: 800, colours: ["#000000", "#000000"] });
     const strip = container.children[1];
     const click = (command) => {
@@ -126,6 +130,8 @@ test("only a press on an automation's pin has the menu do the rest of its switch
     assert.deepEqual(asked[1], ["automation vault", false]);
     click("stripparent");
     assert.equal(asked.length, 2, "an ordinary cheat is done with its press");
+    click("update");
+    assert.deepEqual(opened, ["update"], "the game bar opens the menu's update check");
 
     // The menu's word that it failed, also once the pin is gone.
     sayFailed("automation vault", "It's on, but nothing in it is: no character");

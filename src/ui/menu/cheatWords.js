@@ -1115,6 +1115,7 @@ export const CHEAT_WORDS = {
     update: {
         line: "Check for a newer version of the injector.",
         more: [
+            "The menu checks on startup. The game bar pin opens this button on Home.",
             "Run only checks. In the packaged app, choose Accept to install a new release or Deny to skip it.",
             "Installing closes the injector and the game. Restart the injector manually afterward.",
         ],
