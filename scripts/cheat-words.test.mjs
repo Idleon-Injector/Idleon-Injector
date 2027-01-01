@@ -14,6 +14,7 @@ await store.loadCheats();
 const { SystemCheats } = await importRepo("src/ui/components/SystemCheats.js");
 const { PAGE_CHEATS } = await importRepo("src/ui/menu/pageCheats.js");
 const { rowCommandsOf } = await importRepo("src/ui/menu/cheatIndex.js");
+const { cheatSearchEntries, searchMenu } = await importRepo("src/ui/menu/menuModel.js");
 
 /** Whose cheats still have only their command. Take a world off once it is written; nothing goes back on. */
 const NOT_WRITTEN = ["classes"];
@@ -44,6 +45,15 @@ test("every line is for a cheat that exists", () => {
         Object.keys(CHEAT_WORDS).filter((command) => !cheats.has(command)),
         []
     );
+});
+
+test("menu search keeps each row's line even when the command has its own label", () => {
+    const entries = cheatSearchEntries(store.data.cheats, {});
+    const descriptions = new Map(entries.map(({ command, description }) => [command, description]));
+    for (const [command, { line }] of Object.entries(CHEAT_WORDS))
+        assert.ok(descriptions.get(command)?.includes(line), command);
+    const matches = searchMenu(entries, "this character's card presets");
+    assert.ok(matches.some((entry) => entry.command === "wide cardcopy" && entry.mentions));
 });
 
 test("a line is one short plain sentence or two", () => {
