@@ -493,7 +493,10 @@ function result(command, text, ok = true) {
             return lines.flatMap((line, i) =>
                 hanging(i ? " ".repeat(indent) : lead + paint("body", name), indent, style, line)
             );
-        const answer = lines.flatMap((line) => hanging("     ", 5, style, line));
+        // A result must be readable in full. Shrink the indent before clipping a two-column character.
+        const pad = " ".repeat(Math.max(0, Math.min(5, cols() - 3)));
+        const room = Math.max(2, cols() - 1 - pad.length);
+        const answer = lines.flatMap((line) => wrap(line, room).map((part) => pad + paint(style, part)));
         return [lead + paint("body", clip(command, cols() - 6)), ...answer];
     };
     // It takes the place of the command, which stood there while it ran.
@@ -594,8 +597,8 @@ function drawBy(p, frame, answered) {
             drawing = null;
             if (this.state.submitted || stopped || handedOff) return;
             const next = this.frame();
-            // Closing a list of suggestions leaves some rows of the answer above the scroll region.
-            if (next.resultHint && live.rows.length > 2) redraw();
+            // Suggestions can scroll away even a short answer that has no paging hint.
+            if (next.showingResult && live.rows.length > 2) redraw();
             else send(liveOut([], next));
         });
     };
@@ -701,7 +704,7 @@ function stylePrompt(p) {
         }
         return {
             rows: [...lead, line, ...(rows.length ? ["", ...rows] : [])],
-            resultHint: Boolean(lead[0]),
+            showingResult: !input && Boolean(lastResult),
             at: lead.length,
             col: 6 + columnsOf(input.slice(from, cursor)),
             cursor: true,
