@@ -341,9 +341,11 @@ export const CHEAT_WORDS = {
     // World 5 › Gaming
     "w5 gaming": {
         line: "Sprouts grow faster. Mutation rolls always succeed.",
+        stays: "Snail Mail can overwrite your saved balance.",
         more: [
             "Fertilizer, mutation upgrades, imports and Acorn Shop upgrades are free.",
             "Snail upgrades always succeed and never reset its level.",
+            "Leave Snail Mail off to keep your balance. With it on, the game can save the replacement value instead.",
         ],
     },
     "w5 betternuggets": {
@@ -902,7 +904,8 @@ export const CHEAT_WORDS = {
     },
     "unlock obolfrag": {
         line: "Spend obol fragments without losing them.",
-        more: ["Your total can still go up. At zero, the game shows 9,001 fragments while this is on."],
+        stays: "At zero, the game can save 9,001 fragments.",
+        more: ["Your total can still go up."],
     },
     "unlock revive": {
         line: "Keep ten instant revives available.",
@@ -911,16 +914,19 @@ export const CHEAT_WORDS = {
     },
     "unlock silvpen": {
         line: "Spend Silver Pens without using them up.",
+        stays: "At zero, the game can save one Silver Pen.",
         more: ["You can still earn more. If you have none, the game lets you use one."],
     },
     "unlock teleports": {
         line: "Teleport without spending a World Teleport.",
+        stays: "At zero, the game can save one World Teleport.",
         more: [
             "You can use one even at zero. Switch this off before collecting more, since the total can't go up either.",
         ],
     },
     "unlock tickets": {
         line: "Enter the Colosseum without spending tickets.",
+        stays: "At zero, the game can save one ticket.",
         more: ["You can still earn tickets. At zero the game shows one, so you may need more for a higher entry cost."],
     },
     "wide candy": {
@@ -1156,9 +1162,10 @@ export const CHEAT_WORDS = {
     },
     lvl: {
         line: "Set a level or a whole group of levels at once.",
-        stays: "This overwrites the selected levels.",
+        stays: "Overwrites levels. Setting shrines clears their hours.",
         more: [
-            "Pick the target carefully. Some choices change every stamp, statue or talent at once. Setting a level doesn't reset EXP.",
+            "Choosing all shrine levels sets every shrine to the new level and clears all hours toward the next level.",
+            "Class and skill levels keep their EXP. Some choices change every stamp, statue or talent at once.",
             "A class level above 2,999 triggers a shadowban.",
         ],
     },

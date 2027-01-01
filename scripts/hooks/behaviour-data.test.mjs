@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadHookGame } from "./game-double.mjs";
+import { importRepo } from "../known-bugs/index.mjs";
 
 const { game, set, setup, state, gga, context } = await loadHookGame();
 const { cheatState, cheatConfig } = state;
@@ -179,6 +180,23 @@ test("currencies: teleports, tickets, obol fragments and silver pens", () => {
     owned().WorldTeleports = 7;
     owned().SilverPens = 1;
     assert.deepEqual([owned().WorldTeleports, owned().SilverPens], [7, 1]);
+});
+
+test("the save can contain replacement balances for Snail Mail and empty currencies", async () => {
+    const { readSave } = await importRepo("src/cheats/core/saveCopy.js");
+    const owned = gga.CurrenciesOwned.h;
+    const previous = { ...owned };
+    const balances = { WorldTeleports: 1, ColosseumTickets: 1, ObolFragments: 9001, SilverPens: 1 };
+    for (const key of Object.keys(balances)) owned[key] = 0;
+    const cheats = ["w5.gaming", "unlock.teleports", "unlock.tickets", "unlock.obolfrag", "unlock.silvpen"];
+    cheatConfig.w5.gaming.SnailMail = 7;
+    for (const command of cheats) set(command);
+    const { save } = JSON.parse(readSave());
+    for (const command of cheats) set(command, false);
+    cheatConfig.w5.gaming.SnailMail = false;
+    Object.assign(owned, previous);
+    assert.equal(save.Gaming[13], 7);
+    for (const [key, count] of Object.entries(balances)) assert.equal(save.CurrenciesOwned.h[key], count, key);
 });
 
 test("cloud save pause: the cooldown reads and stays at 235", () => {

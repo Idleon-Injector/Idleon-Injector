@@ -113,6 +113,7 @@ test("switches whose changed values can reach a save warn before the player swit
         [4, "Cooking", "w4 spiceclaim"],
         [4, "Rift", "unlock rifts"],
         [5, "Divinity", "w5 divinity"],
+        [5, "Gaming", "w5 gaming"],
         [5, "Hole", "w5 lantern"],
         [5, "Hole", "w5 skillcaverns"],
         [6, "Emperor", "w6 emperor"],

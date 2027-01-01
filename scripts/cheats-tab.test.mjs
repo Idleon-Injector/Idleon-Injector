@@ -79,6 +79,30 @@ test("every Cheats command has one row with its description, save note and contr
     }
 });
 
+test("the four currency switches warn what can be saved at zero", () => {
+    for (const [command, saved] of [
+        ["unlock obolfrag", "9,001 fragments"],
+        ["unlock silvpen", "one Silver Pen"],
+        ["unlock teleports", "one World Teleport"],
+        ["unlock tickets", "one ticket"],
+    ]) {
+        const note = text(rowOf(command).querySelector(".account-row__note"));
+        assert.ok(note.includes("zero") && note.includes("save") && note.includes(saved), command);
+    }
+});
+
+test("Set a level warns about shrine progress before Run and explains which progress is lost", async () => {
+    const row = rowOf("lvl");
+    const note = text(row.querySelector(".account-row__note"));
+    assert.match(note, /[Ss]hrine/);
+    assert.ok(row.querySelector(".system-cheats__run").attributes["aria-label"].includes(note));
+    const open = row.querySelector(".row-opener");
+    open.listeners.click();
+    await until(() => text(row.querySelector(".row-detail")).includes("clears all hours"), "shrine progress warning");
+    open.listeners.click();
+    await until(() => !row.querySelector(".cheat-words__command"), "details to close");
+});
+
 test("Display keeps its switches and size field, with each command in its details", async () => {
     const { cheatWordsOf } = await importRepo("src/ui/menu/cheatWords.js");
     const display = area.filter((cheat) => cheat.category === "Display");
