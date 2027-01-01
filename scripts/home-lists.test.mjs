@@ -267,6 +267,8 @@ test("Pin a cheat searches every cheat that isn't pinned, and a pick pins it; a 
     search("godlike");
     await until(() => options().includes(OFF), "the cheats to pick from");
     assert.ok(!options().includes(ON), "a pinned cheat isn't offered");
+    search("using a serving");
+    await until(() => options().length === 1 && options()[0] === OFF, "the cheat's description");
 
     failSaves = 1;
     press(optionOf(OFF));

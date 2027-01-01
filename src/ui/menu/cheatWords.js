@@ -9,7 +9,7 @@
  *   without it.
  *
  * Each word is what the hook, automation or command really does; read those before changing one. A cheat without words
- * here keeps its command under its name. scripts/cheat-words.test.mjs checks every row in the system panels.
+ * here keeps its command under its name. The system panels and the Cheats tab both check for missing words in tests.
  */
 export const CHEAT_WORDS = {
     // World 1 › Stamps and Star Signs
@@ -688,9 +688,376 @@ export const CHEAT_WORDS = {
         ],
     },
 
+    // Cheats › Combat
+    "godlike ability": {
+        line: "Cast skills again right away without spending mana.",
+        more: ["Cast time drops to a tenth of a second."],
+    },
+    "godlike card": {
+        line: "Multiply each card's base bonus by 100.",
+        more: ["You still need to equip the card or have its passive bonus."],
+    },
+    "godlike crit": {
+        line: "Capping crits at 100% can cost you mega crits.",
+        more: ["This sets your chance to 100% even if it was higher. Mega crits use the extra chance above 100%."],
+    },
+    "godlike food": {
+        line: "Equipped food still works without using a serving.",
+        more: ["This applies when the game checks whether to consume food in combat."],
+    },
+    "godlike hitchance": {
+        line: "Hit monsters even with low accuracy.",
+        more: ["Your accuracy stat stays the same."],
+    },
+    "godlike hp": {
+        line: "Refill your HP whenever it changes in play.",
+        more: ["This also stops Kill your character from setting your HP to zero."],
+    },
+    "godlike intervention": {
+        line: "Bring mobs back as soon as the map is clear.",
+        more: ["Keep Divine Intervention active. This skips the usual delay of 2.4 seconds."],
+    },
+    "godlike poison": {
+        line: "Bubo poison hits much more often.",
+        more: [
+            "Switch this on before casting. It shortens the wait between hits when the game starts the poison timer.",
+        ],
+    },
+    "godlike reach": {
+        line: "Hit enemies from farther away.",
+        more: ["Your attack range is set to 666, even if it was higher."],
+    },
+    "godlike respawn": {
+        line: "Shorten the wait for monsters to come back.",
+        more: ["This changes the wait when the game sets a monster's respawn timer."],
+    },
+    "godlike speed": {
+        line: "Set the speed stat on every weapon.",
+        more: ["Enter a speed value. Changing weapons keeps the speed you chose."],
+    },
+    spawn: {
+        line: "Summon mobs at your feet.",
+        more: [
+            "Pick a monster and enter how many you want. Leave Amount empty for one. Large groups can slow or freeze the game.",
+        ],
+    },
+    "wide autoboss": {
+        line: "Reload the map five seconds after a boss dies.",
+        more: ["Switch this on while the boss is still alive. Leaving the boss map cancels the reload."],
+    },
+    "wide giant": {
+        line: "Make eligible monsters spawn as giants.",
+        more: [
+            "This also turns off guaranteed crystal spawns while it's on. Some maps and monsters still exclude giants.",
+        ],
+    },
+    "wide plunderous": {
+        line: "Make eligible kills spawn plunderous mobs.",
+        more: ["You need Pirate Flag active unless you enable this for every character."],
+    },
+
     // Cheats › Multipliers
+    "multiply afk": {
+        line: "Multiply the percentage of gains you keep AFK.",
+        more: ["Enter 2 to double your current AFK rate."],
+    },
+    "multiply carrycap": {
+        line: "Fit more items in each inventory stack.",
+        more: [
+            "This changes how much you can carry per slot for materials, food and other stackable items. It gives no extra slots.",
+        ],
+    },
     "multiply classexp": {
-        line: "Faster class levels. Over 2,999 you get shadowbanned.",
+        line: "Gain more class EXP. Level 3,000 triggers a shadowban.",
+        more: [
+            "The game flags your account if your class level goes above 2,999. Check your level before raising the multiplier.",
+        ],
+    },
+    "multiply crystal": {
+        line: "Multiply the chance of a crystal monster spawn.",
+        more: ["The game still checks whether a crystal monster can appear."],
+    },
+    "multiply damage": {
+        line: "Multiply the top end of your damage range.",
+        more: ["Enter 2 for twice your usual maximum damage."],
+    },
+    "multiply drop": {
+        line: "Multiply your chance to find rare loot.",
+        more: ["This changes drop rarity. It doesn't multiply the size of each stack."],
+    },
+    "multiply efficiency": {
+        line: "Multiply your efficiency when skilling.",
+        more: ["This affects the efficiency stats the game uses for gathering. Skill EXP has its own multiplier."],
+    },
+    "multiply money": {
+        line: "Multiply the coins monsters give you.",
+        more: ["Coins you already have stay the same."],
+    },
+    "multiply printer": {
+        line: "Multiply the resources your samples print.",
+        more: ["This replaces the Lab and Divinity printing multipliers. It doesn't change your saved samples."],
+    },
+    "multiply shopstock": {
+        line: "Multiply town shop quantities at the next restock.",
+        stays: "The new stock lasts until bought or restocked.",
+        more: ["This leaves the current stock alone. Daily reset now triggers a restock."],
+    },
+    "multiply skillexp": {
+        line: "Multiply the EXP you earn from skilling.",
+        more: ["Use Class EXP for your character's main level."],
+    },
+
+    // Cheats › Items & drops
+    drop: {
+        line: "Place items at your feet.",
+        more: ["Choose the item and how many you want. Leave Amount empty for one."],
+    },
+    keychain: {
+        line: "Put the same maxed stat on both bonus lines.",
+        more: [
+            "Choose a stat before rolling a keychain in the Flurbo Shop. Choose reset to go back to random rolls.",
+            "Keychains you already own keep their stats.",
+        ],
+    },
+    multiplestacks: {
+        line: "Let auto loot fill extra stacks.",
+        more: [
+            "Turn on Loot straight to chest and send items to the chest. Enter the total number of stacks to allow.",
+            "A new stack needs an empty slot. Enter 1 to remove the rule.",
+        ],
+    },
+    nomore: {
+        line: "Keep one item out of monster loot.",
+        more: [
+            "Pick the same item again to let it drop. A name from the list blocks only that item.",
+            "You can also enter a pattern that matches several item codes.",
+        ],
+    },
+    "qnty chest": {
+        line: "Set the amount in the first chest slot.",
+        stays: "The new amount stays in your save.",
+        more: ["Put an item in that slot, then enter the total you want. Entering 0 sets the amount to 1."],
+    },
+    "qnty inv": {
+        line: "Set the amount in the first inventory slot.",
+        stays: "The new amount stays in your save.",
+        more: ["Put an item in that slot, then enter the total you want. Entering 0 sets the amount to 1."],
+    },
+    "upstones misc": {
+        line: "Mystery stones give a positive Misc bonus.",
+        stays: "The roll stays on the item.",
+        more: ["This picks the stat and the high roll. The stone still has to succeed."],
+    },
+    "upstones rng": {
+        line: "Set the success chance of upgrade stones to 100%.",
+        stays: "Successful upgrades stay on the item.",
+        more: ["Stones still use upgrade slots unless you also turn on Upgrade stones use no slot."],
+    },
+    "upstones use": {
+        line: "Keep the upgrade slot when you use a stone.",
+        stays: "Extra upgrades stay on the item.",
+        more: ["The stone itself is still used. This can leave gear with more upgrades than it normally allows."],
+    },
+    "w6 bestdrops": {
+        line: "Get the best rolls on Tempest and Arcane gear.",
+        stays: "The gear keeps the new rolls.",
+        more: [
+            "This applies to Tempest bows and rings and Arcane wands and rings dropped by monsters. The best roll depends on the world and drop quality.",
+            "Gear you already own stays the same.",
+        ],
+    },
+    "wide autoloot": {
+        line: "Pick up loot and send items and coins to storage.",
+        more: [
+            "Keep auto loot enabled in the game. This skips dungeons and items you drop yourself.",
+            "You can keep monster materials and Zenith drops out of the chest, or change where items and coins go.",
+        ],
+    },
+    "wide dungeonx20": {
+        line: "Start a boosted dungeon run even when playing solo.",
+        stays: "A run can spend up to 20 passes.",
+        more: [
+            "This boosts credits, Flurbos and keychain fragments outside Happy Hour too. Your weekly bonus run stays available.",
+            "Turn on No passes needed to keep your passes. If you have none, you get one.",
+        ],
+    },
+    "wide fastballoons": {
+        line: "Hold an EXP balloon to use up to 50 at a time.",
+        stays: "The balloons are spent and you keep the EXP.",
+        more: ["This only speeds up balloons. EXP pearls and gift boxes still open one at a time."],
+    },
+    "wide perfectobols": {
+        line: "Reroll equipped, family and stored obols.",
+        stays: "This replaces the old rolls across your account.",
+        more: [
+            "Each character's obols use their class. Family and stored obols use the current character's class and roll again when you switch characters.",
+        ],
+    },
+
+    // Cheats › Costs & limits
+    daily: {
+        line: "Trigger the shop restock early.",
+        stays: "The game can save the new stock and reset time.",
+        more: ["This sets the shop timer to one second. The game handles the daily reset when the timer runs out."],
+    },
+    "unlock obolfrag": {
+        line: "Spend obol fragments without losing them.",
+        more: ["Your total can still go up. At zero, the game shows 9,001 fragments while this is on."],
+    },
+    "unlock revive": {
+        line: "Keep ten instant revives available.",
+        stays: "The game can save the count as 10.",
+        more: ["This also blocks changes to your usual count while it's on."],
+    },
+    "unlock silvpen": {
+        line: "Spend Silver Pens without using them up.",
+        more: ["You can still earn more. If you have none, the game lets you use one."],
+    },
+    "unlock teleports": {
+        line: "Teleport without spending a World Teleport.",
+        more: [
+            "You can use one even at zero. Switch this off before collecting more, since the total can't go up either.",
+        ],
+    },
+    "unlock tickets": {
+        line: "Enter the Colosseum without spending tickets.",
+        more: ["You can still earn tickets. At zero the game shows one, so you may need more for a higher entry cost."],
+    },
+    "wide candy": {
+        line: "Use Time Candy in places like the Lab and Kitchen.",
+        more: ["Gains come from your current map. You still need to stand still and have an AFK activity."],
+    },
+    "wide candytime": {
+        line: "Set how many minutes a 1-hour candy gives.",
+        more: [
+            "Enter 60 for an hour. The game treats 1, 2 and 3 as special candy rolls. Other candy types keep their usual times.",
+        ],
+    },
+    "wide dartshop": { line: "Buy Dart Shop upgrades without spending points." },
+    "wide gembuylimit": {
+        line: "Raise the purchase limit on Gem Shop items.",
+        stays: "Extra purchases stay in your save.",
+        more: [
+            "Enter the total number of purchases to allow. Higher limits stay as they are. Switch this off before fixing overbuys.",
+        ],
+    },
+    "wide gems": {
+        line: "Keep your gem count fixed, even when earning gems.",
+        more: ["Switch this off before claiming gems. The game still checks whether you can afford a purchase."],
+    },
+    "wide guild": {
+        line: "Guild tasks need zero progress.",
+        more: ["You still need to claim the tasks. Guild upgrades keep their usual cost."],
+    },
+    "wide guildpoints": {
+        line: "Send points to your current guild.",
+        stays: "Sent points can't be taken back here.",
+        more: [
+            "The guild accepts up to 1,200 points per player each week. Entering 0 sends 1,200. The game doesn't report how many it accepted.",
+        ],
+    },
+    "wide hoopshop": { line: "Buy Hoop Shop upgrades without spending points." },
+    "wide mtx": {
+        line: "Buy Gem Shop items without spending gems.",
+        more: ["This also covers the Killroy Airhorn and extra event plays. Purchase limits still apply."],
+    },
+    "wide quest": {
+        line: "Turn in quests without the requested items.",
+        more: ["Talk to the quest giver to finish the quest. This doesn't mark quests complete on its own."],
+    },
+    "wide storagecap": {
+        line: "Let chest stacks grow past the usual limit.",
+        stays: "The game can save oversized stacks.",
+        more: [
+            "This pauses automatic Atom Collider conversion and stack condensing. They can resume when you switch it off.",
+        ],
+    },
+
+    // Cheats › Unlocks
+    "unlock achievements": {
+        line: "Give every listed achievement its required progress.",
+        stays: "Unlocked achievements stay on your account.",
+    },
+    "unlock bg": { line: "Make every listed background available.", stays: "The backgrounds stay unlocked." },
+    "unlock portals": {
+        line: "Clear the kill requirements for every portal.",
+        stays: "The new kill counts stay on this character.",
+        more: ["Portals you've already opened keep any extra kills. Other entry requirements can still apply."],
+    },
+    "unlock presets": { line: "Switch talent presets away from town." },
+    "unlock questsall": {
+        line: "Mark this character's tracked quests complete.",
+        stays: "This overwrites their completion status.",
+        more: ["The game skips the normal turn-in. This command gives no quest rewards."],
+    },
+    "unlock quickref": {
+        line: "Use Quick Ref menus as if you were there.",
+        more: ["This lets you use controls the game normally disables when you open a menu through Quick Ref."],
+    },
+
+    // Cheats › Minigames
+    minigame: {
+        line: "Keep one daily play available.",
+        stays: "The game can save just one play left.",
+        more: ["This affects the daily play counter. Each game's own cheat has a separate switch."],
+    },
+    "minigame card": {
+        line: "Refill your lives in the event card game.",
+        more: ["You get two lives back each turn until the game deals the 35th card."],
+    },
+    "minigame catching": {
+        line: "Hold the fly and hoops in fixed positions.",
+        more: ["Keep tapping to play. The fly and the gaps stay at the same heights."],
+    },
+    "minigame choppin": {
+        line: "Make every tap land in gold at high speed.",
+        more: ["The gold zone fills the bar. Score a point to earn the high-speed Choppin achievement."],
+    },
+    "minigame darts": {
+        line: "Move the dart to the bullseye in flight.",
+        more: ["Throw the dart as usual. The aim changes once it's in the air."],
+    },
+    "minigame fishing": {
+        line: "Move the best available fish under your bobber.",
+        more: ["Bombs are always skipped. Switch off Skip the whale to catch the megalodon."],
+    },
+    "minigame goldrush": {
+        line: "Speed up the coins as they fall into buckets.",
+        more: ["One coin at a time jumps to the end of its fall. The game still decides which bucket pays out."],
+    },
+    "minigame hoops": { line: "Keep the hoop still and line up the ball.", more: ["You still take each shot."] },
+    "minigame instawheel": {
+        line: "Finish each spin immediately with the usual odds.",
+        more: ["Use Wheel lands on the bonus as well to change where the wheel stops."],
+    },
+    "minigame log": {
+        line: "Safe log cards turn green. Bad cards turn red.",
+        more: ["Pick a green card to gain Gaming time and advance to the next round."],
+    },
+    "minigame minehead": {
+        line: "Make hidden mines look faint.",
+        more: ["The safe tiles keep their usual brightness. You still choose which tiles to open."],
+    },
+    "minigame mining": { line: "A miss no longer ends your mining run." },
+    "minigame poing": {
+        line: "Move the computer's paddle off the screen.",
+        more: ["You still control your own paddle."],
+    },
+    "minigame scratch": {
+        line: "Reveal the whole card and shorten the waits.",
+        more: ["Change Card speed to adjust the wait before and after each card."],
+    },
+    "minigame valentine": {
+        line: "Mark the bad chocolates in green.",
+        more: ["Avoid the green squares. Picking one can cost you a life."],
+    },
+    "minigame wheel": {
+        line: "Aim for the bonus round and then the jackpot.",
+        more: ["A spin already heading for the jackpot stays on course. Use Instant wheel spins to skip the wait."],
+    },
+    "minigame wisdom": {
+        line: "Show the cards and keep instant matches available.",
+        more: ["Matched pairs turn green. You still need a turn to play the monument."],
     },
 
     // Cheats › Display
@@ -720,6 +1087,155 @@ export const CHEAT_WORDS = {
             "Poing, level badges, crowns and the number by your cursor stay visible.",
         ],
     },
+
+    // Cheats › Tools
+    cogs: {
+        line: "Rearrange your board for one Construction goal.",
+        stays: "The new layout stays on your board.",
+        more: [
+            "Switch off Cogs automation first. Enter build for build rate, flaggy for flag rate or exp for Construction EXP.",
+            "Enter undo to put the last arrangement back.",
+        ],
+    },
+    giftmissed: {
+        line: "Claim earlier days you missed this week.",
+        stays: "The days stay claimed and you keep their gifts.",
+        more: ["You get each missed day's box and plushie gains. Every third claim gives two boxes."],
+    },
+    noob: {
+        line: "Set your current character's HP to zero.",
+        more: ["Switch off Never lose HP first. The game handles the death as usual."],
+    },
+    update: {
+        line: "Click the version in the sidebar to check.",
+        more: [
+            "The Run button here has no effect. In the downloaded injector you can also type update in the console.",
+        ],
+    },
+    "wide autoparty": {
+        line: "Count nearby players in your party list.",
+        more: ["Start a party first. This fills the local list up to ten players without sending invitations."],
+    },
+
+    // Cheats › Dangerous
+    bulk: {
+        line: "Place every eligible item of one type at your feet.",
+        more: [
+            "Amount applies to each item. Leave it empty for one of each. Too many items at once can freeze the game.",
+        ],
+    },
+    class: {
+        line: "Switch paths without changing your talents.",
+        stays: "The new class stays on this character.",
+        more: ["Only the class changes. Your talents and equipment can stop matching it."],
+    },
+    cloudz: {
+        line: "Pause the automatic cloud save timer.",
+        more: ["Run this again to resume. Unsaved progress can be lost when you leave. This doesn't undo changes."],
+    },
+    equipall: {
+        line: "Ignore gear requirements from level 1.",
+        stays: "The game can save gear you normally can't wear.",
+        more: [
+            "Any class can equip the gear. Take it off before switching back if you don't meet the usual requirements.",
+        ],
+    },
+    fix_save: {
+        line: "Copy one game attribute into temporary memory.",
+        more: [
+            "Enter the exact attribute name. A new copy replaces the previous one. Closing the game loses the copy.",
+        ],
+    },
+    fix_write: {
+        line: "Replace a game attribute with the copy in memory.",
+        stays: "The game can save the replacement.",
+        more: [
+            "Use the same attribute name you copied. The command doesn't check that the names match. A mismatched copy can break your save.",
+        ],
+    },
+    lvl: {
+        line: "Set a level or a whole group of levels at once.",
+        stays: "This overwrites the selected levels.",
+        more: [
+            "Pick the target carefully. Some choices change every stamp, statue or talent at once. Setting a level doesn't reset EXP.",
+            "A class level above 2,999 triggers a shadowban.",
+        ],
+    },
+    "wide perfectequipped": {
+        line: "Reroll worn gear and top up equipped food.",
+        stays: "This permanently replaces the old gear rolls.",
+        more: ["This uses your current character's class and raises smaller food stacks to carrying capacity."],
+    },
+    "wipe chest": {
+        line: "Remove every item from shared storage.",
+        stays: "The items are deleted for every character.",
+        more: ["This includes every chest slot. The game may crash and need a restart."],
+    },
+    "wipe chestslot": {
+        line: "Delete a stack. The first slot is 0.",
+        stays: "The whole stack is deleted for every character.",
+        more: ["Count from 0 for the first slot, 1 for the second and so on. The game may need a restart."],
+    },
+    "wipe chips": {
+        line: "Clear your stock of Lab chips.",
+        stays: "Stored chip counts are reset to zero.",
+        more: ["Chips already equipped on characters stay in place."],
+    },
+    "wipe cogs": {
+        line: "Delete spare cogs from cog storage.",
+        stays: "Their stats are deleted too.",
+        more: ["Cogs on the board and player pieces stay where they are."],
+    },
+    "wipe exalted": {
+        line: "Remove Exalted status from all stamps.",
+        stays: "The stamps lose their Exalted bonuses.",
+        more: ["Stamp levels stay the same."],
+    },
+    "wipe exp": {
+        line: "Clear progress toward the next level.",
+        stays: "The cleared EXP is lost. Levels stay the same.",
+        more: [
+            "Enter a skill name, class for class EXP or all for every skill with positive EXP. Choosing all leaves class EXP alone.",
+        ],
+    },
+    "wipe forge": {
+        line: "Empty every slot in the forge.",
+        stays: "The items and their quantities are lost.",
+        more: ["The game may need a restart."],
+    },
+    "wipe inv": {
+        line: "Empty this character's entire inventory.",
+        stays: "Locked items are deleted too.",
+        more: ["Use Wipe unlocked inventory slots to keep locked items."],
+    },
+    "wipe invlocked": {
+        line: "Delete every stack in an unlocked slot.",
+        stays: "Only locked inventory items are kept.",
+        more: ["This affects the current character's inventory. Your chest stays the same."],
+    },
+    "wipe invslot": {
+        line: "Delete a stack. The first slot is 0.",
+        stays: "Even a locked stack is deleted.",
+        more: ["Count from 0 for the first slot, 1 for the second and so on. The game may need a restart."],
+    },
+    "wipe jargems": { line: "Remove all jar gems in the Hole.", stays: "Every jar gem count is reset to zero." },
+    "wipe legends": { line: "Clear all Legend Talent levels.", stays: "Every Legend Talent is reset to zero." },
+    "wipe overpurchases": {
+        line: "Lower Gem Shop purchase counts to their limits.",
+        stays: "Excess purchases are lost without a refund.",
+        more: ["Switch off Gem shop buy limit first so the game sees the normal limits."],
+    },
+    "wipe prisma": {
+        line: "Remove Prisma from all Alchemy bubbles.",
+        stays: "You get 10 fragments back per Prisma bubble.",
+        more: ["Bubble levels stay the same."],
+    },
+    "wipe ribbon": {
+        line: "Clear all the ribbons in storage.",
+        stays: "The stored ribbons are lost.",
+        more: ["Ribbons already on meals stay in place."],
+    },
+    "wipe sumdoubler": { line: "Remove all Summoning doublers.", stays: "Every assigned doubler is cleared." },
 };
 
 /** A cheat's words by its command, or null for a row that shows the command instead. */

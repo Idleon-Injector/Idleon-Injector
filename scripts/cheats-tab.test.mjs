@@ -56,14 +56,27 @@ test("each group's cheats are sorted A-Z by their command", async () => {
     }
 });
 
-test("every cheat of the area is one row, with its command under its name until it has words", () => {
+test("every Cheats command has one row with its description, save note and control", async () => {
+    const { cheatWordsOf } = await importRepo("src/ui/menu/cheatWords.js");
     const shown = page.querySelectorAll(".cheats-rows .system-cheats__row").map((row) => row.attributes["data-cheat"]);
     const commands = new Set(area.map((cheat) => valueCommandOf(cheat.value) || cheat.value));
     assert.equal(shown.length, commands.size, "one row each");
     assert.deepEqual(new Set(shown), commands, "every cheat is reachable");
-    const reach = rowOf("godlike reach");
-    assert.equal(text(reach.querySelector(".account-row__bonus")), "Reach 666");
-    assert.equal(text(reach.querySelector(".account-row__name")), "godlike reach");
+    for (const row of page.querySelectorAll(".cheats-rows .system-cheats__row")) {
+        const command = row.attributes["data-cheat"];
+        const words = cheatWordsOf(command);
+        assert.ok(words?.line, command);
+        assert.equal(text(row.querySelector(".account-row__name")), words.line, command);
+        assert.equal(text(row.querySelector(".account-row__note")), words.stays ?? "", command);
+        assert.equal(row.attributes["data-search"], command);
+        assert.ok(row.querySelector(".row-opener"), command);
+        const toggle = area.find((cheat) => cheat.value === command)?.toggle;
+        assert.ok(row.querySelector(toggle ? '[role="switch"]' : ".system-cheats__run"), command);
+        if (command.startsWith("wipe ")) {
+            assert.ok(words.stays, command);
+            assert.ok(row.querySelector(".system-cheats__run").attributes["aria-label"].includes(words.stays), command);
+        }
+    }
 });
 
 test("Display keeps its switches and size field, with each command in its details", async () => {

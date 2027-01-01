@@ -451,7 +451,7 @@ test("a setting goes by its panel name, its cheat and heading at the end of its 
     );
     assert.equal(
         of("cheatConfig.godlike.respawn").where,
-        "Cheats › Godlike › Instant mob respawn",
+        "Cheats › Godlike › Faster mob respawn",
         "a cheat off the pages"
     );
     // Only code stands in for it: found where the code is.

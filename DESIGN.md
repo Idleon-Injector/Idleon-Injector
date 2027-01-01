@@ -1152,8 +1152,9 @@ and Wardrobe and the three Clickers stay sidebar entries.
   can be set, and the command last. Beside a page it takes the list's place, as a cheat's strength does.
 - **The searches find a cheat by its command and by its words.** The menu's search doesn't show the words, and lists what
   it found by them alone under In descriptions.
-- **Every system panel row has a description.** The test covers Account, Worlds 1 through 7 and Classes.
-  _test (cheat-words)_
+- **Every system panel and Cheats row has a description.** This includes Account, Worlds 1 through 7, Classes and
+  all nine groups in Cheats. Home's pin picker also searches these descriptions.
+  _test (cheat-words, cheats-tab, home-lists)_
 
 ### Settings, and how strong a cheat is (decided 2026-12-22)
 
