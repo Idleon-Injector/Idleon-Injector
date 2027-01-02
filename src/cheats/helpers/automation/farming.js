@@ -389,6 +389,7 @@ const farmer = {
         const used = usedPlots();
         return used.filter((i) => Number(gga.FarmPlot[i][0]) >= 0 && cropOf(i) === crop).length * 2 > used.length;
     },
+    plots: () => usedPlots().length,
     gather: (crop) =>
         usedPlots().forEach((i) => Number(gga.FarmPlot[i][0]) >= 0 && cropOf(i) === crop && ready(i) && harvest(i)),
 };
