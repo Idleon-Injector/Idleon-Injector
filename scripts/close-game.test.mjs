@@ -67,7 +67,7 @@ function setup(target) {
     };
     const attachment = loadCommonJs("src/modules/game/gameAttachment.js", {
         os: { platform: () => "win32" },
-        child_process: { spawn },
+        child_process: { spawn, execFile: (...args) => args.at(-1)(...(port.tasks ?? [new Error("no list")])) },
         http,
         "chrome-remote-interface": CDP,
         "../config/configManager": {
@@ -229,4 +229,13 @@ test("a start that never got to a game closes nothing, whatever answers at the p
     assert.equal(await gameIsOpen(), false);
     assert.equal(await closeGame(), true);
     assert.deepEqual(port.asked, []);
+});
+
+test("Steam counts as closed only when Windows' list of programs says so", async () => {
+    const { port, isSteamClosed } = setup("steam");
+    assert.equal(await isSteamClosed(), false, "no list: it can't be told");
+    port.tasks = [null, '"steam.exe","26684","Console","1","180.784 K"\r\n'];
+    assert.equal(await isSteamClosed(), false);
+    port.tasks = [null, "INFO: No tasks are running which match the specified criteria.\r\n"];
+    assert.equal(await isSteamClosed(), true);
 });

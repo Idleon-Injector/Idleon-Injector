@@ -13,7 +13,13 @@ const {
     getWebPort,
 } = require("./modules/config/configManager");
 const { runSetupWizard } = require("./modules/config/setupWizard");
-const { attachToTarget, releaseMenuFrame, gameIsOpen, closeGame } = require("./modules/game/gameAttachment");
+const {
+    attachToTarget,
+    releaseMenuFrame,
+    gameIsOpen,
+    isSteamClosed,
+    closeGame,
+} = require("./modules/game/gameAttachment");
 
 const { setupIntercept, createCheatContext } = require("./modules/game/cheatInjection");
 const { watchForCrash } = require("./modules/game/crashRescue");
@@ -229,11 +235,14 @@ async function handlePageLoad(gameContext, config, app) {
     return true;
 }
 
+// The game, or the web's browser, didn't answer.
+const NO_ANSWER = /timeout|didn't let the injector connect|closed before|no inspectable targets|ECONNREFUSED/i;
+
 /**
  * What a fatal error means for the player: the failed part's word, a head, and one line on what to do. Without the board
  * (plain lines) there is no Try again, so the line says to start the injector again.
  */
-function explain(error) {
+function explain(error, steamClosed) {
     const text = String(error?.message ?? error);
     const web = target === "web";
     const plain = board.isPlain();
@@ -244,12 +253,20 @@ function explain(error) {
             head: "The cheats didn't load.",
             hint: plain ? `Close the game, ${thenAgain}` : "Press Enter to try again. The game restarts.",
         };
-    if (/timeout|didn't let the injector connect|closed before|no inspectable targets|ECONNREFUSED/i.test(text))
+    if (NO_ANSWER.test(text)) {
+        if (steamClosed)
+            return {
+                word: "Closed again",
+                head: "Steam isn't running.",
+                hint: `Start Steam, ${thenAgain}`,
+                steamClosed,
+            };
         return {
             word: "Didn't answer",
             head: "Can't reach the game.",
             hint: `Close ${web ? "its browser window" : "the game"} if it's open, ${thenAgain}`,
         };
+    }
     if (/Steam not found/.test(text))
         return { word: "Not found", head: "Can't find Steam.", hint: `Install or start Steam, ${thenAgain}` };
     if (/browser/i.test(text))
@@ -319,8 +336,11 @@ async function handleError(error) {
     stopShown = true;
     const file = logFile();
     const relative = path.relative(process.cwd(), file);
+    // Only asked then: any other stop shows, and lets go of the game, at once.
+    const steamClosed =
+        target === "steam" && NO_ANSWER.test(String(error?.message ?? error)) ? await isSteamClosed() : false;
     const why = {
-        ...explain(error),
+        ...explain(error, steamClosed),
         error: String(error?.message ?? error).split("\n")[0],
         logFile: relative.startsWith("..") || path.isAbsolute(relative) ? file : relative,
     };
@@ -334,7 +354,10 @@ async function handleError(error) {
             for (let wasOpen = !!gameClient; waiting; wasOpen = true) {
                 if (!(await gameIsOpen())) {
                     if (wasOpen && waiting)
-                        board.stopText(why.head, "The game is closed. Press Enter to start it again.");
+                        board.stopText(
+                            why.head,
+                            why.steamClosed ? why.hint : "The game is closed. Press Enter to start it again."
+                        );
                     return;
                 }
                 await new Promise((resolve) => setTimeout(resolve, 1000));
