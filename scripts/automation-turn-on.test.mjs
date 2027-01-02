@@ -20,7 +20,7 @@ const isOn = (key) =>
         ? (held(key).find(({ id }) => id === kit.gga.UserInfo[0])?.talents.length ?? 0)
         : held(key).filter(({ on }) => on).length;
 const set = (automation) => updateSessionConfig({ cheatConfig: { automation } });
-const ENTRY = { vault: "upgrade-vault", dailygifts: "daily-gifts", advicefish: "advice-fish" };
+const ENTRY = { vault: "upgrade-vault", dailygifts: "daily-gifts", advicefish: "advice-fish", jelly: "jelly-operator" };
 const open = async (page) => (await importRepo(`src/ui/pages/automation/${page}/${page}.js`)).default.component();
 const pageOf = (name) => open(ENTRY[name] ?? name);
 const isBare = (tile) => String(tile.attributes.class).split(" ").includes("is-bare");
@@ -43,6 +43,7 @@ const flipMain = (page, name, checked) => kit.flip(kit.row(page, name), checked)
 const PAGES = [
     ["vault", ["Upgrade Vault"], ["vault"]],
     ["refinery", ["Refinery"], ["refinery"]],
+    ["jelly", ["Jelly Operator"], ["jelly"]],
     ["construction", ["Construction"], ["construction"]],
     ["alchemy", ["Bubbles"], ["bubbles"]],
     ["cooking", ["Cooking"], ["kitchens", "meals"]],
