@@ -29,3 +29,9 @@ test("a switch and a stop-at save on the upgrade and start nothing by themselves
     await kit.type(await kit.thing(tab, "Amoeba Cell"), "1");
     assert.equal(sent("jelly").find(({ on }) => on).stopAt, 1);
 });
+
+test("the two that need a new layout say that autoplay leaves them", async () => {
+    assert.match(text(await kit.thing(tab, "Another Unlock")), /buy more levels yourself/);
+    assert.match(text(await kit.thing(tab, "Viral Injection")), /buy more levels yourself/);
+    assert.doesNotMatch(text(await kit.thing(tab, "Feverizer")), /yourself/);
+});

@@ -34,6 +34,10 @@ const { div } = van.tags;
 const CHEAT = "automation jelly";
 const WORDS = ["Jelly upgrade", "Jelly upgrades"];
 
+// More slots and Viruses only help in a new layout, which the automation never makes: it buys their first level at most,
+// to reach the upgrades after them.
+const NEEDS_LAYOUT = [8, 15];
+
 const lockedText = ({ unlockAt: { research, after } = {} }) =>
     after ? `Unlocks once ${cleanName(after)} has a level` : `Unlocks at Research LV ${formatNumber(research ?? 0)}`;
 
@@ -66,6 +70,9 @@ const JellyAutomationTab = () => {
                         bonus: ({ text, each, level }) => upgradeWords(text, (n) => n * each).now(level),
                         price: (cost) => `${costText(cost)} Bloodcells`,
                         locked: lockedText,
+                        more: NEEDS_LAYOUT.includes(id)
+                            ? [() => "Only helps with a new layout, so buy more levels yourself."]
+                            : [],
                     })
                 )
             );
