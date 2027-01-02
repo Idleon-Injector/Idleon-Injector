@@ -14,7 +14,8 @@ test("a game class an update removed is reported, and every other hook still ins
     for (const failure of hookFailures) assert.match(failure, /^[\w., ]+: events\(579\)\._customBlock_\w+ not found$/);
     assert.ok(hookFailures.includes("w5.holes: events(579)._customBlock_Holes not found"));
     assert.ok(hookFailures.includes("w7.sushi: events(579)._customBlock_SushiStuff not found"));
-    assert.equal(hookFailures.length, 27, hookFailures.join("\n"));
+    assert.ok(hookFailures.includes("w6.bettersneaking: events(579)._customBlock_Ninja not found"));
+    assert.equal(hookFailures.length, 28, hookFailures.join("\n"));
     for (const other of ["ActorEvents_12.", "ActorEvents_481.", "ActorEvents_713.", "ActorEvents_91."]) {
         assert.ok(
             installed.some((hook) => hook.includes(other)),

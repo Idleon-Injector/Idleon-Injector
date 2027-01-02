@@ -152,6 +152,7 @@ export const PAGE_CHEATS = {
     "6:Farming": [{ cheat: "w6 farming", label: "Farming boosts" }],
     "6:Sneaking": [
         { cheat: "w6 ninja", label: "Sneaking boosts" },
+        { cheat: "w6 bettersneaking", label: "Better Sneaking" },
         { cheat: "w6 sneaksymbol", label: "Guaranteed symbol upgrades" },
         { cheat: "w6 ninjaItem", label: "Make a ninja item", hint: "twin" },
     ],

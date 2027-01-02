@@ -509,6 +509,7 @@ export const PINS = {
     "w5 skillcaverns": ["No daily cavern node limit", "", "No limit", ""],
     "w6 arcane": ["Arcane Cultist boosts", "page:ClassIcons40", "Tesseract", ""],
     "w6 bestdrops": ["Best class gear drops", "", "More", ""],
+    "w6 bettersneaking": ["Better Sneaking", "ninja-item:Gem0", "Sneaking", ""],
     "w6 emperor": ["Unlimited Emperor entries", "page:Boss6", "Emperor", ""],
     "w6 endless": ["One-hit Endless battles", "page:ClassIcons59", "Summoning", ""],
     "w6 farming": ["Farming boosts", "page:ClassIcons57", "Farming", ""],

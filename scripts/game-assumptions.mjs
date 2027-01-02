@@ -395,6 +395,45 @@ export const ASSUMPTIONS = [
         },
     },
     {
+        where: "src/cheats/hooks/sneaking.js (SLOTS, FIRST_SLOT, item roll, FIRST_GEM, DOUBLE_GEMSTONES)",
+        what: "Sneaking inventory size and start, roll and read order, first gemstone counter and Double Gemstones upgrade",
+        actual: (game) => {
+            const ninja = functionSource(game, "_customBlock_Ninja").replace(/\s/g, "");
+            const drop = ninja.slice(ninja.indexOf('"GenerateItem"'));
+            // The hook changes only the first read. Each level formula uses a power, then Auto Trash compares the roll.
+            const roll = drop.match(/\.randomFloat\(\);\w+\.h\.(\w+)=/)?.[1];
+            const reads = [...drop.matchAll(/\.h\.(\w+)\b(?!=)/g)]
+                .filter((m) => m[1] === roll)
+                .map((m) => drop.slice(m.index + m[0].length));
+            const levelsFirst =
+                reads.length > 1 &&
+                reads.slice(0, -1).every((s) => /^\),[23]\)\*/.test(s)) &&
+                reads.at(-1).startsWith(")<");
+            const gem = game.match(
+                /getGameAttribute\("OptionsListAccount"\)\[Math\.round\(\s*(\d+)\s*\+[^;]{1,180}?"NjGem"[^;]{0,490}?"NLbonuses"\s*,\s*(\d+)/
+            );
+            return [
+                ninja.match(/"InvSpace"==\w+\)return(\d+)/)?.[1],
+                drop.match(/"Blank"==[\w.]+\.getGameAttribute\("Ninja"\)\[(\d+)\+/)?.[1],
+                roll,
+                levelsFirst ? "level before Auto Trash" : "unknown roll order",
+                gem?.[1],
+                gem?.[2],
+            ];
+        },
+        expected: (src) => {
+            const hook = src("src/cheats/hooks/sneaking.js");
+            return [
+                hook.match(/SLOTS = (\d+)/)[1],
+                hook.match(/FIRST_SLOT = (\d+)/)[1],
+                hook.match(/property: "(\w+)"/)[1],
+                "level before Auto Trash",
+                hook.match(/FIRST_GEM = (\d+)/)[1],
+                hook.match(/DOUBLE_GEMSTONES = (\d+)/)[1],
+            ];
+        },
+    },
+    {
         where: "src/ui/components/views/account/ninjaItems.js (RELEASED)",
         what: "sneaking items of each kind (before raising a number: does the game drop the new one?)",
         actual: (game) => {

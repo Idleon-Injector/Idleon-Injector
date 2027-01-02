@@ -8,7 +8,7 @@
  * - GamingStatType, Divinity, AtomCollider (W5)
  * - Dreamstuff (instant dreams), TalentEnh (plunderous)
  * - The farm's growth, quicker to work out
- * - FarmingStuffs, Ninja, Windwalker, ArcaneType, RoyalG (W6)
+ * - FarmingStuffs, Windwalker, ArcaneType, RoyalG (W6). Ninja is in sneaking.js.
  * - Bubbastuff, Minehead, ResearchStuff, Spelunk, Gallery, SushiStuff (W7)
  * - Companions, CompLV2 (W1 companion bonuses)
  */
@@ -155,7 +155,6 @@ for (const [method, mappings] of [
     ["_customBlock_AtomCollider", [{ state: "w3.collider" }]],
     ["_customBlock_Dreamstuff", [{ state: "w3.instantdreams", fixedKey: "BarFillReq", value: 0 }]],
     ["_customBlock_FarmingStuffs", [{ state: "w6.farming" }]],
-    ["_customBlock_Ninja", [{ state: "w6.ninja" }]],
     ["_customBlock_Windwalker", [{ state: "w6.windwalker" }]],
     ["_customBlock_ArcaneType", [{ state: "w6.arcane" }]],
     ["_customBlock_RoyalG", [{ state: "w6.royal" }]],

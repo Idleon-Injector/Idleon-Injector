@@ -425,6 +425,8 @@ export const configDescriptions = {
     "cheatConfig.w6.farming.AttemptMegacropGrowth":
         "Farming: Every overgrowth makes a megacrop, which gives a sticker (1 = yes). No change until you set it",
     "cheatConfig.w6.farming.StickerBonus": "Farming: Sticker bonuses. No change until you set it",
+    "cheatConfig.w6.bettersneaking":
+        "Sneaking: percentage of the gap to a perfect gear roll to close. 0 keeps normal rolls, 100 gives the maximum.",
     "cheatConfig.w6.ninja.EmporiumCost": "Ninja: Emporium upgrade costs. (lower is better)",
     "cheatConfig.w6.ninja.KOtime": "Ninja: Knockout duration. (lower is better)",
     "cheatConfig.w6.ninja.ActionSpd": "Ninja: Action speed",

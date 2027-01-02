@@ -286,6 +286,7 @@ export const CHEAT_PICTURES = {
     // World 6
     "w6 farming": "Farming",
     "w6 ninja": "Sneaking",
+    "w6 bettersneaking": "ninja-item:Gem0",
     "w6 sneaksymbol": SURE,
     "w6 ninjaItem": ADD,
     "w6 summoning": "Summoning",

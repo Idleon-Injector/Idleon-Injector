@@ -662,6 +662,9 @@ export const STRENGTH_WORDS = {
             ],
         ],
     ]),
+    "w6 bettersneaking": [
+        ["", [["cheatConfig.w6.bettersneaking", "Level roll boost (%)", "0 keeps normal rolls. 100 gives the max."]]],
+    ],
     "w6 sneaksymbol": at("w6.sneaksymbol", [["", [["SneakSymbolChanceBase", "Symbols always work", "", 1]]]]),
     "w6 summoning": at("w6.summoning", [
         [

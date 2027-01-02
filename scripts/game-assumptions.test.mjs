@@ -77,6 +77,25 @@ test("assumptions: Research still checks the magnifier row length when the game 
     assert.match(check(game.replace("320>", "324>"))[0], /the game has \[80, 324\]/);
 });
 
+test("assumptions: Sneaking checks the inventory range, level roll, gem collection and Double Gemstones", () => {
+    const assumptions = ASSUMPTIONS.filter((a) => a.where.includes("hooks/sneaking.js"));
+    assert.equal(assumptions.length, 1);
+    const game = [
+        'm._customBlock_Ninja=function(d){if("InvSpace"==d)return 39;',
+        'if("GenerateItem"==d){if("Blank"==a.getGameAttribute("Ninja")[60+i][0]){',
+        "x=c.randomFloat();r.h.NjaDN2=x;lv=Math.pow(c.asNumber(r.h.NjaDN2),2)*max;",
+        "trash=c.asNumber(r.h.NjaDN2)<.8;}}};",
+        'a.getGameAttribute("OptionsListAccount")[Math.round(233+\nparse(id,"NjGem",""))]+=1+m._customBlock_Ninja("NLbonuses",22,0)/100;',
+    ].join("");
+    const check = (text) => checkAssumptions(text, { assumptions, ...none });
+    assert.deepEqual(check(game), []);
+    for (const token of ["39", "60", "NjaDN2", "233", "22"]) {
+        assert.equal(check(game.replace(token, "999")).length, 1, token);
+    }
+    assert.equal(check(game.replace("lv=", "early=r.h.NjaDN2;lv=")).length, 1);
+    assert.equal(check(game.replace("trash=c.asNumber(r.h.NjaDN2)", "trash=other")).length, 1);
+});
+
 test("assumptions: the bags the game gives are read from Steam's code and the web game's, which quotes them", () => {
     const files = {
         "src/cheats/helpers/storageSlots.js": "const SHARED_BAGS = [20, 112];\nconst MERIT_BAGS = { 0: 1, 7: 5 };",

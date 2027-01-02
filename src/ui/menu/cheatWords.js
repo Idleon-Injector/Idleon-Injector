@@ -407,6 +407,15 @@ export const CHEAT_WORDS = {
             "Jade Emporium prices drop. Ninja Knowledge prices stay the same unless you change them here.",
         ],
     },
+    "w6 bettersneaking": {
+        line: "Auto-collects gemstones and rolls higher gear levels.",
+        stays: "Collected gems and gear levels stay in your save.",
+        more: [
+            "Each gem adds its normal amount to your collection, even after time away. Double Gemstones still applies.",
+            "If your bag is full, a stored gemstone frees a slot. If you have none, free a slot yourself. Gear and symbols stay put.",
+            "Only weapons, gloves and charms roll higher. Drop odds stay the same. Auto Trash checks the original roll.",
+        ],
+    },
     "w6 sneaksymbol": {
         line: "Each symbol you use raises its slot by a level.",
         more: ["You still need to find the symbol. Each slot stops at level 7."],
