@@ -898,7 +898,7 @@ async function playWeek({ from, used, step = 30, online = () => true, reachable 
             exoticGrew(crop, SPEED * step);
         }
         const before = gga.OptionsListAccount[416];
-        buyExotic({ canGrow: () => true, on: (crop) => crop === on && climb <= 0, gather() {} });
+        buyExotic({ canGrow: () => true, on: (crop) => crop === on && climb <= 0, plots: () => 1, gather() {} });
         if (gga.OptionsListAccount[416] > before) times.push(at);
     }
     return { total: gga.FarmUpg.slice(20).reduce((sum, level) => sum + level, 0), times };
@@ -923,9 +923,34 @@ test("exotic: four hours a day with no final day still spends the week's buys", 
         online: (at) => at < 6 * 86400 && at % 86400 < 4 * 3600,
     });
     assert.equal(times.length, 21);
-    assert.ok(times[11] - times[0] <= 12 * 30, "the 12 free ones, one after another");
+    assert.ok(times[11] - times[0] < 86400, "the 12 free ones by the next session, each once its own crop is there");
     assert.ok(times[0] < 4 * 3600, "free buys in the first session");
     assert.ok(total >= 0.99 * 21 * LEVELS(3600 * SPEED), "still grows an hour's worth for each buy");
+});
+
+test("exotic: a crop held on its plots for its overgrowth isn't given up, or bought with what little there is", async () => {
+    const { buyExotic, exoticCrop, exoticGrew, forgetExotic } = await importRepo(
+        "src/cheats/helpers/automation/exotic.js"
+    );
+    market({ picks: [mark(1), mark(2)], crops: { ...lots, 1: 6, 2: 6 }, used: 5, at: 0 });
+    forgetExotic();
+    const farmer = { canGrow: () => true, on: (crop) => crop === exoticCrop(), plots: () => 1, gather() {} };
+    const start = gga.TimeAway.h.GlobalTime;
+    const minutes = (from, to) => {
+        for (let at = from * 60; at < to * 60; at += 10) {
+            gga.TimeAway.h.GlobalTime = start + at;
+            buyExotic(farmer);
+        }
+    };
+    minutes(0, 40);
+    const crop = exoticCrop();
+    assert.ok(crop !== null, "it still grows one");
+    assert.equal(gga.OptionsListAccount[416], 5, "no buy on 6 crops");
+    exoticGrew(crop, 1e6);
+    gga.FarmCrop.h[crop] += 1e6;
+    minutes(40, 90);
+    assert.ok(gga.OptionsListAccount[416] > 5, "bought once its crop is there");
+    forgetExotic();
 });
 
 test("exotic: a crop the plots never reach doesn't hold up other buys", async () => {
