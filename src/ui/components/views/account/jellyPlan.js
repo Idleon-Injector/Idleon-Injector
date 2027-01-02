@@ -575,7 +575,8 @@ export async function planOperations(state, cells, { steroid = true, most = 40, 
         }
         return [...bought.values()];
     };
-    const POWER = [8, 13, 15, 17, 18, 19, 20, 21, 22, 28, 29, 32, 34, 35];
+    // 16 opens the next fever; with 36 the cells go on for a while once the time is up.
+    const POWER = [8, 13, 15, 16, 17, 18, 19, 20, 21, 22, 28, 29, 32, 34, 35, 36];
     const INCOME = [...POWER, 23, 24, 25, 26, 27, 33];
     const TRAINING = [10, 11, 30, 31];
 

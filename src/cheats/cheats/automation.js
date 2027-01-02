@@ -74,7 +74,10 @@ defineCheat({
             name: "farming",
             message: "grow every crop you found up to your top GMO upgrade's goal, then your picked crop on every plot",
         },
-        { name: "jelly", message: "play the Jelly Operator's operations, buying what its planner picks" },
+        {
+            name: "jelly",
+            message: "play the Jelly Operator's operations, buying the switched-on upgrades its planner picks",
+        },
     ],
     config: {
         // On: switching Pets on pulls the daily free pet, which is what it's for.
@@ -277,6 +280,11 @@ defineCheat({
             description: `Automation: Advice Fish upgrades to buy with the character's coins, { id: row, on, stopAt, save }; stopAt is a level, ${SAVE}.`,
         },
         advicefishSaving: saving("Advice Fish"),
+        jelly: {
+            default: [],
+            description:
+                "Automation: Jelly Operator upgrades its planner may buy with Bloodcells, { id, on, stopAt }; stopAt is a level, none means the upgrade's max.",
+        },
         vault: {
             default: [],
             description:

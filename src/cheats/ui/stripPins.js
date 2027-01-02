@@ -91,7 +91,7 @@ export const PINS = {
     ],
     "automation grimoire": ["Buy switched-on Grimoire upgrades with bones", "page:ClassIcons14", "Grimoire", ""],
     "automation jelly": [
-        "Play the Jelly Operator's operations, buying what its planner picks",
+        "Play the Jelly Operator's operations, buying the switched-on upgrades its planner picks",
         "town:JellyCube",
         "Jelly Operator",
         "",

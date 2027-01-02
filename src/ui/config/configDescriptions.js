@@ -113,6 +113,8 @@ export const configDescriptions = {
         'Automation: Advice Fish upgrades to buy with the character\'s coins, { id: row, on, stopAt, save }; stopAt is a level, save true is "Save for it".',
     "cheatConfig.automation.advicefishSaving":
         "Automation: while Advice Fish saves for an upgrade, the others are bought first while each costs at most this % of the goal's price, then everything saves for it.",
+    "cheatConfig.automation.jelly":
+        "Automation: Jelly Operator upgrades its planner may buy with Bloodcells, { id, on, stopAt }; stopAt is a level, none means the upgrade's max.",
     "cheatConfig.automation.vault":
         "Automation: Upgrade Vault upgrades to buy with the character's coins, { id: row, on, stopAt }; stopAt is a level, none means the upgrade's max.",
     "cheatConfig.automation.trapsMinReady":

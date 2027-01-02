@@ -30,6 +30,7 @@ const AUTOMATION_PAGES = {
     armory: ["automation.masterclasses", "Masterclasses"],
     statues: ["automation.masterclasses", "Masterclasses"],
     vault: ["automation.vault", "Upgrade Vault"],
+    jelly: ["automation.overview", "Overview"],
     advicefish: ["automation.advicefish", "Advice Fish"],
     traps: ["automation.traps", "Critter Traps"],
     outposts: ["automation.outposts", "Outposts"],

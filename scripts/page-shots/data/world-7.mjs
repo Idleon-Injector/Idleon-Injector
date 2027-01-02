@@ -70,9 +70,11 @@ export default () => ({
             7: list(14, (i) => (i === 10 ? 3 : i === 11 ? 45000 : i * 10)),
             8: levelsOf(GAME.MINEHEAD, 1),
             12: list(GAME.GLIMBO.length, (i) => level(i, 25)),
+            14: list(180, (i) => (i % 18 < 5 ? 0 : -1)), // the dish: Amoebas
             15: list(9, (i) => i * 40),
             16: list(9, (i) => i % 5),
             17: jellyLevels,
+            18: [],
         },
         // [0] core values, [1] missions, [2] unlocks, [3] upgrades, [4] cave materials, [5] scurge, [6], [7] omni jade.
         Menagerie: {
@@ -155,6 +157,9 @@ export default () => ({
                     30: GAME.SUSHI,
                     32: GAME.SUSHI_ORDER,
                     44: GAME.JELLY_ORDER,
+                    45: list(72, () => "Big_Rock"),
+                    49: list(8, () => "0"),
+                    50: ["7,2,10"],
                     52: GAME.MISSIONS,
                     56: GAME.MENAGERIE_UNLOCKS,
                     57: GAME.MENAGERIE_BOOSTS,

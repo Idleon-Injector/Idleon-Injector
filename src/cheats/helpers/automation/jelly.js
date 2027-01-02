@@ -3,7 +3,8 @@
  * the dish. While there are operations left it opens the menu (MenuType2 108) once no other menu has been open for a
  * few seconds, and for each operation:
  * - plans it (helpers/jellyPlan.js): the upgrades to buy first and the fever, for the fewest operations to a win;
- * - buys those with Bloodcells on the Upgrade tab, picks the fever, and presses Start;
+ * - buys those with Bloodcells on the Upgrade tab, picks the fever, and presses Start. Only switched-on upgrades are
+ *   bought, each up to its stop-at: cheatConfig.automation.jelly, one { id: "18", on, stopAt } per upgrade;
  * - presses Steroid right away, and once out of time uses Revival Shots on the cores the planner keeps them for, the
  *   strongest first.
  * With none left it closes the menu it opened. The daily reset brings more.
@@ -19,10 +20,11 @@
  */
 
 import { logDone } from "../../core/automations.js";
-import { events, gga } from "../../core/globals.js";
+import { cList, events, gga } from "../../core/globals.js";
+import { cheatConfig, cheatState } from "../../core/state.js";
 import { jellyState } from "../jelly.js";
 import { cellsOf, coresToRevive, planOperations } from "../jellyPlan.js";
-import { inMap, notate } from "./engine.js";
+import { countOn, inMap, notate } from "./engine.js";
 import { withMouse } from "./summoningAutoplay.js";
 
 export const TICK = 150; // ms
@@ -90,11 +92,23 @@ function close() {
     later(QUIET);
 }
 
+/** The game's state with only what the player lets it buy: a switched-off upgrade is shut, a stop-at is its max. */
+function plannable() {
+    const settings = new Map(cheatConfig.automation.jelly.map((entry) => [String(entry.id), entry]));
+    const state = jellyState();
+    const upgrades = state.upgrades.map((upgrade) => {
+        const { on = false, stopAt = null } = settings.get(String(upgrade.id)) ?? {};
+        const max = stopAt === null ? upgrade.max : Math.min(upgrade.max ?? Infinity, Math.floor(stopAt));
+        return { ...upgrade, open: upgrade.open && on, max };
+    });
+    return { ...state, upgrades };
+}
+
 /** Plans in steps, one a tick, so no frame waits for the whole of it. */
 function startPlanning() {
     const own = ++run;
     phase = "planning";
-    const state = jellyState();
+    const state = plannable();
     const pause = () => new Promise((next) => (resume = next));
     planOperations(state, cellsOf(state), { pause }).then(
         ({ steps, wins }) => {
@@ -175,7 +189,10 @@ function play(s) {
     }
     revive = null;
     if (before) {
-        const won = boss() > before.boss || (boss() > 1 && operationsLeft() >= before.operations);
+        // The last obstruction stays up when it is beaten: there the operation given back is the sign. Anywhere else more
+        // operations than before only mean that the daily reset came while it played.
+        const last = before.boss >= cList.Research[45].length - 1;
+        const won = boss() > before.boss || (last && operationsLeft() >= before.operations);
         tally.played++;
         if (won) tally.won++;
         tally.blood += Math.max(0, blood() - before.blood);
@@ -267,4 +284,43 @@ export function jellyStatus() {
     if (phase === "starting")
         return plan.wins ? `Starting; ${count(plan.wins, "operation")} to a win` : "Starting; earning Bloodcells";
     return `Getting the next operation ready${done}`;
+}
+
+// The Rift Guy's upgrade is a joke: its max is 0, and the game never gives it a level.
+const buyable = ({ max }) => max !== 0;
+
+export const jellyPicks = () => {
+    const ids = cList.Research[44]
+        .map(Number)
+        .filter((id) => cList.JellyUPG[id] && Number(cList.JellyUPG[id][1]) !== 0);
+    return [countOn("upgrade", ids, cheatConfig.automation.jelly)];
+};
+
+/** For Automation > Jelly Operator: the status, what there is to spend and every upgrade in the shelf's order. */
+export function getAutomationJelly() {
+    const { blood: bloodcells, operations, upgrades } = jellyState();
+    const jelly = (name, place) => Number(events(189)._customBlock_JellyOperation(name, place, 0));
+    return {
+        status: cheatState.automation.jelly ? jellyStatus() : "Off",
+        blood: bloodcells,
+        operations,
+        upgrades: upgrades
+            .map((upgrade, place) => {
+                const prior = upgrades[place - 1];
+                // The game sells one only after the one before it on the shelf has a level.
+                const after = prior && prior.level < 1 && upgrade.level < 1 ? prior.name : null;
+                return {
+                    id: upgrade.id,
+                    name: upgrade.name,
+                    text: String(cList.JellyUPG[upgrade.id][5] ?? ""),
+                    each: upgrade.each,
+                    level: upgrade.level,
+                    max: upgrade.max,
+                    cost: upgrade.cost,
+                    unlocked: upgrade.open && !after,
+                    unlockAt: upgrade.open ? { after } : { research: jelly("UpgLvREQ", place) },
+                };
+            })
+            .filter(buyable),
+    };
 }

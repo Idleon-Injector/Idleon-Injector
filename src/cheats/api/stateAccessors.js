@@ -29,6 +29,7 @@ import { getAutomationCogs } from "../helpers/automation/cogs.js";
 import { getAutomationConstruction } from "../helpers/automation/construction.js";
 import { getAutomationCooking } from "../helpers/automation/cooking.js";
 import { getAutomationGaming } from "../helpers/automation/gaming.js";
+import { getAutomationJelly } from "../helpers/automation/jelly.js";
 import { getAutomationRefinery } from "../helpers/automation/refinery.js";
 import { getAutomationFarming } from "../helpers/automation/farming.js";
 import { getAutomationFountain } from "../helpers/automation/fountain.js";
@@ -133,6 +134,7 @@ const AUTOMATION_TABS = {
     fountain: getAutomationFountain,
     cooking: getAutomationCooking,
     gaming: getAutomationGaming,
+    jelly: getAutomationJelly,
     refinery: getAutomationRefinery,
     bubbles: getAutomationBubbles,
     construction: getAutomationConstruction,
