@@ -251,7 +251,7 @@ export const JellyPlanner = () => {
                               label: "Place this layout",
                               status: placing.status,
                               variant: "main",
-                              confirm: "Replaces every cell in your dish.",
+                              confirm: "replace every cell in your dish.",
                               disabled: () => placed.val,
                               onClick: place,
                           })
