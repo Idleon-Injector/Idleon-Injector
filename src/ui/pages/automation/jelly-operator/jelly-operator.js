@@ -88,7 +88,7 @@ const JellyAutomationTab = () => {
     return AutomationPress({
         page,
         title: "Jelly Operator",
-        description: "Plays your operations with the cells in the dish. Buys the switched-on upgrades that help most.",
+        description: "Plays your operations and buys the upgrades you switch on.",
         total: AutomationStats(() =>
             stats.val === null
                 ? []
