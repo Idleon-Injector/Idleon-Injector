@@ -173,6 +173,7 @@ export const WORLDS = [
             "Farming",
             "Sneaking",
             "Summoning",
+            "Jelly Operator",
             "Sushi Station",
             "Advice Fish",
             "Clickers",

@@ -13,6 +13,7 @@ import { toIndexedArray } from "../../../utils/index.js";
 import { CELL_NAMES as CELLS, JellyPlanner } from "../../../components/views/account/JellyPlanner.js";
 import { useUpgradeDoublers } from "../../../components/views/account/UpgradeDoublers.js";
 import { UpgradesPage, upgradeWords } from "../../../components/views/account/components/UpgradesPage.js";
+import { shortJellyName } from "../../../components/views/account/jellyWords.js";
 import {
     bonusText,
     cleanName,
@@ -33,12 +34,6 @@ const TABS = [
 const CELL_LEVEL_LIMIT = Math.floor(Math.log(Number.MAX_VALUE / 20) / Math.log(1.3)) - 1;
 // These two change how many slots there are; the game counts them again once its own count is gone.
 const SLOT_UPGRADES = [8, 9];
-// The names too long for two lines under a picture; the right side and the search have them in full.
-const SHORT_NAMES = [
-    [/ Cell Cultivation$/, " Cell"],
-    [/^Cells of Three, Better They Be!$/, "Cells of Three"],
-];
-const shortOf = (name) => SHORT_NAMES.reduce((short, [long, own]) => short.replace(long, own), name);
 
 /** The highest level whose price is a number the game can still hold, for an upgrade without a max. */
 const priceLimit = (upgrade, place) => {
@@ -103,7 +98,7 @@ const JellyPage = () => {
                 const max = realMax(upgrade[1]);
                 return {
                     id: `upgrade-${id}`,
-                    name: shortOf(name),
+                    name: shortJellyName(name),
                     full: name,
                     picture: `jelly:Upg${id}`,
                     words: upgradeWords(upgrade[5], (level) => level * Number(upgrade[3]) * (doubled(id) ? 2 : 1)),

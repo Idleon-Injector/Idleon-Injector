@@ -14,11 +14,6 @@ const BUYS = "Buys the upgrades you picked";
  * - `does`: its line until it has done something.
  */
 export const AUTOMATIONS = {
-    "automation jelly": {
-        place: "Jelly Operator",
-        page: "overview",
-        does: "Plays your operations and buys upgrades",
-    },
     "automation pets": {
         place: "Pets",
         size: 46, // his picture is small: this draws it as large as the others
@@ -75,6 +70,11 @@ export const AUTOMATIONS = {
         picture: "summon-unit:7",
         page: "summoning",
         does: "Plays the battle you open",
+    },
+    "automation jelly": {
+        place: "Jelly Operator",
+        page: "jelly",
+        does: "Plays your operations and buys upgrades",
     },
     "w7 sushitools": { place: "Sushi Station", page: "sushi", does: "Plays the Sushi board" },
     "automation advicefish": { place: "Advice Fish", page: "advicefish", does: BUYS },
