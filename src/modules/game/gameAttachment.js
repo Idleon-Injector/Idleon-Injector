@@ -6,7 +6,7 @@
  * with automatic detection and fallback mechanisms for reliable game attachment.
  */
 
-const spawn = require("child_process").spawn;
+const { execFile, spawn } = require("child_process");
 const http = require("http");
 const path = require("path");
 const os = require("os");
@@ -447,6 +447,21 @@ function findIdleonExe(injectorConfig = getInjectorConfig()) {
 }
 
 /**
+ * Whether Steam is closed on Windows: the game then quits right after it starts. False when that can't be told, and
+ * elsewhere.
+ * @returns {Promise<boolean>}
+ */
+function isSteamClosed() {
+    if (os.platform() !== "win32") return Promise.resolve(false);
+    return new Promise((resolve) => {
+        const args = ["/FI", "IMAGENAME eq steam.exe", "/FO", "CSV", "/NH"];
+        execFile("tasklist", args, { windowsHide: true, timeout: 5000 }, (error, list) =>
+            resolve(!error && !/steam\.exe/i.test(list))
+        );
+    });
+}
+
+/**
  * Launch Idleon via Steam protocol on Windows
  * @returns {ChildProcess} The spawned process
  */
@@ -614,5 +629,6 @@ module.exports = {
     findIdleonExe,
     releaseMenuFrame,
     gameIsOpen,
+    isSteamClosed,
     closeGame,
 };

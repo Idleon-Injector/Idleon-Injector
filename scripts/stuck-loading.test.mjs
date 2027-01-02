@@ -120,6 +120,7 @@ function startWithoutCheats(t, { enableUI = false, mocks = {} } = {}) {
             attachToTarget: async () => undefined,
             releaseMenuFrame() {},
             gameIsOpen: async () => false,
+            isSteamClosed: async () => false,
         },
         "./modules/game/cheatInjection": { setupIntercept: async () => client, createCheatContext: () => "window.x" },
         "./modules/game/crashRescue": { watchForCrash: async () => {} },
@@ -349,6 +350,7 @@ function stopped(t, { choices, closes }) {
                 attachToTarget: async () => undefined,
                 releaseMenuFrame: step("menu's connection closed"),
                 gameIsOpen: async () => true,
+                isSteamClosed: async () => false,
                 closeGame: async () => {
                     const closed = closes.shift();
                     order.push(closed ? "game closed" : "game still open");
@@ -424,4 +426,44 @@ test("Esc at the stop screen closes the injector and starts nothing", async (t) 
     const { order } = stopped(t, { choices: ["close"], closes: [] });
     await until(() => order.includes("exit 1"), "the exit");
     assert.ok(!order.some((step) => /game closed|still open|new copy/.test(step)));
+});
+
+test("a game that quit because Steam was closed says to start Steam, also once it is gone", async (t) => {
+    for (const steamClosed of [true, false]) {
+        const stop = []; // what the stop screen says, then what it says once the game is gone
+        const open = [true, false];
+        startWithoutCheats(t, {
+            mocks: {
+                "./modules/game/gameAttachment": {
+                    attachToTarget: async () => undefined,
+                    releaseMenuFrame() {},
+                    gameIsOpen: async () => open.shift() ?? false,
+                    isSteamClosed: async () => steamClosed,
+                },
+                "./modules/game/cheatInjection": {
+                    setupIntercept: async () => {
+                        throw new Error("No inspectable targets");
+                    },
+                },
+                "./modules/cli/board": {
+                    start() {},
+                    platform() {},
+                    setUpdate() {},
+                    part() {},
+                    print() {},
+                    stop: ({ head, hint }) => (stop.push([head, hint]), new Promise(() => {})),
+                    stopText: (...text) => stop.push(text),
+                    isPlain: () => false,
+                },
+            },
+        });
+        await until(() => stop.length === 2, "the screen to notice the game is gone");
+        const expected = steamClosed
+            ? Array(2).fill(["Steam isn't running.", "Start Steam, then press Enter."])
+            : [
+                  ["Can't reach the game.", "Close the game if it's open, then press Enter."],
+                  ["Can't reach the game.", "The game is closed. Press Enter to start it again."],
+              ];
+        assert.deepEqual(stop, expected);
+    }
 });
