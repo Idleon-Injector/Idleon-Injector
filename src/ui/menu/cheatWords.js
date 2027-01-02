@@ -110,9 +110,9 @@ export const CHEAT_WORDS = {
 
     // World 3 › Atom Collider
     "w3 collider": {
-        line: "Atoms and bubbles cost fewer particles.",
+        line: "Atoms and bubbles cost no particles.",
         more: [
-            "The bubbles are the ones you upgrade with particles. Their daily limit stays.",
+            "You can set a price instead. The bubbles are the ones you upgrade with particles; their daily limit stays.",
             "Atom bonuses stay normal until you raise them here.",
         ],
     },
@@ -148,6 +148,7 @@ export const CHEAT_WORDS = {
     },
     "w3 jeweledcogs": {
         line: "No daily limit. Normally you get one a day.",
+        stays: "Today's count can be saved as 0.",
         more: ["Unlock them with a Duperbit in Gaming first.", "Each one still takes 5 finished Ultimate Cogs."],
     },
     "unlock construct": {
@@ -292,7 +293,7 @@ export const CHEAT_WORDS = {
     },
     "w4 spiceclaim": {
         line: "Collect spices as often as you like.",
-        stays: "The game can save zero claims for today.",
+        stays: "Today's count can be saved as 0.",
         more: ["Your mobs still have to gather the spices first."],
     },
 
@@ -330,8 +331,7 @@ export const CHEAT_WORDS = {
         ],
     },
     "unlock divinitypearl": {
-        line: "Each pearl gives 40% of a skill level.",
-        stays: "The EXP stays when you switch it off.",
+        line: "Get 40% of a skill level. The pearl isn't used up.",
         more: [
             "Use a Divinity Pearl on the skill you're training, even past level 50.",
             "In town the EXP goes to Smithing in World 1, Alchemy in World 2 and Construction in World 3.",
@@ -341,7 +341,7 @@ export const CHEAT_WORDS = {
     // World 5 › Gaming
     "w5 gaming": {
         line: "Sprouts grow faster. Mutation rolls always succeed.",
-        stays: "Snail Mail can overwrite your saved balance.",
+        stays: "With Snail Mail on, your saved balance can change.",
         more: [
             "Fertilizer, mutation upgrades, imports and Acorn Shop upgrades are free.",
             "Snail upgrades always succeed and never reset its level.",
@@ -367,7 +367,7 @@ export const CHEAT_WORDS = {
     },
     "w5 lantern": {
         line: "Use more than 12 Blinding Lanterns a day.",
-        stays: "The game can save zero uses for today.",
+        stays: "Today's count can be saved as 0.",
         more: ["You still need a lantern for each use."],
     },
     "w5 lanternreset": {
@@ -377,7 +377,7 @@ export const CHEAT_WORDS = {
     },
     "w5 skillcaverns": {
         line: "Clear more than 6 cavern layers a day.",
-        stays: "The game can save zero layers cleared today.",
+        stays: "Today's count can be saved as 0.",
         more: ["Normally the Motherlode, Undying Hive, Evertree and Trench share those 6 layers."],
     },
     "w5 instantjars": {
@@ -440,9 +440,9 @@ export const CHEAT_WORDS = {
         ],
     },
     "w6 endless": {
-        line: "Both bases start with 1 HP in Endless.",
+        line: "Both bases start every battle with 1 HP.",
         more: [
-            "Either side can win with one hit. Other Summoning battles can change too.",
+            "Either side can win with one hit. This isn't only for Endless.",
             "To unlock Endless, switch on Summoning boosts.",
         ],
     },
@@ -524,7 +524,7 @@ export const CHEAT_WORDS = {
     // World 7 › Research
     "w7 research": {
         line: "Earn more Research EXP and get more daily rolls.",
-        stays: "Extra magnifiers and their types can stay in your save.",
+        stays: "If you add magnifiers, they can stay in your save.",
         more: [
             "You can roll higher numbers, earn more Insight EXP and get more Tiny Cogs each day.",
             "You keep your usual number of magnifiers unless you change it in the settings.",
@@ -598,14 +598,14 @@ export const CHEAT_WORDS = {
     },
     "wide eventitems": {
         line: "Monsters can drop event boxes past the daily cap.",
-        stays: "The game can save zero boxes collected today.",
+        stays: "Today's count can be saved as 0.",
         more: [
             "The game sees zero boxes collected today. Drops still depend on luck.",
             "You miss the extra play for reaching 50 boxes while this is on.",
         ],
     },
     "wide eventspins": {
-        line: "You can play freely, but new plays won't count.",
+        line: "Play as often as you like. Plays you earn are lost.",
         stays: "The game can save 10 plays left.",
         more: [
             "The event shows 10 plays left. Switching this off restores the old count in this session.",
@@ -710,7 +710,7 @@ export const CHEAT_WORDS = {
         more: ["You still need to equip the card or have its passive bonus."],
     },
     "godlike crit": {
-        line: "Capping crits at 100% can cost you mega crits.",
+        line: "Every hit crits, but you get no mega crits.",
         more: ["This sets your chance to 100% even if it was higher. Mega crits use the extra chance above 100%."],
     },
     "godlike food": {
@@ -895,7 +895,6 @@ export const CHEAT_WORDS = {
     },
     "wide fastballoons": {
         line: "Hold an EXP balloon to use up to 50 at a time.",
-        stays: "The balloons are spent and you keep the EXP.",
         more: ["This only speeds up balloons. EXP pearls and gift boxes still open one at a time."],
     },
     "wide perfectobols": {
@@ -1125,7 +1124,7 @@ export const CHEAT_WORDS = {
     update: {
         line: "Check for a newer version of the injector.",
         more: [
-            "The menu checks on startup. The game bar pin opens this button on Home.",
+            "The menu checks on startup.",
             "Run only checks. In the packaged app, choose Accept to install a new release or Deny to skip it.",
             "Installing closes the injector and the game. Restart the injector manually afterward.",
         ],
@@ -1213,9 +1212,7 @@ export const CHEAT_WORDS = {
     "wipe exp": {
         line: "Clear progress toward the next level.",
         stays: "The cleared EXP is lost. Levels stay the same.",
-        more: [
-            "Enter a skill name, class for class EXP or all for every skill with positive EXP. Choosing all leaves class EXP alone.",
-        ],
+        more: ["Enter a skill name, class for class EXP or all for every skill. Choosing all leaves class EXP alone."],
     },
     "wipe forge": {
         line: "Empty every slot in the forge.",
