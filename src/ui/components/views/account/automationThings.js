@@ -19,6 +19,7 @@ const upgrades = (read) => idsOf(read.upgrades);
 // Each automation's saved lists: what the game reads one by (readComputed("automation", ...)), and its ids in that read.
 const LISTS = {
     "automation vault": { vault: ["vault", upgrades] },
+    "automation jelly": { jelly: ["jelly", upgrades] },
     "automation refinery": { refinery: ["refinery", (read) => idsOf(read.salts)] },
     "automation construction": { construction: ["construction", (read) => idsOf(read.buildings)] },
     "automation bubbles": {

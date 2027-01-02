@@ -150,6 +150,22 @@ test("early shelf: budget for every prerequisite and buy them before the damage 
     assert.deepEqual(await buys(), [], "research level too low for a prerequisite");
 });
 
+test("a higher fever and Critical Status are bought for their damage", async () => {
+    const shelf = (id) => {
+        const state = stateOf({ blood: 1e6, hp: 1e15 });
+        for (const upgrade of state.upgrades) if (upgrade.id === id) upgrade.level = id === 16 ? 1 : 0;
+        return state;
+    };
+    for (const id of [16, 36]) {
+        const state = shelf(id);
+        const [{ buy }] = (await P.planOperations(state, P.cellsOf(state), { most: 0 })).steps;
+        assert.ok(
+            buy.some((line) => line.id === id),
+            `upgrade ${id}`
+        );
+    }
+});
+
 test("a stronger obstruction takes earning first, never spends more than it has, and counts the days", async () => {
     const state = stateOf({ bloodPerDamage: 0.02 });
     const cells = P.cellsOf(state);

@@ -10,6 +10,7 @@ import { didOf, standsOf } from "./did.mjs";
 
 mock.timers.enable({ apis: ["setInterval", "Date"] });
 const { gga, context, cheat, state: cheats } = await loadGame();
+const { cheatConfig: config } = await importRepo("src/cheats/core/state.js");
 const { getAutomations } = await importRepo("src/cheats/core/automations.js");
 const autoplay = await importRepo("src/cheats/helpers/automation/summoningAutoplay.js");
 
@@ -71,7 +72,11 @@ const frame = () => {
     gga.Research[7][9] = Math.min(gga.Research[7][9] + 1, 71);
 };
 
+// Every upgrade on, as turning the automation on from the menu does; `picks` changes some.
+const allOn = (picks = {}) => SHELF.map((id) => ({ id: String(id), on: true, ...picks[id] }));
+
 const setGame = (changes = {}) => {
+    config.automation.jelly = allOn();
     const state = stateOf(changes);
     // A Gigacyst and a Mitochondria stand among the Amoebas.
     context["com.stencyl.Engine"].engine.scene = { name: "Town" };
@@ -120,7 +125,7 @@ test("it plays every operation by the plan, then closes the menu and says so", a
     assert.deepEqual(standsOf("w7.automation.jelly"), {
         waiting: "Out of operations until the daily reset",
         failed: null,
-        picks: [],
+        picks: [{ what: "upgrade", on: SHELF.length, total: SHELF.length }],
     });
     await off();
 });
@@ -262,4 +267,59 @@ test("switched off while it plans, it does nothing more", async () => {
     assert.equal(cheats.cheatState.automation.jelly, false);
     await seconds(30);
     assert.deepEqual([game.started.length, game.bought.length], [0, 0]);
+});
+
+// The stand-in sells everything for 100 here, so what it buys is the picks' doing.
+const boughtWith = async (picks) => {
+    setGame({ hp: 1e9, blood: 1e5 });
+    config.automation.jelly = picks;
+    const before = [...gga.Research[17]];
+    await on();
+    await seconds(60, () => game.started.length === 1);
+    assert.equal(game.started.length, 1, status());
+    await off();
+    return { before, after: game.started[0].levels, bought: new Set(game.bought) };
+};
+
+test("only switched-on upgrades are bought, each up to its stop-at; with none on it plays without buying", async () => {
+    const free = await boughtWith(allOn());
+    assert.ok(free.bought.size > 1, "it buys more than one with all on");
+    const [off1, stopped] = [...free.bought];
+    const some = await boughtWith(allOn({ [off1]: { on: false }, [stopped]: { stopAt: free.before[stopped] + 1 } }));
+    assert.equal(some.after[off1], some.before[off1], `upgrade ${off1} is off`);
+    assert.ok(some.after[stopped] <= some.before[stopped] + 1, `upgrade ${stopped} stops a level up`);
+    // Already past its stop-at: never more.
+    const past = await boughtWith(allOn({ [stopped]: { stopAt: 1 } }));
+    assert.equal(past.after[stopped], past.before[stopped]);
+
+    assert.deepEqual([...(await boughtWith([])).bought], [], "nothing picked, nothing bought");
+});
+
+test("the page's read: every upgrade but the joke one, in the shelf's order, and what opens a locked one", async () => {
+    setGame();
+    const { getAutomationJelly } = await importRepo("src/cheats/helpers/automation/jelly.js");
+    const [first, second, joke] = SHELF;
+    gga.CustomLists.h.JellyUPG[joke][1] = "0";
+    gga.Research[17][first] = gga.Research[17][second] = 0;
+    const read = getAutomationJelly();
+    assert.deepEqual(
+        read.upgrades.map(({ id }) => id),
+        SHELF.filter((id) => id !== joke)
+    );
+    assert.deepEqual([read.status, read.blood, read.operations], ["Off", 1000, 3]);
+    assert.equal(read.upgrades[0].unlocked, true);
+    assert.deepEqual([read.upgrades[1].unlocked, read.upgrades[1].unlockAt.after], [false, read.upgrades[0].name]);
+    gga.Lv0[20] = 0;
+    assert.deepEqual(getAutomationJelly().upgrades[0].unlockAt, { research: 1 });
+});
+
+test("the daily reset coming during a lost operation isn't a win: it plays on", async () => {
+    setGame({ hp: 1e9 });
+    await on();
+    await seconds(60, () => game.started.length === 1);
+    gga.Research[7][10] = 6; // the reset
+    await seconds(60, () => game.started.length === 3);
+    assert.equal(game.started.length, 3, status());
+    assert.match(status(), /0 won of 2 played/);
+    await off();
 });
